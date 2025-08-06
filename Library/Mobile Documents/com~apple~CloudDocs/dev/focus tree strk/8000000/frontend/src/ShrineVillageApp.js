@@ -1,167 +1,157 @@
 import React, { useState, useEffect } from 'react';
 import './App.css';
-
-// Component imports
 import WorshipScreen from './components/WorshipScreen';
 import ExploreScreen from './components/ExploreScreen';
 import MyShrineScreen from './components/MyShrineScreen';
 import ProfileScreen from './components/ProfileScreen';
-import AccountStatus from './components/AccountStatus';
 
 function ShrineVillageApp() {
   const [activeTab, setActiveTab] = useState('worship');
-  const [shrineName, setShrineName] = useState('あなたの神社');
   const [playerData, setPlayerData] = useState({
-    culturalCapital: 0,
-    worshipCount: 0,
     level: 1,
-    streak: 0,
-    nftCollection: [],
-    shrineLevel: 1,
-    godPower: 0
+    energy: 11,
+    itemsPlaced: 11,
+    maxItems: 300,
+    shrineSize: 12,
+    coins: 50,
+    experience: 150,
+    streak: 3,
+    nftCollection: []
   });
 
-  const [isConnected, setIsConnected] = useState(false);
-  const [account, setAccount] = useState(null);
+  const [shrine, setShrine] = useState({
+    grid: Array(144).fill(null),
+    name: "⛩️ 神聖な神社",
+    theme: "classic"
+  });
+
+  const [shrineName, setShrineName] = useState("⛩️ 神聖な神社");
+  const [account] = useState(null);
+  const [isConnected] = useState(false);
 
   useEffect(() => {
-    // Initialize app state
-    const savedData = localStorage.getItem('shrineAppData');
+    const savedData = localStorage.getItem('shrineVillageData');
     if (savedData) {
       const parsed = JSON.parse(savedData);
-      setPlayerData(parsed.playerData || playerData);
-      setShrineName(parsed.shrineName || shrineName);
+      setPlayerData(prev => ({ ...prev, ...parsed.playerData }));
+      setShrine(prev => ({ ...prev, ...parsed.shrine }));
     }
   }, []);
 
   useEffect(() => {
-    // Save to localStorage whenever data changes
-    localStorage.setItem('shrineAppData', JSON.stringify({
+    localStorage.setItem('shrineVillageData', JSON.stringify({
       playerData,
-      shrineName
+      shrine
     }));
-  }, [playerData, shrineName]);
+  }, [playerData, shrine]);
 
-  const updatePlayerData = (updates) => {
-    setPlayerData(prev => ({ ...prev, ...updates }));
+  // Player data management functions
+  const updatePlayerData = (newData) => {
+    setPlayerData(prev => ({ ...prev, ...newData }));
   };
 
   const addCulturalCapital = (amount) => {
-    updatePlayerData({
-      culturalCapital: playerData.culturalCapital + amount,
-      level: Math.floor((playerData.culturalCapital + amount) / 100) + 1
-    });
+    setPlayerData(prev => ({
+      ...prev,
+      coins: prev.coins + amount,
+      experience: prev.experience + amount * 2
+    }));
   };
 
   const addWorshipCount = () => {
-    updatePlayerData({
-      worshipCount: playerData.worshipCount + 1,
-      streak: playerData.streak + 1
-    });
+    setPlayerData(prev => ({
+      ...prev,
+      streak: prev.streak + 1,
+      experience: prev.experience + 10
+    }));
   };
 
   const addNFT = (nft) => {
-    updatePlayerData({
-      nftCollection: [...playerData.nftCollection, {
-        ...nft,
-        id: Date.now(),
-        timestamp: new Date().toISOString()
-      }]
-    });
+    setPlayerData(prev => ({
+      ...prev,
+      nftCollection: [...prev.nftCollection, nft]
+    }));
   };
 
-  const renderActiveScreen = () => {
-    const screenProps = {
-      playerData,
-      updatePlayerData,
-      addCulturalCapital,
-      addWorshipCount,
-      addNFT,
-      shrineName,
-      setShrineName
-    };
+  const tabs = [
+    { id: 'worship', icon: '🙏', label: '参拝' },
+    { id: 'explore', icon: '🗺️', label: '探索' },
+    { id: 'build', icon: '🏗️', label: '建設' },
+    { id: 'profile', icon: '👤', label: 'プロフィール' }
+  ];
 
+  const renderTabContent = () => {
     switch (activeTab) {
-      case 'worship':
-        return <WorshipScreen {...screenProps} />;
-      case 'explore':
-        return <ExploreScreen {...screenProps} />;
-      case 'myshrine':
-        return <MyShrineScreen {...screenProps} />;
-      case 'profile':
-        return <ProfileScreen {...screenProps} account={account} isConnected={isConnected} />;
-      default:
-        return <WorshipScreen {...screenProps} />;
-    }
-  };
-
-  const getTabLabel = () => {
-    switch (activeTab) {
-      case 'worship':
-        return `🙏 ${shrineName}`;
-      case 'explore':
-        return '🗺️ 探索';
-      case 'myshrine':
-        return '⛩️ マイ神社';
-      case 'profile':
-        return '👤 プロフィール';
-      default:
-        return '🙏 神社参拝';
+      case 'worship': 
+        return (
+          <WorshipScreen 
+            playerData={playerData}
+            addCulturalCapital={addCulturalCapital}
+            addWorshipCount={addWorshipCount}
+            addNFT={addNFT}
+            shrineName={shrineName}
+            setShrineName={setShrineName}
+          />
+        );
+      case 'explore': 
+        return (
+          <ExploreScreen 
+            playerData={playerData}
+            addCulturalCapital={addCulturalCapital}
+            addNFT={addNFT}
+          />
+        );
+      case 'build': 
+        return (
+          <MyShrineScreen 
+            playerData={playerData}
+            updatePlayerData={updatePlayerData}
+            addNFT={addNFT}
+          />
+        );
+      case 'profile': 
+        return (
+          <ProfileScreen 
+            playerData={playerData}
+            account={account}
+            isConnected={isConnected}
+          />
+        );
+      default: 
+        return (
+          <WorshipScreen 
+            playerData={playerData}
+            addCulturalCapital={addCulturalCapital}
+            addWorshipCount={addWorshipCount}
+            addNFT={addNFT}
+            shrineName={shrineName}
+            setShrineName={setShrineName}
+          />
+        );
     }
   };
 
   return (
-    <div className="app">
-      {/* Header */}
-      <header className="header">
-        <h1 className="app-title">⛩️ 神社参拝</h1>
-        <AccountStatus 
-          isConnected={isConnected}
-          account={account}
-          onConnect={() => {
-            // Mock connection
-            setIsConnected(true);
-            setAccount({ address: '0x1234...5678', balance: '0.5 ETH' });
-          }}
-          onDisconnect={() => {
-            setIsConnected(false);
-            setAccount(null);
-          }}
-        />
-      </header>
-
-      {/* Tab Navigation */}
-      <nav className="tab-navigation">
-        <button
-          className={`tab-button ${activeTab === 'worship' ? 'active' : ''}`}
-          onClick={() => setActiveTab('worship')}
-        >
-          🙏 {shrineName}
-        </button>
-        <button
-          className={`tab-button ${activeTab === 'explore' ? 'active' : ''}`}
-          onClick={() => setActiveTab('explore')}
-        >
-          🗺️ 探索
-        </button>
-        <button
-          className={`tab-button ${activeTab === 'myshrine' ? 'active' : ''}`}
-          onClick={() => setActiveTab('myshrine')}
-        >
-          ⛩️ マイ神社
-        </button>
-        <button
-          className={`tab-button ${activeTab === 'profile' ? 'active' : ''}`}
-          onClick={() => setActiveTab('profile')}
-        >
-          👤 プロフィール
-        </button>
-      </nav>
-
+    <div className="shrine-village-app mobile-app">
       {/* Main Content */}
-      <main className="main-content">
-        {renderActiveScreen()}
-      </main>
+      <div className="app-content">
+        {renderTabContent()}
+      </div>
+
+      {/* Bottom Tab Navigation */}
+      <div className="bottom-tabs">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            <span className="tab-icon">{tab.icon}</span>
+            <span className="tab-label">{tab.label}</span>
+          </button>
+        ))}
+      </div>
+
     </div>
   );
 }
