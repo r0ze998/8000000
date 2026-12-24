@@ -111,12 +111,35 @@ export const sfx = {
       if (level > 1) noise({ f: 5200, d: 0.02, v: 0.2, at: t + i * 0.03, type: 'highpass' });
     }
   },
+  /** 筆が紙を走る */
+  brush: () => { if (!ctx) return; const t = ctx.currentTime; [0, 0.24, 0.5].forEach((d, i) => noise({ f: 900 + i * 300, to: 2600, d: 0.2, v: 0.3, q: 0.8, at: t + d })); },
+  /** 灯りを消す。小さな音のあとに、低い一撃 */
+  lampOut: () => { if (!ctx) return; const t = ctx.currentTime; tone({ f: 1900, to: 900, d: 0.03, v: 0.3, type: 'square', at: t }); tone({ f: 52, to: 24, d: 1.6, v: 0.9, at: t + 0.5, wet: 0.5 }); orin(0.35, 176, t + 0.55); },
+  /** 戸や門が閉まる */
+  shut: (v = 1) => { if (!ctx) return; const t = ctx.currentTime; noise({ f: 260, to: 620, d: 0.4, v: 0.45 * v, q: 0.8, at: t }); taiko(v, t + 0.42); noise({ f: 700, to: 90, d: 0.35, v: 0.9 * v, at: t + 0.42, type: 'lowpass', wet: 0.6 }); },
   bell: () => orin(0.42),
   bigBell: () => { orin(0.6, 264); orin(0.25, 396); taiko(0.7); },
   drum: () => taiko(0.9),
   heart: () => { if (!ctx) return; tone({ f: 62, to: 40, d: 0.16, v: 0.75 }); tone({ f: 58, to: 36, d: 0.16, v: 0.5, at: ctx.currentTime + 0.17 }); },
   vote: (yes: boolean) => { mokugyo(0.6, yes ? 1.3 : 0.7); if (yes) tone({ f: 880, d: 0.3, v: 0.12, wet: 0.4 }); else tone({ f: 130, d: 0.3, v: 0.25, type: 'sawtooth', lp: 700 }); },
 };
+
+// ---------------------------------------------------------------- 環境音
+let bed: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+/** 雨。同じ音を流したまま音量だけを移す */
+export function ambience(kind: 'rain' | 'off', v = 0) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  if (kind === 'off') { if (bed) { bed.g.gain.setTargetAtTime(0.0001, t, 0.12); bed.src.stop(t + 0.9); bed = null; } return; }
+  if (!bed) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const lo = ctx.createBiquadFilter(); lo.type = 'lowpass'; lo.frequency.value = 5200;
+    const hi = ctx.createBiquadFilter(); hi.type = 'highpass'; hi.frequency.value = 700;
+    const g = ctx.createGain(); g.gain.value = 0.0001;
+    src.connect(lo); lo.connect(hi); hi.connect(g); g.connect(fx); src.start(); bed = { src, g };
+  }
+  bed.g.gain.setTargetAtTime(v * 0.12, t, 0.35);
+}
 
 // ---------------------------------------------------------------- 音楽
 

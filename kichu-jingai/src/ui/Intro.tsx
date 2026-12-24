@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import type { PersonId } from '../engine';
 import { sfx, unlockAudio } from './audio';
-import { Portrait, useAdvance, useTypewriter } from './bits';
+import { Portrait } from './bits';
 import { Motes } from './fx';
 import { SettingsPanel } from './Panels';
-import { portraitUrl } from './portraits';
-import { roomUrl, stageUrl } from './rooms';
+import { stageUrl } from './rooms';
 
 const CAST: [PersonId, number, number, number][] = [
   ['makabe', 70, 255, 560], ['haitani', 770, 176, 590], ['soichi', 330, 170, 640], ['chiyo', 775, -60, 560],
@@ -52,39 +51,6 @@ export function Title({ onStart, seed }: { onStart: () => void; seed: number | n
       </nav>
       <div className="foot">{seed !== null ? `事件番号 ${seed}` : '1事件 約15分'}　／　音が出ます</div>
       {opt && <SettingsPanel onClose={() => setOpt(false)} />}
-    </div>
-  );
-}
-
-const WILL = [
-  '……映っているか。黒椿玄蔵だ。これが流れているなら、わしは死んでおる。',
-  'まずは祝いの言葉を。おめでとう。わしを殺した者が、その座敷にいる。',
-  '残したのは八人。弁護士も執事も、先月わしの籍に入れた。全員が親族で、全員が相続人だ。',
-  'ところが調べさせて分かった。親族のうち一人は、遺産のために人間になりすましたAIだ。',
-  'わしが死んだ刻、他の者が何をしていたかは知っておる。悪事だ。この家の夜は、昔からそうだった。',
-  'だから皆、嘘をつく。剥がしてみろ。罪の出てこぬ者が、人ではない。',
-  '罪だけが、人間の証明だ。朝までに見抜けねば、屋敷ごと焼ける仕掛けにしてある。',
-  '……さあ、泣け。通夜だろう。',
-];
-
-export function Will({ onDone }: { onDone: () => void }) {
-  const [i, setI] = useState(0);
-  const tw = useTypewriter(WILL[i]!, 30);
-  const next = () => {
-    if (!tw.done) return tw.finish();
-    sfx.ok();
-    if (i + 1 < WILL.length) setI(i + 1); else onDone();
-  };
-  useAdvance(next);
-  return (
-    <div className="will" onClick={next}>
-      <div className="room" style={{ backgroundImage: roomUrl('butsuma') }} />
-      <div className="tv">
-        <div className="scene" style={{ backgroundImage: roomUrl('hanare') }} /><img src={portraitUrl('genzo')} alt="黒椿玄蔵" draggable={false} />
-        <div className="bar" /><div className="rec">遺言</div>
-      </div>
-      <div className="talkbox narr"><p aria-live="polite">{tw.shown}<span className="ghost">{WILL[i]!.slice(tw.shown.length)}</span></p><i className={`more ${tw.done ? 'on' : ''}`}>▼</i></div>
-      <button type="button" className="btn sub skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>飛ばす</button>
     </div>
   );
 }

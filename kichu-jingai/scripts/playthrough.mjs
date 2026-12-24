@@ -1,8 +1,8 @@
 /**
  * 実ブラウザでの通しプレイ検証。手元の Chrome をヘッドレスで起動し、実際のクリックとキー入力だけで 1 事件を遊ぶ。
- *   npm run play              1幕・2幕・3幕の捜査・3幕の論戦・告発・敗北とやり直し、の6区間を並列で検証（約1分）
+ *   npm run play              序章・1幕・2幕・3幕の捜査・3幕の論戦・告発・敗北とやり直し、の7区間を並列で検証（約1分半）
  *   npm run play -- --full    題字から結末まで切れ目なく1本で遊ぶ（約3分）
- *   共通: [--url http://localhost:5188] [--seed 3] [--policy expose|deal|mix] [--out 保存先] [--part 1|2|3|3d|end|lose]
+ *   共通: [--url http://localhost:5188] [--seed 3] [--policy expose|deal|mix] [--out 保存先] [--part story|1|2|3|3d|end|lose]
  * 区間実行では、前の幕までをエンジンで進めた状態から始める。
  * どの札が正しいかの判定にだけ、開発時に window.__kichu へ公開される状態を使う。
  */
@@ -21,7 +21,7 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 mkdirSync(OUT, { recursive: true });
 const PART = arg('part', has('full') ? 'full' : null);
 if (!PART) {
-  const codes = await Promise.all(['1', '2', '3', '3d', 'end', 'lose'].map((p) => new Promise((done) => {
+  const codes = await Promise.all(['story', '1', '2', '3', '3d', 'end', 'lose'].map((p) => new Promise((done) => {
     const c = spawn(process.execPath, [...process.execArgv, process.argv[1], ...process.argv.slice(2), '--part', p, '--out', join(OUT, p)], { stdio: 'inherit' });
     c.on('exit', (x) => done(x ?? 1));
   })));
@@ -111,8 +111,34 @@ async function main() {
   perf.boot = `${Date.now() - b0}ms`;
   await sleep(1400); await shot('title'); perf.title = await fps();
   await click('.title .btn.red');
-  await until(`document.querySelector('.will')`); await sleep(1500); await shot('will');
-  await click('.skip');
+  await until(`document.querySelector('.prologue')`);
+  if (PART === 'story') {
+    // 序章を一行も飛ばさず、本物のキーとクリックだけで通す
+    let beats = 0, last = '', stuck = 0; const seen = new Set();
+    while (!(await ev(`!!document.querySelector('.brief')`))) {
+      const s = await ev(`(()=>{const q=(x)=>document.querySelector(x);const t=q('.cap p,.shade p,.talkbox p');return{k:q('.cut')?'cut':q('.sins')?'sins':q('.dialogue')?'wrong':q('.peel')?'peel':q('.uproar')?'uproar':q('.letter')?'letter':q('.when')?'when':q('.namecard')?'card':q('.shade')?'shade':q('.cap')?'cap':q('.tv')?'tv':q('.talkbox')?'say':'still',t:t?.textContent??q('.when b,.letter')?.textContent??''}})()`);
+      const sig = s.k + s.t;
+      if (sig !== last) {
+        beats++; stuck = 0; last = sig; await ev(`Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity&&a.effect.target.closest('.namecard,.letter,.sins,.peel,.talkbox')).map(a=>a.finished.catch(()=>0))).then(()=>1)`); // 登場の動きが止まってから測る
+        const over = await ev(`[...document.querySelectorAll('.cap p,.shade p,.talkbox p,.letter p,.namecard b,.namecard em,.envelope span,.claim span,.when b')].filter(e=>{const r=e.getBoundingClientRect();const b=e.closest('.talkbox,.envelope,.claim,.letter>div')?.getBoundingClientRect()??{left:0,right:1600,top:0,bottom:900};return r.left<b.left-1||r.right>b.right+1||r.top<b.top-1||r.bottom>b.bottom+1||(e.matches('.envelope span,.claim span')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+12))}).map(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return e.textContent+JSON.stringify([r.x,r.y,r.right,r.bottom,p.x,p.y,p.right,p.bottom,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight].map(Math.round))})`);
+        if (over.length) throw new Error(`文字がはみ出す: ${over.join(' / ')}`);
+        const n = s.k + (s.k === 'cap' || s.k === 'letter' || s.k === 'when' || s.k === 'shade' ? s.t.slice(0, 6) : '');
+        if (s.k !== 'still' && s.k !== 'cut' && (!seen.has(n) || s.k === 'card')) { seen.add(n); if (s.k !== 'when') await key('Enter'); await sleep(s.k === 'letter' ? 2000 : 900); await shot(`story-${s.k}`); }
+        else if (s.k === 'cut') { await sleep(1500); await shot('story-cut'); }
+      } else if (++stuck > 60) { await shot('STUCK'); throw new Error(`序章が止まる: ${sig}`); }
+      if (s.k === 'sins') { await click('.envelope', 1); await until(`!document.querySelector('.sins')`); }
+      else if (s.k === 'peel') { if (await ev(`!!document.querySelector('.claim.hint')`)) await key('3'); else await click('.claim', 0); await sleep(250); }
+      else await key('Enter');
+      await sleep(70);
+    }
+    perf.story = `${beats}場面`; await sleep(900); await shot('brief'); await click('.brief .btn'); await until(`document.querySelector('.inv .banner')`);
+    return { beats };
+  }
+  if (PART === 'end') { // 自分の罪を書くところまで進め、結末に載ることを確かめる
+    for (let n = 0; !(await ev(`!!document.querySelector('.sins')`)); n++) { if (n > 200) throw new Error('罪を書く場面に着かない'); await key('Enter'); await sleep(110); }
+    await key('1'); await until(`!document.querySelector('.sins')`);
+  }
+  await sleep(600); await click('.skip'); await until(`document.querySelector('.brief')`); await sleep(300); await click('.brief .btn');
   let decisions = 0;
   if (FIRST > 0) await ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=${G},n=0;for(let a=0;a<${FIRST};a++){for(const s of [...g.case.acts[a].spots].sort((x,y)=>(y.kind==='key')-(x.kind==='key')))g=E.search(g,s.id).state;g=E.startDebate(g).state;while(E.liesLeft(g)>0){const h=g.case.rounds[a].hand;const x=E.liveStatements(g).flatMap(s=>h.filter(i=>E.contradicts(g.case.cards[i].fact,s.claim)).map(i=>[s.id,i]))[0];g=E.strike(g,x[0],x[1],true).state;if(g.pending)g=E.resolveSecret(g,'${POLICY}'==='mix'?(n++%2?'deal':'expose'):'${POLICY}')}g=E.endDebate(g)}window.__kichu.setG(g)})()`);
   for (let act = FIRST; act <= LAST; act++) {
@@ -209,6 +235,7 @@ async function main() {
   await until(`document.querySelector('.white')`); await sleep(200); await shot('white');
   await until(`document.querySelector('.dialogue')`); await sleep(1200); await shot('farewell');
   await talk(`document.querySelector('.end')`); await sleep(400); await shot('ending');
+  if (PART === 'end' && !(await ev(`document.querySelector('.log .me .sin')?.textContent==='母が死んだことを、父に知らせなかった'`))) throw new Error('書いた罪が結末に載らない');
   const r = await ev(`(()=>{const g=${G};return{phase:g.phase,self:g.self,total:g.self+g.reserve+g.pool+Object.values(g.shares).reduce((a,b)=>a+b,0),dark:g.darkHits,misses:g.misses,beads:g.beads}})()`);
   if (r.phase !== 'won' || r.total !== 1000) throw new Error(`結末が不正: ${JSON.stringify(r)}`);
   await click('.end .btn'); await until(`document.querySelector('.inv .banner')`, 5000, '次の事件');

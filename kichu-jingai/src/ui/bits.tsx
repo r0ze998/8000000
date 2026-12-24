@@ -42,11 +42,11 @@ export function Stage({ children }: { children: ReactNode }) {
 }
 
 export function Portrait({ id, expr = 'normal', glitch = 0, className = '' }: {
-  id: PersonId; expr?: Expr; glitch?: 0 | 1 | 2 | 3; className?: string;
+  id: PersonId | 'genzo'; expr?: Expr; glitch?: 0 | 1 | 2 | 3; className?: string;
 }) {
   return (
     <span className={`portrait p-${id} g${glitch} ${className}`}>
-      <img src={portraitUrl(id, expr)} alt={PEOPLE[id].name} draggable={false} />
+      <img src={portraitUrl(id, expr)} alt={id === 'genzo' ? '黒椿 玄蔵' : PEOPLE[id].name} draggable={false} />
       {glitch > 0 && <>
         <img className="gl a" src={portraitUrl(id, expr)} alt="" />
         <img className="gl b" src={portraitUrl(id, glitch > 1 ? 'glitch' : expr)} alt="" />

@@ -7,7 +7,7 @@ import { Motes } from './fx';
 export interface CutData { who: PersonId; phrase: string; gained: number; ai: 0 | 1 | 2 | 3 }
 
 /** 無音 → 「剥」 → 紙が裂けて素顔が覗く。およそ 2.9 秒 */
-export function CutIn({ data, onDone, onImpact }: { data: CutData; onDone: () => void; onImpact: () => void }) {
+export function CutIn({ data, onDone, onImpact }: { data: Omit<CutData, 'who'> & { who: PersonId | 'genzo' }; onDone: () => void; onImpact: () => void }) {
   const cb = useRef({ onDone, onImpact });
   cb.current = { onDone, onImpact };
   const born = useRef(performance.now());
@@ -29,7 +29,7 @@ export function CutIn({ data, onDone, onImpact }: { data: CutData; onDone: () =>
       <div className="hagu" aria-label="剥がした">剥</div>
       <div className="rip" />
       <Portrait id={data.who} expr={data.ai > 2 ? 'glitch' : 'shaken'} glitch={data.ai} className="face" />
-      <div className="by">{PEOPLE[data.who].name}</div>
+      <div className="by">{data.who === 'genzo' ? '黒椿 玄蔵' : PEOPLE[data.who].name}</div>
       <div className="q"><span>{data.phrase}</span></div>
       {data.gained > 0 && <div className="gain">濃墨を斬った　取り分 ＋{pct(data.gained)}</div>}
     </div>

@@ -5,7 +5,7 @@ import { pct, Portrait, yen } from './bits';
 import { Motes } from './fx';
 import { stageUrl } from './rooms';
 
-export function Won({ g, onNext, onAgain, onTitle }: { g: GameState; onNext: () => void; onAgain: () => void; onTitle: () => void }) {
+export function Won({ g, sin, onNext, onAgain, onTitle }: { g: GameState; sin?: string; onNext: () => void; onAgain: () => void; onTitle: () => void }) {
   useEffect(() => { setMusic('quiet'); sfx.bell(); }, []);
   const r = rank(g);
   const c = g.case;
@@ -33,9 +33,10 @@ export function Won({ g, onNext, onAgain, onTitle }: { g: GameState; onNext: () 
                 {x.log.map((room, i) => <td key={i} className={i === c.deathSlot ? 'd' : ''}>{ROOMS[room].name}</td>)}
                 <td className="sin">{x.isAI ? '玄蔵の殺害' : SECRETS.find((s) => s.id === x.secretId)!.label}</td></tr>
             );
-          })}</tbody>
+          })}
+            {sin && <tr className="me"><td><b>あなた</b></td><td colSpan={c.slots.length}>まだ、この屋敷にいなかった</td><td className="sin">{sin}</td></tr>}</tbody>
         </table>
-        <p className="sub">黒い列が、玄蔵の死んだ刻。人間は六人とも、別の場所で罪を犯していた。書斎にいたのは、罪を持たない{PEOPLE[c.ai].short}だけだった。</p>
+        <p className="sub">黒い列が、玄蔵の死んだ刻。人間は六人とも、別の場所で罪を犯していた。書斎にいたのは、罪を持たない{PEOPLE[c.ai].short}だけだった。……その刻、ひとつ作るまでは。</p>
         <figure className="gone"><Portrait id={c.ai} expr="blank" glitch={1} /><figcaption><small>出棺</small><b>{PEOPLE[c.ai].name}</b><q>{PEOPLE[c.ai].farewell}</q></figcaption></figure>
       </section>
       <div className="act">

@@ -456,10 +456,155 @@ def cellar():
     camera(focus=5.6)
 
 
-ROOMS = dict(study=study, butsuma=butsuma, kitchen=kitchen, kura=kura, garden=garden, hanare=hanare, kyakuma=kyakuma, garage=garage, bath=bath, attic=attic, chashitsu=chashitsu, cellar=cellar)
+# ---- 序章の舞台
+def desk():
+    """昨夜の書斎の机。真上から見下ろす。中央の紙は白紙のまま焼き、筆の字は画面側で書く"""
+    box((0, 0, -.03), (3.4, 2.4, .06), mat('desktop', (.13, .018, .016), .22, bump=.18, scale=4, vary=.6, coat=.7, stretch=(1, 7, 1), kind='wood'))
+    box((0, 0, .002), (1.12, 1.22, .008), mat('blotter', (.012, .03, .022), .8, bump=.3, scale=60), bevel=.004)
+    paper = mat('sheet', (.80, .76, .68), .85, bump=.18, scale=22, vary=.10)
+    box((0, 0, .010), (.80, 1.10, .003), paper, bevel=0)
+    r = random.Random(5)
+    for i in range(5):
+        box((-.93 + r.uniform(-.06, .06), .30 + r.uniform(-.08, .08), .004 + i * .003), (.36, .48, .002), paper, (0, 0, r.uniform(-.5, .5)), 0)
+    for i, (s, x, y) in enumerate((('声', -.96, .34), ('水', .98, -.36))):
+        if i: box((x, y, .005), (.30, .40, .002), paper, (0, 0, .22), 0)
+        text(s, (x, y, .024), .20, mat('sumi', (.006, .005, .008), .6), (0, 0, .22 if i else .1), .0004)
+    # 硯・筆・文鎮
+    box((.72, .30, .025), (.26, .40, .05), stone(), bevel=.02); box((.72, .27, .049), (.20, .28, .006), lacquer(), bevel=.02); ball((.72, .25, .05), .08, mat('ink', (.002, .002, .003), .03, coat=1), (1, 1.2, .06))
+    tube([(.52, -.42, .03), (.60, -.12, .035), (.655, .10, .055)], .012, mat('bamboo', (.32, .17, .06), .4, bump=.2)); tube([(.655, .10, .055), (.67, .15, .056), (.685, .21, .052)], .013, mat('hair', (.01, .008, .01), .7), True)
+    box((0, .575, .03), (.44, .045, .04), brass(), bevel=.012)
+    # 灯り・眼鏡・薬・白湯
+    lathe([(0, 0), (.13, 0), (.135, .02), (.05, .04), (.02, .06), (0, .06)], brass(), (-.88, .82, 0)); point((-.74, .72, .55), 17, WARM, .10); candle((-.70, .60, 0), .10, 5, .022)
+    for s in (-1, 1):
+        lathe([(.066, 0), (.074, 0), (.074, .012), (.066, .012)], gold(), (-.76 + s * .085, -.40 + s * .02, .012))
+    tube([(-.70, -.39, .02), (-.76, -.385, .035), (-.82, -.41, .02)], .005, gold()); tube([(-.60, -.38, .02), (-.52, -.30, .02), (-.50, -.10, .02)], .005, gold()); tube([(-.92, -.42, .02), (-.98, -.32, .02), (-.95, -.12, .02)], .005, gold())
+    lathe([(0, 0), (.05, 0), (.075, .05), (.08, .09), (.072, .09), (.066, .05), (0, .02)], ceramic(), (.98, .55, 0)); cyl((.98, .55, .07), .072, .004, mat('ice', (.7, .8, .9), .08, coat=1, bump=.6, scale=30))
+    # 封をした手紙
+    box((-.95, -.70, .008), (.24, .46, .008), white(), (0, 0, -.35), .002); box((-.95, -.70, .014), (.05, .05, .006), redlac(), (0, 0, -.35), .01)
+    # 障子越しの月。桟の影が机に落ちる
+    for i in range(-5, 6):
+        box((2.2 + i * .30, 1.9, 1.7), (.035, 1.9, .035), lacquer(), bevel=0)
+    for j in range(-2, 3):
+        box((2.2, 1.9 + j * .36, 1.72), (3.2, .035, .035), lacquer(), bevel=0)
+    spot((3.7, 3.4, 3.6), (0, 0, 0), 620, (.30, .44, 1), 40, .3, .015)
+    area((1.8, -1.8, 1.6), (.2, 0, 0), 5, (.8, .06, .14), (1, 1))
+    camera((0, -.12, 2.12), (0, 0, 0), 35, 2.1, 8)
+
+
+def _roof(x0, x1, yr, zr, run, drop, m, step=.17):
+    """瓦屋根の手前側。棟 (yr,zr) から手前へ run だけ出て drop だけ下がる"""
+    a = math.atan2(drop, run); L = math.hypot(run, drop); cy, cz = yr - run / 2, zr - drop / 2
+    box(((x0 + x1) / 2, cy, cz - .05), (x1 - x0, L, .07), m, (a, 0, 0))
+    n = int((x1 - x0) / step)
+    for i in range(n + 1):
+        cyl((x0 + i * step, cy, cz + .02), .07, L, m, (a - math.pi / 2, 0, 0), 12); ball((x0 + i * step, yr - run, zr - drop + .02), .082, m, (1, .5, 1))
+    box(((x0 + x1) / 2, yr, zr + .10), (x1 - x0 + .2, .26, .26), m, bevel=.05); box(((x0 + x1) / 2, yr, zr + .27), (x1 - x0 + .3, .16, .12), m, bevel=.05)
+    for x in (x0 - .1, x1 + .1):
+        lathe([(0, 0), (.22, 0), (.25, .06), (.16, .12), (0, .14)], m, (x, yr - .16, zr + .24), 20, (math.pi / 2, 0, 0))
+
+
+def gate():
+    """雨の門前。忌中の提灯、開いた門、奥に灯る屋敷"""
+    box((0, 6, -.06), (30, 30, .1), wet(), bevel=0)
+    r = random.Random(8); kawara = mat('kawara', (.03, .035, .05), .25, coat=.5, bump=.2)
+    for j in range(17):
+        w = 0
+        for k in (-1, 0, 1):
+            box((k * .82 + r.uniform(-.03, .03), -4.6 + j * .74, .0), (.76, .66, .07 + r.uniform(0, .02)), wet(), (0, 0, r.uniform(-.04, .04)), .03)
+    for k in range(2):
+        box((0, 1.15 + k * .42, .07 + k * .13), (4.3 - k * .5, .5, .16), stone(), bevel=.03)
+    # 門
+    for s in (-1, 1):
+        box((s * 1.72, 2.0, 1.75), (.34, .34, 3.3), wood(), bevel=.02); box((s * 1.72, 2.0, .35), (.37, .37, .3), brass(), bevel=.02); box((s * 1.72, 3.1, 1.6), (.26, .26, 3.0), wood(), bevel=.02)
+        g = s * 1.62
+        for i in range(6):
+            box((g - s * .04 * i, 2.35 + i * .23, 1.55), (.07, .22, 2.7), woodx(), (0, 0, s * .17))
+        for z in (.6, 1.5, 2.5):
+            box((g - s * .14, 2.92, z), (.10, 1.4, .10), lacquer(), (0, 0, s * .17))
+            for i in range(5): ball((g - s * (.09 + .04 * i), 2.42 + i * .25, z), .035, brass())
+    box((0, 1.95, 3.18), (4.7, .36, .38), woodx(), bevel=.03); box((0, 1.95, 2.86), (3.4, .2, .16), woodx(), bevel=.02)
+    for i in range(13): box((-2.4 + i * .4, 1.18, 3.50), (.10, 1.9, .12), wood(), (math.radians(30), 0, 0))
+    _roof(-2.75, 2.75, 2.0, 4.12, 1.75, 1.02, kawara)
+    box((0, 1.72, 3.16), (.74, .05, .30), mat('nameplate', (.30, .17, .08), .5, bump=.3, vary=.3), bevel=.02); text('黒椿', (0, 1.685, 3.16), .24, mat('sumi', (.006, .005, .008), .7))
+    # 塀
+    for s in (-1, 1):
+        box((s * 6.0, 2.1, 1.05), (7.9, .3, 2.1), plaster(), bevel=.01); box((s * 6.0, 1.93, .45), (7.9, .05, .9), woodx(), bevel=.01)
+        _roof(min(s * 2.1, s * 9.9), max(s * 2.1, s * 9.9), 2.1, 2.55, .55, .32, kawara)
+        # 忌中の提灯
+        x = s * 2.35; tube([(x, 1.35, 3.35), (x, 1.35, 2.7)], .02, iron()); chochin((x, 1.35, 2.05), .36, .98, 60, cord=.3); text('忌' if s < 0 else '中', (x, .975, 2.06), .44, mat('sumi', (.004, .003, .005), .8), ext=.002)
+        point((x, .6, 1.9), 34, WARM, .3)
+    # 屋敷
+    box((0, 11.2, .30), (15, 2.6, .5), woodx())
+    for i in range(15):
+        shoji((-6.3 + i * .9, 11.0, .55), .88, 2.0, paper=paperwarm() if i in (2, 3, 6, 7, 8, 11) else paperred() if i == 13 else moonpaper())
+    box((0, 10.9, 2.75), (14.6, .3, .4), woodx()); _roof(-8.2, 8.2, 12.0, 5.2, 2.6, 1.75, kawara, .2)
+    box((0, 13, 5.4), (7, 2, 1.8), plaster()); _roof(-4.4, 4.4, 13.4, 7.6, 2.0, 1.35, kawara, .2)
+    for i in range(6): shoji((-2.25 + i * .9, 11.95, 5.25), .88, .95, 4, 3, paper=paperwarm() if i == 4 else moonpaper())
+    for i in range(3): chochin((-1.3 + i * 1.3, 9.4, 2.35), .17, .42, 20, red=True, cord=.4)
+    area((0, 9.6, 2.2), (0, 3, 0), 260, WARM, (5, 1.6))
+    # 松の影
+    bark = mat('bark', (.035, .022, .018), .9, bump=1, scale=16, vary=.5); needle = mat('needle', (.022, .075, .050), .6)
+    for s in (-1, 1):
+        tube([(s * 6.2, 4.4, 0), (s * 5.7, 4.3, 2.0), (s * 6.3, 4.1, 3.4), (s * 5.3, 3.9, 4.6), (s * 4.3, 3.7, 5.0)], .2, bark, True)
+        for cx, cy, cz, cr in ((4.3, 3.7, 5.1, 1.0), (5.5, 3.9, 4.9, 1.0), (6.6, 4.1, 4.2, 1.1), (5.0, 3.6, 4.1, .8)):
+            for i in range(560):
+                a, u = r.uniform(0, 6.28), math.sqrt(r.random()); px, py, pz = s * cx + cr * u * math.cos(a), cy + cr * .7 * u * math.sin(a), cz + .32 * (1 - u * u) + r.uniform(-.1, .05)
+                tube([(px, py, pz), (px + r.uniform(-.16, .16), py + r.uniform(-.16, .16), pz + r.uniform(.06, .22))], .011, needle, True)
+    for i in range(74):
+        s = 1 if i % 2 else -1; higan((s * r.uniform(1.55, 4.8), r.uniform(-2.9, 1.2), 0), r.uniform(.42, .85), r.uniform(.09, .14), seed=i, lean=.13)
+    moon = mat('moon', (1, 1, 1), 1, emit=(.75, .84, 1), strength=1.5, vary=.35, scale=1.2); ball((19.5, 34, 17.0), 2.5, moon)
+    rain = mat('rain', (.7, .8, 1), .2, emit=(.6, .75, 1), strength=.5)
+    for i in range(420): cyl((r.uniform(-7, 7), r.uniform(-4, 6), r.uniform(0, 6)), .0025, r.uniform(.2, .5), rain, (.05, .12, 0), 4)
+    area((5, 14, 12), (0, 1, 1), 2200, (.38, .52, 1), (6, 6)); area((-4, -6, 5), (0, 2, 2), 150, (.42, .30, .75), (5, 4)); area((4, -5.5, 3), (0, 2, 2), 60, (.8, .08, .16), (4, 3))
+    haze((0, 6, 3.5), (28, 22, 7), .014, (.7, .8, 1))
+    camera((0, -6.3, 1.25), (0, 2.6, 2.35), 27, 8.4, 3.2)
+
+
+def genkan():
+    """玄関。土間に靴が並び、式台の上に受付、奥に金屏風"""
+    plankfloor(5, -.2, 4); ceiling(3.0, 5, -4.6, 3.6)
+    box((0, -2.7, -.40), (10, 5.0, .1), wet(), bevel=0); box((0, -.21, -.18), (10, .06, .36), woodx(), bevel=.01); box((0, -.72, -.27), (2.5, .62, .2), stone(), bevel=.05)
+    for s in (-1, 1):
+        for y in (-3.0, -.25, 2.55): pillar(s * 3.3, y, 3.0, .16)
+        box((s * 3.36, -.4, 2.6), (.04, 7, .8), plaster()); box((s * 3.3, -.4, 2.12), (.10, 7, .10), wood())
+        for k in range(3): fusuma((s * 3.32, .3 + k * 1.0, 0), .98, 2.08, -s * math.pi / 2)
+        for k in range(3): shoji((s * 3.32, -2.7 + k * .95, -.34), .94, 2.42, rz=-s * math.pi / 2, paper=moonpaper())
+        box((s * 3.42, 0, 1.4), (.03, 8, 3.4), lacquer())
+    box((0, -.2, 2.62), (6.6, .16, .22), woodx(), bevel=.01); box((0, 3.3, 1.5), (7, .05, 3.0), plaster())
+    maku((0, 3.2, 2.85), 6.5, 2.85, stripe=.46)
+    # 金屏風
+    gl = goldleaf()
+    for i in range(6):
+        o = box((-1.70 + i * .68, 2.35 + (.10 if i % 2 else 0), .92), (.70, .03, 1.80), gl, (0, 0, .30 if i % 2 else -.30), .004)
+        for z in (.03, 1.82): box((-1.70 + i * .68, 2.335 + (.10 if i % 2 else 0), z), (.70, .05, .035), lacquer(), (0, 0, .30 if i % 2 else -.30), .004)
+    vase((0, 1.75, 0), 1.9, lacquer())
+    for i in range(11): higan((.10 * math.cos(i * 2.4), 1.75 + .07 * math.sin(i * 2.4), .72), .42 + .06 * (i % 5), .15, seed=i + 40, lean=.42)
+    # 受付
+    x = -1.95
+    box((x, .95, .38), (1.55, .66, .76), mat('cloth', (.72, .70, .70), .8, bump=.25, scale=9), bevel=.02); box((x, .95, .775), (1.60, .70, .03), lacquer(), bevel=.01)
+    box((x - .05, .84, .80), (.44, .30, .02), white(), (0, 0, .06)); box((x - .05, .84, .812), (.006, .30, .004), mat('sumi', (.006, .005, .008), .7), (0, 0, .06))
+    for i in range(7): box((x + .48 + .004 * (i % 3), .90, .797 + i * .010), (.17, .28, .008), white(), (0, 0, .04 * (i % 3) - .04), .001)
+    box((x + .48, .90, .872), (.172, .012, .004), redlac(), bevel=0); candle((x - .62, 1.02, .79), .20, 14); candle((x - .50, 1.12, .79), .12, 8)
+    andon((2.35, 1.2, 0), .36, .80, 34); chochin((-2.6, -.6, 2.35), .24, .62, 26, cord=.4); chochin((2.6, -.6, 2.35), .24, .62, 26, cord=.4); chochin((0, .5, 2.55), .2, .5, 20, red=True, cord=.3)
+    # 靴。どれもつま先が外を向く
+    shoe = mat('shoe', (.008, .007, .010), .12, coat=1); zori = mat('zori', (.06, .010, .016), .4)
+    for i, (sx, k) in enumerate(((-2.35, 0), (-1.72, 1), (.02, 0), (.66, 0), (1.28, 1), (1.92, 0))):
+        for f in (-1, 1):
+            px, py = sx + f * .075, -1.36 + .04 * (i % 2)
+            if k:
+                box((px, py, -.325), (.10, .27, .045), zori, bevel=.02); tube([(px - .035, py + .02, -.30), (px, py - .07, -.265), (px + .035, py + .02, -.30)], .008, redlac() if i == 1 else white())
+            else:
+                box((px, py, -.340), (.098, .30, .018), shoe, bevel=.008); ball((px, py - .065, -.322), .052, shoe, (.98, 1.75, .62)); ball((px, py + .075, -.312), .049, shoe, (.98, 1.5, 1.0))
+                ball((px, py + .075, -.272), .036, mat('lining', (.045, .012, .018), .8), (1, 1.7, .42)); [box((px, py - .02 - k * .022, -.283 - k * .004), (.05, .006, .004), mat('lace', (.02, .02, .025), .5)) for k in range(3)]
+    fill(.9); area((0, -4.4, 2.4), (0, .5, .5), 60, (.36, .46, 1), (4, 2)); spot((0, -.4, 2.9), (0, 2.3, 1.0), 150, (1, .80, .56), 52)
+    haze((0, -.4, 1.4), (6.5, 7.5, 3.2), .020)
+    camera((0, -4.75, 1.62), (0, 1.5, .62), 24.5, 6.2)
+
+
+ROOMS = dict(desk=desk, gate=gate, genkan=genkan, study=study, butsuma=butsuma, kitchen=kitchen, kura=kura, garden=garden, hanare=hanare, kyakuma=kyakuma, garage=garage, bath=bath, attic=attic, chashitsu=chashitsu, cellar=cellar)
 
 # 部屋ごとの露出。人物と札が乗っても沈まない明るさに揃える
-EXPOSE = {'study': .85, 'kitchen': .75, 'kura': .6, 'chashitsu': .55, 'hanare': .5, 'cellar': .5, 'attic': .55, 'bath': .2}
+EXPOSE = {'study': .85, 'kitchen': .75, 'kura': .6, 'chashitsu': .55, 'hanare': .5, 'cellar': .5, 'desk': .55, 'genkan': .35, 'gate': .35, 'attic': .55, 'bath': .2}
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
