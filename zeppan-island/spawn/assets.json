@@ -1,0 +1,894 @@
+{
+ "cards/back": {
+  "sha": "f28d5772af1e153c",
+  "wh": [
+   600,
+   840
+  ],
+  "cdn": "cdn/value.f28d5772af1e153c7ad65c26b9aa82c1f026c2c789f906ce6d21cf6c3cd89170.webp"
+ },
+ "cards/fl_A": {
+  "sha": "d9f0daadec1c67f4",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.d9f0daadec1c67f47af65131d9a6439251e7143fc6996a083fa33184727ba481.webp"
+ },
+ "cards/fl_B": {
+  "sha": "7a2eeda13fea7ebf",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.7a2eeda13fea7ebf1c5a27c01a7287897e373261bdc83e93da4df33560cf7853.webp"
+ },
+ "cards/fl_C": {
+  "sha": "11165e5262af191d",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.11165e5262af191d5e00ec80c615275baf548ce4546dccfd9fd1fc682ad1f10f.webp"
+ },
+ "cards/fl_S": {
+  "sha": "26ee57f012b07bae",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.26ee57f012b07bae9cae6b9889eab6bedbde11ecdcf9010c494540d82ae969b1.webp"
+ },
+ "cards/fs_A": {
+  "sha": "e127421e4d6c2dec",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.e127421e4d6c2dec89b8bb747b0d92198154acb9331925940720efb71b6d4f1e.webp"
+ },
+ "cards/fs_B": {
+  "sha": "18de5eed0cc64034",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.18de5eed0cc64034dca2175d5515f06ce509ff691fdbbe4da6b7a7b8aa5b90f2.webp"
+ },
+ "cards/fs_C": {
+  "sha": "0e80c5929139a6f4",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.0e80c5929139a6f45b494a251bb6520337213f74fea6fa1ed4863c401582e671.webp"
+ },
+ "cards/fs_S": {
+  "sha": "f69face8d9bb5e9e",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.f69face8d9bb5e9e454b6cb89de39375c040bed2c484b7be45d71a41cf18687c.webp"
+ },
+ "cards/l0": {
+  "sha": "39693e0c427783fa",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.39693e0c427783fa2eec40e26378f73476c846fb6f9f754fe8382956825a35d4.webp"
+ },
+ "cards/l1": {
+  "sha": "67eeb359a119fd08",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.67eeb359a119fd08ca682b5d7ffd1c7dbc450b01d7379ed91e073cdf287188bc.webp"
+ },
+ "cards/l2": {
+  "sha": "715baebec8591d53",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.715baebec8591d537c71902f0e909d5e3f25368a62ad40be4f83a65b4a1df01c.webp"
+ },
+ "cards/l3": {
+  "sha": "cb0ccb8169ac2c28",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.cb0ccb8169ac2c28bc1ed1c1e8bddeb3d894562b26d7ef9359b25af483a6c467.webp"
+ },
+ "cards/l4": {
+  "sha": "5e1887d5ee4d2ef6",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.5e1887d5ee4d2ef6c05a4d6799076533577e7ba2aaa46f74c93a0306ab1587ce.webp"
+ },
+ "cards/l5": {
+  "sha": "a6e557977d088be3",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.a6e557977d088be31395c999f5991d7821420a764a9b60ee251e8feede9d60bb.webp"
+ },
+ "cards/l6": {
+  "sha": "37b83b76c35c60b6",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.37b83b76c35c60b6b8c4d04f7c1059dda7cf95efedcce0a9f2320245b8b94068.webp"
+ },
+ "cards/l7": {
+  "sha": "251addb8b0226877",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.251addb8b022687794b963eae06dd56b001216e6b713c72c73a2ce0e16d47863.webp"
+ },
+ "cards/l8": {
+  "sha": "c32a0a6db044b4f2",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.c32a0a6db044b4f27d99806f39049b7e092dde24210eaf60b2e7329972fc92e0.webp"
+ },
+ "cards/l9": {
+  "sha": "fb7d4053323ae292",
+  "wh": [
+   900,
+   1260
+  ],
+  "cdn": "cdn/value.fb7d4053323ae29230e1e92bf1ad96b0aff0359becfcc3e4162d87d1f604a99a.webp"
+ },
+ "cards/s0": {
+  "sha": "febcf64acc85b951",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.febcf64acc85b951b5a62ddcd92e0b4113d8fd3b2c4477093c16d33e458b71d2.webp"
+ },
+ "cards/s1": {
+  "sha": "435214d32f748098",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.435214d32f74809860bb8b95e3439cc54cee2006ad1d2a7bd6f357cd354ad538.webp"
+ },
+ "cards/s2": {
+  "sha": "f89a0272c5545ba4",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.f89a0272c5545ba445fb5c3e57e57e006f70b3c593529326c4fff9e9efb1da9f.webp"
+ },
+ "cards/s3": {
+  "sha": "4b9d172fdecc9e95",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.4b9d172fdecc9e9587dd1c9c005d0e2fa1db2ced6f6dc321df4543f9cbac1c83.webp"
+ },
+ "cards/s4": {
+  "sha": "665b0993b4bff7ec",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.665b0993b4bff7ec1da4a37c843e9dfb40dc9c123d3e968b014e590d8c514010.webp"
+ },
+ "cards/s5": {
+  "sha": "90a87410846a75c8",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.90a87410846a75c897bbd54749c746cfb6a6761ea7d3b124acf8fee7d5416c13.webp"
+ },
+ "cards/s6": {
+  "sha": "3517d5e6bea7b7ac",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.3517d5e6bea7b7ac4b8ddcd0003222b1602d19bbd5d440cca6d76898fa206af9.webp"
+ },
+ "cards/s7": {
+  "sha": "6cb4e546187cca93",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.6cb4e546187cca93cd1ea5922027c66573e2ddcc17cde7fedad50e79769d9c04.webp"
+ },
+ "cards/s8": {
+  "sha": "2606cff7e1d27f16",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.2606cff7e1d27f16a4a097bdcded64588121b47c8801451d00fe636597a3dfd4.webp"
+ },
+ "cards/s9": {
+  "sha": "e44cedb17983d1b3",
+  "wh": [
+   360,
+   504
+  ],
+  "cdn": "cdn/value.e44cedb17983d1b33e7fc1b6a5cb83717a49ff8246d9bbf26e61f220b4624bee.webp"
+ },
+ "fade/allier_n": {
+  "sha": "6077032a44cac53c",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.6077032a44cac53c16b396b28bc379004649eb69fd601e8aa77faf4430609848.webp"
+ },
+ "fade/bomber_n": {
+  "sha": "17f05d48cf90fccf",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.17f05d48cf90fccfef6e1ce0f575ee74d74deb25af8a4381709832cbc9de4f89.webp"
+ },
+ "fade/collector_n": {
+  "sha": "9a7a025c4acc1a1f",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.9a7a025c4acc1a1f9b60d4f0fd035c603afd951388545e39b0f0368ddf55d825.webp"
+ },
+ "fade/gambler_n": {
+  "sha": "5a4e1f5e660ad787",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.5a4e1f5e660ad787abe90bcbbe621e198fee13cd3ea6c3f317b1709161a41284.webp"
+ },
+ "fade/hunter_n": {
+  "sha": "580e3a6b2737b4f6",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.580e3a6b2737b4f6c7ba8ba27e3e688e16a0c49dbba8504dc925562424344e9c.webp"
+ },
+ "fade/nushi": {
+  "sha": "bb0bd4e7c5b340d5",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.bb0bd4e7c5b340d5470ccea9c53f47685556f2222b46178311652cc310eacb8c.webp"
+ },
+ "fade/ocho": {
+  "sha": "c6bd502072ffa75f",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.c6bd502072ffa75f46a6b50ccd45bcf66dd267884447ed6838005624d30cf429.webp"
+ },
+ "fade/reseller_n": {
+  "sha": "23c5e04cf5e0665a",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.23c5e04cf5e0665a3358346a49aa9218e5b959574e543805430d8a71cf275f5f.webp"
+ },
+ "fade/tycoon_n": {
+  "sha": "b9b9d93704022568",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.b9b9d937040225684bb9907769b7741a4a3822b4ebe03a5ebb11f2a80d22db87.webp"
+ },
+ "fade/yohei": {
+  "sha": "92b0fd09b1d0d845",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.92b0fd09b1d0d8455b0357ee90ae56eb196b4d509460412c4f8b538e1f61618f.webp"
+ },
+ "font/gloock": {
+  "sha": "36d717cdd1d26be6",
+  "cdn": "cdn/value.36d717cdd1d26be63bcca7c1553e5c6564c65c301254c902636b2beacf125d90.ttf"
+ },
+ "font/kaisei500": {
+  "sha": "bd8be3ac10bd3f0c",
+  "cdn": "cdn/value.bd8be3ac10bd3f0cbd108d37f34896b13c5cf8e2e336edc470c4bf544ba70ebf.ttf"
+ },
+ "font/kaisei700": {
+  "sha": "42102256ce0683cd",
+  "cdn": "cdn/value.42102256ce0683cd936b89a07d32cbdadb9b9e96d4fe2b10dd3aada0b52a29a0.ttf"
+ },
+ "font/zen500": {
+  "sha": "fe48913ba90006de",
+  "cdn": "cdn/value.fe48913ba90006de8dec8e145d6421b1416b5f4b253f2fbe497191b1a274bcb2.ttf"
+ },
+ "font/zen700": {
+  "sha": "1fb3201a75543136",
+  "cdn": "cdn/value.1fb3201a75543136ff983a028ab4739cf364dadb5b986a050914ffc75e0d128c.ttf"
+ },
+ "items/COUNTER": {
+  "sha": "9fb7ea6fc59738b1",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.9fb7ea6fc59738b12ad88cb7c19567891bda38e89a980234809cd956a9ea84b4.webp"
+ },
+ "items/DUMP": {
+  "sha": "e39490b1e88461a1",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.e39490b1e88461a1e84cc6c8d39f402bec9b32d70d92eff3477cac55238c4b8b.webp"
+ },
+ "items/FAKE": {
+  "sha": "6601f566befa04a5",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.6601f566befa04a562d8deb6c74015279a721c3e9bcecbcb525ebb8299f2b8ad.webp"
+ },
+ "items/LIST": {
+  "sha": "22afc328224c1e6e",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.22afc328224c1e6e89a753a7ead90df563df63630e7a2b3fab1a849aa063c37e.webp"
+ },
+ "items/MAGNET": {
+  "sha": "12b3601d271e2b94",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.12b3601d271e2b94845191815db97f78ec4c1ba01e2d41adc0a329fd3b9afa89.webp"
+ },
+ "items/PEEK": {
+  "sha": "d7e1ddb9dd30738e",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.d7e1ddb9dd30738e5392535cbe0cca9dfd83a16280678f6ba0e5a76e3d5e9186.webp"
+ },
+ "items/STEAL": {
+  "sha": "2c52570802439619",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.2c5257080243961995da97596dfd4a6890fc930ced0c9d639b94d0fbbe9d5edc.webp"
+ },
+ "items/WARD": {
+  "sha": "a627d3108503ac2e",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.a627d3108503ac2ede600f56f8d140559e2fa22dbc6a046b0bb9f290887c5674.webp"
+ },
+ "items/bell": {
+  "sha": "6f7582dc0dd691ce",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.6f7582dc0dd691ce9b3635f7bc6ff09c56a07909d87a776184db3c9fe40c398e.webp"
+ },
+ "items/binder": {
+  "sha": "61be7fbcdbf86bde",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.61be7fbcdbf86bde12ca18f376f4b9356abcd333d56164e4cfb18498684b9732.webp"
+ },
+ "items/bomb": {
+  "sha": "f731271f332bef88",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.f731271f332bef88f04ad1d4f214a2ff04df9b372f2d4adac6d078ff0397ccfe.webp"
+ },
+ "items/candle": {
+  "sha": "37c1a38a47da9083",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.37c1a38a47da9083f220b5f5eb372329d87a80cf70a576e523f37c2cc0706c96.webp"
+ },
+ "items/dagger": {
+  "sha": "016b8abb449ec2c3",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.016b8abb449ec2c3c05165d1c7c3185c993296e6e2b72a40138d119372c37768.webp"
+ },
+ "items/hammer": {
+  "sha": "bb190cbc0a96cef1",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.bb190cbc0a96cef13498e92b721511b50bc3ece39878eb1cf3135687c754681f.webp"
+ },
+ "items/hook": {
+  "sha": "eda9b0d1fb3d9c64",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.eda9b0d1fb3d9c64966a9cb35b2e349689915166a4ed4a471059674ddf82ef41.webp"
+ },
+ "items/scissors": {
+  "sha": "a67d621dc167b7cd",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.a67d621dc167b7cdcc762cd9dba0fdc9495b56bb443dbca226b1f90e73b43d14.webp"
+ },
+ "items/shield": {
+  "sha": "7efaa51a9b616882",
+  "wh": [
+   420,
+   420
+  ],
+  "cdn": "cdn/value.7efaa51a9b616882c623cb2e4354ddb454abf06ce5ccbbb5c72bbe5155140874.webp"
+ },
+ "people/allier": {
+  "sha": "02a3de31f9ff124d",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.02a3de31f9ff124d1bfcf227c4b03c0c01dd9388f55821c5a9815ae7ac5e5fb3.webp"
+ },
+ "people/allier_n": {
+  "sha": "f332d6c2cf75489c",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.f332d6c2cf75489ce2419855465c76c93ddc67a263a053bea4aa6239601bf34c.webp"
+ },
+ "people/allier_s": {
+  "sha": "f0404d8ce7293120",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.f0404d8ce72931204f89f1d070b5ff59f5a43a084ddc6aca22332873e43f5726.webp"
+ },
+ "people/bomber": {
+  "sha": "caaaf0fb46754e34",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.caaaf0fb46754e34f48a385415a3463682beb8efbf7e4ffbb24b36d8890da601.webp"
+ },
+ "people/bomber_n": {
+  "sha": "15ff8578823c434e",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.15ff8578823c434e5e328d55946aca1384a74d9914cacc9203e7b3de70e5408b.webp"
+ },
+ "people/bomber_s": {
+  "sha": "fbee0ce388528da5",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.fbee0ce388528da58150ff752160018d44743a6bc80c279c3c505ea3fa6388e3.webp"
+ },
+ "people/collector": {
+  "sha": "a3a8d415a33d3081",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.a3a8d415a33d3081facae219560498d61c3a2ce4eaf1fd93b2ea02e7ac6e5809.webp"
+ },
+ "people/collector_n": {
+  "sha": "153c6ad0fcbe958a",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.153c6ad0fcbe958ab743083321307ffb310f3f8d5e94f379d94ee6e75d38cb60.webp"
+ },
+ "people/collector_s": {
+  "sha": "09af30fd1bd2ab58",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.09af30fd1bd2ab58c02f46bf87c63aed474c0861607ec3d9ec1898ca6f974f8f.webp"
+ },
+ "people/gambler": {
+  "sha": "7a2c33b968130704",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.7a2c33b968130704cbf74a590975e51c77aa6ea25c98d393a484ca226051275b.webp"
+ },
+ "people/gambler_n": {
+  "sha": "4b9a1aedfacc0d9e",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.4b9a1aedfacc0d9e0a2a878b1e5d03b80eda1fbdf94c1050f9d927fea074c920.webp"
+ },
+ "people/gambler_s": {
+  "sha": "d54b769d78cf29eb",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.d54b769d78cf29ebd1f2ba7581e7097b16d17dacd79c8648b687172f88ced73f.webp"
+ },
+ "people/hunter": {
+  "sha": "824e05aa1fa8249c",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.824e05aa1fa8249cc11c6b95e107557e1825de406127261541a970808c1873a5.webp"
+ },
+ "people/hunter_n": {
+  "sha": "c75e69a4a4b24d41",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.c75e69a4a4b24d41b3b6d1e42afa2829dbea25f810c9d6df63fbf85948ad2342.webp"
+ },
+ "people/hunter_s": {
+  "sha": "5b805c5ed551e11d",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.5b805c5ed551e11df749a30bd1e67dc0e7334169585df36c5e532e05f050f5e4.webp"
+ },
+ "people/nushi": {
+  "sha": "b24c1128d39864ef",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.b24c1128d39864ef2f7054dddbe95a596fcaf7fc67a9f416ab2a3ee8f9f1b3f1.webp"
+ },
+ "people/ocho": {
+  "sha": "41e8d1a204e2b040",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.41e8d1a204e2b04003d661e711aef431c5f8e4bdbfac10487a57e1709a646a08.webp"
+ },
+ "people/reseller": {
+  "sha": "f2a0a9088e076275",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.f2a0a9088e07627534d10d4e87c4ce9b7e9956864b6f7b91431959b26a319707.webp"
+ },
+ "people/reseller_n": {
+  "sha": "9460f8881d2b8191",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.9460f8881d2b8191d1ee0c207c55fa6dc692688373189679119dc6eff27c9db1.webp"
+ },
+ "people/reseller_s": {
+  "sha": "b976cd1aff44ccc0",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.b976cd1aff44ccc07c41ca3d077f983d6c176d3fafad97fd739fd0884ab87d48.webp"
+ },
+ "people/tycoon": {
+  "sha": "2e8ed023ba12452b",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.2e8ed023ba12452bfe4b050a136bb4696a0f7f9bf72bd53787fffd95d4b5fc24.webp"
+ },
+ "people/tycoon_n": {
+  "sha": "9bb98eff58425111",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.9bb98eff58425111d9f2e3c2180e0a65c057211eaa9bfa05999dd02363d11d02.webp"
+ },
+ "people/tycoon_s": {
+  "sha": "a64958311f58fa09",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.a64958311f58fa0968d93bf8f37ec24b37717e16be115c0a6baad48bd4002182.webp"
+ },
+ "people/yohei": {
+  "sha": "08e51a8866eef103",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.08e51a8866eef10336f0b6765b7c1ff41d54b5e44e6bb07a14c7cdd808f1cbc1.webp"
+ },
+ "people/you": {
+  "sha": "f0d10ba93c7222fb",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.f0d10ba93c7222fb5a893d42dd2c425eb1db0c0c775276a5c1195ef0be8954dc.webp"
+ },
+ "people/you_n": {
+  "sha": "eaf898743a251c8e",
+  "wh": [
+   1000,
+   1200
+  ],
+  "cdn": "cdn/value.eaf898743a251c8eaeaf1585c0ca45cfd790c8f79ea9f05e34ff7e3237e49bae.webp"
+ },
+ "people/you_s": {
+  "sha": "ed5d3b306a106bb8",
+  "wh": [
+   320,
+   384
+  ],
+  "cdn": "cdn/value.ed5d3b306a106bb83144310efef49bc0826beb4bebe8971a4205bdb8f4c35581.webp"
+ },
+ "plates/dead": {
+  "sha": "7bc2904812c464fd",
+  "wh": [
+   3200,
+   2000
+  ],
+  "cdn": "cdn/value.7bc2904812c464fd4b161552aaaedf4c658412ee15457776680f5c2852e84640.webp"
+ },
+ "plates/escape": {
+  "sha": "5f3031f3ee6a48ba",
+  "wh": [
+   3200,
+   2000
+  ],
+  "cdn": "cdn/value.5f3031f3ee6a48ba36589ce78ef6ef66e15d595507e475083e65adac87ab4b26.webp"
+ },
+ "plates/map0_day": {
+  "sha": "c27ba54362c68018",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.c27ba54362c68018dcda4b7e3e135471c79e0c816e6673848a959db455921c5e.webp"
+ },
+ "plates/map0_dusk": {
+  "sha": "401998c92de2376d",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.401998c92de2376d134927895064e1fd55fee6643541dee3c226ed55c4109c58.webp"
+ },
+ "plates/map12_day": {
+  "sha": "271a1475b6fb1dc0",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.271a1475b6fb1dc055227cfc07ca0fea462e3515194fddc27fe728e197cc9cff.webp"
+ },
+ "plates/map12_dusk": {
+  "sha": "f05a2cc6a5564b6c",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.f05a2cc6a5564b6cab9cedf7f00620ecac3b9ef969972e8d5d4350c62dbc0f6a.webp"
+ },
+ "plates/map3_day": {
+  "sha": "7ea2a67976bd2a9e",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.7ea2a67976bd2a9e74f34980ba8b7b52588e04c5dc57b72b9f5c407b0f9ca424.webp"
+ },
+ "plates/map3_dusk": {
+  "sha": "65f56cc1ed01bcac",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.65f56cc1ed01bcac182dca715788d5c1f2881704d82e07c002513803f3a8f46b.webp"
+ },
+ "plates/map6_day": {
+  "sha": "688b8debd0952005",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.688b8debd0952005c6db6e31df129521a3d56bf249eccc26d5a3d1e307c764c8.webp"
+ },
+ "plates/map6_dusk": {
+  "sha": "87b8a22afd71f1f5",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.87b8a22afd71f1f50066b1423b0ad254b39f39e22cec25771404be1c44a438d2.webp"
+ },
+ "plates/map9_day": {
+  "sha": "67e3a9dbac7257a0",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.67e3a9dbac7257a06669d9f2ff4efc9b039fccf7e023803c9966f0c2bb93f074.webp"
+ },
+ "plates/map9_dusk": {
+  "sha": "54ffc264c4a749a7",
+  "wh": [
+   3840,
+   3840
+  ],
+  "cdn": "cdn/value.54ffc264c4a749a7c861fb5393f247874dfb47b3e80ba420387e0e246b5c7e75.webp"
+ },
+ "plates/night": {
+  "sha": "ca9e1843fe4f19ad",
+  "wh": [
+   3200,
+   2000
+  ],
+  "cdn": "cdn/value.ca9e1843fe4f19ad20fb2e9ae52d5c4fd71c421b0628e8f9cddca6e7e10bd299.webp"
+ },
+ "plates/ring": {
+  "sha": "ee0c969e047d6ede",
+  "wh": [
+   3200,
+   2000
+  ],
+  "cdn": "cdn/value.ee0c969e047d6ede4a6a69ef8ca00b9ef1eae668e79b851227947a5c04d16e79.webp"
+ },
+ "plates/rival": {
+  "sha": "4daa5ad037bcb92f",
+  "wh": [
+   3200,
+   2000
+  ],
+  "cdn": "cdn/value.4daa5ad037bcb92f1e854465fa56a34e0e2d940988dfc40aa5d8842b8b09299a.webp"
+ },
+ "plates/spot_arena": {
+  "sha": "de757184fbdc2046",
+  "wh": [
+   1600,
+   1200
+  ],
+  "cdn": "cdn/value.de757184fbdc20469acf939c73f22051009c038bb61d4fe21e014e5a5c9f2934.webp"
+ },
+ "plates/spot_casino": {
+  "sha": "cdff656f5412c548",
+  "wh": [
+   1600,
+   1200
+  ],
+  "cdn": "cdn/value.cdff656f5412c548f03e84a886794926126afac7f23e2ce2a4cfc39d04f10408.webp"
+ },
+ "plates/spot_inn": {
+  "sha": "1d3a38512039f2e0",
+  "wh": [
+   1600,
+   1200
+  ],
+  "cdn": "cdn/value.1d3a38512039f2e09926094964cbcf15a6b9deb0f92429a6f9fc8c00c135823c.webp"
+ },
+ "plates/spot_market": {
+  "sha": "52a2f5ac767a1287",
+  "wh": [
+   1600,
+   1200
+  ],
+  "cdn": "cdn/value.52a2f5ac767a12870ad5390c1b3b75d400756956333a2663e9a81986f0820575.webp"
+ },
+ "plates/spot_ruins": {
+  "sha": "d6aab1734e1468a7",
+  "wh": [
+   1600,
+   1200
+  ],
+  "cdn": "cdn/value.d6aab1734e1468a7f43fa5ef53991bee114bccc3a2853a5bfd337897345a44bc.webp"
+ },
+ "plates/spot_spellshop": {
+  "sha": "9a355916718eb5dd",
+  "wh": [
+   1600,
+   1200
+  ],
+  "cdn": "cdn/value.9a355916718eb5dd70a180d66435327c5029f6b6470ba470593c56e456d8f593.webp"
+ },
+ "plates/timeout": {
+  "sha": "33c14fe729ad2a23",
+  "wh": [
+   3200,
+   2000
+  ],
+  "cdn": "cdn/value.33c14fe729ad2a233bac6daff77af4a9d7d58d24800220de36de0bc04f662732.webp"
+ },
+ "plates/title": {
+  "sha": "329cf3e0d9f734b4",
+  "wh": [
+   3200,
+   2000
+  ],
+  "cdn": "cdn/value.329cf3e0d9f734b4e37641a86cc134c7e7a2306d0b8f16195d88395d47511638.webp"
+ },
+ "plates/title_p": {
+  "sha": "349b03d34d387c36",
+  "wh": [
+   1500,
+   2600
+  ],
+  "cdn": "cdn/value.349b03d34d387c3648bedec83f326aba1dee2e51c93c93b2603e24d20b692a83.webp"
+ },
+ "ui/binder": {
+  "sha": "60349472ab97d625",
+  "wh": [
+   2480,
+   1300
+  ],
+  "cdn": "cdn/value.60349472ab97d6257d56b1317ad524a7ed656cb3fe75c72b8f52bb00e1ad1b73.webp"
+ },
+ "ui/logo": {
+  "sha": "8961a61c92c7f850",
+  "wh": [
+   1600,
+   1248
+  ],
+  "cdn": "cdn/value.8961a61c92c7f850f04545fe731e3c79dd6db93e850364dde745d13334c80c77.webp"
+ }
+}
