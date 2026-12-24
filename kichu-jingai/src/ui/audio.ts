@@ -1,0 +1,189 @@
+import { getSettings, subscribeSettings } from './settings';
+
+/** 音はすべて合成。音源ファイルは持たない */
+let ctx: AudioContext | null = null;
+let master: GainNode, music: GainNode, fx: GainNode, room: ConvolverNode;
+let noiseBuf: AudioBuffer;
+
+export function unlockAudio() {
+  if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return; }
+  try { ctx = new AudioContext(); } catch { return; }
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = getSettings().volume; master.connect(comp);
+  music = ctx.createGain(); music.gain.value = 0.55; music.connect(master);
+  fx = ctx.createGain(); fx.gain.value = 0.95; fx.connect(master);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // 座敷の残響
+  const ir = ctx.createBuffer(2, ctx.sampleRate * 1.8, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const x = ir.getChannelData(c);
+    for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3.2);
+  }
+  room = ctx.createConvolver(); room.buffer = ir;
+  const wet = ctx.createGain(); wet.gain.value = 0.28; room.connect(wet); wet.connect(master);
+  subscribeSettings(() => { master.gain.value = getSettings().volume; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void ctx?.suspend(); else void ctx?.resume();
+  });
+  setInterval(tickMusic, 30);
+}
+
+interface ToneOpt { f: number; to?: number; type?: OscillatorType; at?: number; a?: number; d: number; v: number; out?: AudioNode; wet?: number; lp?: number }
+function tone(o: ToneOpt) {
+  if (!ctx) return;
+  const t = o.at ?? ctx.currentTime;
+  const osc = ctx.createOscillator(); osc.type = o.type ?? 'sine';
+  osc.frequency.setValueAtTime(o.f, t);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + o.d * 0.7);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(o.v, t + (o.a ?? 0.003));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (o.a ?? 0.003) + o.d);
+  let n: AudioNode = osc;
+  if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; osc.connect(f); n = f; }
+  n.connect(g); g.connect(o.out ?? fx);
+  if (o.wet) { const w = ctx.createGain(); w.gain.value = o.wet; g.connect(w); w.connect(room); }
+  osc.start(t); osc.stop(t + o.d + 0.1);
+}
+interface NoiseOpt { d: number; v: number; f: number; to?: number; q?: number; type?: BiquadFilterType; at?: number; out?: AudioNode; wet?: number }
+function noise(o: NoiseOpt) {
+  if (!ctx) return;
+  const t = o.at ?? ctx.currentTime;
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = o.type ?? 'bandpass'; f.Q.value = o.q ?? 1;
+  f.frequency.setValueAtTime(o.f, t);
+  if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.d);
+  const g = ctx.createGain(); g.gain.setValueAtTime(o.v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + o.d);
+  s.connect(f); f.connect(g); g.connect(o.out ?? fx);
+  if (o.wet) { const w = ctx.createGain(); w.gain.value = o.wet; g.connect(w); w.connect(room); }
+  s.start(t, Math.random()); s.stop(t + o.d + 0.05);
+}
+
+const mokugyo = (v = 0.5, pitch = 1, at?: number, out?: AudioNode) => {
+  tone({ f: 430 * pitch, to: 300 * pitch, d: 0.11, v, at, out, wet: 0.5 });
+  tone({ f: 1010 * pitch, to: 720 * pitch, d: 0.035, v: v * 0.4, at, out });
+};
+const orin = (v = 0.3, base = 528, at?: number, out?: AudioNode) => {
+  [1, 2.74, 5.38, 8.9].forEach((k, i) => tone({ f: base * k * (1 + i * 0.0007), d: 4.2 / (i * 0.8 + 1), v: v / (i * 1.6 + 1), at, out, wet: 0.7 }));
+  tone({ f: base * 1.004, d: 4, v: v * 0.5, at, out });
+};
+const taiko = (v = 0.8, at?: number, out?: AudioNode) => {
+  tone({ f: 120, to: 46, d: 0.42, v, at, out, wet: 0.3 });
+  noise({ f: 300, d: 0.05, v: v * 0.4, at, out, type: 'lowpass' });
+};
+const pluck = (f: number, v: number, at?: number, out?: AudioNode) => {
+  tone({ f, d: 0.9, v, type: 'triangle', at, out, wet: 0.6, lp: 2600 });
+  tone({ f: f * 2.003, d: 0.35, v: v * 0.4, type: 'sawtooth', at, out, lp: 3200 });
+};
+
+export const sfx = {
+  hover: () => tone({ f: 900, d: 0.03, v: 0.05 }),
+  pick: () => { noise({ f: 3200, d: 0.05, v: 0.25, type: 'highpass' }); tone({ f: 620, d: 0.05, v: 0.12 }); },
+  type: () => tone({ f: 210 + Math.random() * 40, d: 0.022, v: 0.05, type: 'square', lp: 1200 }),
+  ok: () => mokugyo(0.5, 1.1),
+  page: () => noise({ f: 1800, to: 4200, d: 0.16, v: 0.3, q: 0.7 }),
+  card: () => { noise({ f: 2400, to: 700, d: 0.12, v: 0.5 }); mokugyo(0.55, 1.5); if (ctx) orin(0.1, 1056, ctx.currentTime + 0.07); },
+  coin: () => { [1320, 1760, 2217].forEach((f, i) => ctx && tone({ f, d: 0.25, v: 0.13, at: ctx.currentTime + i * 0.055, wet: 0.4 })); },
+  swing: () => noise({ f: 700, to: 3600, d: 0.13, v: 0.45, q: 1.4 }),
+  /** 剥がし：低い一撃を短く強く、その後に紙が裂ける */
+  slam: () => {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    taiko(1, t); tone({ f: 70, to: 28, d: 0.7, v: 0.9, at: t }); noise({ f: 900, to: 120, d: 0.28, v: 0.9, at: t, type: 'lowpass', wet: 0.5 });
+    tone({ f: 196, d: 0.5, v: 0.22, type: 'sawtooth', at: t, lp: 1500 }); tone({ f: 207.6, d: 0.5, v: 0.22, type: 'sawtooth', at: t, lp: 1500 });
+    for (let i = 0; i < 9; i++) noise({ f: 1500 + Math.random() * 3500, d: 0.05, v: 0.4, at: t + 0.5 + i * 0.034, q: 2.5 });
+  },
+  miss: () => {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone({ f: 160, to: 70, d: 0.3, v: 0.5, type: 'sawtooth', lp: 900 });
+    for (let i = 0; i < 7; i++) tone({ f: 1500 + Math.random() * 900, d: 0.05, v: 0.16, at: t + 0.09 + i * (0.045 + i * 0.008) });
+  },
+  glitch: (level = 1) => {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const n = 3 + level * 6;
+    for (let i = 0; i < n; i++) {
+      tone({ f: 90 + Math.random() * 2600, d: 0.018 + Math.random() * 0.03, v: 0.05 + 0.05 * level, type: 'square', at: t + i * 0.024 });
+      if (level > 1) noise({ f: 5200, d: 0.02, v: 0.2, at: t + i * 0.03, type: 'highpass' });
+    }
+  },
+  bell: () => orin(0.42),
+  bigBell: () => { orin(0.6, 264); orin(0.25, 396); taiko(0.7); },
+  drum: () => taiko(0.9),
+  heart: () => { if (!ctx) return; tone({ f: 62, to: 40, d: 0.16, v: 0.75 }); tone({ f: 58, to: 36, d: 0.16, v: 0.5, at: ctx.currentTime + 0.17 }); },
+  vote: (yes: boolean) => { mokugyo(0.6, yes ? 1.3 : 0.7); if (yes) tone({ f: 880, d: 0.3, v: 0.12, wet: 0.4 }); else tone({ f: 130, d: 0.3, v: 0.25, type: 'sawtooth', lp: 700 }); },
+};
+
+// ---------------------------------------------------------------- 音楽
+
+export type Mode = 'off' | 'quiet' | 'debate' | 'final';
+let mode: Mode = 'off';
+let step = 0;
+let nextAt = 0;
+let heat = 0;
+let slow = false;
+
+export function setMusic(m: Mode) {
+  if (m === mode) return;
+  mode = m; step = 0; heat = 0; slow = false;
+  if (ctx) { nextAt = ctx.currentTime + 0.12; music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime(0.55, ctx.currentTime, 0.05); }
+}
+/** 0（線香が満ちている）〜1（燃え尽きる寸前） */
+export const setHeat = (h: number) => { heat = Math.max(0, Math.min(1, h)); };
+export const setSlow = (s: boolean) => { slow = s; };
+/** 一瞬の無音 */
+export function hush(ms: number) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  music.gain.cancelScheduledValues(t);
+  music.gain.setTargetAtTime(0.0001, t, 0.008);
+  music.gain.setTargetAtTime(0.55, t + ms / 1000, 0.12);
+}
+
+const N = { D: 146.83, Eb: 155.56, G: 196, A: 220, Bb: 233.08 };
+const SCALE = [N.D, N.Eb, N.G, N.A, N.Bb, N.D * 2, N.Eb * 2, N.G * 2, N.A * 2, N.Bb * 2];
+const BASS = [N.D, 0, N.D, 0, 0, N.D, 0, N.Eb, N.D, 0, N.D, 0, N.Bb / 2, 0, N.A / 2, 0];
+const RIFF = [8, -1, 9, 8, -1, 7, -1, 6, 5, -1, -1, 6, 5, -1, 4, 3];
+const WOOD = [1, 0, 0.35, 0.35, 0.8, 0, 0.35, 0, 1, 0, 0.35, 0.35, 0.8, 0.35, 0.5, 0.35];
+
+function tickMusic() {
+  if (!ctx || mode === 'off' || ctx.state !== 'running') return;
+  if (nextAt < ctx.currentTime - 0.3) nextAt = ctx.currentTime + 0.02;
+  while (nextAt < ctx.currentTime + 0.12) {
+    playStep(step, nextAt);
+    const bpm = mode === 'quiet' ? 58 : (mode === 'final' ? 164 : 128 + heat * 44) * (slow ? 0.5 : 1);
+    nextAt += 60 / bpm / 4;
+    step++;
+  }
+}
+function playStep(s: number, t: number) {
+  const i = s % 16;
+  const bar = Math.floor(s / 16);
+  if (mode === 'quiet') {
+    if (i === 0 && bar % 4 === 0) orin(0.13, 264, t, music);
+    if (i === 0) tone({ f: N.D / 2, d: 4, a: 1.2, v: 0.16, type: 'triangle', at: t, out: music });
+    if (i === 8 && bar % 2) tone({ f: N.A / 2, d: 3, a: 1, v: 0.1, type: 'triangle', at: t, out: music });
+    const motif = [5, 6, 5, 3, 4, 3, 1, 0];
+    if (i % 4 === 0 && (bar * 3 + i / 4) % 5 < 2) pluck(SCALE[motif[(bar * 2 + i / 4) % 8]!]!, 0.13, t, music);
+    if (i === 14 && bar % 4 === 3) mokugyo(0.18, 0.9, t, music);
+    return;
+  }
+  const hot = mode === 'final';
+  const w = WOOD[i]!;
+  if (w) mokugyo(0.24 * w, i % 4 === 0 ? 1 : 1.18, t, music);
+  if (i % 8 === 0 || (hot && i % 4 === 0) || i === 14) taiko(i % 8 === 0 ? 0.6 : 0.34, t, music);
+  if (i % 8 === 4) noise({ f: 1900, d: 0.12, v: 0.24, at: t, out: music, q: 0.6 });
+  if (i % 2 === 0) noise({ f: 8000, d: 0.025, v: 0.08, at: t, out: music, type: 'highpass' });
+  const b = BASS[i]!;
+  if (b) tone({ f: b / 2 * (bar % 8 > 5 ? 1.0595 : 1), d: 0.17, v: 0.34, type: 'sawtooth', lp: 380 + heat * 700 + (hot ? 500 : 0), at: t, out: music });
+  if (bar % 4 >= 2 || hot) {
+    const r = RIFF[(i + (bar % 2) * 3) % 16]!;
+    if (r >= 0) pluck(SCALE[r]!, hot ? 0.15 : 0.11, t, music);
+  }
+  if (hot && i % 4 === 2) tone({ f: SCALE[(bar + i) % 5]! * 4, d: 0.05, v: 0.04, type: 'square', at: t, out: music });
+  if (i === 0 && bar % 8 === 0) orin(0.16, 528, t, music);
+}

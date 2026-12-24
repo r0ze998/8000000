@@ -1,0 +1,285 @@
+import { PERSON_IDS } from './data/people';
+import { contradicts } from './facts';
+import { generateCase, RESERVE, SELF_SHARE } from './generate';
+import type { Card, CaseFile, PersonId, Statement, Testimony } from './types';
+import { flatStatements } from './validate';
+
+export const TUNING = {
+  startBeads: 5,
+  maxBeads: 7,
+  retryBeads: 4,
+  darkBonus: 5,
+  hiddenMoney: 15,
+  deliveryFee: 10,
+  dealRate: 0.3,
+  dealsBeforeLeak: 3,
+  wrongAccuseBeads: 2,
+  votesNeeded: 5,
+} as const;
+
+export type Stance = 'neutral' | 'hostile' | 'ally';
+export type Phase = 'investigate' | 'debate' | 'accuse' | 'proof' | 'verdict' | 'won' | 'lost';
+export type ProofStep = 0 | 1 | 2;
+
+export interface GameState {
+  case: CaseFile;
+  phase: Phase;
+  /** 0..2 幕 */
+  act: number;
+  ap: number;
+  beads: number;
+  found: string[];
+  opened: string[];
+  /** 剥がした発言の id */
+  broken: string[];
+  self: number;
+  reserve: number;
+  pool: number;
+  shares: Record<PersonId, number>;
+  stance: Record<PersonId, Stance>;
+  deals: PersonId[];
+  testimonies: Testimony[];
+  rumors: PersonId[];
+  /** 暴く／取引の選択待ち */
+  pending: PersonId | null;
+  target: PersonId | null;
+  proofs: boolean[];
+  darkHits: number;
+  misses: number;
+  /** やり直し用。論戦または告発の開始時点 */
+  checkpoint: GameState | null;
+}
+
+export function newGame(seed: number): GameState {
+  const c = generateCase(seed);
+  return {
+    case: c, phase: 'investigate', act: 0, ap: c.acts[0]!.ap, beads: TUNING.startBeads,
+    found: [...c.startCards], opened: [], broken: [],
+    self: SELF_SHARE, reserve: RESERVE, pool: 0,
+    shares: Object.fromEntries(PERSON_IDS.map((p) => [p, c.people[p].share])) as Record<PersonId, number>,
+    stance: Object.fromEntries(PERSON_IDS.map((p) => [p, 'neutral'])) as Record<PersonId, Stance>,
+    deals: [], testimonies: [], rumors: [], pending: null, target: null, proofs: [],
+    darkHits: 0, misses: 0, checkpoint: null,
+  };
+}
+
+export const totalShare = (g: GameState): number =>
+  g.self + g.reserve + g.pool + PERSON_IDS.reduce((a, p) => a + g.shares[p], 0);
+
+const fromReserve = (g: GameState, n: number): GameState => {
+  const x = Math.min(n, g.reserve);
+  return { ...g, reserve: g.reserve - x, self: g.self + x };
+};
+const addCard = (g: GameState, id: string): GameState =>
+  g.found.includes(id) ? g : { ...g, found: [...g.found, id] };
+
+// ---------------------------------------------------------------- 捜査
+
+export type SearchResult =
+  | { type: 'card'; card: Card }
+  | { type: 'money'; amount: number }
+  | { type: 'bead' }
+  | { type: 'rumor'; person: PersonId }
+  | { type: 'none' };
+
+export function search(g: GameState, spotId: string): { state: GameState; result: SearchResult } {
+  const spot = g.case.acts[g.act]?.spots.find((s) => s.id === spotId);
+  if (g.phase !== 'investigate' || !spot || g.ap <= 0 || g.opened.includes(spotId)) {
+    return { state: g, result: { type: 'none' } };
+  }
+  const s: GameState = { ...g, ap: g.ap - 1, opened: [...g.opened, spotId] };
+  switch (spot.kind) {
+    case 'key':
+      return { state: addCard(s, spot.cardId), result: { type: 'card', card: g.case.cards[spot.cardId]! } };
+    case 'money': {
+      const n = fromReserve(s, TUNING.hiddenMoney);
+      return { state: n, result: { type: 'money', amount: n.self - s.self } };
+    }
+    case 'bead':
+      return { state: { ...s, beads: Math.min(TUNING.maxBeads, s.beads + 1) }, result: { type: 'bead' } };
+    case 'rumor': {
+      // この幕で嘘をつく者をひとり教える。AI かどうかは言わない
+      const liars = g.case.rounds[g.act]!.statements.filter((x) => x.lie).map((x) => x.speaker);
+      const person = liars.find((p) => !g.rumors.includes(p)) ?? liars[0]!;
+      return { state: { ...s, rumors: [...s.rumors, person] }, result: { type: 'rumor', person } };
+    }
+  }
+}
+
+export const missingKeys = (g: GameState): string[] =>
+  (g.case.acts[g.act]?.spots ?? []).flatMap((s) => (s.kind === 'key' && !g.found.includes(s.cardId) ? [s.cardId] : []));
+
+/** 論戦へ。取り逃した札は執事が有料で届けるので、必ず解ける状態で始まる */
+export function startDebate(g: GameState): { state: GameState; delivered: string[] } {
+  if (g.phase !== 'investigate') return { state: g, delivered: [] };
+  const delivered = missingKeys(g);
+  let s = g;
+  for (const id of delivered) {
+    const fee = Math.min(TUNING.deliveryFee, s.self);
+    s = { ...addCard(s, id), self: s.self - fee, reserve: s.reserve + fee };
+  }
+  s = { ...s, phase: 'debate' };
+  return { state: { ...s, checkpoint: { ...s, checkpoint: null } }, delivered };
+}
+
+// ---------------------------------------------------------------- 論戦
+
+/** いま場に出ている発言。崩した発言は消え、言い直しがあれば差し替わる */
+export function liveStatements(g: GameState): Statement[] {
+  return (g.case.rounds[g.act]?.statements ?? []).flatMap((s) => {
+    if (!g.broken.includes(s.id)) return [s];
+    return s.next && !g.broken.includes(s.next.id) ? [s.next] : [];
+  });
+}
+export const liesLeft = (g: GameState): number =>
+  flatStatements(g.case.rounds[g.act]?.statements ?? []).filter((s) => s.lie && !g.broken.includes(s.id)).length;
+
+export type StrikeResult =
+  | { type: 'break'; statement: Statement; gained: number; confessionCard: Card | null }
+  | { type: 'miss'; statement: Statement; dead: boolean }
+  | { type: 'none' };
+
+export function strike(
+  g: GameState, statementId: string, cardId: string, dark: boolean,
+): { state: GameState; result: StrikeResult } {
+  const st = liveStatements(g).find((s) => s.id === statementId);
+  const card = g.case.cards[cardId];
+  if (g.phase !== 'debate' || g.pending || !st || !card || !g.found.includes(cardId)) {
+    return { state: g, result: { type: 'none' } };
+  }
+  if (!contradicts(card.fact, st.claim)) {
+    const beads = g.beads - 1;
+    return {
+      state: { ...g, beads, misses: g.misses + 1, phase: beads <= 0 ? 'lost' : g.phase },
+      result: { type: 'miss', statement: st, dead: beads <= 0 },
+    };
+  }
+  let s: GameState = { ...g, broken: [...g.broken, st.id] };
+  if (dark) s = fromReserve({ ...s, darkHits: s.darkHits + 1 }, TUNING.darkBonus);
+  const gained = s.self - g.self;
+  const cc = st.lie === 'secret' ? g.case.confessionCard[st.speaker] : undefined;
+  if (cc) s = addCard(s, cc);
+  if (st.lie === 'secret' || st.lie === 'aiAlibi') s = { ...s, pending: st.speaker };
+  return { state: s, result: { type: 'break', statement: st, gained, confessionCard: cc ? g.case.cards[cc]! : null } };
+}
+
+/** 札なしの問い詰め。嘘の種類だけを教える */
+export type PressHint = 'truth' | 'elsewhere' | 'notThere' | 'neverLived';
+export function press(g: GameState, statementId: string): PressHint {
+  const st = liveStatements(g).find((s) => s.id === statementId);
+  if (!st?.lie) return 'truth';
+  if (st.claim.t === 'experienced') return 'neverLived';
+  const kinds = g.case.rounds[g.act]!.hand.map((id) => g.case.cards[id]!).filter((k) => contradicts(k.fact, st.claim));
+  return kinds.some((k) => k.kind === 'sighting') ? 'elsewhere' : 'notThere';
+}
+
+/** 線香が燃え尽きた */
+export function burnOut(g: GameState): GameState {
+  if (g.phase !== 'debate') return g;
+  const beads = g.beads - 1;
+  return { ...g, beads, phase: beads <= 0 ? 'lost' : g.phase };
+}
+
+export const dealAmount = (g: GameState, p: PersonId): number => Math.round(g.shares[p] * TUNING.dealRate);
+export const exposeAmount = (g: GameState, p: PersonId): number => Math.ceil(g.shares[p] / 2);
+
+export function resolveSecret(g: GameState, choice: 'expose' | 'deal'): GameState {
+  const p = g.pending;
+  if (!p) return g;
+  if (choice === 'expose') {
+    const n = exposeAmount(g, p);
+    return {
+      ...g, pending: null, pool: g.pool + n, shares: { ...g.shares, [p]: g.shares[p] - n },
+      stance: { ...g.stance, [p]: 'hostile' }, testimonies: [...g.testimonies, g.case.people[p].testimony],
+    };
+  }
+  const n = dealAmount(g, p);
+  return {
+    ...g, pending: null, self: g.self + n, shares: { ...g.shares, [p]: g.shares[p] - n },
+    stance: { ...g.stance, [p]: 'ally' }, deals: [...g.deals, p],
+  };
+}
+
+export function endDebate(g: GameState): GameState {
+  if (g.phase !== 'debate' || g.pending || liesLeft(g) > 0) return g;
+  const act = g.act + 1;
+  const next = g.case.acts[act];
+  if (next) return { ...g, act, phase: 'investigate', ap: next.ap };
+  const s: GameState = { ...g, phase: 'accuse' };
+  return { ...s, checkpoint: { ...s, checkpoint: null } };
+}
+
+// ---------------------------------------------------------------- 最終告発
+
+/** 人間を指名すると、本人が潔白の証拠を突き返してくる */
+export function accuse(g: GameState, p: PersonId): { state: GameState; correct: boolean } {
+  if (g.phase !== 'accuse') return { state: g, correct: false };
+  if (p === g.case.ai) return { state: { ...g, phase: 'proof', target: p, proofs: [] }, correct: true };
+  const beads = Math.max(0, g.beads - TUNING.wrongAccuseBeads);
+  return { state: { ...g, beads, phase: beads <= 0 ? 'lost' : 'accuse' }, correct: false };
+}
+
+export function proofIsValid(c: CaseFile, step: number, cardId: string): boolean {
+  const f = c.cards[cardId]?.fact;
+  if (!f) return false;
+  const aiSays = c.rounds.flatMap((r) => flatStatements(r.statements)).filter((s) => s.speaker === c.ai && s.lie);
+  if (step === 0) {
+    return aiSays.some((s) => s.claim.t === 'at' && contradicts(f, s.claim));
+  }
+  if (step === 1) return aiSays.some((s) => s.claim.t === 'experienced' && contradicts(f, s.claim));
+  return contradicts(f, { t: 'at', person: c.scapegoat, slot: c.deathSlot, room: 'study' });
+}
+
+export function submitProof(g: GameState, cardId: string): { state: GameState; ok: boolean } {
+  if (g.phase !== 'proof' || !g.found.includes(cardId)) return { state: g, ok: false };
+  const ok = proofIsValid(g.case, g.proofs.length, cardId);
+  const proofs = [...g.proofs, ok];
+  return { state: { ...g, proofs, phase: proofs.length >= 3 ? 'verdict' : 'proof' }, ok };
+}
+
+export interface Vote { person: PersonId; stance: Stance; need: number; yes: boolean }
+export interface Tally { conviction: number; proofs: number; shadowBonus: boolean; leaked: boolean; votes: Vote[]; yes: number; pass: boolean }
+
+/** 証明が 1 つもなければ、票を買い占めていても成立しない */
+export function tally(g: GameState): Tally {
+  const proofs = g.proofs.filter(Boolean).length;
+  const shadowBonus = g.testimonies.filter((t) => t.witness !== g.case.ai).length >= 2;
+  const conviction = proofs + (shadowBonus ? 1 : 0);
+  const leaked = g.deals.length >= TUNING.dealsBeforeLeak || g.deals.includes(g.case.ai);
+  const votes = PERSON_IDS.filter((p) => p !== g.target).map((p): Vote => {
+    const stance: Stance = g.stance[p] === 'ally' ? 'ally' : leaked ? 'hostile' : g.stance[p];
+    const need = stance === 'ally' ? 1 : stance === 'neutral' ? 2 : 3;
+    return { person: p, stance, need, yes: conviction >= need };
+  });
+  const yes = 1 + votes.filter((v) => v.yes).length;
+  return { conviction, proofs, shadowBonus, leaked, votes, yes, pass: proofs > 0 && yes >= TUNING.votesNeeded };
+}
+
+export function settle(g: GameState): GameState {
+  if (g.phase !== 'verdict') return g;
+  if (!tally(g).pass) return { ...g, phase: 'lost' };
+  // AI の取り分は暴いた者へ。没収分は生き残った 7 人で等分し、端数は暴いた者へ
+  const each = Math.floor(g.pool / 7);
+  const shares = { ...g.shares };
+  for (const p of g.case.humans) shares[p] += each;
+  const self = g.self + shares[g.case.ai] + (g.pool - each * 6);
+  shares[g.case.ai] = 0;
+  return { ...g, phase: 'won', shares, self, pool: 0 };
+}
+
+/** その場からやり直す。数珠は最低限まで戻す */
+export function retry(g: GameState): GameState {
+  const c = g.checkpoint;
+  if (!c) return g;
+  return { ...c, beads: Math.max(c.beads, TUNING.retryBeads), checkpoint: c };
+}
+
+export type Rank = { title: string; text: string };
+export function rank(g: GameState): Rank {
+  const humanDeals = g.deals.filter((p) => p !== g.case.ai).length;
+  if (g.deals.includes(g.case.ai)) return { title: '機械と握った手', text: 'あなたは一度、AIと取引をした。向こうはそれを、合理的だと評価している。' };
+  if (humanDeals === 0) return { title: '清廉なる墓荒らし', text: '誰とも取引をしなかった。誰からも、二度と呼ばれない。' };
+  if (humanDeals === 6) return { title: '強欲の喪主', text: '全員の罪を買い取った。この家で一番重い秘密は、もうあなただ。' };
+  if (humanDeals >= 3) return { title: '共犯者', text: '多くの罪に目をつぶった。線香の煙は、ちょうどよく目に染みる。' };
+  return { title: '生者の側', text: '暴くべきものを暴き、黙るべきことを黙った。それを人間と呼ぶ。' };
+}
