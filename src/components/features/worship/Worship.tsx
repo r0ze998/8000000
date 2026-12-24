@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { UserStats } from '../../../types';
 import './Worship.css';
 import { useAccountAbstraction } from '../../../hooks/useAccountAbstraction';
-import { useGoogleMaps } from '../../../hooks/useGoogleMaps';
+import ShrineMap from '../../common/ShrineMap';
+import { shrines } from '../../../data/shrines';
 import { 
   calculateBaseReward, 
   getCurrentSeasonalEvent,
@@ -56,11 +57,8 @@ const Worship: React.FC = () => {
   const { shrineName, setShrineName, isEditing, setIsEditing, updateShrineName } = useShrineName();
   const [tempShrineName, setTempShrineName] = useState('');
 
-  // Google Maps関連
-  const mapRef = useRef<HTMLDivElement>(null);
   const meditationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const breathingTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const { isLoaded, error, addMarkers } = useGoogleMaps({ lat: 35.6762, lng: 139.6503 }, 15);
 
   // Account Abstractionでのリアルタイムミント
   const mintRealNFT = async (nftData: any) => {
@@ -305,13 +303,6 @@ const Worship: React.FC = () => {
     setTempShrineName('');
   };
 
-  // Google Maps初期化
-  useEffect(() => {
-    if (isLoaded && mapRef.current) {
-      addMarkers([]);
-    }
-  }, [isLoaded, addMarkers]);
-
   return (
     <div className="worship">
       <div className="worship-container">
@@ -473,20 +464,7 @@ const Worship: React.FC = () => {
         <div className="shrine-map-section">
           <h3>🗾 近くの神社を探す</h3>
           <div className="map-container">
-            {error ? (
-              <div className="map-error">
-                マップの読み込みに失敗しました: {error}
-              </div>
-            ) : !isLoaded ? (
-              <div className="loading-overlay">
-                <div className="loading-spinner">
-                  <div className="spinner"></div>
-                  <p>マップを読み込み中...</p>
-                </div>
-              </div>
-            ) : (
-              <div ref={mapRef} className="google-map"></div>
-            )}
+            <ShrineMap shrines={shrines} embedded />
           </div>
         </div>
       </div>
