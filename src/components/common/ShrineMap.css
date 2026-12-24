@@ -82,6 +82,10 @@
   margin: 0 32px 0.4rem 0;
   font-size: 1.2rem;
   color: #222;
+  /* ReadOnlyShrine.css の .shrine-name にある金色の塗りつぶしを打ち消す */
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  text-shadow: none;
 }
 
 .shrine-map .shrine-rarity {
