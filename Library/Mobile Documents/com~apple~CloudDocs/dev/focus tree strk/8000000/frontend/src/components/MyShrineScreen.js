@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import PixelCanvas from './PixelCanvas';
 import NFTCollection from './NFTCollection';
 

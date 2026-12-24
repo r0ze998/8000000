@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "zeppan-island", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "zeppan-island", "run", "dev"], "port": 4320 }
+  ]
+}

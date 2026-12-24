@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ReadOnlyShrine from './ReadOnlyShrine';
 import PrayerModal from './PrayerModal';
 import PrayerSelectionModal from './PrayerSelectionModal';
@@ -37,6 +37,50 @@ const WorshipScreen = ({
   const timerRef = useRef(null);
   const breathingRef = useRef(null);
 
+  const completePrayer = useCallback(() => {
+    if (!activePrayer) return;
+
+    const prayer = PRAYER_TYPES[activePrayer];
+    const baseReward = Math.floor(prayer.duration / 60) * 10;
+    const bonusMultiplier = Math.random() < 0.3 ? 2 : 1;
+    const finalReward = baseReward * bonusMultiplier;
+    
+    const omikujiResult = OMIKUJI_RESULTS[Math.floor(Math.random() * OMIKUJI_RESULTS.length)];
+    const hasNFTDrop = Math.random() < 0.15;
+
+    let nftDrop = null;
+    if (hasNFTDrop) {
+      const rarities = ['common', 'rare', 'epic', 'legendary'];
+      const rarity = rarities[Math.floor(Math.random() * rarities.length)];
+      nftDrop = {
+        id: Date.now(),
+        type: 'blessing',
+        name: `${prayer.name} の加護`,
+        rarity: rarity,
+        placed: false,
+        position: null,
+        obtainedAt: new Date().toLocaleDateString()
+      };
+      addNFT(nftDrop);
+    }
+
+    addCulturalCapital(finalReward);
+    addWorshipCount();
+    
+    setCompletionResult({
+      prayerName: prayer.name,
+      omikujiResult,
+      culturalCapital: finalReward,
+      experience: Math.floor(finalReward / 2),
+      bonus: bonusMultiplier > 1,
+      nftDrop
+    });
+
+    setShowPrayerModal(false);
+    setShowCompletionModal(true);
+    setActivePrayer(null);
+  }, [activePrayer, addCulturalCapital, addWorshipCount, addNFT]);
+
   useEffect(() => {
     if (isTimerActive && prayerTimer > 0) {
       timerRef.current = setInterval(() => {
@@ -54,7 +98,7 @@ const WorshipScreen = ({
     }
 
     return () => clearInterval(timerRef.current);
-  }, [isTimerActive, prayerTimer]);
+  }, [isTimerActive, prayerTimer, completePrayer]);
 
   useEffect(() => {
     if (isTimerActive) {
@@ -100,54 +144,7 @@ const WorshipScreen = ({
     setActivePrayer(null);
   };
 
-  const completePrayer = () => {
-    if (!activePrayer) return;
 
-    const prayer = PRAYER_TYPES[activePrayer];
-    const baseReward = Math.floor(prayer.duration / 60) * 10; // 1分あたり10文化資本
-    const bonusMultiplier = Math.random() < 0.3 ? 2 : 1; // 30%の確率でボーナス
-    const finalReward = baseReward * bonusMultiplier;
-    
-    const omikujiResult = OMIKUJI_RESULTS[Math.floor(Math.random() * OMIKUJI_RESULTS.length)];
-    const hasNFTDrop = Math.random() < 0.15; // 15%の確率でNFTドロップ
-
-    let nftDrop = null;
-    if (hasNFTDrop) {
-      const rarities = ['common', 'rare', 'epic', 'legendary'];
-      const rarity = rarities[Math.floor(Math.random() * rarities.length)];
-      nftDrop = {
-        type: 'prayer_artifact',
-        rarity,
-        name: `${prayer.name.split(' ')[1]}の証`,
-        emoji: prayer.name.split(' ')[0],
-        color: prayer.color,
-        prayerType: activePrayer
-      };
-      addNFT(nftDrop);
-    }
-
-    setCompletionResult({
-      prayerName: prayer.name,
-      omikujiResult,
-      culturalCapital: finalReward,
-      experience: Math.floor(finalReward / 2),
-      bonus: bonusMultiplier > 1,
-      nftDrop
-    });
-
-    addCulturalCapital(finalReward);
-    addWorshipCount();
-
-    setShowPrayerModal(false);
-    setShowCompletionModal(true);
-    setActivePrayer(null);
-  };
-
-  const formatTimer = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
 
   return (
     <div>
