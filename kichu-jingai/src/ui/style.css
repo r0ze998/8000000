@@ -154,27 +154,11 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 /* 論戦 */
 .debate{position:absolute;inset:0;overflow:hidden}
 .debate.slow .court{filter:saturate(.2) contrast(1.25)}.debate.slow:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 190px 40px var(--k);pointer-events:none;z-index:4}
-.say{position:absolute;inset:0;perspective:1300px;z-index:6;pointer-events:none}
-.say .txt{position:absolute;font-family:var(--mincho);font-weight:800;color:var(--w);text-shadow:0 0 3px #14040c,0 0 6px #14040c,0 0 12px #14040c,0 0 22px #14040c,0 0 34px rgba(20,2,10,.9),2px 3px 0 #14040c}
-.say .v{writing-mode:vertical-rl;font-size:44px;line-height:1.75;height:560px;top:130px}
-.say.l0 .txt{right:80px;transform:rotateY(-17deg) rotateZ(1deg);transform-origin:right}
-.say.l1 .txt,.say.l3 .txt{height:380px;top:96px}.say.l1 .txt{left:90px;transform:rotateY(17deg) rotateZ(-1deg);transform-origin:left}
-.say.l2 .txt{right:70px;transform:rotateY(-13deg) rotateZ(-3deg);transform-origin:right}
-.say.l3 .txt{left:80px;transform:rotateY(14deg) rotateZ(3deg);transform-origin:left}
-.say.l4 .txt{right:90px;transform:rotateY(-20deg) rotateZ(2deg);transform-origin:right}
-.say .ch{opacity:0;display:inline}.say .ch.on{opacity:1;animation:ink .16s}@keyframes ink{from{opacity:0;filter:blur(8px)}}
-.say button.point{writing-mode:inherit;pointer-events:auto;font-family:var(--mincho);font-weight:800;font-size:58px;line-height:1.5;padding:10px 4px;margin-block:4px;cursor:crosshair;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:color .2s,background .2s,opacity .3s;display:inline;text-shadow:none;outline-offset:0}
-.point.thin{background:rgba(255,238,214,.22);box-shadow:inset 0 0 0 2px rgba(255,228,154,.65);color:#fff6e4;text-shadow:0 0 6px #14040c,0 0 14px #14040c}.point.dark{background:linear-gradient(90deg,#8b0519,#e8152f 45%,#ff5a4a);color:#fff;box-shadow:0 0 0 3px #2a0a10,0 0 0 6px #ffe49a,0 0 60px 10px rgba(255,50,40,.85);text-shadow:0 2px 4px rgba(60,0,10,.9)}.point.fade{background:transparent;color:#99919f;opacity:.5}.point.hide{visibility:hidden}
-.point:hover{filter:brightness(1.2)}
-.speaker{position:absolute;left:0;bottom:322px;z-index:7;background:linear-gradient(rgba(255,255,255,.2),transparent 48%),var(--shu);color:#fff6e4;text-shadow:0 2px 4px rgba(60,0,10,.8);padding:10px 60px 14px 40px;clip-path:polygon(0 0,100% 0,calc(100% - 34px) 100%,0 100%);font-family:var(--mincho);font-weight:800;font-size:40px;letter-spacing:.06em;border-left:12px solid var(--g)}.speaker small{font-family:var(--goth);font-size:16px;margin-left:14px}
-.inkbar{position:absolute;left:16px;bottom:303px;width:420px;height:12px;border-radius:6px;background:#160c14;box-shadow:0 0 0 1.5px #a87a30;z-index:7;overflow:hidden}.inkbar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#fff,#d8c4a4)}.inkbar u{position:absolute;top:0;bottom:0;background:#ff2a3a;box-shadow:0 0 14px #ff2a3a}
-.hand{position:absolute;left:34px;right:330px;bottom:-46px;display:flex;gap:17px;z-index:10}.hand .fuda{width:auto;flex:1 1 0;min-width:0}.hand .fuda b{font-size:20px}
 .cmds{position:absolute;right:30px;bottom:26px;width:280px;display:grid;gap:10px;z-index:10}
 .cmd{height:48px;border-radius:3px;background:linear-gradient(rgba(255,255,255,.16),transparent 48%),var(--urushi) center/400px;box-shadow:0 0 0 1px #2a1404,0 0 0 2.5px #c8953c,0 8px 18px rgba(0,0,0,.6);display:flex;align-items:center;gap:12px;padding:0 14px;font-weight:700;font-size:18px;transition:.14s}.cmd kbd{font-family:var(--dela);font-size:14px;border-radius:3px;background:linear-gradient(#fff6e4,#d8c4a4);color:#1a0f15;padding:2px 9px;min-width:40px;text-align:center}.cmd:hover,.cmd.on{filter:brightness(1.4);transform:translateX(-6px)}
 .cmd.strike{height:66px;background:linear-gradient(rgba(255,255,255,.28),transparent 48%),var(--shu);font-family:var(--mincho);font-size:27px;font-weight:800;box-shadow:0 0 0 1px #2a0a10,0 0 0 3px #ffe49a,0 0 34px rgba(255,50,40,.5);text-shadow:0 2px 4px rgba(60,0,10,.8)}
 .senko{position:relative;width:420px;height:44px}.senko .rod{position:absolute;left:0;top:23px;height:9px;border-radius:4px;background:linear-gradient(#d8a468,#7a4420 60%,#3b1c0c)}.senko .ember{position:absolute;top:18px;width:22px;height:20px;margin-left:-4px;border-radius:50%;background:radial-gradient(circle,#fff0b8,#ff6a2a 45%,#d5102b);box-shadow:0 0 30px 9px rgba(255,70,30,.85)}.senko .smoke{position:absolute;top:-40px;width:60px;height:66px;margin-left:-20px;background:radial-gradient(ellipse,rgba(243,238,227,.34),transparent 65%);animation:smoke 2s infinite alternate}.senko .base{position:absolute;left:0;top:28px;width:420px;height:2px;background:#544d5c}@keyframes smoke{to{transform:translate(14px,-12px) scale(1.3)}}
 .senko.low .ember{animation:flick .3s infinite alternate}
-.left{font-family:var(--goth);font-weight:900;font-size:22px;white-space:nowrap}.left b{font-family:var(--dela);font-size:42px;color:#ff4a4a;text-shadow:0 0 18px rgba(255,50,40,.7);font-weight:400;margin:0 6px}
 .hint{position:absolute;left:50%;top:150px;transform:translateX(-50%) rotate(-2deg);z-index:12;background:var(--washi) center/520px;box-shadow:0 0 0 2px #7a4b16,0 0 0 6px #160a11,0 0 0 8px #d9a94a,0 20px 44px rgba(0,0,0,.7);color:#1a0f15;font-family:var(--mincho);font-weight:800;font-size:31px;padding:20px 46px;animation:plate2 .24s var(--out);white-space:nowrap}@keyframes plate2{from{transform:translateX(-50%) scaleY(0)}}
 .tut{position:absolute;inset:0;z-index:25;background:rgba(7,6,8,.8);display:grid;place-items:center;cursor:pointer}.tut .sheet{width:1040px}.tut ol{list-style:none;display:grid;gap:18px;font-size:24px;font-weight:700;line-height:1.55;counter-reset:n}.tut li{display:grid;grid-template-columns:62px 1fr;align-items:center;counter-increment:n}.tut li:before{content:counter(n,cjk-ideographic);font-family:var(--mincho);font-weight:800;font-size:46px;color:var(--r)}.tut li em{color:var(--r);font-weight:900}
 .missfx{position:absolute;inset:0;z-index:20;background:rgba(224,20,45,.32);pointer-events:none;animation:fadeout .8s both}.missfx b{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) rotate(-8deg);font-family:var(--brush);font-size:190px;white-space:nowrap;color:var(--w);text-shadow:0 0 0 var(--k),8px 8px 0 var(--k)}@keyframes fadeout{70%{opacity:1}to{opacity:0}}
@@ -202,7 +186,7 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 
 /* 罪の選択 */
 .choice{position:absolute;inset:0;z-index:40;display:grid;grid-template-columns:1fr 1fr}
-.choice h3{position:absolute;left:50%;top:34px;transform:translateX(-50%);z-index:3;font-family:var(--mincho);font-weight:800;font-size:34px;background:var(--urushi) center/400px;padding:14px 48px;white-space:nowrap;box-shadow:0 0 0 2px #7a4b16,0 0 0 4px #e2b456,0 20px 40px rgba(0,0,0,.6)}.choice .seam{position:absolute;left:50%;top:0;bottom:0;width:10px;margin-left:-5px;background:var(--kin);box-shadow:0 0 40px 8px rgba(0,0,0,.7);z-index:1;pointer-events:none}
+.choice h3{pointer-events:none;position:absolute;left:50%;top:34px;transform:translateX(-50%);z-index:3;font-family:var(--mincho);font-weight:800;font-size:34px;background:var(--urushi) center/400px;padding:14px 48px;white-space:nowrap;box-shadow:0 0 0 2px #7a4b16,0 0 0 4px #e2b456,0 20px 40px rgba(0,0,0,.6)}.choice .seam{position:absolute;left:50%;top:0;bottom:0;width:10px;margin-left:-5px;background:var(--kin);box-shadow:0 0 40px 8px rgba(0,0,0,.7);z-index:1;pointer-events:none}
 .choice button.half{position:relative;overflow:hidden;padding:150px 70px 60px;display:flex;flex-direction:column;gap:20px;transition:filter .2s,flex .2s}
 .choice .half.ex{background:linear-gradient(90deg,rgba(60,0,12,.82) 20%,rgba(60,0,12,.35) 62%,transparent),url('../assets/ui/rays.webp') 84% 50%/auto 125% no-repeat #4a0210;text-shadow:0 3px 10px rgba(50,0,8,.95),0 0 4px rgba(50,0,8,.9)}.choice .half.de{background:radial-gradient(ellipse at 0 60%,rgba(120,80,30,.45),transparent 60%),var(--washi) center/560px;color:#1a0f15;align-items:flex-end;text-align:right}
 .choice .half:not(:hover):not(:focus-visible){filter:brightness(.86) saturate(.9)}.choice .half b{font-family:var(--brush);font-weight:400;font-size:236px;line-height:1}.choice .half ul{list-style:none;font-size:25px;font-weight:700;line-height:1.75}.choice .half ul strong{font-family:var(--dela);font-weight:400;font-size:33px;margin:0 6px}.choice .half p{font-family:var(--mincho);font-weight:800;font-size:27px;line-height:1.5;max-width:470px}
@@ -342,7 +326,7 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 .seekhint{position:absolute;left:0;right:0;bottom:34px;text-align:center;pointer-events:none;text-shadow:0 2px 5px #000,0 0 26px #000}.seekhint small{font-weight:900;font-size:19px;color:#ffc98a;letter-spacing:.1em}.seekhint h3{font-family:var(--mincho);font-weight:800;font-size:46px;line-height:1.35}.seekhint p{font-size:20px;font-weight:700;opacity:.85}
 .markname{position:absolute;left:50%;bottom:92px;transform:translateX(-50%) rotate(-3deg);white-space:nowrap;animation:slamin .3s var(--out) both;pointer-events:none}.markname .brush{position:absolute;left:-150px;right:-150px;top:-36px;bottom:-36px;background:var(--brushred) center/100% 100% no-repeat;filter:drop-shadow(0 14px 20px #000)}.markname b{position:relative;font-family:var(--mincho);font-weight:800;font-size:92px;letter-spacing:.06em;color:#fffaf0;text-shadow:0 5px 0 #2a0410,0 10px 24px rgba(0,0,0,.8)}
 @keyframes slamin{from{transform:translateX(-50%) rotate(-3deg) scale(1.9);opacity:0}}
-.gain{position:absolute;right:70px;top:0;bottom:0;width:900px;display:flex;align-items:center;gap:44px;animation:deal .4s var(--out)}.gain .fuda{flex:none}.gain h3{font-family:var(--mincho);font-weight:800;font-size:64px;color:#fff3da;text-shadow:0 0 34px rgba(255,120,70,.7),0 4px 6px #000}.gain p.n{font-size:23px;font-weight:700;line-height:1.75;margin-top:10px;text-shadow:0 2px 5px #000}
+.inspect .gain{position:absolute;right:70px;top:0;bottom:0;width:900px;display:flex;align-items:center;gap:44px;animation:deal .4s var(--out)}.inspect .gain .fuda{flex:none}.inspect .gain h3{font-family:var(--mincho);font-weight:800;font-size:64px;color:#fff3da;text-shadow:0 0 34px rgba(255,120,70,.7),0 4px 6px #000}.inspect .gain p.n{font-size:23px;font-weight:700;line-height:1.75;margin-top:10px;text-shadow:0 2px 5px #000}
 .found .pic{width:520px;height:390px;flex:none;background-size:cover;background-position:center;box-shadow:0 0 0 2px #2a1404,0 0 0 5px var(--g),0 26px 60px #000}.found .pic.shadowy{overflow:hidden;background:linear-gradient(#ffb86a,#a8481c)}.found .pic.shadowy .portrait{height:520px;margin:30px auto 0;filter:brightness(0) blur(5px);opacity:.82}
 .fuda .ph{background-size:cover;background-position:50% 52%;filter:saturate(1.1) brightness(1.35)}.fuda.big .ph{background-size:cover}
 
@@ -391,3 +375,66 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 .set.dawn.sky .pic{transform-origin:20% 0;scale:1.3;animation:dawnup 7s ease-out both}@keyframes dawnup{from{translate:0 -60px;filter:brightness(.9)}to{translate:0 0;filter:brightness(1.35) saturate(1.1)}}
 .sun{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 60% 70% at 0 18%,rgba(255,205,150,.5),transparent 70%);mix-blend-mode:screen;animation:setin 6s both}.set.dawn.sky .sun{animation:sunup 6s ease-out both}@keyframes sunup{to{transform:scale(2.1);opacity:1}}
 .calm .smoke{animation-duration:60s}.calm .set.dawn .pic{transition:none}.calm .set.dawn.sky .pic,.calm .set.dawn.sky .sun{animation-duration:.01s}
+
+/* ── 英語の組版。縦書きの紙と札を横書きにし、長い文に合わせて字を詰める ── */
+:lang(en){--dela:'Dela Gothic One',var(--goth)}
+.langs{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:700;padding:15px 0;border-top:2px solid rgba(90,50,30,.4)}.langs span{flex:1}.langs button{padding:8px 24px;border-radius:2px;font-weight:900;box-shadow:inset 0 0 0 2px #7a4b16}.langs button.on{background:var(--kuro);color:#ffe9a8;box-shadow:0 0 0 2px var(--g)}
+.title nav .lang{font-size:22px}
+html[lang=en]{hyphens:manual}
+html[lang=en] :is(.btn,.tab,.topic,.cmd,.share,.hud h2,.speaker,.namecard b,.plate h2,.plate span,.brief h2,.when b,.when small,.sins h2,.peel h2,.markname b,.talkbox header b,.title .tag){letter-spacing:0;text-indent:0}
+html[lang=en] .fuda b{font-size:19px;line-height:1.15;margin-bottom:5px}
+html[lang=en] .fuda p{font-size:14.5px;line-height:1.36}
+html[lang=en] .fuda .kind{width:auto;padding:0 8px;height:24px;font-family:var(--goth);font-weight:900;font-size:12px;letter-spacing:.06em}
+html[lang=en] .fuda.big b{font-size:34px;margin-bottom:10px}html[lang=en] .fuda.big p{font-size:21px;line-height:1.5}
+html[lang=en] .fuda.big .kind{width:auto;padding:0 14px;height:36px;font-size:19px}
+html[lang=en] .hand .fuda b{font-size:18px}
+html[lang=en] .proof .grid .fuda b{font-size:15.5px;line-height:1.1}html[lang=en] .proof .grid .fuda p{font-size:12.5px;line-height:1.28}
+html[lang=en] .proof .grid .fuda .kind{width:auto;height:20px;font-size:10.5px;padding:0 6px}
+html[lang=en] .talkbox p{font-size:32px;line-height:1.45}
+html[lang=en] .cap{font-size:38px;line-height:1.45}
+html[lang=en] .shade{font-size:42px;letter-spacing:.04em}
+html[lang=en] .plate h2{font-size:100px;line-height:1.2}
+html[lang=en] .title .tag{font-size:32px}
+html[lang=en] .title nav .red{font-size:32px;padding:20px 50px}
+html[lang=en] .hint{white-space:normal;width:max-content;max-width:1200px;font-size:29px;text-align:center}
+html[lang=en] .missfx b{font-family:'Anton',var(--goth)}
+html[lang=en] .cmd.strike{font-size:26px}
+html[lang=en] .tut ol{font-size:23px;line-height:1.45}
+/* 斬った瞬間 */
+.cut .hagu b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-7deg);font-family:'Anton',sans-serif;font-weight:400;font-size:300px;line-height:1;color:#fffaf0;-webkit-text-stroke:22px #b00a22;paint-order:stroke fill;white-space:nowrap}
+html[lang=en] .cut .hagu{color:rgba(255,250,240,.32);-webkit-text-stroke-color:rgba(20,4,10,.35)}
+html[lang=en] .choice .half b{font-family:'Anton',sans-serif;font-size:128px;line-height:1.15}
+html[lang=en] .choice .half ul{font-size:24px;line-height:1.6}
+/* 紙と札 */
+html[lang=en] .letter>div{writing-mode:horizontal-tb;height:auto;min-width:760px;max-width:1240px;min-height:400px;padding:70px 96px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+html[lang=en] .letter p{line-height:1.4}html[lang=en] .letter em{font-size:38px;margin-top:14px}
+html[lang=en] .envelope small{font-size:46px;top:38px;letter-spacing:0}
+html[lang=en] :is(.envelope,.claim) span{writing-mode:horizontal-tb;display:grid;place-items:center;text-align:center;width:100%}
+html[lang=en] .envelope span{font-size:28px;line-height:1.45}
+html[lang=en] .claim span{font-size:22px;line-height:1.45}
+html[lang=en] .claim{width:264px}
+html[lang=en] .peel h2{font-size:38px}
+html[lang=en] .uproar b{writing-mode:horizontal-tb;font-size:42px;line-height:1.1;white-space:normal;width:200px;text-align:center;top:60px}
+html[lang=en] .namecard b{font-size:80px}html[lang=en] .namecard em{font-size:29px}
+html[lang=en] .when b{font-size:104px}html[lang=en] .when small{letter-spacing:.06em}
+html[lang=en] .paper-ink b{font-size:300px}html[lang=en] .paper-ink span{font-size:52px;white-space:normal}
+html[lang=en] .brief h2{font-size:64px}html[lang=en] .brief section p{line-height:1.45}
+html[lang=en] .sheet1{writing-mode:horizontal-tb;height:auto;min-height:340px;width:820px;padding:70px 90px;text-align:center}
+html[lang=en] .sheet1 p{max-height:none;line-height:1.55;font-size:44px}
+html[lang=en] .notes figure{width:276px;height:230px}html[lang=en] .notes figure p{writing-mode:horizontal-tb;align-self:stretch;max-height:none;font-size:21px;line-height:1.35}
+/* 告発と評決 */
+html[lang=en] .vote .big{font-family:'Anton',sans-serif;font-size:96px}
+.white small{position:absolute;left:0;right:0;bottom:120px;text-align:center;font-size:64px}
+html[lang=en] .lost h2{font-family:'Anton',sans-serif;font-size:170px}
+html[lang=en] .indo button{font-family:var(--mincho);font-weight:800;font-size:46px}
+html[lang=en] .proof .ask h3{font-size:48px;line-height:1.2}html[lang=en] .proof .ask p{line-height:1.5}
+/* 香典帳と結末 */
+html[lang=en] .pc{font-size:14px;line-height:1.42}html[lang=en] .pc b.nm{font-size:20px}
+html[lang=en] .rules{font-size:21px;line-height:1.5}html[lang=en] .rules small{font-size:17px}
+html[lang=en] .markname b{font-size:84px}
+html[lang=en] .end h2{font-size:50px}html[lang=en] .end .sub{font-size:18px;line-height:1.5}
+html[lang=en] .log{font-size:14px}html[lang=en] .log th{font-size:13px}html[lang=en] .log td{padding:6px 7px}
+html[lang=en] .tut li:before{content:counter(n)}
+html[lang=en] .pc .st{left:6px;right:auto;top:auto;bottom:6px;font-size:12px}
+html[lang=en] .envelope span{font-size:24px}
+html[lang=en] .topics header{display:block}html[lang=en] .topics header b{font-size:46px;white-space:normal}html[lang=en] .topics header small{display:block;margin-top:6px}

@@ -3,6 +3,7 @@ import { PEOPLE, type PersonId } from '../engine';
 import { hush, sfx } from './audio';
 import { pct, Portrait, useAdvance } from './bits';
 import { Motes } from './fx';
+import { EN, L } from './lang';
 
 export interface CutData { who: PersonId; phrase: string; gained: number; ai: 0 | 1 | 2 | 3 }
 
@@ -26,12 +27,12 @@ export function CutIn({ data, onDone, onImpact }: { data: Omit<CutData, 'who'> &
   return (
     <div className={`cut ${data.ai > 1 ? 'ai' : ''}`} onClick={skip}>
       <div className="freeze" /><div className="bg" /><div className="rays" /><Motes kind="ember" n={70} />
-      <div className="hagu" aria-label="剥がした">剥</div>
+      <div className="hagu" aria-label={L('剥がした', 'Unmasked')}>剥{EN && <b>UNMASKED</b>}</div>
       <div className="rip" />
-      <Portrait id={data.who} expr={data.ai > 2 ? 'glitch' : 'shaken'} glitch={data.ai} className="face" />
-      <div className="by">{data.who === 'genzo' ? '黒椿 玄蔵' : PEOPLE[data.who].name}</div>
-      <div className="q"><span>{data.phrase}</span></div>
-      {data.gained > 0 && <div className="gain">濃墨を斬った　取り分 ＋{pct(data.gained)}</div>}
+      <Portrait id={data.who} expr={data.ai > 2 ? 'glitch' : 'panic'} glitch={data.ai} className="face" />
+      <div className="by">{data.who === 'genzo' ? L('黒椿 玄蔵', 'Genzo Kurotsubaki') : PEOPLE[data.who].name}</div>
+      <div className="q" style={{ fontSize: Math.max(L(62, 54), Math.min(L(128, 104), 1500 / (data.phrase.length * L(1, 0.52)))) }}><span>{data.phrase}</span></div>
+      {data.gained > 0 && <div className="gain">{L('濃墨を斬った　取り分 ＋', 'Dark-ink cut! Share +')}{pct(data.gained)}</div>}
     </div>
   );
 }

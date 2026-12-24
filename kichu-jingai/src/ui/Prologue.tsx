@@ -7,6 +7,7 @@ import { Motes } from './fx';
 import { portraitUrl } from './portraits';
 import { roomUrl, stageUrl } from './rooms';
 import { broken, PEEL, SINS, STORY, UPROAR, type Beat, type Place, type Sin } from './story';
+import { L } from './lang';
 
 type Text = Extract<Beat, { k: 'cap' | 'shade' | 'say' }>;
 
@@ -41,13 +42,13 @@ function Scenery({ place, view, talking, near }: { place: Place; view?: string; 
 
 /** 文字を送る場面。1 回目の入力で全文、2 回目で次へ */
 function Spoken({ b, next }: { b: Text; next: () => void }) {
-  const tw = useTypewriter(b.text, b.k === 'shade' ? 17 : 30);
+  const tw = useTypewriter(b.text, b.k === 'shade' ? L(17, 32) : L(30, 54));
   useAdvance(() => (tw.done ? next() : tw.finish()));
   const words = <>{tw.shown}<span className="ghost">{b.text.slice(tw.shown.length)}</span></>;
   const more = <i className={`more ${tw.done ? 'on' : ''}`}>▼</i>;
   if (b.k === 'cap') return <div className={`cap ${b.view === 'shoes' ? 'high' : ''}`}><p aria-live="polite">{words}</p>{more}</div>;
   if (b.k === 'shade') return <div className="shade"><p aria-live="polite" data-t={tw.shown}>{words}</p>{more}</div>;
-  const p = b.who === 'genzo' ? { name: '黒椿 玄蔵', role: '故人' } : PEOPLE[b.who];
+  const p = b.who === 'genzo' ? { name: L('黒椿 玄蔵', 'Genzo Kurotsubaki'), role: L('故人', 'The deceased') } : PEOPLE[b.who];
   return <>
     {b.who !== 'genzo' && <Portrait id={b.who} expr={b.expr} glitch={b.glitch} className={`talker ${b.card ? 'enter' : ''}`} />}
     {b.card && <div className="namecard"><i className="brush" /><small>{p.role}</small><b>{p.name}</b><em>{b.card}</em></div>}
@@ -84,10 +85,10 @@ function WriteSin({ onPick }: { onPick: (s: Sin) => void }) {
   };
   useDigits(SINS.length, pick);
   return (
-    <div className="sins"><h2>あなたの罪を、ひとつ書く</h2>
+    <div className="sins"><h2>{L('あなたの罪を、ひとつ書く', 'Write down one of your sins')}</h2>
       <div className="row">{SINS.map((s, i) => (
         <button key={s.label} type="button" className={`envelope ${picked === i ? 'on' : picked !== null ? 'off' : ''}`} onClick={() => pick(i)}>
-          <i className="knot" /><small>御罪</small><span>{broken(s.label)}</span><kbd>{i + 1}</kbd>
+          <i className="knot" /><small>{L('御罪', 'My Sin')}</small><span>{broken(s.label)}</span><kbd>{i + 1}</kbd>
         </button>
       ))}</div>
     </div>
@@ -108,20 +109,20 @@ function Peel({ next }: { next: () => void }) {
   if (cut) return <CutIn data={{ who: 'genzo', phrase: broken(PEEL.lines[PEEL.lie]!), gained: 0, ai: 0 }} onDone={next} onImpact={() => undefined} />;
   return <>
     <div className={`peel ${miss !== null ? 'away' : ''}`}>
-      <h2>どれが嘘か。手紙を叩きつけろ</h2>
+      <h2>{L('どれが嘘か。手紙を叩きつけろ', 'Which one is the lie? Slam the letter down on it')}</h2>
       <div className="row">{PEEL.lines.map((t, i) => (
         <button key={t} type="button" className={`claim ${tries && i === PEEL.lie ? 'hint' : ''}`} onClick={() => pick(i)}><kbd>{i + 1}</kbd><span>{broken(t)}</span></button>
       ))}</div>
-      <div className="sealed"><i className="wax" /><b>封をした手紙</b><small>わしが嘘をついたら、開けろ</small></div>
+      <div className="sealed"><i className="wax" /><b>{L('封をした手紙', 'The sealed letter')}</b><small>{L('わしが嘘をついたら、開けろ', 'When I tell a lie, open this')}</small></div>
     </div>
     {miss !== null && <Dialogue lines={[PEEL.wrong[miss]!]} onDone={() => setMiss(null)} />}
   </>;
 }
 
 const STEPS: [string, string, string][] = [
-  ['調', '屋敷を調べる', '部屋を回って、証拠の札を集める。人とも話せる。'],
-  ['剥', '嘘を剥がす', '論戦で、札と食い違う言葉を見つけたら斬る。剥がすと、その者の罪が出る。'],
-  ['指', 'AIを指す', '三幕のあと、罪の裏づけがない一人を名指しする。'],
+  ['調', L('屋敷を調べる', 'Search the house'), L('部屋を回って、証拠の札を集める。人とも話せる。', 'Go from room to room and collect evidence cards. You can talk to people, too.')],
+  ['剥', L('嘘を剥がす', 'Unmask the lies'), L('論戦で、札と食い違う言葉を見つけたら斬る。剥がすと、その者の罪が出る。', 'In debate, cut down any words that contradict your cards. Beneath each lie lies a sin.')],
+  ['指', L('AIを指す', 'Name the AI'), L('三幕のあと、罪の裏づけがない一人を名指しする。', 'After three acts, accuse the one whose sin has nothing to back it up.')],
 ];
 /** 物語の終わりに、やることだけを一枚で渡す */
 function Brief({ onDone }: { onDone: () => void }) {
@@ -129,10 +130,10 @@ function Brief({ onDone }: { onDone: () => void }) {
   return (
     <div className="brief">
       <div className="pic" style={{ backgroundImage: `url("${stageUrl('title')}")` }} />
-      <h2>七人の中から、AIを見つけ出せ</h2>
+      <h2>{L('七人の中から、AIを見つけ出せ', 'One of these seven is an AI. Find it.')}</h2>
       <div className="row">{STEPS.map(([c, h, t], i) => <section key={c} style={{ animationDelay: `${0.15 + i * 0.14}s` }}><i>{c}</i><h3>{h}</h3><p>{t}</p></section>)}</div>
-      <div className="proofs"><p><b>人間</b>剥がすと、罪と証拠が出る</p><p className="ai"><b>AI</b>剥がしても、証拠が出ない</p></div>
-      <button type="button" className="btn red" autoFocus onClick={() => { sfx.bigBell(); onDone(); }}>夜明けまでに、剥がす</button>
+      <div className="proofs"><p><b>{L('人間', 'Human')}</b>{L('剥がすと、罪と証拠が出る', 'Unmasked: a sin, and proof of it')}</p><p className="ai"><b>AI</b>{L('剥がしても、証拠が出ない', 'Unmasked: a sin, but no proof')}</p></div>
+      <button type="button" className="btn red" autoFocus onClick={() => { sfx.bigBell(); onDone(); }}>{L('夜明けまでに、剥がす', 'Unmask it before dawn')}</button>
     </div>
   );
 }
@@ -181,7 +182,7 @@ export function Play({ beats, time = '', sin, onSin, onChoose, onDone }: {
     <div className="prologue" onClick={tap}>
       <Scenery key={place} place={place} view={b.k === 'cap' ? b.view : undefined} near={b.k === 'shade' || b.k === 'choose'} talking={b.k === 'say' && b.who !== 'genzo' ? b.who : undefined} />
       {place === 'tv' && (b.k !== 'say' || b.who === 'genzo') && b.k !== 'letter' && <div className={`tv ${b.k === 'peel' ? 'aside' : ''}`}>
-        <div className="scene" style={{ backgroundImage: roomUrl('hanare') }} /><img src={portraitUrl('genzo', b.k === 'say' ? b.expr : undefined)} alt="黒椿 玄蔵" draggable={false} /><div className="bar" /><div className="rec">遺言</div>
+        <div className="scene" style={{ backgroundImage: roomUrl('hanare') }} /><img src={portraitUrl('genzo', b.k === 'say' ? b.expr : undefined)} alt={L('黒椿 玄蔵', 'Genzo Kurotsubaki')} draggable={false} /><div className="bar" /><div className="rec">{L('遺言', 'WILL')}</div>
       </div>}
       {place === 'desk' && <div className="paper-ink" aria-live="polite">{run.slice(0, i + 1).filter((x) => x.k === 'ink').slice(-1).map((x) => x.k === 'ink' && <div key="ink"><b>{x.text}</b>{x.small && <span>{x.small}</span>}</div>)}</div>}
       <div className="matte" />
@@ -189,12 +190,12 @@ export function Play({ beats, time = '', sin, onSin, onChoose, onDone }: {
       {b.k === 'when' && <Still key={i} next={next} onAuto={drift} auto={3000}><div className="when"><b>{b.text.replace('{T}', time)}</b><small>{b.sub}</small></div></Still>}
       {b.k === 'ink' && <Still key={i} next={next} onAuto={drift} min={700} auto={2600} />}
       {b.k === 'out' && <Still key={i} next={next} onAuto={drift} min={1200} auto={2600} />}
-      {b.k === 'letter' && <Still key={i} next={next} min={900}><div className="letter"><div style={{ '--fz': `${Math.min(78, Math.floor(500 / Math.max(...b.text.map((t) => t.length))))}px` } as React.CSSProperties}>{b.text.map((t, n) => <p key={t} style={{ animationDelay: `${0.35 + n * 0.5}s` }}>{t}</p>)}<em style={{ animationDelay: `${0.35 + b.text.length * 0.5}s` }}>{b.sign}</em></div><i className="more on">▼</i></div></Still>}
+      {b.k === 'letter' && <Still key={i} next={next} min={900}><div className="letter"><div style={{ '--fz': `${Math.min(L(78, 66), Math.floor(L(500, 1900) / Math.max(...b.text.map((t) => t.length))))}px` } as React.CSSProperties}>{b.text.map((t, n) => <p key={t} style={{ animationDelay: `${0.35 + n * 0.5}s` }}>{t}</p>)}<em style={{ animationDelay: `${0.35 + b.text.length * 0.5}s` }}>{b.sign}</em></div><i className="more on">▼</i></div></Still>}
       {b.k === 'sin' && <WriteSin onPick={(s) => { onSin?.(s); next(); }} />}
       {b.k === 'choose' && <Choose key={i} b={b} onPick={choose} />}
       {b.k === 'peel' && <Peel next={next} />}
       {b.k === 'uproar' && <Still key={i} next={next} min={900}><div className="uproar">{UPROAR.map(([p, t], n) => <div key={p} style={{ animationDelay: `${n * 0.07}s` }}><Portrait id={p} expr="shaken" /><b>{t}</b></div>)}</div></Still>}
-      {b.k !== 'uproar' && <button type="button" className="btn sub skip" onClick={() => { ambience('off'); onDone(); }}>物語を飛ばす</button>}
+      {b.k !== 'uproar' && <button type="button" className="btn sub skip" onClick={() => { ambience('off'); onDone(); }}>{L('物語を飛ばす', 'Skip Story')}</button>}
     </div>
   );
 }

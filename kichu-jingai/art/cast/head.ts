@@ -2,7 +2,12 @@
  * 斜めを向いた頭部の作画部品。光は左上の提灯（琥珀）、右奥から臙脂の逆光。
  * 正面で設計した髪と眼鏡を warp で斜めへ回し、顔の輪郭と目鼻は斜め専用に描く。
  */
-export type Expr = 'normal' | 'smirk' | 'shaken' | 'glitch' | 'blank';
+export type Expr = 'normal' | 'smirk' | 'shaken' | 'glitch' | 'blank' | 'angry' | 'sad' | 'laugh' | 'panic';
+/** 体と小道具の構え。表情だけの違いは、近い構えを借りる */
+export const POSE: Record<Expr, Expr> = { normal: 'normal', smirk: 'smirk', shaken: 'shaken', glitch: 'glitch', blank: 'blank', angry: 'normal', sad: 'normal', laugh: 'smirk', panic: 'shaken' };
+/** 差し替え用の一コマ。blink は目を閉じ、talk は口の形を変える */
+export type Cel = '' | 'blink' | 'talk';
+export const now: { x: Expr; cel: Cel } = { x: 'normal', cel: '' };
 export const CY = '#19f0ff';
 export const INK = '#1a0f1c';
 export const isMachine = (x: Expr) => x === 'glitch' || x === 'blank';
@@ -83,26 +88,26 @@ let uid = 0;
 /** 一束を描く。落ち影 → 階調 → 筋 → 照り → 逆光 → 線 */
 export function lock(k: Lock, h: HairTone, r: () => number, shine: [number, number] = [0.24, 0.5], shadow = true): string {
   const [x0, y0, x1, y1, w] = k, id = `k${uid++}`, d = lockPath(k), L = Math.hypot(x1 - x0, y1 - y0);
-  const n = Math.max(5, Math.round(w / 3.1));
+  const n = Math.max(3, Math.round(w / 6.5));
   let out = shadow ? `<path d="${d}" fill="${h.deep}" opacity=".5" filter="url(#sh4)" transform="translate(-4 7)"/>` : '';
-  out += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"><stop offset="0" stop-color="${h.mid}"/><stop offset=".3" stop-color="${h.top}"/><stop offset=".62" stop-color="${h.mid}"/><stop offset="1" stop-color="${h.low}"/></linearGradient><clipPath id="c${id}"><path d="${d}"/></clipPath>`;
+  out += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"><stop offset="0" stop-color="${h.mid}"/><stop offset=".56" stop-color="${h.mid}"/><stop offset=".6" stop-color="${h.low}"/><stop offset="1" stop-color="${h.low}"/></linearGradient><clipPath id="c${id}"><path d="${d}"/></clipPath>`;
   out += f(d, `url(#${id})`) + `<g clip-path="url(#c${id})">`;
   // 右側（光の反対）を一段沈める
   const right = frame(k)(0.5, 1)[0] > frame(k)(0.5, -1)[0] ? 1 : -1;
   for (let i = 0; i < 4; i++) out += f(hairline(k, right * (0.55 + i * 0.14), 0.02, 1, w * 0.16), h.deep, '', 0, 'opacity=".42"');
   for (let i = 0; i < n; i++) {
     const v = -0.92 + 1.84 * (i + r() * 0.8) / n, t0 = r() * 0.35, t1 = Math.min(1, t0 + 0.4 + r() * 0.5);
-    out += f(hairline(k, v, t0, t1, 0.8 + r() * 1.9), r() < 0.55 ? h.deep : h.top, '', 0, `opacity="${(0.28 + r() * 0.4).toFixed(2)}"`);
+    out += f(hairline(k, v, t0, t1, 1.4 + r() * 2.8), r() < 0.72 ? h.deep : h.top, '', 0, `opacity="${(0.62 + r() * 0.3).toFixed(2)}"`);
   }
   // 照り：束ごとに長さの違う光を並べ、全体で輪になる
-  const m = Math.max(3, Math.round(w / 5));
+  const m = Math.max(2, Math.round(w / 9));
   for (let i = 0; i < m; i++) {
     const v = -0.8 + 1.4 * (i + 0.2 + r() * 0.6) / m, c = (shine[0] + shine[1]) / 2 + (r() - 0.5) * 0.06, len = (shine[1] - shine[0]) * (0.35 + r() * 0.75) / 2;
     if (v * right > 0.55) continue;
-    out += f(hairline(k, v, Math.max(0.02, c - len), Math.min(0.97, c + len), 1.4 + r() * w * 0.075), h.hi, '', 0, `opacity="${(0.5 + r() * 0.45).toFixed(2)}"`);
+    out += f(hairline(k, v, Math.max(0.02, c - len), Math.min(0.97, c + len), 2.6 + r() * w * 0.13), h.hi, '', 0, 'opacity=".95"');
   }
   out += f(hairline(k, right * 0.93, 0.08, 0.94, Math.min(5, w * 0.12)), h.rim, '', 0, 'opacity=".75"');
-  return out + `</g>${ln(d, h.line, L > 90 ? 1.5 : 1.2)}`;
+  return out + `</g>${ln(d, h.line, L > 90 ? 2.6 : 1.8)}`;
 }
 /** 主束に細い連れ毛を足す */
 export function locks(ks: Lock[], h: HairTone, r: () => number, tint: Record<number, HairTone> = {}, shine?: [number, number]): string {
@@ -136,22 +141,31 @@ const eyeX = (s: HeadSpec, o: 1 | -1) => axis(s) + (o > 0 ? s.eye.dx * 1.04 + 3 
 
 function brow(s: HeadSpec, x: Expr, o: 1 | -1): string {
   const b = s.eye.brow, k = o < 0 ? 0.8 : 1;
-  const lift = x === 'shaken' ? 12 : x === 'smirk' && o > 0 ? 9 : x === 'smirk' ? -2 : 0;
-  const tilt = x === 'shaken' ? -10 : x === 'smirk' ? b.tilt + (o > 0 ? -4 : 3) : x === 'blank' ? 0 : b.tilt;
+  const lift = { shaken: 12, angry: -9, sad: 5, laugh: 13, panic: 19 }[x as string] ?? (x === 'smirk' ? (o > 0 ? 9 : -2) : 0);
+  const tilt = { shaken: -10, angry: 20, sad: -15, laugh: 1, panic: -17, blank: 0 }[x as string] ?? (x === 'smirk' ? b.tilt + (o > 0 ? -4 : 3) : b.tilt);
   const y = s.eye.y + b.y - lift, cx = eyeX(s, o), L = b.len * k, a = cx - o * L * 0.92, z = cx + o * L * 1.12;
   const d = `M${a} ${y + tilt * 0.7 + b.t * 0.42}L${a + o * 2} ${y + tilt * 0.7 - b.t * 0.5}Q${cx + o * L * 0.3} ${y - tilt * 0.8 - b.t * 0.95 - 4} ${z} ${y - tilt * 0.3 + 3}Q${cx + o * L * 0.25} ${y - tilt * 0.55 + b.t * 0.3 - 3} ${a} ${y + tilt * 0.7 + b.t * 0.42}Z`;
   const hairs = Array.from({ length: Math.round(L / 3.4) }, (_, i) => { const t = i / (L / 3.4), hx = a + (z - a) * t, hy = y + tilt * 0.7 * (1 - t) - Math.sin(t * 2.6) * (tilt * 0.55 + b.t * 0.3 + 2); return `M${hx} ${hy + b.t * 0.35}l${o * 5} ${-b.t * 0.75}`; }).join('');
-  return f(d, b.c) + ln(hairs, INK, 0.8, 'opacity=".45"');
+  const furrow = x === 'angry' && o > 0 ? ln(`M${axis(s) - 5} ${s.eye.y - 30}l3 17M${axis(s) + 5} ${s.eye.y - 31}l-1 16`, s.skin.l, 2.2) : '';
+  return f(d, b.c, INK, 1.4) + ln(hairs, INK, 0.8, 'opacity=".35"') + furrow;
 }
 
+/** 目を設計値より少し大きく描く。表情が遠目に届くように */
+const EYE = 1.13;
 function eye(s: HeadSpec, x: Expr, o: 1 | -1): string {
-  const e = s.eye, mech = x === 'glitch' && o > 0, dead = isMachine(x), shaken = x === 'shaken';
-  const w = e.w * (o < 0 ? 0.8 : 1.03), h = e.h * (shaken ? 1.22 : x === 'smirk' ? 0.76 : x === 'blank' ? 0.9 : 1), t = e.lash;
-  const oy = -e.tilt, iy = h * 0.2, id = `e${o > 0 ? 'n' : 'f'}`;
+  const e = s.eye, mech = x === 'glitch' && o > 0, dead = isMachine(x), panic = x === 'panic', shaken = x === 'shaken' || panic;
+  const w = e.w * (o < 0 ? 0.82 : 1.05), h = e.h * EYE * ({ shaken: 1.22, panic: 1.42, smirk: 0.76, blank: 0.9, angry: 0.92, sad: 0.8 }[x as string] ?? 1), t = e.lash * 1.2;
+  if (now.cel === 'blink' && !mech || x === 'laugh') {
+    const up = x === 'laugh', q = up ? -h * 0.5 : h * 0.34, yy = up ? h * 0.2 : h * 0.12;
+    const arc = `M${-o * w} ${yy}Q${o * w * 0.1} ${yy + q * 2} ${o * w * 1.04} ${yy - (up ? 0 : 3)}`;
+    const lashes = [0.55, 0.8, 1].map((k) => `M${o * w * k} ${yy + q * (1 - (k - 0.05) ** 2) * (up ? 0.9 : 0.95)}l${o * 7} ${up ? -3 : 6}`).join('');
+    return `<g transform="translate(${eyeX(s, o)} ${s.eye.y})"><ellipse cx="0" cy="${-h * 0.3}" rx="${w}" ry="${h * 0.3 + 3}" fill="${e.shadow ?? s.skin.s}" opacity=".4"/>${ln(arc, INK, e.female ? 6.5 : 5)}${e.female || up ? ln(lashes, INK, 2.4) : ''}${ln(`M${-o * w * 0.7} ${yy + (up ? q * 1.25 - 5 : -h * 0.5)}Q0 ${yy + (up ? q * 2.2 : -h * 0.72)} ${o * w * 0.8} ${yy + (up ? q * 1.1 - 4 : -h * 0.46)}`, s.skin.l, 1.5, 'opacity=".7"')}</g>`;
+  }
+  const oy = -e.tilt - (x === 'angry' ? 7 : x === 'sad' ? -6 : 0), iy = h * (x === 'angry' ? 0.3 : 0.2), id = `e${o > 0 ? 'n' : 'f'}`;
   // 目の形。内角は低く、山は中央よりやや内側
   const up = (d: number) => `C${-o * w * 0.8} ${-h * 0.42 - d} ${-o * w * 0.1} ${-h * 0.72 - d} ${o * w * 0.36} ${-h * 0.56 - d * 0.9}C${o * w * 0.72} ${-h * 0.42 - d * 0.7} ${o * w * 0.94} ${oy - h * 0.12 - d * 0.3} ${o * w} ${oy}`;
   const shape = `M${-o * w} ${iy}${up(0)}C${o * w * 0.86} ${h * 0.3} ${o * w * 0.4} ${h * 0.5} ${-o * w * 0.12} ${h * 0.5}C${-o * w * 0.6} ${h * 0.5} ${-o * w * 0.86} ${h * 0.38} ${-o * w} ${iy}Z`;
-  const ry = e.r * (shaken ? 0.68 : 1), rx = ry * (o < 0 ? 0.8 : 0.92), ix = (e.look ?? -2) * (o < 0 ? 0.8 : 1), icy = shaken ? 0 : -h * 0.035;
+  const ry = e.r * EYE * (panic ? 0.44 : shaken ? 0.68 : x === 'angry' ? 0.86 : 1), rx = ry * (o < 0 ? 0.8 : 0.92), ix = (e.look ?? -2) * (o < 0 ? 0.8 : 1), icy = shaken ? 0 : x === 'sad' ? h * 0.12 : -h * 0.035;
   const [c0, c1, c2] = dead ? ['#03202a', '#0a96ab', CY] : e.iris;
   let ball: string;
   if (mech) {
@@ -187,6 +201,18 @@ function mouth(s: HeadSpec, x: Expr): string {
     const hs = [5, 12, 7, 20, 11, 24, 8, 15, 6, 10, 4];
     return f(`M${c - w * 1.7} ${y - 13}H${c + w * 1.8}V${y + 13}H${c - w * 1.7}Z`, '#050d14', CY, 1) + hs.map((h, i) => `<rect x="${c - w * 1.5 + (i * w * 3.1) / hs.length}" y="${y - h / 2}" width="${w * 0.14}" height="${h}" fill="${CY}"/>`).join('');
   }
+  const talk = now.cel === 'talk', lipC = s.lip ?? INK, lw = s.lip ? 3.6 : 2.4;
+  const cavity = (top: number, bot: number, k: number, teeth: boolean, tongue: boolean) => {
+    const l0 = c - w * k, r0 = c + w * k * 1.12, d = `M${l0} ${y + top}Q${c} ${y + top - 6} ${r0} ${y + top - 1}Q${r0 + 2} ${y + bot * 0.72} ${c + 2} ${y + bot}Q${l0 - 2} ${y + bot * 0.72} ${l0} ${y + top}Z`;
+    return `${f(d, '#4d0a1c', lipC, lw)}<clipPath id="mo"><path d="${d}"/></clipPath><g clip-path="url(#mo)">${teeth ? f(`M${l0 - 4} ${y + top - 9}H${r0 + 4}V${y + top + (bot - top) * 0.24}Q${c} ${y + top + (bot - top) * 0.34} ${l0 - 4} ${y + top + (bot - top) * 0.24}Z`, '#fff') : ''}${tongue ? `<ellipse cx="${c + 2}" cy="${y + bot}" rx="${w * k * 0.72}" ry="${(bot - top) * 0.34}" fill="#e2556f"/>` : ''}</g>${s.fang && teeth ? f(`M${r0 - 9} ${y + top + 1}l3 ${(bot - top) * 0.42}l5 ${-(bot - top) * 0.44}Z`, '#fff', INK, 0.8) : ''}`;
+  };
+  if (x === 'angry') return talk ? cavity(-6, 22, 1.05, true, true) + under.replace(`${y + 15}`, `${y + 28}`)
+    : f(`M${a - 2} ${y + 7}Q${c} ${y - 13} ${z + 3} ${y + 3}Q${z + 1} ${y + 13} ${z - 4} ${y + 13}Q${c} ${y + 3} ${a + 3} ${y + 16}Q${a - 3} ${y + 14} ${a - 2} ${y + 7}Z`, '#fff', lipC, lw) + ln(`M${a + 2} ${y + 11}Q${c} ${y - 4} ${z + 1} ${y + 8}` + [0.2, 0.4, 0.6, 0.8].map((k) => `M${a + (z - a) * k} ${y - 2 + Math.abs(k - 0.5) * 7}v11`).join(''), INK, 1.4) + under;
+  if (x === 'sad') return talk ? cavity(-1, 12, 0.6, false, true) + under : ln(`M${a + 2} ${y + 6}Q${c - w * 0.5} ${y - 5} ${c - w * 0.1} ${y + 1}T${c + w * 0.5} ${y}T${z - 1} ${y + 7}`, lipC, s.lip ? 4.4 : 2.8) + under;
+  if (x === 'laugh') return talk ? cavity(-6, 15, 1.1, true, true) + under.replace(`${y + 15}`, `${y + 24}`) : cavity(-9, 27, 1.28, true, true) + ln(`M${z + 9} ${y - 17}q6 6 1 12M${a - 7} ${y - 15}q-5 5 -1 10`, l, 2) + under.replace(`${y + 15}`, `${y + 34}`);
+  if (x === 'panic') return talk ? cavity(-6, 26, 1, true, true) : f(`M${a - 8} ${y - 12}Q${c - w * 0.5} ${y - 21} ${c} ${y - 14}T${z + 8} ${y - 15}Q${z + 12} ${y + 14} ${z - 1} ${y + 31}Q${c + w * 0.4} ${y + 23} ${c} ${y + 34}Q${c - w * 0.5} ${y + 25} ${a - 1} ${y + 31}Q${a - 12} ${y + 12} ${a - 8} ${y - 12}Z`, '#30040f', lipC, lw) + f(`M${a - 6} ${y - 11}Q${c - w * 0.5} ${y - 19} ${c} ${y - 13}T${z + 6} ${y - 13}L${z + 6} ${y - 5}Q${c} ${y - 3} ${a - 7} ${y - 2}Z`, '#fff') + ln([0.12, 0.28, 0.44, 0.6, 0.76, 0.9].map((k) => `M${a - 6 + (z - a + 12) * k} ${y - 14}v10`).join(''), INK, 1.2) + f(`M${c - w * 0.7} ${y + 25}Q${c} ${y + 4} ${c + w * 0.8} ${y + 25}Q${c} ${y + 32} ${c - w * 0.7} ${y + 25}Z`, '#d94a66');
+  if (talk && x !== 'shaken') return cavity(-3, x === 'smirk' ? 15 : 13, x === 'smirk' ? 0.95 : 0.66, true, true) + under.replace(`${y + 15}`, `${y + 20}`);
+  if (talk) return cavity(-4, 12, 0.7, true, true) + under;
   if (x === 'shaken') {
     return f(`M${a} ${y - 8}Q${c} ${y - 17} ${z} ${y - 9}Q${z + 3} ${y + 14} ${c + w * 0.44} ${y + 22}Q${c - 2} ${y + 25} ${c - w * 0.4} ${y + 21}Q${a - 3} ${y + 12} ${a} ${y - 8}Z`, '#4d0a1c', s.lip ?? INK, s.lip ? 4 : 2)
       + f(`M${a + 2} ${y - 8}Q${c} ${y - 15} ${z - 2} ${y - 9}L${z - 4} ${y - 2}Q${c} ${y - 7} ${a + 4} ${y - 1}Z`, '#fff')
@@ -223,22 +249,24 @@ export function animeHead(s: HeadSpec, x: Expr): string {
   const nose = x === 'glitch' ? f(`M${nx} ${n - 6}l-4 6l8 2Z`, sk.d) : `${f(`M${ax + 1} ${n - br - 6}Q${ax - 1} ${n - br * 0.5} ${nx - 1} ${n - 2}Q${nx + 3} ${n + 5} ${nx + 13} ${n + 4}Q${ax + 12} ${n - 6} ${ax + 9} ${n - br}Z`, sk.s, '', 0, 'opacity=".85" filter="url(#bl1)"')}${ln(`M${nx + 1} ${n - 5}Q${nx - 3} ${n + 1} ${nx + 3} ${n + 4}M${nx + 10} ${n + 5}q4 0 5 -3`, sk.l, 1.8)}${br > 20 ? ln(`M${ax - 2} ${n - br - 4}Q${ax - 3} ${n - br * 0.5} ${nx} ${n - 8}`, sk.l, 1.3, 'opacity=".55"') : ''}<ellipse cx="${nx + 3}" cy="${n - 5}" rx="2.6" ry="2" fill="#fff" opacity=".85"/>`;
   const brows = brow(s, x, -1) + brow(s, x, 1);
   const drop = (a: number, b: number, k: number) => `<g transform="translate(${a} ${b}) scale(${k})"><path d="M0 -16Q-11 4 0 12Q11 4 0 -16Z" fill="url(#sweat)" stroke="#5d86b5" stroke-width="1.3"/><ellipse cx="-3" cy="3" rx="1.8" ry="3.6" fill="#fff"/></g>`;
-  const sweat = x === 'shaken' ? drop(near - 14, ey - 56, 1.15) + drop(c - W * 0.8, ey + 48, 0.8) + drop(near - 20, ey + 52, 0.8) + drop(ax + 30, ey - 84, 0.7) : '';
+  const tears = x === 'sad' ? ([-1, 1] as const).map((o) => { const X = eyeX(s, o) + o * 4, Y = ey + s.eye.h * 0.46; return `${f(`M${X - 6} ${Y}Q${X - 10} ${Y + 26} ${X - 7 + o * 2} ${Y + 62}Q${X} ${Y + 74} ${X + 6 + o * 2} ${Y + 60}Q${X + 5} ${Y + 26} ${X + 7} ${Y}Z`, 'url(#sweat)', '#5d86b5', 1.4, 'opacity=".9"')}${ln(`M${X - 3} ${Y + 12}q-2 20 0 38`, '#fff', 2.4)}`; }).join('') : '';
+  const vein = x === 'angry' ? `<g transform="translate(${near - 30} ${ey - 62}) rotate(12)">${ln('M-13 -4Q-4 -4 -4 -13M4 -13Q4 -4 13 -4M13 4Q4 4 4 13M-4 13Q-4 4 -13 4', INK, 6.5)}${ln('M-13 -4Q-4 -4 -4 -13M4 -13Q4 -4 13 -4M13 4Q4 4 4 13M-4 13Q-4 4 -13 4', '#ff2f45', 3.6)}</g>` : '';
+  const sweat = x === 'shaken' || x === 'panic' ? drop(near - 14, ey - 56, 1.15) + drop(c - W * 0.8, ey + 48, 0.8) + drop(near - 20, ey + 52, 0.8) + drop(ax + 30, ey - 84, 0.7) : '';
   return `${ear}<clipPath id="fc"><path d="${face}"/></clipPath>${f(face, 'url(#skin)')}
     <g clip-path="url(#fc)">${glow(-1)}${glow(1)}
-      <path d="${side}" fill="none" stroke="#ff8f78" stroke-width="7" opacity=".5" filter="url(#bl3)"/>${f(side, sk.s, '', 0, 'filter="url(#bl1)"')}${f(side2, sk.d, '', 0, 'opacity=".62" filter="url(#bl3)"')}
+      <path d="${side}" fill="none" stroke="#ff8f78" stroke-width="4.5" opacity=".55"/>${f(side, sk.s)}${f(side2, sk.d, '', 0, 'opacity=".5"')}${f(side2, 'url(#hatch)')}
       <ellipse cx="${c - W * 0.5}" cy="${ey + s.eye.h * 0.5 + 10}" rx="22" ry="7" fill="${sk.hi}" opacity=".75" filter="url(#bl3)"/>
       <path d="M${near - 1} ${ey - 40}C${near} ${ey + 30} ${near - 8} ${s.cheek - 14} ${c + s.jaw * 0.72 + W * 0.2} ${s.cheek + 6}C${c + s.jaw * 0.72} ${s.cheek + 34} ${ax + s.jaw * 0.6} ${s.chin - 7} ${ax} ${s.chin}" fill="none" stroke="#ff5b7d" stroke-width="5" opacity=".6" filter="url(#bl1)"/>
-      ${x === 'shaken' ? '<rect x="150" y="110" width="300" height="330" fill="url(#gloom)"/>' + ln([0, 1, 2, 3, 4, 5, 6].map((i) => `M${ax - 44 + i * 13} ${ey - 62 + Math.abs(i - 3) * 2}v${30 - Math.abs(i - 3) * 5}`).join(''), '#4a4480', 1.4, 'opacity=".55"') : ''}${isMachine(x) ? '<rect x="150" y="110" width="300" height="330" fill="#8fd4ea" opacity=".3"/>' : ''}
-      <path d="${hs}" fill="none" stroke="#ff8f78" stroke-width="5" opacity=".35" transform="translate(-6 16)" filter="url(#bl2)"/><path d="${hs}" fill="${sk.d}" transform="translate(-6 15)" opacity=".8" filter="url(#bl1)"/>${crack}</g>
-    ${ln(face, sk.l, 2)}${s.detail ?? ''}${nose}${mouth(s, x)}${eye(s, x, -1)}${eye(s, x, 1)}${brows}${s.wear ?? ''}${sweat}
+      ${x === 'panic' ? '<rect x="150" y="110" width="300" height="330" fill="url(#dread)"/><rect x="150" y="110" width="300" height="190" fill="url(#hatch)" opacity=".9"/>' : ''}${x === 'angry' ? `<rect x="150" y="110" width="300" height="${ey - 116}" fill="${sk.d}" opacity=".5"/>` : ''}${x === 'shaken' || x === 'panic' ? '<rect x="150" y="110" width="300" height="330" fill="url(#gloom)"/>' + ln([0, 1, 2, 3, 4, 5, 6].map((i) => `M${ax - 44 + i * 13} ${ey - 62 + Math.abs(i - 3) * 2}v${30 - Math.abs(i - 3) * 5}`).join(''), '#4a4480', 1.4, 'opacity=".55"') : ''}${isMachine(x) ? '<rect x="150" y="110" width="300" height="330" fill="#8fd4ea" opacity=".3"/>' : ''}
+      <path d="${hs}" fill="none" stroke="#ff8f78" stroke-width="4" opacity=".45" transform="translate(-7 19)"/><path d="${hs}" fill="${sk.d}" transform="translate(-7 18)" opacity=".86"/><path d="${hs}" fill="url(#hatch)" transform="translate(-7 18)"/>${crack}</g>
+    ${ln(face, INK, 3.4)}${s.detail ?? ''}${nose}${mouth(s, x)}${eye(s, x, -1)}${eye(s, x, 1)}${brows}${tears}${s.wear ?? ''}${sweat}
     ${f(cap, 'url(#hair)', s.hair.line, 1.6)}<clipPath id="cc"><path d="${cap}"/></clipPath><g clip-path="url(#cc)">${crown(s, r)}</g>${ln(cap, s.hair.line, 1.6)}
-    ${locks(ks, s.hair, r, s.tint)}<g opacity=".3">${brows}</g>`;
+    ${locks(ks, s.hair, r, s.tint)}<g opacity=".42">${brows}</g>${vein}`;
 }
 
 export const headDefs = (s: HeadSpec) => `
   <linearGradient id="hair" gradientUnits="userSpaceOnUse" x1="240" y1="80" x2="330" y2="430"><stop offset="0" stop-color="${s.hair.top}"/><stop offset=".45" stop-color="${s.hair.mid}"/><stop offset="1" stop-color="${s.hair.low}"/></linearGradient>
-  <linearGradient id="skin" gradientUnits="userSpaceOnUse" x1="210" y1="220" x2="390" y2="420"><stop offset="0" stop-color="${s.skin.hi}"/><stop offset=".45" stop-color="${s.skin.b}"/><stop offset="1" stop-color="${s.skin.s}"/></linearGradient>
+  <linearGradient id="skin" gradientUnits="userSpaceOnUse" x1="210" y1="220" x2="390" y2="420"><stop offset="0" stop-color="${s.skin.hi}"/><stop offset=".4" stop-color="${s.skin.b}"/><stop offset="1" stop-color="${s.skin.b}"/></linearGradient>
   <linearGradient id="ir" x1="0" y1="0" x2="0" y2="1"><stop offset=".05" stop-color="${s.eye.iris[0]}"/><stop offset=".55" stop-color="${s.eye.iris[1]}"/><stop offset="1" stop-color="${s.eye.iris[2]}"/></linearGradient>
   <linearGradient id="ira" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03202a"/><stop offset=".55" stop-color="#0a96ab"/><stop offset="1" stop-color="${CY}"/></linearGradient>
   <radialGradient id="mech"><stop offset="0" stop-color="#0b8fa3"/><stop offset="1" stop-color="#042029"/></radialGradient>
@@ -246,6 +274,8 @@ export const headDefs = (s: HeadSpec) => `
   <linearGradient id="lash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120813"/><stop offset="1" stop-color="#4b1a2a"/></linearGradient>
   <linearGradient id="lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.lip ?? '#c44'}"/><stop offset="1" stop-color="#ff5f78"/></linearGradient>
   <linearGradient id="sweat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#8fc4f2"/></linearGradient>
+  <linearGradient id="dread" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="#0c0420" stop-opacity=".95"/><stop offset=".55" stop-color="#1c0c3c" stop-opacity=".62"/><stop offset="1" stop-color="#2c1450" stop-opacity=".3"/></linearGradient>
+  <pattern id="hatch" width="7.5" height="7.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-52)"><path d="M0 2.2H7.5" stroke="#2a0a22" stroke-width="1.7" opacity=".62"/></pattern>
   <linearGradient id="gloom" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="#3b3480" stop-opacity=".8"/><stop offset=".6" stop-color="#6d62b0" stop-opacity=".2"/><stop offset="1" stop-color="#6d62b0" stop-opacity=".12"/></linearGradient>
   <linearGradient id="void" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a2c3a"/><stop offset="1" stop-color="#03080d"/></linearGradient>
   <pattern id="gr" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 9H9L13 13V22M9 0V4M13 13H22" fill="none" stroke="${CY}" stroke-width="1.1" opacity=".75"/><circle cx="9" cy="9" r="2" fill="#fff"/><rect x="15" y="2" width="5" height="4" fill="${CY}" opacity=".35"/></pattern>

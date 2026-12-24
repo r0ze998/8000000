@@ -5,6 +5,7 @@ import { Portrait } from './bits';
 import { Motes } from './fx';
 import { SettingsPanel } from './Panels';
 import { stageUrl } from './rooms';
+import { EN, L, setLang } from './lang';
 
 const CAST: [PersonId, number, number, number][] = [
   ['makabe', 70, 255, 560], ['haitani', 770, 176, 590], ['soichi', 330, 170, 640], ['chiyo', 775, -60, 560],
@@ -44,12 +45,13 @@ export function Title({ onStart, seed }: { onStart: () => void; seed: number | n
       </div>
       <div className="veil" /><Motes kind="petal" n={34} />
       <div className="paper"><h1 aria-label="GUILTY IS HUMAN"><Logo /></h1><i className="cord" /></div>
-      <div className="tag">罪だけが、お前の人間証明。</div>
+      <div className="tag">{L('罪だけが、お前の人間証明。', 'Only your sins prove you’re human.')}</div>
       <nav>
-        <button type="button" className="btn red" autoFocus onClick={() => { unlockAudio(); sfx.bigBell(); onStart(); }}>通夜に参列する</button>
-        <button type="button" className="btn sub" onClick={() => setOpt(true)}>設定</button>
+        <button type="button" className="btn red" autoFocus onClick={() => { unlockAudio(); sfx.bigBell(); onStart(); }}>{L('通夜に参列する', 'Attend the Wake')}</button>
+        <button type="button" className="btn sub" onClick={() => setOpt(true)}>{L('設定', 'Settings')}</button>
+        <button type="button" className="btn sub lang" lang={EN ? 'ja' : 'en'} onClick={() => setLang(EN ? 'ja' : 'en')}>{EN ? '日本語' : 'English'}</button>
       </nav>
-      <div className="foot">{seed !== null ? `事件番号 ${seed}` : '1事件 約15分'}　／　音が出ます</div>
+      <div className="foot">{seed !== null ? L(`事件番号 ${seed}`, `Case no. ${seed}`) : L('1事件 約15分', 'About 15 minutes per case')}{L('　／　音が出ます', ' / Best with sound')}</div>
       {opt && <SettingsPanel onClose={() => setOpt(false)} />}
     </div>
   );

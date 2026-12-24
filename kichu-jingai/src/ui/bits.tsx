@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { PEOPLE, type Card, type PersonId } from '../engine';
-import { sfx, unlockAudio } from './audio';
-import { portraitUrl, type Expr } from './portraits';
+import { bark, sfx, unlockAudio, voice } from './audio';
+import { cel, portraitUrl, type Cel, type Expr, type Who } from './portraits';
 import { itemUrl } from './rooms';
 import { useSettings } from './settings';
+import { EN, L } from './lang';
 
 export const YEN_PER_UNIT = 888; // 0.1% = 888 万円（総額 88 億 8000 万円）
 export const pct = (n: number) => `${(n / 10).toFixed(1)}%`;
 export function yen(units: number): string {
   const man = units * YEN_PER_UNIT;
+  if (EN) return man >= 100_000 ? `¥${(man / 100_000).toFixed(2)} billion` : `¥${(man / 100).toFixed(1).replace('.0', '')} million`;
   const oku = Math.floor(man / 10000);
   const rest = man % 10000;
   return `${oku ? `${oku}億` : ''}${rest ? `${rest.toLocaleString()}万` : ''}円`;
@@ -41,12 +43,34 @@ export function Stage({ children }: { children: ReactNode }) {
   );
 }
 
-export function Portrait({ id, expr = 'normal', glitch = 0, className = '' }: {
-  id: PersonId | 'genzo'; expr?: Expr; glitch?: 0 | 1 | 2 | 3; className?: string;
+/** 差し替えの一コマ。位置は立ち絵全体に対する百分率 */
+const Patch = ({ c, on }: { c: Cel | null; on: RefObject<HTMLImageElement | null> }) => c && <img ref={on} className="cel" src={c.url} alt="" draggable={false} style={{ left: `${c.box[0]}%`, top: `${c.box[1]}%`, width: `${c.box[2]}%`, height: `${c.box[3]}%`, opacity: 0 }} />;
+
+/** 立ち絵。ひとりでにまばたきし、talking の間は口が動く */
+export function Portrait({ id, expr = 'normal', glitch = 0, className = '', talking = false }: {
+  id: Who; expr?: Expr; glitch?: 0 | 1 | 2 | 3; className?: string; talking?: boolean;
 }) {
+  const blink = useRef<HTMLImageElement>(null), lips = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    let t = 0;
+    const set = (v: string) => { if (blink.current) blink.current.style.opacity = v; };
+    // 続けて二度つむることがある。機械の眼だけは、間隔が揺れない
+    const loop = () => { t = window.setTimeout(() => { set('1'); t = window.setTimeout(() => { set('0'); if (Math.random() < 0.22) t = window.setTimeout(() => { set('1'); t = window.setTimeout(() => { set('0'); loop(); }, 90); }, 110); else loop(); }, 110); }, 1500 + Math.random() * 4200); };
+    loop();
+    return () => { clearTimeout(t); set('0'); };
+  }, [id, expr]);
+  useEffect(() => {
+    const el = lips.current;
+    if (!talking || !el) return;
+    let open = false, t = 0;
+    const flap = () => { open = !open; el.style.opacity = open ? '1' : '0'; t = window.setTimeout(flap, open ? 70 + Math.random() * 70 : 50 + Math.random() * 60); };
+    flap();
+    return () => { clearTimeout(t); el.style.opacity = '0'; };
+  }, [talking, id, expr]);
   return (
     <span className={`portrait p-${id} g${glitch} ${className}`}>
-      <img src={portraitUrl(id, expr)} alt={id === 'genzo' ? '黒椿 玄蔵' : PEOPLE[id].name} draggable={false} />
+      <img src={portraitUrl(id, expr)} alt={id === 'genzo' ? L('黒椿 玄蔵', 'Genzo Kurotsubaki') : PEOPLE[id].name} draggable={false} />
+      <Patch c={cel(id, expr, 'blink')} on={blink} /><Patch c={cel(id, expr, 'talk')} on={lips} />
       {glitch > 0 && <>
         <img className="gl a" src={portraitUrl(id, expr)} alt="" />
         <img className="gl b" src={portraitUrl(id, glitch > 1 ? 'glitch' : expr)} alt="" />
@@ -56,7 +80,7 @@ export function Portrait({ id, expr = 'normal', glitch = 0, className = '' }: {
   );
 }
 
-const KIND = { sighting: '跡', empty: '空', slip: '実', body: '体' } as const;
+const KIND = L({ sighting: '跡', empty: '空', slip: '実', body: '体' }, { sighting: 'TRACE', empty: 'NO ONE', slip: 'FACT', body: 'BODY' });
 export function CardView({ card, big, selected, onClick, hotkey, dim }: {
   card: Card; big?: boolean; selected?: boolean; onClick?: () => void; hotkey?: string; dim?: boolean;
 }) {
@@ -73,9 +97,9 @@ export function CardView({ card, big, selected, onClick, hotkey, dim }: {
 
 export function Beads({ n }: { n: number }) {
   return (
-    <div className="beads" role="img" aria-label={`数珠 残り${n}`}>
+    <div className="beads" role="img" aria-label={L(`数珠 残り${n}`, `Prayer beads left: ${n}`)}>
       {Array.from({ length: 7 }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}
-      <span>数珠</span>
+      <span>{L('数珠', 'Beads')}</span>
     </div>
   );
 }
@@ -97,19 +121,19 @@ export function useAdvance(fn: () => void, active = true) {
   }, [active]);
 }
 
-export function useTypewriter(text: string, cps = 38) {
+export function useTypewriter(text: string, cps = L(38, 66), who?: Who) {
   const [n, setN] = useState(0);
   useEffect(() => {
     setN(0);
     let i = 0;
     const id = setInterval(() => {
       i++;
-      if (i % 2) sfx.type();
+      if (who) { if (i % L(3, 5) === 1 && /[^\s。、…！？.,!?]/.test(text[i - 1] ?? '')) voice(who); } else if (i % L(2, 3) === 1) sfx.type();
       setN(i);
       if (i >= text.length) clearInterval(id);
     }, 1000 / cps);
     return () => clearInterval(id);
-  }, [text, cps]);
+  }, [text, cps, who]);
   const finish = useCallback(() => setN(text.length), [text]);
   return { shown: text.slice(0, n), done: n >= text.length, finish };
 }
@@ -120,25 +144,34 @@ export interface Line {
   expr?: Expr;
   glitch?: 0 | 1 | 2 | 3;
   sound?: () => void;
+  /** 声を張る。文字が大きくなり、画面が揺れる */
+  loud?: boolean;
 }
 
-/** 台詞送り。1 回目の入力で全文表示、2 回目で次へ */
-export function Dialogue({ lines, onDone, big = true }: { lines: Line[]; onDone: () => void; big?: boolean }) {
+/** 台詞送り。1 回目の入力で全文表示、2 回目で次へ。話し手が替わると立つ側も替わり、直前の相手が暗く残る */
+export function Dialogue({ lines, onDone, big = true, onLine }: { lines: Line[]; onDone: () => void; big?: boolean; onLine?: (l: Line) => void }) {
   const [i, setI] = useState(0);
   const line = lines[i]!;
   const text = plain(line.text);
-  const tw = useTypewriter(text);
-  useEffect(() => { line.sound?.(); }, [line]);
+  const tw = useTypewriter(text, line.loud ? L(56, 95) : L(38, 66), line.glitch && line.glitch > 1 ? undefined : line.who);
+  const told = useRef(onLine);
+  told.current = onLine;
+  useEffect(() => { line.sound?.(); if (line.loud && line.who) bark(line.who); told.current?.(line); }, [line]);
   const next = () => {
     if (!tw.done) return tw.finish();
     sfx.ok();
     if (i + 1 < lines.length) setI(i + 1); else onDone();
   };
   useAdvance(next);
+  // 右から始め、話し手が替わるたびに反対側へ
+  let side = 0, prev: Line | undefined, cur: Line | undefined;
+  for (const l of lines.slice(0, i + 1)) if (l.who) { if (cur && cur.who !== l.who) { prev = cur; side = 1 - side; } cur = l; }
   const p = line.who && PEOPLE[line.who];
   return (
-    <div className="dialogue" onClick={next}>
-      {big && line.who && <Portrait key={line.who} id={line.who} expr={line.expr} glitch={line.glitch} className="talker" />}
+    <div className={`dialogue ${line.loud ? 'loud' : ''} ${side ? 'left' : ''}`} onClick={next}>
+      {big && line.who && prev?.who && <Portrait key={`b${prev.who}`} id={prev.who} expr={prev.expr} className={`talker back ${side ? '' : 'l'}`} />}
+      {big && line.who && <Portrait key={`${line.who}${side}`} id={line.who} expr={line.expr} glitch={line.glitch} talking={!tw.done} className={`talker ${side ? 'l' : ''} ${line.loud ? 'punch' : ''}`} />}
+      {line.loud && <div className="rush" key={i} />}
       <div className={`talkbox ${p ? '' : 'narr'} ${line.glitch && line.glitch > 1 ? 'cy' : ''}`}>
         {p && <header><b>{p.name}</b><small>{p.role}</small></header>}
         <p aria-live="polite">{tw.shown}<span className="ghost">{text.slice(tw.shown.length)}</span></p>

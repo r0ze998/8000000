@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  accuse, allFacts, candidates, contradicts, endDebate, generateCase, liesLeft, liveStatements, missingKeys, newGame,
+  accuse, allFacts, candidates, contradicts, endDebate, generateCase, mondo, mondoRank, liesLeft, liveStatements, missingKeys, newGame,
   PEOPLE, PERSON_IDS, press, proofIsValid, rank, resolveSecret, retry, search, SECRETS, settle, startDebate, strike,
   submitProof, tally, totalShare, burnOut, TUNING, validateCase, type CaseFile, type GameState,
 } from '..';
@@ -222,5 +222,23 @@ describe('層の分離', () => {
     for (const f of walk(join(__dirname, '..'))) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/from '(react|.*\/ui)|\b(window|document|fetch|localStorage|Math\.random|Date)\b/);
     }
+  });
+});
+
+describe('木魚問答', () => {
+  it('総打ちで数珠が戻り、半分に届かなければ弾け、最後の一つは残る', () => {
+    expect([8, 7, 4, 3, 0].map((n) => mondoRank(n, 8))).toEqual(['all', 'pass', 'pass', 'fail', 'fail']);
+    const g: GameState = { ...newGame(5), phase: 'debate', beads: 3 };
+    expect(mondo(g, 'all').beads).toBe(4);
+    expect(mondo(g, 'pass').beads).toBe(3);
+    expect(mondo(g, 'fail').beads).toBe(2);
+    expect(mondo({ ...g, beads: 1 }, 'fail').beads).toBe(1);
+    expect(mondo({ ...g, beads: TUNING.maxBeads }, 'all').beads).toBe(TUNING.maxBeads);
+    expect(mondo({ ...g, phase: 'investigate' }, 'all').beads).toBe(3);
+  });
+  it('幕の最後の嘘つきから AI は割れない', () => {
+    const N = 600, n = [0, 0, 0];
+    for (let s = 1; s <= N; s++) { const c = generateCase(s); c.rounds.forEach((r, i) => { if (r.statements.filter((x) => x.lie).at(-1)!.speaker === c.ai) n[i]!++; }); }
+    for (const x of n) { expect(x / N).toBeGreaterThan(0.25); expect(x / N).toBeLessThan(0.42); }
   });
 });

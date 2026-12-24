@@ -3,7 +3,7 @@
  *   npm run play              序章・幕間・1幕・2幕・3幕の捜査・3幕の論戦・告発・敗北とやり直し、の8区間を並列で検証（約1分半）
  *   npm run play -- --part rooms  全12部屋の全物証を一つずつ手に取る。3本並列（約1分半）
  *   npm run play -- --full    題字から結末まで切れ目なく1本で遊ぶ（約3分）
- *   共通: [--url http://localhost:5188] [--seed 3] [--policy expose|deal|mix] [--out 保存先] [--part story|acts|1|2|3|3d|end|lose]
+ *   共通: [--url http://localhost:5188] [--seed 3] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--part story|acts|1|2|3|3d|end|lose]
  * 区間実行では、前の幕までをエンジンで進めた状態から始める。
  * どの札が正しいかの判定にだけ、開発時に window.__kichu へ公開される状態を使う。
  */
@@ -16,6 +16,8 @@ const arg = (k, d) => { const i = process.argv.lastIndexOf(`--${k}`); return i <
 const has = (k) => process.argv.includes(`--${k}`);
 const URL_ = arg('url', 'http://localhost:5188');
 const SEED = arg('seed', '3');
+const LANG = arg('lang', 'ja');
+const EN = LANG === 'en';
 const POLICY = arg('policy', 'mix');
 const OUT = arg('out', join(tmpdir(), 'kichu-shots'));
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -63,7 +65,15 @@ const ev = async (expression) => {
   return r.result.result.value;
 };
 let shotNo = 0;
+/** 撮るたびに、文字のはみ出しと、英語画面に残った日本語を調べる（筆の飾り文字と、言語の選択肢は除く） */
+const flaws = new Set();
+const AUDIT = `(()=>{const out=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,e=n.parentElement,s=n.data.trim();if(!s||!e||e.closest('.ghost,script,style,.veil,[aria-hidden]')||!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
+if(${EN}&&/[\\u3000-\\u30ff\\u4e00-\\u9fff\\uff01-\\uff5e]/.test(s)&&!e.closest('.hagu,.white,.ki,.brief section i,[lang=ja],.langs'))out.push('日本語: '+s.slice(0,30));
+const box=e.closest('.fuda,.btn,.tab,.pc,.cmd,.topic,.talkbox,.namecard em,.choose button,.half,.sheet,.sheet1,.notes figure,.vote,.brief section,.book,.uproar>div,.line7 button,.st');if(!box||e.closest('.dots,.cut,.kind'))continue;
+const g=document.createRange();g.selectNodeContents(n);const r=g.getBoundingClientRect(),b=box.getBoundingClientRect();if(!r.width||!b.width)continue;const m=box.matches('.uproar>div')?24:4;
+if(r.right>b.right+m||r.left<b.left-m||r.bottom>b.bottom+m||r.top<b.top-34)out.push('はみ出し '+box.className.split(' ')[0]+': '+s.slice(0,40)+' '+[r.left-b.left,b.right-r.right,b.bottom-r.bottom].map(Math.round));}return out})()`;
 const shot = async (name) => {
+  for (const f of (await ev(AUDIT)) ?? []) flaws.add(`${name} ${f}`);
   const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
   writeFileSync(join(OUT, `${String(++shotNo).padStart(2, '0')}-${name}.jpg`), Buffer.from(r.result.data, 'base64'));
 };
@@ -92,7 +102,7 @@ const click = async (sel, n = 0) => {
 };
 const fps = (ms = 1500) => ev(`new Promise(r=>{let n=0,w=0,l=performance.now();const s=l;const f=(t)=>{n++;w=Math.max(w,t-l);l=t;t-s<${ms}?requestAnimationFrame(f):r({fps:Math.round(n/${ms / 1000}),worst:Math.round(w)})};requestAnimationFrame(f)})`);
 const talk = async (stop) => {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 240; i++) {
     if (await ev(`!!(${stop})`)) return;
     if (await ev(`!!document.querySelector('.dialogue')`)) await key('Enter');
     await sleep(70);
@@ -128,13 +138,28 @@ const tell = async (stop, name, pick = 0) => {
   perf[name] = `${n}場面`;
 };
 const perf = {};
+/** 木魚問答。画面が示す拍に合わせて、本当に鍵盤を打つ。二つだけわざと外す */
+const mondo = async (act) => {
+  await talk(`document.querySelector('.mondo')`); let n = 0;
+  while (await ev(`!!document.querySelector('.mondo:not(.ended)')`)) {
+    const w = await ev(`(()=>{const d=Number(document.querySelector('.mondo')?.dataset.due||0);return d?d-performance.now():null})()`);
+    if (w === null) { await sleep(80); continue; }
+    if (w > 60) { if (n === 3 && w > 300) await shot(`mondo${act + 1}`); await sleep(Math.min(w - 25, 200)); if (w > 225) continue; }
+    if (n < 2) await sleep(320); else await key(' ');
+    n++; await sleep(30);
+    if (n === 6) await shot(`mondo${act + 1}-hit`);
+  }
+  await sleep(500); await shot(`mondo${act + 1}-end`); perf[`mondo${act + 1}`] = await ev(`document.querySelectorAll('.tallyb .good,.tallyb .perfect').length`);
+  await until(`!document.querySelector('.mondo')`, 5000);
+};
 const t0 = Date.now();
 
 async function main() {
   for (const d of ['Page', 'Runtime', 'Network']) await cdp(`${d}.enable`);
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   const b0 = Date.now();
-  await cdp('Page.navigate', { url: `${URL_}/?seed=${SEED}` });
+  if (has('calm')) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('kichu-jingai/settings', '{"calm":true}')` });
+await cdp('Page.navigate', { url: `${URL_}/?seed=${SEED}&lang=${LANG}` });
   await until(`document.querySelector('.title')`, 20000, '題字');
   perf.boot = `${Date.now() - b0}ms`;
   await sleep(1400); await shot('title'); perf.title = await fps();
@@ -163,7 +188,7 @@ async function main() {
     return { beats };
   }
   if (PART === 'end') { // 自分の罪を書くところまで進め、結末に載ることを確かめる
-    for (let n = 0; !(await ev(`!!document.querySelector('.sins')`)); n++) { if (n > 200) throw new Error('罪を書く場面に着かない'); await key('Enter'); await sleep(110); }
+    for (let n = 0; !(await ev(`!!document.querySelector('.sins')`)); n++) { if (n > 700) throw new Error('罪を書く場面に着かない'); await key('Enter'); await sleep(110); }
     await key('1'); await until(`!document.querySelector('.sins')`);
   }
   await sleep(600); await click('.skip'); await until(`document.querySelector('.brief')`); await sleep(300); await click('.brief .btn');
@@ -217,12 +242,14 @@ async function main() {
         if (seen % 2) { await until(`document.querySelector('.points.on')`); await ev(`document.querySelector('.point2.key').focus()`); await key('Enter'); } else await click('.point2.key');
         await until(`document.querySelector('.inspect .relit[data-ready]')`); await sleep(500);
         if (seen < 2) await shot(`act${act + 1}-seek`);
-        if (seen % 2) await key('Enter');
+        // 撮影の間に、灯りが自然と決め手に当たって見つかることがある。そのときは何もしない
+        if (await ev(`!document.querySelector('.inspect.seek')`)) { /* 発見済み */ }
+        else if (seen % 2) await key('Enter');
         else {
-          const m = await ev(`(()=>{const r=document.querySelector('.mark').getBoundingClientRect();return[r.x,r.y]})()`);
+          const m = await ev(`(()=>{const r=document.querySelector('.mark')?.getBoundingClientRect();return r?[r.x,r.y]:[300,200]})()`);
           for (let k = 1; k <= 8; k++) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300 + (m[0] - 300) * k / 8, y: 200 + (m[1] - 200) * k / 8 }); await sleep(30); }
         }
-        await until(`document.querySelector('.inspect.found')`, 5000, '決め手'); await sleep(420); if (seen < 2) await shot(`act${act + 1}-mark`);
+        await until(`document.querySelector('.inspect.found,.inspect.card')`, 5000, '決め手'); await sleep(420); if (seen < 2) await shot(`act${act + 1}-mark`);
         await until(`document.querySelector('.inspect.card')`); await sleep(500); if (seen < 2) await shot(`act${act + 1}-card`);
         await key('Enter'); await until(`!document.querySelector('.inspect')`); seen++;
       }
@@ -238,7 +265,8 @@ async function main() {
     if (await ev(`!!document.querySelector('.panel .btn')`)) await click('.panel .btn');
     }
     await until(`document.querySelector('.debate .banner')`); await sleep(700); await shot(`debate${act + 1}-banner`); await closeBanner();
-    if (PART === '3') { await until(`document.querySelector('.hand')`); return ev(`({phase:${G}.phase,ap:${G}.ap,found:${G}.found.length})`); }
+    if (PART === '3') { await talk(`document.querySelector('.hand')`); return ev(`({phase:${G}.phase,ap:${G}.ap,found:${G}.found.length})`); }
+    await until(`document.querySelector('.dialogue')`); await sleep(500); await shot(`debate${act + 1}-open`); await key('Enter'); await key('Enter'); await sleep(500); await shot(`debate${act + 1}-open2`); await talk(`document.querySelector('.tut,.hand')`);
     if (act === 0) { await until(`document.querySelector('.tut')`); await sleep(200); await shot('tutorial'); await key('Enter'); }
     await until(`document.querySelector('.hand')`);
     if (act === 0) { perf.debate = await fps(3000); await key('f'); await sleep(200); await shot('press'); }
@@ -246,36 +274,41 @@ async function main() {
       // 真実の発言に札を叩き続けて負け、やり直す
       for (let n = 0; await ev(`${G}.phase==='debate'`); n++) {
         if (n > 40) throw new Error('負けられない');
-        await until(`document.querySelector('.point:not(.hide)')`, 20000);
-        const [text, bad] = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=${G};const t=document.querySelector('.say .txt').textContent;const s=E.liveStatements(g).find(s=>s.text.replace(/\\[\\[|\\]\\]/g,'')===t);const h=g.case.rounds[g.act].hand;return[t,h.findIndex(i=>!E.contradicts(g.case.cards[i].fact,s.claim))+1]})()`);
-        if (text) { await key(String(bad)); await key(' '); await sleep(300); if (n === 0) await shot('miss'); await sleep(900); }
+        await until(`document.querySelector('.point:not(.hide):not(.off)')`, 25000);
+        const [text, bad] = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=${G};const t=document.querySelector('.say')?.dataset.st;const s=E.liveStatements(g).find(s=>s.id===t);if(!s)return[null];const h=g.case.rounds[g.act].hand;return[t,h.findIndex(i=>!E.contradicts(g.case.cards[i].fact,s.claim))+1]})()`);
+        if (text) { await key(String(bad)); await key(' '); await sleep(420); if (n === 0) await shot('bounce'); await sleep(420); if (n === 0) await shot('miss'); await sleep(1500); }
       }
       await until(`document.querySelector('.lost')`); await sleep(500); await shot('lost');
       await click('.lost .btn.red'); await until(`document.querySelector('.debate .banner')`); await closeBanner();
-      await sleep(300); if (await ev(`!!document.querySelector('.tut')`)) await key('Enter');
+      await sleep(300); await talk(`document.querySelector('.tut,.hand')`); if (await ev(`!!document.querySelector('.tut')`)) await key('Enter');
       if (await ev(`${G}.beads`) < 4) throw new Error('やり直しで数珠が戻らない');
       return { lost: true, retried: true };
     }
-    let cuts = 0;
+    let cuts = 0, swats = 0;
     while (await ev(`${G}.phase==='debate'`)) {
-      const st = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=${G};if(g.phase!=='debate')return{over:1};if(E.liesLeft(g)===0)return{done:1};const x=document.querySelector('.say .txt');const p=document.querySelector('.point.dark');if(!x||!p)return{};const t=x.textContent;const s=E.liveStatements(g).find(s=>s.text.replace(/\\[\\[|\\]\\]/g,'')===t);if(!s)return{};const h=g.case.rounds[g.act].hand;return{card:h.findIndex(i=>E.contradicts(g.case.cards[i].fact,s.claim))+1}})()`);
+      const st = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=${G};if(g.phase!=='debate')return{over:1};if(E.liesLeft(g)===0)return{done:1};const x=document.querySelector('.say');const p=document.querySelector('.point.dark');if(!x||!p)return{};const s=E.liveStatements(g).find(s=>s.id===x.dataset.st);if(!s)return{};const h=g.case.rounds[g.act].hand;return{card:h.findIndex(i=>E.contradicts(g.case.cards[i].fact,s.claim))+1}})()`);
       if (st.done) { await talk(`${G}.phase!=='debate'`); break; }
       if (st.card) {
+        // ざわめきが急所を覆っていたら、先に払う
+        for (let m = 0; m < 3 && await ev(`!!document.querySelector('.murmur')`); m++) { if (!swats) await shot('murmur'); await click('.murmur'); swats++; }
+        if (!(await ev(`!!document.querySelector('.point.dark')`))) continue;
         await key(String(st.card));
         if (cuts === 0) await shot(`debate${act + 1}-say`);
         // クリックとキーの両方を使う
         if (cuts % 2) await click('.point.dark'); else await key(' ');
+        if (cuts === 0) { await sleep(150); await shot(`throw${act + 1}`); }
         await until(`document.querySelector('.cut')`, 1500, '剥がし');
         const slip = act * 10 + cuts;
         if (cuts === 0 || (act === 2 && cuts === 2)) { await sleep(430); await shot(`cut${slip}-a`); await sleep(1150); await shot(`cut${slip}-b`); if (act === 0) perf.cut = await fps(500); }
         else { await sleep(1350); await key('Enter'); }
         await until(`!document.querySelector('.cut')`, 5000); await sleep(500); await shot(`confess${slip}`);
+        if (await ev(`E_last()`.replace('E_last()', `(()=>{const d=document.querySelector('.dialogue.loud');return !!d&&document.querySelector('.lies i:not(.torn)')===null})()`))) await mondo(act);
         await talk(`document.querySelector('.choice')||document.querySelector('.hand')||${G}.phase!=='debate'`);
         if (await ev(`!!document.querySelector('.choice')`)) {
           await sleep(150); if (decisions < 2 || cuts === 0) await shot(`choice${slip}`);
           const c = POLICY === 'mix' ? (decisions % 2 ? 'deal' : 'expose') : POLICY; decisions++;
           await click(c === 'expose' ? '.half.ex' : '.half.de');
-          await talk(`document.querySelector('.hand')||${G}.phase!=='debate'||(document.querySelector('.talkbox p')?.textContent.includes(['三つの嘘が','ひとつだけ、','嘘はすべて'][${act}]))`);
+          await talk(`document.querySelector('.hand')||${G}.phase!=='debate'||(document.querySelector('.talkbox p')?.textContent.includes(${JSON.stringify((EN ? ['Three lies', 'One confession', 'Every lie has'] : ['三つの嘘が', 'ひとつだけ、', '嘘はすべて'])[act])}))`);
         }
         cuts++;
       } else await sleep(60);
@@ -300,12 +333,14 @@ async function main() {
     await until(`!document.querySelector('.cut')`, 5000); await sleep(800); await shot(`proof${s + 1}-leak`);
   }
   await talk(`document.querySelector('.votes')`); await until(`document.querySelector('.res')`, 12000); await sleep(300); await shot('votes');
-  await click('.res .btn'); await until(`document.querySelector('.indo')`); await sleep(400);
+  await click('.res .btn'); await until(`document.querySelector('.etoki')`);
+  for (let n = 0; n < 14; n++) { await sleep(1150); if (n % 2 || n === 0) await shot(`etoki${n}`); await key('Enter'); }
+  await until(`document.querySelector('.indo')`); await sleep(400);
   const holding = key(' ', 2700); await sleep(1300); await shot('indo'); await holding;
   await until(`document.querySelector('.white')`); await sleep(200); await shot('white');
   await until(`document.querySelector('.dialogue')`); await sleep(1200); await shot('farewell');
   await talk(`document.querySelector('.prologue')`); await tell(`document.querySelector('.end')`, 'epilogue'); await until(`document.querySelector('.end')`); await sleep(400); await shot('ending');
-  if (PART === 'end' && !(await ev(`document.querySelector('.log .me .sin')?.textContent==='母が死んだことを、父に知らせなかった'&&document.querySelector('.log .me small')?.textContent==='子'`))) throw new Error('書いた罪が結末に載らない');
+  if (PART === 'end' && !(await ev(`document.querySelector('.log .me .sin')?.textContent===${JSON.stringify(EN ? 'I never told my father that my mother had died' : '母が死んだことを、父に知らせなかった')}&&document.querySelector('.log .me small')?.textContent===${JSON.stringify(EN ? 'Child' : '子')}`))) throw new Error('書いた罪が結末に載らない');
   const r = await ev(`(()=>{const g=${G};return{phase:g.phase,self:g.self,total:g.self+g.reserve+g.pool+Object.values(g.shares).reduce((a,b)=>a+b,0),dark:g.darkHits,misses:g.misses,beads:g.beads}})()`);
   if (r.phase !== 'won' || r.total !== 1000) throw new Error(`結末が不正: ${JSON.stringify(r)}`);
   await click('.end .btn'); await until(`document.querySelector('.inv .banner')`, 5000, '次の事件');
@@ -315,6 +350,7 @@ let code = 0;
 try {
   const r = await main();
   if (errors.length) throw new Error(`ブラウザ内エラー:\n${errors.join('\n')}`);
+  if (flaws.size) throw new Error(`組版の不備:\n${[...flaws].join('\n')}`);
   if (external.length) throw new Error(`外部通信:\n${[...new Set(external)].join('\n')}`);
   console.log(`成功 区間=${PART} seed=${SEED} policy=${POLICY} ${Math.round((Date.now() - t0) / 1000)}秒`, JSON.stringify(r), '描画', JSON.stringify(perf));
 } catch (e) { code = 1; console.error('失敗:', e.message, errors.join('\n')); }

@@ -3,6 +3,8 @@ import type { RoomId } from '../types';
 export interface RoomData {
   id: RoomId;
   name: string;
+  /** 文中で使う形（英語の「in the kitchen」など）。なければ name */
+  within?: string;
   /** 「〜いた」に続く形 */
   activity: string;
   /** その刻に誰もいなかったことを示す物証 */

@@ -2,6 +2,7 @@ import { PEOPLE, PERSON_IDS, TRAIT_SIGHT } from './data/people';
 import { PLACE_IDS, ROOMS, SLOT_NAMES } from './data/rooms';
 import { SECRETS, type SecretData } from './data/secrets';
 import { BODY_SLIPS, SLIPS, type BodySlipData, type SlipData } from './data/slips';
+import { TEXT } from './data/texts';
 import { Rng } from './rng';
 import type {
   Act, Card, CaseFile, LieStage, PersonCase, PersonId, RoomId, Round, Spot, Statement, Testimony,
@@ -146,7 +147,7 @@ function tryGenerate(seed: number, rng: Rng): CaseFile | null {
     const idx = (truthOrder[p] as number[])[n % 3] as number;
     const slot = rng.pick([0, 1, 3, 4]);
     const room = (people[p].log[slot]) as RoomId;
-    return say(id, p, fill(PEOPLE[p].truths[idx] as string, { t: slots[slot] as string, R: ROOMS[room].name }),
+    return say(id, p, fill(PEOPLE[p].truths[idx] as string, { t: slots[slot] as string, R: ROOMS[room].within ?? ROOMS[room].name }),
       { t: 'at', person: p, slot, room }, null);
   };
   const slip = (id: string, p: PersonId, s: SlipData, lie: LieStage) =>
@@ -160,7 +161,7 @@ function tryGenerate(seed: number, rng: Rng): CaseFile | null {
   // 一幕の最初の発言は必ず真実。何も斬らずに一巡の見方を覚えられる
   const r1 = [r1Truth[0] as Statement, ...r1Rest];
 
-  const cover = say('r2ai', ai, fill(PEOPLE[ai].cover, { T, R: ROOMS[coverRoom].name, S: secret[ai].label }),
+  const cover = say('r2ai', ai, fill(PEOPLE[ai].cover, { T, R: ROOMS[coverRoom].within ?? ROOMS[coverRoom].name, S: secret[ai].label }),
     { t: 'at', person: ai, slot: DEATH_SLOT, room: coverRoom }, 'aiCover');
   const r2 = rng.shuffle([
     alibi('r2c', C, cRoom, 'secret'), slip('r2d', D, slipD, 'secret'), cover,
@@ -175,12 +176,13 @@ function tryGenerate(seed: number, rng: Rng): CaseFile | null {
   ]);
 
   const [d1, d2] = startCards as [string, string];
+  const head = (i: number) => ({ title: TEXT.rounds[i]!.title, lead: fill(TEXT.rounds[i]!.lead, { T }) });
   const rounds: Round[] = [
-    { title: 'その刻、どこにいた', lead: `玄蔵が死んだ${T}。三人が、居場所を偽っている。`,
+    { ...head(0),
       statements: r1, hand: rng.shuffle([sA, eB, eAI, d1, d2]) },
-    { title: 'その告白は本物か', lead: '白状した罪にも、裏のないものがある。嘘は三つ。',
+    { ...head(1),
       statements: r2, hand: rng.shuffle([sC, wD, eCover, sB, d1]) },
-    { title: 'お前は、人間か', lead: '体験していない者ほど、それらしく語る。嘘は四つ。',
+    { ...head(2),
       statements: r3, hand: rng.shuffle([wE, sF, wAI, wBody, sD, d2]) },
   ];
 

@@ -1,5 +1,5 @@
 import type { PersonId } from '../../src/engine';
-import { animeHead, axis, f, headDefs, INK, isMachine, ln, lock, locks, rng, warpX, type Expr, type HairTone, type HeadSpec, type Lock, type Skin } from './head';
+import { animeHead, now, POSE, type Cel, axis, f, headDefs, INK, isMachine, ln, lock, locks, rng, warpX, type Expr, type HairTone, type HeadSpec, type Lock, type Skin } from './head';
 
 /**
  * 立ち絵の原画。喪服の黒を土台に、赤は一点、AI だけがシアンを持つ。
@@ -20,10 +20,10 @@ const SKINS = new Set<string>();
 /** 塗りの種類ごとに、布目・落ち影・逆光のフィルタを掛ける */
 const fx = (fill: string) => (fill === K || fill === D || fill === M ? 'cloth' : fill === W || fill === S || fill === '#fff' ? 'linen' : fill === 'url(#hair)' ? 'hairfx' : fill === R ? 'gloss' : SKINS.has(fill) ? 'skinfx' : '');
 const p = (d: string, fill: string, stroke = '', w = 0) => {
-  const x = fx(fill), body = `<path d="${d}" fill="${fill}"${stroke ? ` stroke="${stroke === W ? SEAM : stroke === K ? INK : stroke}" stroke-width="${Math.max(1.2, w * 0.42)}" stroke-linejoin="round"` : ''}/>`;
+  const x = fx(fill), body = `<path d="${d}" fill="${fill}"${stroke ? ` stroke="${stroke === W ? SEAM : stroke === K ? INK : stroke}" stroke-width="${Math.max(1.9, w * 0.78)}" stroke-linejoin="round"` : ''}/>`;
   return x ? `<g filter="url(#${x})">${body}${x === 'cloth' ? `<path d="${d}" fill="url(#fabric)"/>` : ''}</g>` : body;
 };
-const line = (d: string, c = INK, w = 2.4, extra = '') => ln(d, c === K ? INK : c, w > 6 ? w : Math.max(1.1, w * 0.56), extra);
+const line = (d: string, c = INK, w = 2.4, extra = '') => ln(d, c === K ? INK : c, w > 6 ? w : Math.max(1.6, w * 0.8), extra);
 const at = (x: number, y: number, r: number, s: number, body: string, flip = false) =>
   `<g transform="translate(${x} ${y}) rotate(${r}) scale(${flip ? -s : s} ${s})">${body}</g>`;
 /** セル影 */
@@ -36,6 +36,9 @@ const TAN: Skin = { hi: '#ffe8d2', b: '#f6cfb2', s: '#d5937a', d: '#965050', l: 
 const AGED: Skin = { hi: '#fff0e2', b: '#f4d8c5', s: '#d09f8d', d: '#8f5c62', l: '#6c3f3d', blush: '#e07f78' };
 for (const s of [FAIR, PALE, TAN, AGED]) { SKINS.add(s.b); SKINS.add(s.s); }
 SKINS.add('#fbfaff');
+
+/** 顔だけは構えと別に、今描いている表情で描く */
+const animeHead2 = (s: HeadSpec, _pose: Expr) => animeHead(s, now.x);
 
 /** 黒椿の家紋 */
 const crest = (x: number, y: number, r: number, c = GOLD, core = R) =>
@@ -71,7 +74,7 @@ const arm = (d: string, w: number, c = K) => `<g filter="url(#${c === W ? 'linen
 const H = '<!--h-->';
 const E = '<!--/h-->';
 const head = (x: Expr, k: number, dy: number, tilt: number, body: string) => body
-  .replaceAll(H, `<g transform="translate(301 ${414 + dy}) rotate(${x === 'shaken' ? -tilt - 6 : x === 'smirk' ? tilt + 5 : isMachine(x) ? tilt + 6 : tilt}) translate(6 0) scale(${k}) translate(-301 -414)">`)
+  .replaceAll(H, `<g transform="translate(${now.x === 'angry' ? 293 : 301} ${414 + dy + ({ angry: 8, sad: 12, laugh: -4, panic: -6 } as Partial<Record<Expr, number>>)[now.x]! || 414 + dy}) rotate(${({ angry: tilt + 3, sad: tilt - 7, laugh: tilt - 9, panic: -tilt - 10 } as Partial<Record<Expr, number>>)[now.x] ?? (x === 'shaken' ? -tilt - 6 : x === 'smirk' ? tilt + 5 : isMachine(x) ? tilt + 6 : tilt)}) translate(6 0) scale(${k}) translate(-301 -414)">`)
   .replaceAll(E, '</g>');
 
 type Draw = (x: Expr) => string;
@@ -226,7 +229,7 @@ const soichi: Draw = (x) => head(x, 1.06, 58, -2, `
   ${dim('M196 610L300 700L290 800H180Z M120 540L150 580L190 700L204 800H172Z', 0.3)}${lit('M364 482L374 620L352 740M236 482L226 620L250 740')}
   ${FUR}
   ${p('M246 396 L240 486 L300 552 L360 486 L354 396Z', TAN.s, TAN.l, 3)}
-  ${H}${animeHead({ ...SPEC.soichi, wear: soichiGlasses }, x)}${E}
+  ${H}${animeHead2({ ...SPEC.soichi, wear: soichiGlasses }, x)}${E}
   ${x === 'shaken'
     ? `${hand(486, 690, 18, 1.15, 'open', { skin: TAN })}<g transform="rotate(-20 459 790)"><rect x="447" y="764" width="24" height="52" rx="5" fill="url(#cigar)" stroke="#1c0a06" stroke-width="1.8"/></g>${at(414, 640, 50, 1, `<rect x="-26" y="-11" width="54" height="22" rx="5" fill="url(#cigar)" stroke="#1c0a06" stroke-width="1.8"/><rect x="-14" y="-11.5" width="14" height="23" fill="#c8142f" stroke="${GOLD}" stroke-width="2"/><ellipse cx="28" rx="5" ry="10" fill="#ff5a2a"/><ellipse cx="30" rx="14" ry="18" fill="#ff4a1a" opacity=".6" filter="url(#bl5)"/>`)}${p('M392 600l5 10l-10 -2Z M440 610l4 11l-11 -3Z M380 660l8 6l-10 4Z', W)}`
     : `${[[16, 0.3, 'M548 596q-30 -40 2 -84q34 -40 0 -88q-34 -40 14 -110'], [7, 0.5, 'M548 596q-30 -40 2 -84q34 -40 0 -88q-34 -40 14 -110'], [5, 0.4, 'M550 590q26 -44 8 -84q-16 -34 16 -76q18 -30 -10 -70']].map(([w, o, d]) => ln(d as string, '#d9cdf2', w as number, `opacity="${o}" filter="url(#bl5)"`)).join('')}${ln('M548 596q-30 -40 2 -84q34 -40 0 -88q-34 -40 14 -110', '#fff', 2.4, 'opacity=".5" filter="url(#bl2)"')}
@@ -255,7 +258,7 @@ const hisako: Draw = (x) => {
   ${p('M150 566 Q86 600 58 690 L44 800 H306Z', K, W, 2.5)}${p('M470 562 Q540 600 560 690 L572 800 H262 L330 790Z', K, W, 2.5)}
   ${higan(136, 714, 0.92, 'M136 714Q150 770 130 800')}${higan(218, 776, 0.6)}${higan(494, 690, 0.52, 'M494 690Q490 750 500 800')}
   ${dim('M58 690L44 800H120Q80 760 92 700Q100 640 150 590Q86 610 58 690Z M560 690L572 800H500Q540 760 524 690Q510 630 480 580Q540 604 560 690Z', 0.42)}${lit('M150 566Q86 600 60 684M470 562Q540 600 558 684')}
-  ${H}${animeHead(SPEC.hisako, x)}
+  ${H}${animeHead2(SPEC.hisako, x)}
   ${isMachine(x) ? '' : `<path d="M296 116 C378 120 404 190 386 322 Q340 344 288 326 Q306 214 296 116Z" fill="url(#net)"/>${ln('M386 322Q340 344 288 326', '#1c0c1e', 1.8)}`}
   ${p('M286 108 q20 -26 44 -8 q14 20 -8 34 q-30 4 -36 -26Z', K, W, 2.4)}${higan(306, 112, 0.42)}
   ${ln('M380 76L470 34M388 90L482 64', INK, 6)}${ln('M380 76L470 34M388 90L482 64', '#e9d7b0', 3)}
@@ -283,7 +286,7 @@ const renji: Draw = (x) => head(x, 1.06, 62, 5, `
   ${p('M150 700l46 -8l3 16l-46 8Z', W)}${line('M60 700q18 20 10 60M100 660q14 30 4 80', M, 4)}${dim('M76 600Q36 660 24 800H80Q66 720 110 640L146 660L172 640Q140 560 190 530Q110 556 76 600Z', 0.34)}${lit('M182 536Q112 558 80 602')}${f('M470 612Q440 700 470 800H440Q420 700 440 640Z M520 640Q530 720 516 800H536Q556 700 536 650Z', S)}
   ${line('M468 612 q-20 60 -4 110M436 640q-10 40 0 70', K, 2.6)}
   ${H}${ln('M392 338v12', '#9a93ad', 1.8)}${at(393, 362, 18, 0.6, `<rect x="-15" y="-15" width="30" height="30" rx="4" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="-6" cy="-6" r="3.6" fill="${R}"/><circle cx="6" cy="6" r="3.6" fill="${INK}"/>`)}
-  ${animeHead(SPEC.renji, x)}
+  ${animeHead2(SPEC.renji, x)}
   ${x === 'shaken' || isMachine(x) ? '' : `${ln('M322 384L388 402', INK, 8.5)}${ln('M322 384L388 402', '#fff', 5)}<circle cx="391" cy="403" r="8" fill="${R}"/><circle cx="391" cy="403" r="3.5" fill="#ff9a7a"/>`}${E}
   ${arm('M536 800 Q560 690 480 640', 84, W)}${line('M536 800 Q560 690 480 640', S, 30)}
   ${x === 'shaken'
@@ -306,7 +309,7 @@ const chiyo: Draw = (x) => head(x, 1.06, 54, -3, `<g transform="translate(30 146
   ${p('M216 500 Q90 520 34 640 L8 800 H232 Q250 640 216 500Z M390 500 Q514 520 570 640 L596 800 H372 Q354 640 390 500Z', K, W, 3.4)}
   <g clip-path="url(#sh)">${feathers([[100, 520, 14, 30], [60, 560, 14, 34], [20, 606, 15, 38], [-10, 656, 15, 42], [-20, 712, 14, 46], [-30, 770, 14, 48]])}</g>
   ${crest(214, 640, 20)}
-  ${H}${animeHead({ ...SPEC.chiyo, wear: chiyoGlasses(x) }, x)}${E}
+  ${H}${animeHead2({ ...SPEC.chiyo, wear: chiyoGlasses(x) }, x)}${E}
   ${x === 'shaken' ? at(470, 690, 16, 1, owlCane()) : at(440, 640, 3, 1, owlCane())}
   ${hand(x === 'shaken' ? 474 : 440, x === 'shaken' ? 720 : 668, -8, 0.9, 'grip', { skin: AGED })}
   ${x === 'shaken' ? `${[[250, 690], [292, 744], [334, 704], [210, 756], [366, 766], [276, 786], [318, 660]].map(([a, b], i) => `<circle cx="${a}" cy="${b}" r="12.5" fill="${i === 2 ? 'url(#beadr)' : 'url(#bead)'}" stroke="#0c0514" stroke-width="1.6"/><ellipse cx="${a! - 4}" cy="${b! - 5}" rx="3.6" ry="2.6" fill="#fff" opacity=".9"/>`).join('')}`
@@ -341,7 +344,7 @@ const hina: Draw = (x) => {
   ${line('M196 586q8 -26 34 -36M224 598q4 -24 26 -36M408 586q-8 -26 -34 -36M380 598q-4 -24 -26 -36', K, 2)}
   ${p('M302 598 Q240 556 228 590 Q222 640 236 660 Q262 650 302 606 Q342 650 368 660 Q382 640 376 590 Q364 556 302 598Z', K, W, 3.4)}${p('M294 612 L262 742 L286 722 L300 748 L304 620Z M310 612 L342 742 L318 722 L304 748Z', K, W, 3)}${crest(302, 604, 19)}
   ${line('M250 690h104M246 724h112M242 758h120', M, 4)}
-  ${H}${animeHead(SPEC.hina, x)}
+  ${H}${animeHead2(SPEC.hina, x)}
   ${droop ? ln('M236 356q-5 22 2 46M362 358q5 18 0 38', '#8fb4d8', 3, 'opacity=".8"') : ''}
   ${p('M214 176 Q302 120 390 176 L386 196 Q302 142 218 196Z', '#fdfbff', K, 3)}${ln('M222 184l8 -5l8 1l8 -7l9 0l9 -6l9 1l10 -5l9 2l10 -3l10 3l9 -2l10 5l9 -1l9 6l9 0l8 7l8 -1l8 5', '#b9afcb', 1.5)}
   ${p('M206 200 Q150 158 146 192 Q146 224 172 250 Q196 240 206 212Z M398 200 Q454 158 458 192 Q458 224 432 250 Q408 240 398 212Z', K, W, 3.4)}<circle cx="204" cy="206" r="12" fill="${R}" stroke="${INK}" stroke-width="1.8"/><circle cx="400" cy="206" r="12" fill="${R}" stroke="${INK}" stroke-width="1.8"/>${E}
@@ -366,7 +369,7 @@ const makabe: Draw = (x) => {
   ${at(198, 590, 0, 1, `${p('M0 -18 L15 -9 V9 L0 18 L-15 9 V-9Z', R, W, 2.5)}${line('M0 -9V8M-7 -4H7M-7 -4l-3 7h6ZM7 -4l-3 7h6Z', W, 2)}`)}
   ${line('M424 604v46M434 604v46', W, 4)}${p('M416 652h40v-10h-40Z', W)}
   ${p('M256 396 V474 L300 548 L346 474 V396Z', FAIR.s, FAIR.l, 3)}${p('M250 440 L300 542 L262 566 L240 494Z M352 440 L300 542 L340 566 L362 494Z', W, K, 3.4)}
-  ${H}${animeHead({ ...SPEC.makabe, wear: makabeGlasses(x) }, x)}${E}
+  ${H}${animeHead2({ ...SPEC.makabe, wear: makabeGlasses(x) }, x)}${E}
   ${x === 'shaken'
     ? `${sheet(118, 520, -24, 0.84)}${sheet(514, 470, 30, 0.8)}${sheet(488, 690, -14)}${sheet(80, 690, 16, 0.9)}${arm('M560 800 Q540 770 470 780', 60)}${hand(420, 760, -22, 1, 'open', { skin: FAIR })}`
     : `${at(434, 722, -8, 1, `${p('M-94 -100 H92 V110 H-94Z', K, W, 4)}${p('M-82 -112 H82 V100 H-82Z', W, K, 4)}${line('M-62 -84H20M-62 -62H40M-62 -40H10M-62 -18H36', S, 6)}${p('M82 -92h22v16h-22Z M82 -66h30v16h-30Z M82 -30h18v16h-18Z M82 -4h26v16h-26Z', R)}<circle cx="46" cy="-68" r="20" fill="none" stroke="${R}" stroke-width="4"/>${line('M36 -74h20M46 -80v24', R, 4)}`)}
@@ -388,7 +391,7 @@ const haitani: Draw = (x) => {
   ${p('M302 552 L240 520 Q232 552 244 588Z M302 552 L364 520 Q372 552 360 588Z', K, W, 3)}<rect x="289" y="536" width="26" height="32" rx="4" fill="${K}" stroke="${W}" stroke-width="3"/>${dim('M84 616L64 800H120Q108 700 160 544Q100 566 84 616Z M520 616L540 800H484Q496 700 444 544Q504 566 520 616Z', 0.36)}${lit('M160 544Q102 566 86 616M444 544Q502 566 518 616')}
   ${p('M256 392 V494 L302 548 L348 494 V392Z', AGED.s, AGED.l, 3)}${p('M238 474 L258 440 L298 536 L256 540Z M366 474 L346 440 L306 536 L348 540Z', W, K, 3.4)}
   ${H}${back('haitani', [[392, 352, 452, 616, 40, -26], [388, 356, 420, 580, 34, -22], [396, 350, 474, 570, 26, -30]], 74)}${p('M384 384l42 -16l10 20l-42 18Z', K)}${p('M394 398l-20 32l24 -8Z', K)}
-  ${animeHead({ ...SPEC.haitani, wear: monocle(x) }, x)}${E}
+  ${animeHead2({ ...SPEC.haitani, wear: monocle(x) }, x)}${E}
   ${broken
     ? `${key(404, 640, 30)}${key(470, 690, -40, R)}${key(372, 720, 70)}${key(446, 592, 160)}${arm('M80 800 Q70 700 160 668', 66)}${hand(200, 640, 24, 1.1, 'open', { glove: true })}`
     : `<circle cx="428" cy="668" r="34" fill="none" stroke="${K}" stroke-width="13"/><circle cx="428" cy="668" r="34" fill="none" stroke="${GOLD}" stroke-width="6"/><circle cx="428" cy="668" r="35" fill="none" stroke="#fff0c0" stroke-width="1.6" stroke-dasharray="40 60"/>${key(394, 684, 28)}${key(412, 696, 10)}${key(432, 700, -4, R)}${key(454, 690, -22)}
@@ -412,13 +415,13 @@ const FABRIC: Record<PersonId, string> = {
 /** 縁の光・面の陰・皺・落ち影をまとめて掛ける */
 const surface = (id: string, o: { rim: string; rimA: number; key: string; keyA: number; dark: string; darkA: number; fold: number; drop: number; r: number }) => `
   <filter id="${id}" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
-    <feGaussianBlur in="SourceAlpha" stdDeviation="${o.r}" result="b"/><feOffset in="b" dx="${o.r * 1.5}" dy="${-o.r * 0.9}" result="bo"/><feComposite in="SourceAlpha" in2="bo" operator="arithmetic" k2="1" k3="-1" result="dm"/><feFlood flood-color="${o.dark}" flood-opacity="${o.darkA}"/><feComposite in2="dm" operator="in" result="dk"/>
-    <feOffset in="b" dx="${o.r * 0.9}" dy="${o.r * 1.3}" result="bk"/><feComposite in="SourceAlpha" in2="bk" operator="arithmetic" k2="1" k3="-1" result="km"/><feFlood flood-color="${o.key}" flood-opacity="${o.keyA}"/><feComposite in2="km" operator="in" result="ky"/>
-    <feGaussianBlur in="SourceAlpha" stdDeviation="1.3" result="s1"/><feOffset in="s1" dx="-4.5" dy="1.5" result="ro"/><feComposite in="SourceAlpha" in2="ro" operator="arithmetic" k2="1" k3="-1" result="rm"/><feFlood flood-color="${o.rim}" flood-opacity="${o.rimA}"/><feComposite in2="rm" operator="in" result="ri"/>
-    <feTurbulence type="fractalNoise" baseFrequency=".013 .0045" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="${`${o.fold / 11} 0 0 0 ${(1 - o.fold / 20).toFixed(3)} `.repeat(3)}0 0 0 0 1" result="lc"/><feBlend in="SourceGraphic" in2="lc" mode="multiply" result="fold"/><feComposite in="fold" in2="SourceAlpha" operator="in" result="body"/>
-    <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="9" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 1 .55 0 0 0 -.24" result="gm"/><feComposite in="gm" in2="SourceAlpha" operator="in" result="grain"/>
-    <feGaussianBlur in="SourceAlpha" stdDeviation="${o.drop}" result="ds"/><feOffset in="ds" dx="-3" dy="${o.drop}" result="dso"/><feFlood flood-color="#080210" flood-opacity=".6"/><feComposite in2="dso" operator="in" result="shadow"/>
-    <feMerge><feMergeNode in="shadow"/><feMergeNode in="body"/><feMergeNode in="dk"/><feMergeNode in="ky"/><feMergeNode in="grain"/><feMergeNode in="ri"/></feMerge></filter>`;
+    <feGaussianBlur in="SourceAlpha" stdDeviation="${o.r * 0.8}" result="b"/>
+    <feOffset in="b" dx="${o.r * 1.5}" dy="${-o.r * 0.9}" result="bo"/><feComposite in="SourceAlpha" in2="bo" operator="arithmetic" k2="1" k3="-1"/><feComponentTransfer result="dm"><feFuncA type="linear" slope="14" intercept="-6"/></feComponentTransfer><feFlood flood-color="${o.dark}" flood-opacity="${o.darkA}"/><feComposite in2="dm" operator="in" result="dk"/>
+    <feOffset in="b" dx="${o.r * 0.7}" dy="${o.r * 1.1}" result="bk"/><feComposite in="SourceAlpha" in2="bk" operator="arithmetic" k2="1" k3="-1"/><feComponentTransfer result="km"><feFuncA type="linear" slope="14" intercept="-7"/></feComponentTransfer><feFlood flood-color="${o.key}" flood-opacity="${o.keyA * 0.8}"/><feComposite in2="km" operator="in" result="ky"/>
+    <feOffset in="SourceAlpha" dx="-4" dy="1.5" result="ro"/><feComposite in="SourceAlpha" in2="ro" operator="arithmetic" k2="1" k3="-1" result="rm"/><feFlood flood-color="${o.rim}" flood-opacity="${o.rimA}"/><feComposite in2="rm" operator="in" result="ri"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".013 .0045" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="${`${o.fold / 11} 0 0 0 ${(1 - o.fold / 20).toFixed(3)} `.repeat(3)}0 0 0 0 1" /><feComponentTransfer result="lc"><feFuncR type="discrete" tableValues=".25 .55 .8 1"/><feFuncG type="discrete" tableValues=".25 .55 .8 1"/><feFuncB type="discrete" tableValues=".3 .6 .85 1"/></feComponentTransfer><feBlend in="SourceGraphic" in2="${o.fold > 10 ? 'lc' : 'SourceGraphic'}" mode="${o.fold > 10 ? 'multiply' : 'normal'}" result="fold"/><feComposite in="fold" in2="SourceAlpha" operator="in" result="body"/>
+    <feOffset in="SourceAlpha" dx="-4" dy="${o.drop}" result="dso"/><feFlood flood-color="#0b0414" flood-opacity=".5"/><feComposite in2="dso" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="body"/><feMergeNode in="dk"/><feMergeNode in="ky"/><feMergeNode in="ri"/></feMerge></filter>`;
 
 /** 故人・黒椿玄蔵。遺影と遺言ビデオに使う */
 const GENZO: HeadSpec = {
@@ -438,10 +441,12 @@ const genzo: Draw = (x) => head(x, 1.12, 58, -1, `
   ${p('M252 400 L246 500 L300 620 L354 500 L348 400Z', AGED.s, AGED.l, 2)}
   ${p('M240 488 L300 640 L360 488 L386 504 L308 760 L216 504Z', W, K, 3)}${p('M216 504 L300 740 L290 800 H210 L176 552Z M386 504 L302 740 L314 800 H392 L426 552Z', D, W, 2)}
   ${p('M190 534 Q96 580 60 660 L30 800 H240Z M412 534 Q506 580 540 660 L570 800 H362Z', K, W, 3)}${crest(150, 650, 24, W)}${crest(452, 650, 24, W)}
-  ${H}${animeHead(GENZO, x)}${E}`);
+  ${H}${animeHead2(GENZO, x)}${E}`);
 
 export type CastId = PersonId | 'genzo';
-export function castSvg(id: CastId, x: Expr): string {
+export function castSvg(id: CastId, face: Expr, cel: Cel = ''): string {
+  now.x = face; now.cel = cel;
+  const x = POSE[face];
   const s = id === 'genzo' ? GENZO : SPEC[id];
   const defs = `${headDefs(s)}${FABRIC[id === 'genzo' ? 'chiyo' : id]}
     <linearGradient id="cloth" gradientUnits="userSpaceOnUse" x1="150" y1="460" x2="380" y2="820"><stop offset="0" stop-color="#4b3a68"/><stop offset=".45" stop-color="#2a1f3e"/><stop offset="1" stop-color="#140c20"/></linearGradient>
@@ -455,11 +460,10 @@ export function castSvg(id: CastId, x: Expr): string {
     ${surface('gloss', { rim: '#ffc2b0', rimA: 0.9, key: '#ff9a88', keyA: 0.55, dark: '#4a0014', darkA: 0.6, fold: 5, drop: 4, r: 6 })}
     <pattern id="net" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H15M0 0V15" stroke="#1c0c1e" stroke-width=".9" opacity=".85"/><circle r="2" fill="#1c0c1e"/><circle cx="15" cy="15" r="2" fill="#1c0c1e"/><circle cx="15" r="2" fill="#1c0c1e"/><circle cy="15" r="2" fill="#1c0c1e"/></pattern>
     <filter id="whole" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-      <feMorphology in="SourceAlpha" operator="dilate" radius="1.5" result="d"/><feFlood flood-color="#0a0410"/><feComposite in2="d" operator="in" result="edge"/>
-      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="s"/><feOffset in="s" dx="-5" dy="3" result="o1"/><feComposite in="SourceAlpha" in2="o1" operator="arithmetic" k2="1" k3="-1" result="m1"/><feFlood flood-color="#ff7d9a" flood-opacity=".9"/><feComposite in2="m1" operator="in" result="r1"/>
-      <feOffset in="s" dx="4" dy="4" result="o2"/><feComposite in="SourceAlpha" in2="o2" operator="arithmetic" k2="1" k3="-1" result="m2"/><feFlood flood-color="#ffdca8" flood-opacity=".6"/><feComposite in2="m2" operator="in" result="r2"/>
-      <feColorMatrix in="SourceGraphic" type="matrix" values="1.6 0 0 0 -1.02 0 1.6 0 0 -1.02 0 0 1.6 0 -1.02 0 0 0 1 0" result="hot"/><feGaussianBlur in="hot" stdDeviation="9" result="hb"/><feComposite in="hb" in2="SourceAlpha" operator="in" result="bloom"/>
-      <feMerge result="m"><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/><feMergeNode in="r2"/><feMergeNode in="r1"/></feMerge><feBlend in="bloom" in2="m" mode="screen" result="scr"/><feComposite in="scr" in2="m" operator="in"/></filter>
+      <feMorphology in="SourceAlpha" operator="dilate" radius="4.2" result="d0"/><feGaussianBlur in="d0" stdDeviation=".7"/><feComponentTransfer result="d"><feFuncA type="linear" slope="3" intercept="-1"/></feComponentTransfer><feFlood flood-color="#0a0410"/><feComposite in2="d" operator="in" result="edge"/>
+      <feOffset in="SourceAlpha" dx="-6" dy="3" result="o1"/><feComposite in="SourceAlpha" in2="o1" operator="arithmetic" k2="1" k3="-1" result="m1"/><feFlood flood-color="#ff4f74"/><feComposite in2="m1" operator="in" result="r1"/>
+      <feOffset in="SourceAlpha" dx="4" dy="4" result="o2"/><feComposite in="SourceAlpha" in2="o2" operator="arithmetic" k2="1" k3="-1" result="m2"/><feFlood flood-color="#ffdca8" flood-opacity=".75"/><feComposite in2="m2" operator="in" result="r2"/>
+      <feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/><feMergeNode in="r2"/><feMergeNode in="r1"/></feMerge></filter>
     <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="380" x2="0" y2="800"><stop offset="0" stop-color="#12061f" stop-opacity="0"/><stop offset="1" stop-color="#0a0314" stop-opacity=".62"/></linearGradient>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45 -40 690 840" width="1380" height="1680"><defs>${defs}</defs><g filter="url(#whole)">${id === 'genzo' ? genzo(x) : DRAW[id](x)}</g></svg>`;
 }

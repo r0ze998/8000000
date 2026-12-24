@@ -6,21 +6,24 @@ import { setMusic, sfx } from './audio';
 import { Banner, Beads, CardView, Dialogue, pct, Portrait, type Line } from './bits';
 import { Court, SHOTS, WIDE } from './Court';
 import { CutIn, type CutData } from './CutIn';
+import { Etoki } from './Etoki';
 import { MARK, type Marks } from './Panels';
+import { EN, L } from './lang';
 
 type Mode =
   | { k: 'banner' } | { k: 'pick' } | { k: 'ask' } | { k: 'talk'; lines: Line[]; then: Mode }
-  | { k: 'cut'; data: CutData; lines: Line[]; then: Mode } | { k: 'vote' } | { k: 'indo' } | { k: 'white' } | { k: 'bye' };
+  | { k: 'cut'; data: CutData; lines: Line[]; then: Mode } | { k: 'vote' } | { k: 'etoki' } | { k: 'indo' } | { k: 'white' } | { k: 'bye' };
 
 const ASK = [
-  { no: '証明 一', h: 'お前は、言った場所にいなかった', p: 'この者が語った居場所を、二度とも崩した。そのどちらかの札を突きつけろ。', q: 'その場にいた' },
-  { no: '証明 二', h: 'お前は、人間ではない', p: '体験していないことを、見てきたように語った。その証の札を突きつけろ。', q: '私は人間だ' },
-  { no: '証明 三', h: 'その目撃は、作り話だ', p: '', q: '見た' },
+  { no: L('証明 一', 'Proof 1'), h: L('お前は、言った場所にいなかった', 'You were not where you said you were'), p: L('この者が語った居場所を、二度とも崩した。そのどちらかの札を突きつけろ。', 'You broke both of this one’s claims about where they were. Present either of those cards.'), q: L('その場にいた', 'I was there') },
+  { no: L('証明 二', 'Proof 2'), h: L('お前は、人間ではない', 'You are not human'), p: L('体験していないことを、見てきたように語った。その証の札を突きつけろ。', 'This one spoke of things it never lived through. Present a card that proves it.'), q: L('私は人間だ', 'I am human') },
+  { no: L('証明 三', 'Proof 3'), h: L('その目撃は、作り話だ', 'That sighting is made up'), p: '', q: L('見た', 'I saw them') },
 ];
 
 export function Accuse({ g, setG, onBook, marks }: { g: GameState; setG: (g: GameState) => void; onBook: () => void; marks: Marks }) {
   const [mode, setMode] = useState<Mode>({ k: 'banner' });
   const [cur, setCur] = useState<PersonId>(PERSON_IDS.find((p) => marks[p] === 1) ?? 'soichi');
+  const [used, setUsed] = useState<string[]>([]);
   const [shake, setShake] = useState('');
   const ai = g.case.ai;
   const T = g.case.slots[g.case.deathSlot]!;
@@ -33,13 +36,13 @@ export function Accuse({ g, setG, onBook, marks }: { g: GameState; setG: (g: Gam
     sfx.drum();
     if (r.correct) {
       setG(r.state);
-      setMode({ k: 'talk', then: { k: 'ask' }, lines: [{ who: cur, expr: 'smirk', text: `……ほう。${PEOPLE[cur].miss[1]}` }] });
+      setMode({ k: 'talk', then: { k: 'ask' }, lines: [{ who: cur, expr: 'smirk', text: L(`……ほう。${PEOPLE[cur].miss[1]}`, `...Oh? ${PEOPLE[cur].miss[1]}`) }] });
     } else {
       sfx.miss(); jolt('shake');
       setMode({
         k: 'talk', then: { k: 'pick' }, lines: [
-          { who: cur, expr: 'shaken', text: PEOPLE[cur].protest },
-          { text: `見誤った。数珠が${TUNING.wrongAccuseBeads}つ弾け飛んだ。`, sound: () => setTimeout(() => setG(r.state), 400) },
+          { who: cur, expr: 'angry', loud: true, text: PEOPLE[cur].protest },
+          { text: L(`見誤った。数珠が${TUNING.wrongAccuseBeads}つ弾け飛んだ。`, `You misjudged. ${TUNING.wrongAccuseBeads} beads burst from the string.`), sound: () => setTimeout(() => setG(r.state), 400) },
         ],
       });
     }
@@ -49,18 +52,19 @@ export function Accuse({ g, setG, onBook, marks }: { g: GameState; setG: (g: Gam
   const submit = (id: string) => {
     const r = submitProof(g, id);
     setG(r.state);
+    setUsed((u) => [...u, id]);
     const next: Mode = step === 2 ? { k: 'vote' } : { k: 'ask' };
     const f = g.case.cards[id]!.fact;
     const tail: Line[] = step === 1 ? [counter] : [];
     if (r.ok) {
-      const text = step === 0 ? '記録と、発言に、不一致。……訂正、します。訂正、します' : step === 1 && f.t === 'world' ? SLIP_BY_KEY[f.key].leak : '目撃情報の、生成に……失敗、しました';
+      const text = step === 0 ? L('記録と、発言に、不一致。……訂正、します。訂正、します', 'Records and statement... do not match. ...Correcting. Correcting.') : step === 1 && f.t === 'world' ? SLIP_BY_KEY[f.key].leak : L('目撃情報の、生成に……失敗、しました', 'Failed to... generate... eyewitness account.');
       setMode({
         k: 'cut', then: next, data: { who: ai, phrase: ASK[step]!.q, gained: 0, ai: step === 0 ? 2 : 3 },
         lines: [{ who: ai, expr: 'glitch', glitch: 3, text, sound: () => sfx.glitch(3) }, ...tail],
       });
     } else {
       sfx.miss(); jolt('shake');
-      setMode({ k: 'talk', then: next, lines: [{ who: ai, expr: 'smirk', text: PEOPLE[ai].miss[0] }, { text: '座敷がざわめく。いまの証明は、通らなかった。' }, ...tail] });
+      setMode({ k: 'talk', then: next, lines: [{ who: ai, expr: 'smirk', text: PEOPLE[ai].miss[0] }, { text: L('座敷がざわめく。いまの証明は、通らなかった。', 'A murmur runs through the room. That proof did not hold.') }, ...tail] });
     }
   };
 
@@ -71,15 +75,15 @@ export function Accuse({ g, setG, onBook, marks }: { g: GameState; setG: (g: Gam
       <Court focus={focus} shot={mode.k === 'pick' || mode.k === 'banner' ? { ...WIDE, dolly: 330, pitch: 9 } : { ...SHOTS[step % 5]!, shift: mode.k === 'indo' || mode.k === 'bye' ? 0 : 330, roll: step * 3 }}
         exprs={{ [ai]: glitch > 1 ? 'glitch' : 'normal' }} glitch={glitch as 0 | 2 | 3} dark={mode.k === 'talk'} gone={mode.k === 'indo' || mode.k === 'white' ? undefined : focus} />
       <div className="hud">
-        <h2><small>最終告発</small></h2><div className="sp" /><Beads n={g.beads} />
-        <div className="share"><small>あなたの取り分</small>{pct(g.self)}</div>
-        <button type="button" className="btn sub" onClick={onBook}>香典帳</button>
+        <h2><small>{L('最終告発', 'The Final Accusation')}</small></h2><div className="sp" /><Beads n={g.beads} />
+        <div className="share"><small>{L('あなたの取り分', 'Your share')}</small>{pct(g.self)}</div>
+        <button type="button" className="btn sub" onClick={onBook}>{L('香典帳', 'Ledger')}</button>
       </div>
       {mode.k === 'pick' && <Portrait key={cur} id={cur} className="foe pick" />}
       {mode.k === 'ask' && <Portrait id={ai} expr={glitch > 1 ? 'glitch' : 'smirk'} glitch={glitch as 0 | 2 | 3} className="foe" />}
       {mode.k === 'pick' && <>
-        <div className="head">人の皮を<br />被っているのは、誰だ<small>剥がしても罪の証が出なかった者。誤れば数珠を{TUNING.wrongAccuseBeads}つ失う。</small></div>
-        <button type="button" className="btn red" style={{ position: 'absolute', right: 60, top: 300, width: 400, padding: '24px 0', fontSize: 34, textAlign: 'center', zIndex: 9 }} onClick={point}>{PEOPLE[cur].short}を告発する</button>
+        <div className="head">{L(<>人の皮を<br />被っているのは、誰だ</>, <>Who is wearing<br />a human face?</>)}<small>{L(`剥がしても罪の証が出なかった者。誤れば数珠を${TUNING.wrongAccuseBeads}つ失う。`, `The one whose confessed sin left no trace. Be wrong and you lose ${TUNING.wrongAccuseBeads} beads.`)}</small></div>
+        <button type="button" className="btn red" style={{ position: 'absolute', right: 60, top: 300, width: 400, padding: '24px 0', fontSize: 34, textAlign: 'center', zIndex: 9 }} onClick={point}>{L(`${PEOPLE[cur].short}を告発する`, `Accuse ${PEOPLE[cur].short}`)}</button>
         <div className="line7">
           {PERSON_IDS.map((p) => (
             <button key={p} type="button" className={p === cur ? 'on' : ''} onClick={() => { sfx.pick(); setCur(p); }}>
@@ -91,22 +95,23 @@ export function Accuse({ g, setG, onBook, marks }: { g: GameState; setG: (g: Gam
       {mode.k === 'ask' && (
         <div className="proof">
           <div className="ask"><span className="no">{ASK[step]!.no}</span><h3>{ASK[step]!.h}</h3>
-            <p>{step === 2 ? `${PEOPLE[g.case.scapegoat].name}（痕跡：${PEOPLE[g.case.scapegoat].trace}）が、${T}に書斎ではない場所にいた札を突きつけろ。` : ASK[step]!.p}</p></div>
+            <p>{step === 2 ? L(`${PEOPLE[g.case.scapegoat].name}（痕跡：${PEOPLE[g.case.scapegoat].trace}）が、${T}に書斎ではない場所にいた札を突きつけろ。`, `Present the card that places ${PEOPLE[g.case.scapegoat].name} (trace: ${PEOPLE[g.case.scapegoat].trace.toLowerCase()}) somewhere other than the study at ${T}.`) : ASK[step]!.p}</p></div>
           <div className="grid">{g.found.map((id) => <CardView key={id} card={g.case.cards[id]!} onClick={() => submit(id)} />)}</div>
         </div>
       )}
       {mode.k === 'cut' && <CutIn data={mode.data} onImpact={() => jolt('shakebig')} onDone={() => setMode({ k: 'talk', lines: mode.lines, then: mode.then })} />}
       {mode.k === 'talk' && <Dialogue key={mode.lines[0]!.text} lines={mode.lines} onDone={() => setMode(mode.then)} />}
-      {mode.k === 'vote' && <Votes g={g} onDone={(pass) => (pass ? setMode({ k: 'indo' }) : setG(settle(g)))} />}
+      {mode.k === 'vote' && <Votes g={g} onDone={(pass) => (pass ? setMode({ k: 'etoki' }) : setG(settle(g)))} />}
+      {mode.k === 'etoki' && <Etoki g={g} used={used} onDone={() => setMode({ k: 'indo' })} />}
       {mode.k === 'indo' && <Indo onDone={() => { sfx.bigBell(); setMusic('off'); setMode({ k: 'white' }); setTimeout(() => setMode({ k: 'bye' }), 1700); }} />}
-      {mode.k === 'white' && <div className="white">送</div>}
-      {mode.k === 'bye' && <Dialogue lines={[{ who: ai, expr: 'blank', glitch: 1, text: PEOPLE[ai].farewell }, { text: '線香の煙が、まっすぐ立ちのぼった。' }]} onDone={() => setG(settle(g))} />}
-      {mode.k === 'banner' && <Banner no="終幕" title="最終告発" sub="罪を持たぬ者を、指させ。" onDone={() => setMode({ k: 'pick' })} />}
+      {mode.k === 'white' && <div className="white">送{EN && <small>Farewell</small>}</div>}
+      {mode.k === 'bye' && <Dialogue lines={[{ who: ai, expr: 'blank', glitch: 1, text: PEOPLE[ai].farewell }, { text: L('線香の煙が、まっすぐ立ちのぼった。', 'The incense smoke rose, perfectly straight.') }]} onDone={() => setG(settle(g))} />}
+      {mode.k === 'banner' && <Banner no={L('終幕', 'Final Act')} title={L('最終告発', 'The Final Accusation')} sub={L('罪を持たぬ者を、指させ。', 'Point to the one without sin.')} onDone={() => setMode({ k: 'pick' })} />}
     </div>
   );
 }
 
-const STANCE = { ally: '味方', neutral: '中立', hostile: '敵対' } as const;
+const STANCE = { ally: L('味方', 'Ally'), neutral: L('中立', 'Neutral'), hostile: L('敵対', 'Hostile') };
 function Votes({ g, onDone }: { g: GameState; onDone: (pass: boolean) => void }) {
   const t = tally(g);
   const [n, setN] = useState(0);
@@ -118,19 +123,19 @@ function Votes({ g, onDone }: { g: GameState; onDone: (pass: boolean) => void })
   }, [n, all]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="votes">
-      <h3>評決　心証 {t.conviction}</h3>
-      <p className="ln">通した証明 {t.proofs}／3{t.shadowBonus ? '　＋ 影の証言' : ''}{t.leaked ? '　／　裏取引が露見し、味方以外は敵対した' : ''}　（賛成5票で成立）</p>
+      <h3>{L('評決　心証', 'Verdict: conviction')} {t.conviction}</h3>
+      <p className="ln">{L('通した証明', 'Proofs accepted')} {t.proofs}{L('／', '/')}3{t.shadowBonus ? L('　＋ 影の証言', ' + shadow testimony') : ''}{t.leaked ? L('　／　裏取引が露見し、味方以外は敵対した', '. Your deals came to light: everyone but your allies turned hostile') : ''}{L('　（賛成5票で成立）', '. (5 ayes needed)')}</p>
       <div className="vs">
-        <div className={`vote ${n > 0 ? 'y' : ''}`}><div className="you">あなた</div>{n > 0 && <div className="big">可</div>}</div>
+        <div className={`vote ${n > 0 ? 'y' : ''}`}><div className="you">{L('あなた', 'You')}</div>{n > 0 && <div className="big">{L('可', 'AYE')}</div>}</div>
         {t.votes.map((v, i) => (
           <div key={v.person} className={`vote ${n > i + 1 ? (v.yes ? 'y' : 'n') : ''}`}>
-            <Portrait id={v.person} expr={n > i + 1 && !v.yes ? 'smirk' : 'normal'} />
-            {n > i + 1 && <div className="big">{v.yes ? '可' : '否'}</div>}
-            <div className="cap">{PEOPLE[v.person].short}<br />{STANCE[v.stance]}・心証{v.need}以上で賛成</div>
+            <Portrait id={v.person} expr={n > i + 1 && !v.yes ? (v.stance === 'hostile' ? 'angry' : 'smirk') : 'normal'} />
+            {n > i + 1 && <div className="big">{v.yes ? L('可', 'AYE') : L('否', 'NAY')}</div>}
+            <div className="cap">{PEOPLE[v.person].short}<br />{STANCE[v.stance]}{L(`・心証${v.need}以上で賛成`, `, needs ${v.need}+`)}</div>
           </div>
         ))}
       </div>
-      {all && <div className="res">{t.yes}票　{t.pass ? '告発は成立した' : '告発は、退けられた'}<button type="button" className="btn red" autoFocus onClick={() => onDone(t.pass)}>{t.pass ? '引導を渡す' : '……'}</button></div>}
+      {all && <div className="res">{t.yes}{L('票　', t.yes === 1 ? ' aye. ' : ' ayes. ')}{t.pass ? L('告発は成立した', 'The accusation stands') : L('告発は、退けられた', 'The accusation is rejected')}<button type="button" className="btn red" autoFocus onClick={() => onDone(t.pass)}>{t.pass ? L('引導を渡す', 'Give the Last Rites') : L('……', '...')}</button></div>}
     </div>
   );
 }
@@ -162,8 +167,8 @@ function Indo({ onDone }: { onDone: () => void }) {
   }, []);
   return (
     <div className="indo" style={{ transform: `scale(${1 + v * 0.05})` }}>
-      <p>押し続ける</p>
-      <button type="button" onPointerDown={() => { down.current = true; }}><i style={{ transform: `scaleX(${v})` }} /><span>引導を渡す</span></button>
+      <p>{L('押し続ける', 'Press and hold')}</p>
+      <button type="button" onPointerDown={() => { down.current = true; }}><i style={{ transform: `scaleX(${v})` }} /><span>{L('引導を渡す', 'Give the Last Rites')}</span></button>
     </div>
   );
 }

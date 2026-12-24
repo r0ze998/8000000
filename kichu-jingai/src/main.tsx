@@ -6,13 +6,15 @@ import '@fontsource/dela-gothic-one/400.css';
 import '@fontsource/yuji-boku/400.css';
 import '@fontsource/anton/400.css';
 import './ui/style.css';
+import './ui/debate.css';
 import { createRoot } from 'react-dom/client';
+import { L } from './ui/lang';
 import { App } from './ui/App';
 import { allPortraits, preload } from './ui/portraits';
 import { allStages, stageUrl } from './ui/rooms';
 
 const root = createRoot(document.getElementById('root')!);
-root.render(<div className="boot">座を整えています</div>);
+root.render(<div className="boot">{L('座を整えています', 'Preparing the wake')}</div>);
 const fonts = ['800 40px "Shippori Mincho B1"', '700 20px "Zen Kaku Gothic New"', '400 30px "Dela Gothic One"', '400 200px "Yuji Boku"', '400 200px Anton'];
 void Promise.all([
   preload(allPortraits().filter((u) => u.includes('_normal')).concat(stageUrl('title')!)),

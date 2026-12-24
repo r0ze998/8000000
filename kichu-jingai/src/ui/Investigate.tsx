@@ -9,8 +9,10 @@ import { Inspect } from './Inspect';
 import { newAim, preloadLayers, Relit, ROOM_OPTICS, type Frame } from './Relit';
 import { itemLayers, itemUrl, roomLayers } from './rooms';
 import { ITEMS, ON_FATHER, SCENES } from './scene';
+import { L } from './lang';
 
-export const NUM = ['一', '二', '三'];
+const NUM = ['一', '二', '三'];
+export const actName = (i: number) => L(`${NUM[i]}幕`, `Act ${i + 1}`);
 type Place = Exclude<RoomId, 'own'>;
 type Point = { id: string; at: [number, number]; label: string; kind: 'key' | 'nook' | 'note'; spot?: Spot };
 
@@ -19,9 +21,9 @@ function Found({ result, onClose }: { result: SearchResult; onClose: () => void 
   useEffect(() => { if (result.type === 'money') sfx.coin(); else sfx.bell(); }, [result]);
   useAdvance(onClose);
   const [h, t] = result.type === 'money'
-    ? ['隠し金', `帳簿に載っていない金を見つけた。あなたの取り分 ＋${pct(result.amount)}（${yen(result.amount)}）`]
-    : result.type === 'bead' ? ['数珠の珠', '落ちていた珠を通し直した。数珠がひとつ増えた。']
-      : result.type === 'rumor' ? ['噂', `襖の向こうで、誰かが囁いた。「${PEOPLE[result.person].name}は、次の座で嘘をつくつもりだ」`] : ['', ''];
+    ? [L('隠し金', 'Hidden money'), L(`帳簿に載っていない金を見つけた。あなたの取り分 ＋${pct(result.amount)}（${yen(result.amount)}）`, `You found money that is on no one’s books. Your share +${pct(result.amount)} (${yen(result.amount)})`)]
+    : result.type === 'bead' ? [L('数珠の珠', 'A prayer bead'), L('落ちていた珠を通し直した。数珠がひとつ増えた。', 'You threaded a fallen bead back on. One more bead on your string.')]
+      : result.type === 'rumor' ? [L('噂', 'A rumour'), L(`襖の向こうで、誰かが囁いた。「${PEOPLE[result.person].name}は、次の座で嘘をつくつもりだ」`, `A whisper from behind the door. “${PEOPLE[result.person].name} means to lie at the next debate.”`)] : ['', ''];
   return (
     <div className="found" onClick={onClose}>
       <div className="in">
@@ -40,8 +42,8 @@ function Note({ text, n, onClose }: { text: string; n: number; onClose: () => vo
   useAdvance(close);
   return (
     <div className="notepaper" onClick={close}>
-      <div className="sheet1"><p>{text.split(/(?<=[。、])/).map((s, i) => <span key={i} style={{ animationDelay: `${0.15 + i * 0.35}s` }}>{s}</span>)}</p></div>
-      <div className="cap2"><b>筆談の紙</b><small>玄蔵の字だ。これで{n}枚目</small></div>
+      <div className="sheet1"><p>{text.split(/(?<=[。、]|[.,] )/).map((s, i) => <span key={i} style={{ animationDelay: `${0.15 + i * 0.35}s` }}>{s}</span>)}</p></div>
+      <div className="cap2"><b>{L('筆談の紙', 'A written note')}</b><small>{L(`玄蔵の字だ。これで${n}枚目`, `Genzo’s handwriting. Note no. ${n}`)}</small></div>
     </div>
   );
 }
@@ -60,8 +62,8 @@ function Talk({ g, p, onClose }: { g: GameState; p: PersonId; onClose: () => voi
     <div className="asking">
       <Portrait id={p} className="talker" />
       <div className="topics"><header><b>{d.name}</b><small>{d.role}</small></header>
-        {['様子をうかがう', '父のことを訊く'].map((t, k) => <button key={t} type="button" className={`topic ${asked.includes(k) ? 'was' : ''}`} autoFocus={k === 0} onClick={() => ask(k)}>{t}</button>)}
-        <button type="button" className="topic out" onClick={() => { sfx.page(); onClose(); }}>離れる</button>
+        {[L('様子をうかがう', 'How are you holding up?'), L('父のことを訊く', 'Ask about your father')].map((t, k) => <button key={t} type="button" className={`topic ${asked.includes(k) ? 'was' : ''}`} autoFocus={k === 0} onClick={() => ask(k)}>{t}</button>)}
+        <button type="button" className="topic out" onClick={() => { sfx.page(); onClose(); }}>{L('離れる', 'Leave')}</button>
       </div>
     </div>
   );
@@ -190,7 +192,7 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
       <Motes key={`m${room}`} kind={room === 'garden' ? 'rain' : 'dust'} n={room === 'garden' ? 150 : 46} />
       <div className={`people ${ready && !walking ? 'on' : ''}`}>
         {people.map((p, i) => (
-          <button key={p} type="button" className="stand" tabIndex={busy ? -1 : 0} aria-label={`${PEOPLE[p].name}と話す`} ref={(n) => { if (n) nodes.current.set(p, n); else nodes.current.delete(p); }}
+          <button key={p} type="button" className="stand" tabIndex={busy ? -1 : 0} aria-label={L(`${PEOPLE[p].name}と話す`, `Talk to ${PEOPLE[p].name}`)} ref={(n) => { if (n) nodes.current.set(p, n); else nodes.current.delete(p); }}
             style={i === 0 ? { right: 10 } : { left: 10 + (i - 1) * 300 }} onClick={() => { if (!busyRef.current) { sfx.ok(); setTalk(p); } }}>
             <Portrait id={p} /><span className="nm">{PEOPLE[p].short}</span>
           </button>
@@ -199,18 +201,18 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
       <div className={`points ${ready && !busy ? 'on' : ''}`}>
         {points.map((p) => !isDone(p) && (
           <button key={`${room}${p.id}`} type="button" ref={(n) => { if (n) nodes.current.set(p.id, n); else nodes.current.delete(p.id); }} tabIndex={busy ? -1 : 0}
-            className={`point2 ${p.kind} ${near === p.id ? 'near' : ''} ${p.spot && g.ap <= 0 ? 'spent' : ''}`} aria-label={`${p.label}を調べる`}
+            className={`point2 ${p.kind} ${near === p.id ? 'near' : ''} ${p.spot && g.ap <= 0 ? 'spent' : ''}`} aria-label={L(`${p.label}を調べる`, `Examine: ${p.label}`)}
             onPointerEnter={() => hold(p)} onFocus={() => hold(p)} onPointerLeave={() => setNear(null)} onClick={() => open(p)}>
-            <i /><span>{p.label}<small>{p.kind === 'note' ? '手数いらず' : g.ap > 0 ? '調べる' : '手数がない'}</small></span>
+            <i /><span>{p.label}<small>{p.kind === 'note' ? L('手数いらず', 'Free') : g.ap > 0 ? L('調べる', 'Examine') : L('手数がない', 'No moves left')}</small></span>
           </button>
         ))}
       </div>
       <div className="hud">
-        <h2><small>{NUM[g.act]}幕・捜査</small>{ROOMS[room].name}</h2>
-        <div className="sticks" role="img" aria-label={`残り手数${g.ap}`}>{Array.from({ length: act.ap }, (_, i) => <i key={i} className={i < g.ap ? '' : 'off'} />)}<span>手数 {g.ap}</span></div>
+        <h2><small>{actName(g.act)}{L('・捜査', ': Investigation')}</small>{ROOMS[room].name}</h2>
+        <div className="sticks" role="img" aria-label={L(`残り手数${g.ap}`, `Moves left: ${g.ap}`)}>{Array.from({ length: act.ap }, (_, i) => <i key={i} className={i < g.ap ? '' : 'off'} />)}<span>{L('手数', 'Moves')} {g.ap}</span></div>
         <div className="sp" /><Beads n={g.beads} />
-        <div className="share"><small>あなたの取り分</small>{pct(g.self)}</div>
-        <button type="button" className="btn sub" onClick={onBook}>香典帳</button>
+        <div className="share"><small>{L('あなたの取り分', 'Your share')}</small>{pct(g.self)}</div>
+        <button type="button" className="btn sub" onClick={onBook}>{L('香典帳', 'Ledger')}</button>
       </div>
       {ready && !intro && <p key={`e${room}`} className="enterline">{scene.enter}</p>}
       <div className="map">
@@ -219,19 +221,19 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
             {ROOMS[r].name}<span className="dots">{left(r, true).map((s) => <i key={s.id} className="k" />)}{left(r, false).map((s) => <i key={s.id} />)}{!notes.includes(r) && <i className="w" />}</span>
           </button>
         ))}
-        <button type="button" className={`btn ${missing ? 'sub' : 'red'}`} onClick={() => (missing || g.ap > 0 ? setLeave(true) : go())}>論戦へ</button>
+        <button type="button" className={`btn ${missing ? 'sub' : 'red'}`} onClick={() => (missing || g.ap > 0 ? setLeave(true) : go())}>{L('論戦へ', 'To the Debate')}</button>
       </div>
       {card && <Inspect card={card} onClose={() => setCard(null)} />}
       {res && <Found result={res} onClose={() => setRes(null)} />}
       {note && <Note text={note} n={notes.length} onClose={() => setNote(null)} />}
       {talk && <Talk key={talk} g={g} p={talk} onClose={() => setTalk(null)} />}
       {leave && (
-        <div className="panel" role="dialog"><div className="sheet"><h3>座敷へ戻りますか</h3>
-          <p style={{ fontSize: 21, lineHeight: 1.7, fontWeight: 700 }}>{missing ? `まだ見つけていない札が${missing}枚ある。灰谷が届けてくれるが、1枚につき取り分を${pct(TUNING.deliveryFee)}取られる。` : `重要な札はすべて揃った。手数があと${g.ap}残っている。`}</p>
-          <div className="row"><button type="button" className="btn" autoFocus onClick={go}>論戦を始める</button><button type="button" className="btn" onClick={() => setLeave(false)}>まだ調べる</button></div>
+        <div className="panel" role="dialog"><div className="sheet"><h3>{L('座敷へ戻りますか', 'Return to the parlour?')}</h3>
+          <p style={{ fontSize: 21, lineHeight: 1.7, fontWeight: 700 }}>{missing ? L(`まだ見つけていない札が${missing}枚ある。灰谷が届けてくれるが、1枚につき取り分を${pct(TUNING.deliveryFee)}取られる。`, `Cards you haven’t found: ${missing}. Haitani will bring them to you, for ${pct(TUNING.deliveryFee)} of your share per card.`) : L(`重要な札はすべて揃った。手数があと${g.ap}残っている。`, `You have every key card. Moves left: ${g.ap}.`)}</p>
+          <div className="row"><button type="button" className="btn" autoFocus onClick={go}>{L('論戦を始める', 'Start the Debate')}</button><button type="button" className="btn" onClick={() => setLeave(false)}>{L('まだ調べる', 'Keep Looking')}</button></div>
         </div></div>
       )}
-      {intro && <Banner no={`${NUM[g.act]}幕`} title="捜査" sub="灯りをかざし、朱い気配を追え。手数は限られている。" onDone={() => setIntro(false)} />}
+      {intro && <Banner no={actName(g.act)} title={L('捜査', 'Investigation')} sub={L('灯りをかざし、朱い気配を追え。手数は限られている。', 'Raise your light and follow the red glimmers. Your moves are limited.')} onDone={() => setIntro(false)} />}
     </div>
   );
 }

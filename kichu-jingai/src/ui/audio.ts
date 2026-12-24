@@ -1,7 +1,9 @@
+import type { Who } from './portraits';
 import { getSettings, subscribeSettings } from './settings';
 
 /** 音はすべて合成。音源ファイルは持たない */
 let ctx: AudioContext | null = null;
+let mute: BiquadFilterNode;
 let master: GainNode, music: GainNode, fx: GainNode, room: ConvolverNode;
 let noiseBuf: AudioBuffer;
 
@@ -9,9 +11,14 @@ export function unlockAudio() {
   if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return; }
   try { ctx = new AudioContext(); } catch { return; }
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(ctx.destination);
+  comp.threshold.value = -14; comp.ratio.value = 5; // 強い打撃が重なっても割れないよう、出口で 0.7 から上をなだらかに丸める
+  const lift = ctx.createGain(); lift.gain.value = 1.35;
+  const soft = ctx.createWaveShaper(), curve = new Float32Array(4097);
+  for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); }
+  soft.curve = curve; const half = ctx.createGain(); half.gain.value = 0.5; // 曲線の端は ±2
+  comp.connect(lift); lift.connect(half); half.connect(soft); soft.connect(ctx.destination);
   master = ctx.createGain(); master.gain.value = getSettings().volume; master.connect(comp);
-  music = ctx.createGain(); music.gain.value = 0.55; music.connect(master);
+  music = ctx.createGain(); music.gain.value = 0.55; mute = ctx.createBiquadFilter(); mute.type = 'lowpass'; mute.frequency.value = 18000; music.connect(mute); mute.connect(master);
   fx = ctx.createGain(); fx.gain.value = 0.95; fx.connect(master);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -96,6 +103,20 @@ export const sfx = {
     tone({ f: 196, d: 0.5, v: 0.22, type: 'sawtooth', at: t, lp: 1500 }); tone({ f: 207.6, d: 0.5, v: 0.22, type: 'sawtooth', at: t, lp: 1500 });
     for (let i = 0; i < 9; i++) noise({ f: 1500 + Math.random() * 3500, d: 0.05, v: 0.4, at: t + 0.5 + i * 0.034, q: 2.5 });
   },
+  /** 札が飛ぶ */
+  throwCard: () => { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < 4; i++) noise({ f: 1400 + i * 700, to: 3200 + i * 900, d: 0.06, v: 0.34, q: 2, at: t + i * 0.05 }); },
+  /** 急所に刺さる。止めの間に主要な音が鳴り終わる */
+  pierce: () => { if (!ctx) return; const t = ctx.currentTime; taiko(1, t); noise({ f: 2600, to: 300, d: 0.16, v: 1, at: t, type: 'lowpass' }); tone({ f: 1960, to: 1300, d: 0.22, v: 0.3, type: 'square', at: t, lp: 5200, wet: 0.6 }); tone({ f: 2940, d: 0.4, v: 0.16, at: t, wet: 0.8 }); },
+  /** 言葉が割れて散る */
+  shatter: () => { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < 16; i++) { const a = t + (i / 16) ** 1.6 * 0.42; tone({ f: 1700 + Math.random() * 3600, d: 0.05 + Math.random() * 0.1, v: 0.12, type: 'triangle', at: a, wet: 0.5 }); noise({ f: 4000 + Math.random() * 3000, d: 0.03, v: 0.2, at: a, type: 'highpass' }); } },
+  /** 弾かれる */
+  clang: () => { if (!ctx) return; const t = ctx.currentTime; [523, 787, 1213, 1931].forEach((f, i) => tone({ f, to: f * 0.985, d: 0.5 - i * 0.08, v: 0.2, type: 'square', at: t, lp: 4600, wet: 0.5 })); noise({ f: 3400, d: 0.05, v: 0.7, at: t }); },
+  /** 紙を一枚、裂く */
+  tear: () => { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < 6; i++) noise({ f: 2000 + i * 500, d: 0.03, v: 0.42, at: t + i * 0.018, q: 2.4 }); },
+  whoosh: () => noise({ f: 320, to: 2200, d: 0.24, v: 0.32, q: 0.9 }),
+  /** 木魚問答の拍と、打ち返し */
+  beat: (strong = false) => mokugyo(strong ? 0.75 : 0.42, strong ? 0.86 : 1.12),
+  parry: (perfect: boolean) => { if (!ctx) return; const t = ctx.currentTime; taiko(perfect ? 1 : 0.7, t); mokugyo(0.9, 1.5, t); noise({ f: 3000, to: 900, d: 0.1, v: 0.6, at: t }); if (perfect) tone({ f: 2349, d: 0.3, v: 0.16, at: t, wet: 0.8 }); },
   miss: () => {
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -149,6 +170,35 @@ export function ambience(kind: 'rain' | 'off', v = 0) {
   bed.g.gain.setTargetAtTime(v * 0.12, t, 0.35);
 }
 
+// ---------------------------------------------------------------- 声
+
+/** 人物ごとの声。高さ、声道の長さ、かすれ、抑揚。言葉ではなく、母音の粒で喋る */
+const VOX: Record<Who, { f: number; tract: number; air: number; sway: number; type: OscillatorType }> = {
+  soichi: { f: 98, tract: 0.86, air: 0.05, sway: 0.1, type: 'sawtooth' }, hisako: { f: 205, tract: 1.12, air: 0.16, sway: 0.18, type: 'triangle' },
+  renji: { f: 138, tract: 0.97, air: 0.05, sway: 0.26, type: 'sawtooth' }, chiyo: { f: 176, tract: 1.06, air: 0.12, sway: 0.3, type: 'square' },
+  hina: { f: 292, tract: 1.26, air: 0.07, sway: 0.28, type: 'sawtooth' }, makabe: { f: 126, tract: 1.02, air: 0.04, sway: 0.03, type: 'sawtooth' },
+  haitani: { f: 86, tract: 0.9, air: 0.14, sway: 0.07, type: 'triangle' }, genzo: { f: 72, tract: 0.8, air: 0.2, sway: 0.1, type: 'sawtooth' },
+};
+const VOWEL = [[800, 1250], [300, 2250], [340, 1150], [500, 1900], [480, 880]];
+function utter(who: Who, at: number, d: number, v: number, lift = 1, to = 1) {
+  if (!ctx) return;
+  const x = VOX[who], [f1, f2] = VOWEL[Math.floor(Math.random() * 5)] as [number, number], f = x.f * lift * (1 + (Math.random() - 0.5) * x.sway * 2);
+  const o = ctx.createOscillator(); o.type = x.type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * to * (0.94 + Math.random() * 0.1), at + d);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.008); g.gain.setValueAtTime(v, at + d * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+  for (const [hz, q, k] of [[f1, 5, 1.6], [f2, 8, 0.9], [2900, 6, 0.25]] as const) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = hz * x.tract; b.Q.value = q; const a = ctx.createGain(); a.gain.value = k; o.connect(b); b.connect(a); a.connect(g); }
+  g.connect(fx); const w = ctx.createGain(); w.gain.value = 0.25; g.connect(w); w.connect(room);
+  o.start(at); o.stop(at + d + 0.02);
+  if (x.air > 0.03) noise({ f: f2 * x.tract, d: d * 0.7, v: v * x.air, q: 1.2, at });
+}
+export const voice = (who: Who) => { if (ctx) utter(who, ctx.currentTime, 0.075, 0.24); };
+/** 張り上げた一声。語頭を強く、語尾を落とす */
+export function bark(who: Who) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  utter(who, t, 0.13, 0.6, 1.35, 1.12); utter(who, t + 0.12, 0.3, 0.66, 1.5, 0.72);
+  taiko(0.5, t); noise({ f: 1800, d: 0.06, v: 0.3, at: t });
+}
+
 // ---------------------------------------------------------------- 音楽
 
 export type Mode = 'off' | 'quiet' | 'debate' | 'final';
@@ -160,12 +210,14 @@ let slow = false;
 
 export function setMusic(m: Mode) {
   if (m === mode) return;
-  mode = m; step = 0; heat = 0; slow = false;
+  mode = m; step = 0; heat = 0; slow = false; muffle(false);
   if (ctx) { nextAt = ctx.currentTime + 0.12; music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime(0.55, ctx.currentTime, 0.05); }
 }
 /** 0（線香が満ちている）〜1（燃え尽きる寸前） */
 export const setHeat = (h: number) => { heat = Math.max(0, Math.min(1, h)); };
 export const setSlow = (s: boolean) => { slow = s; };
+/** 会話の間は、曲を襖の向こうへやる */
+export function muffle(on: boolean) { if (ctx) mute.frequency.setTargetAtTime(on ? 620 : 18000, ctx.currentTime, 0.09); }
 /** 一瞬の無音 */
 export function hush(ms: number) {
   if (!ctx) return;
@@ -177,19 +229,37 @@ export function hush(ms: number) {
 
 const N = { D: 146.83, Eb: 155.56, G: 196, A: 220, Bb: 233.08 };
 const SCALE = [N.D, N.Eb, N.G, N.A, N.Bb, N.D * 2, N.Eb * 2, N.G * 2, N.A * 2, N.Bb * 2];
-const BASS = [N.D, 0, N.D, 0, 0, N.D, 0, N.Eb, N.D, 0, N.D, 0, N.Bb / 2, 0, N.A / 2, 0];
-const RIFF = [8, -1, 9, 8, -1, 7, -1, 6, 5, -1, -1, 6, 5, -1, 4, 3];
-const WOOD = [1, 0, 0.35, 0.35, 0.8, 0, 0.35, 0, 1, 0, 0.35, 0.35, 0.8, 0.35, 0.5, 0.35];
+/** 半音で書いた譜。0 が D3。- は休み */
+const hz = (n: number) => 146.83 * 2 ** (n / 12);
+const score = (s: string) => s.trim().split(/\s+/).map((x) => (x === '-' ? null : Number(x)));
+/** 論戦の曲。二小節ごとに和音が移る八小節を、節（A・B）で弾き分ける */
+const CHORD = [[0, 3, 7], [-4, 0, 3], [-7, -4, 0], [-5, -1, 2]];
+const ROOT = [0, -4, -7, -5];
+const RIFF = score('0 - 0 1 - 0 7 - 0 - 0 1 - 8 7 5');
+const LEAD_A = score(`12 - - 13 12 - 8 7  - - 5 7 8 - 7 -   12 - - 13 15 - 13 12  - - 8 - 12 - - -
+  12 - - 13 12 - 8 7  - - 5 7 8 - 12 -   14 - - 12 11 - 8 7  - 8 - 11 14 - - -`);
+const LEAD_B = score(`19 - 18 19 - 20 19 -  15 - 12 - 13 - 15 -   20 - 19 20 - 22 20 -  15 - 12 - 15 - 20 -
+  17 - 15 17 - 20 17 -  12 - 8 - 12 - 15 -   14 - 11 14 - 17 14 -  19 - 17 - 14 11 8 7`);
+const KICK = [1, 0, 0, 0.6, 0, 0, 1, 0, 0.5, 0, 1, 0, 0, 0, 0.7, 0];
+const WOOD = [1, 0, 0.4, 0, 0.7, 0.35, 0, 0.5, 1, 0, 0.4, 0.4, 0.7, 0, 0.5, 0.35];
 
 function tickMusic() {
   if (!ctx || mode === 'off' || ctx.state !== 'running') return;
   if (nextAt < ctx.currentTime - 0.3) nextAt = ctx.currentTime + 0.02;
   while (nextAt < ctx.currentTime + 0.12) {
     playStep(step, nextAt);
-    const bpm = mode === 'quiet' ? 58 : (mode === 'final' ? 164 : 128 + heat * 44) * (slow ? 0.5 : 1);
+    const bpm = mode === 'quiet' ? 58 : (mode === 'final' ? 168 : 136 + heat * 32) * (slow ? 0.5 : 1);
     nextAt += 60 / bpm / 4;
     step++;
   }
+}
+/** 重ねた鋸波を開閉するフィルタに通した、主旋律の音 */
+function saw(f: number, d: number, v: number, t: number, bright: number) {
+  if (!ctx) return;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 5; lp.frequency.setValueAtTime(bright, t); lp.frequency.exponentialRampToValueAtTime(bright * 0.35, t + d);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  for (const c of [-7, 6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(t); o.stop(t + d + 0.02); }
+  lp.connect(g); g.connect(music); const w = ctx.createGain(); w.gain.value = 0.3; g.connect(w); w.connect(room);
 }
 function playStep(s: number, t: number) {
   const i = s % 16;
@@ -204,17 +274,23 @@ function playStep(s: number, t: number) {
     return;
   }
   const hot = mode === 'final';
+  // 頭四小節は太鼓と低音だけ。以後、三味線 → 主旋律 → 高い節 → 一小節の息継ぎ、と重なっていく
+  const part = Math.floor(bar / 8) % 4, m8 = bar % 8, c = Math.floor(m8 / 2), intro = bar < 4 && !hot, rest = m8 === 7 && part === 3 && i >= 8;
   const w = WOOD[i]!;
-  if (w) mokugyo(0.24 * w, i % 4 === 0 ? 1 : 1.18, t, music);
-  if (i % 8 === 0 || (hot && i % 4 === 0) || i === 14) taiko(i % 8 === 0 ? 0.6 : 0.34, t, music);
-  if (i % 8 === 4) noise({ f: 1900, d: 0.12, v: 0.24, at: t, out: music, q: 0.6 });
-  if (i % 2 === 0) noise({ f: 8000, d: 0.025, v: 0.08, at: t, out: music, type: 'highpass' });
-  const b = BASS[i]!;
-  if (b) tone({ f: b / 2 * (bar % 8 > 5 ? 1.0595 : 1), d: 0.17, v: 0.34, type: 'sawtooth', lp: 380 + heat * 700 + (hot ? 500 : 0), at: t, out: music });
-  if (bar % 4 >= 2 || hot) {
-    const r = RIFF[(i + (bar % 2) * 3) % 16]!;
-    if (r >= 0) pluck(SCALE[r]!, hot ? 0.15 : 0.11, t, music);
+  if (w) mokugyo(0.2 * w, i % 4 === 0 ? 1 : 1.18, t, music);
+  if (rest) { if (i % 2 === 0) taiko(0.3 + i * 0.035, t, music); return; }
+  const k = KICK[i]!;
+  if (k) { tone({ f: 150, to: 44, d: 0.2, v: 0.62 * k, at: t, out: music }); noise({ f: 1400, d: 0.012, v: 0.2 * k, at: t, out: music }); }
+  if (i % 8 === 4) { noise({ f: 1900, d: 0.15, v: 0.34, at: t, out: music, q: 0.5 }); tone({ f: 215, to: 150, d: 0.09, v: 0.24, type: 'triangle', at: t, out: music }); }
+  noise({ f: 8600, d: i % 4 === 2 ? 0.07 : 0.022, v: i % 4 === 2 ? 0.1 : 0.055, at: t, out: music, type: 'highpass' });
+  if (m8 === 0 && i === 0 && part % 2 === 0) { noise({ f: 5200, d: 1.4, v: 0.18, at: t, out: music, type: 'highpass' }); orin(0.12, 528, t, music); }
+  const b = ROOT[c]!, r = RIFF[i];
+  if (i % 2 === 0 || r === null) tone({ f: hz(b - 12 + (i % 4 === 2 ? 12 : 0)), d: 0.13, v: 0.32, type: 'sawtooth', lp: 420 + heat * 800 + (hot ? 420 : 0), at: t, out: music });
+  if (!intro && r !== null && r !== undefined) pluck(hz(r), 0.085, t, music);
+  if (!intro && (i === 0 || i === 6 || i === 11)) for (const n of CHORD[c]!) saw(hz(n + 12), i === 0 ? 0.3 : 0.14, 0.035, t, 2400);
+  if (part > 0 || hot) {
+    const L0 = part === 2 || (hot && part % 2 === 0) ? LEAD_B : LEAD_A, x = L0[((bar % 4) * 16 + i) % L0.length];
+    if (x !== null && x !== undefined) saw(hz(x), 0.26, part === 3 ? 0.06 : 0.085, t, 2600 + heat * 2600 + (hot ? 1400 : 0));
   }
-  if (hot && i % 4 === 2) tone({ f: SCALE[(bar + i) % 5]! * 4, d: 0.05, v: 0.04, type: 'square', at: t, out: music });
-  if (i === 0 && bar % 8 === 0) orin(0.16, 528, t, music);
+  if (hot && i % 2 === 1) tone({ f: hz(CHORD[c]![(i >> 1) % 3]! + 24), d: 0.06, v: 0.035, type: 'square', at: t, out: music });
 }

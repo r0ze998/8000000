@@ -6,12 +6,13 @@ import MARKS from './marks.json';
 import { ITEM_OPTICS, newAim, Relit, type Frame } from './Relit';
 import { itemLayers } from './rooms';
 import { ITEMS } from './scene';
+import { L } from './lang';
 
 const KIND: Record<Card['kind'], React.ReactNode> = {
-  sighting: <>朱の下線は、<b>本人しか残さない痕跡</b>。誰のものかは香典帳で確かめられる。</>,
-  empty: <>その刻、その場所には<b>誰もいなかった</b>。いたと言い張る者がいれば、嘘だ。</>,
-  slip: <>昨夜、<b>本当に起きたこと</b>。体験したふりをする者を、これで斬れる。</>,
-  body: <>人間の体なら、<b>必ず残るはずのもの</b>。残さなかった者がいる。</>,
+  sighting: L(<>朱の下線は、<b>本人しか残さない痕跡</b>。誰のものかは香典帳で確かめられる。</>, <>The red underline marks <b>a trace only one person leaves</b>. Check the Ledger to see whose it is.</>),
+  empty: L(<>その刻、その場所には<b>誰もいなかった</b>。いたと言い張る者がいれば、嘘だ。</>, <><b>No one was there</b> at that hour. Anyone who insists they were is lying.</>),
+  slip: L(<>昨夜、<b>本当に起きたこと</b>。体験したふりをする者を、これで斬れる。</>, <><b>What really happened</b> last night. Use it to cut down anyone who only pretends to have been there.</>),
+  body: L(<>人間の体なら、<b>必ず残るはずのもの</b>。残さなかった者がいる。</>, <>Something <b>every human body leaves behind</b>. Someone did not.</>),
 };
 const W = 1200, H = 900;
 
@@ -76,9 +77,9 @@ export function Inspect({ card, onClose }: { card: Card; onClose: () => void }) 
         <Relit layers={layers} optics={ITEM_OPTICS} width={W} height={H} aim={aim.current} onFrame={frame} onReady={() => setReady(true)} />
         <div className="mark" ref={ring}><i /><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" pathLength={1} /></svg></div>
       </div>
-      {step === 'seek' && <div className="seekhint"><small>{info.place}</small><h3>{card.name}</h3><p>灯りを近づけ、決め手を探す</p></div>}
+      {step === 'seek' && <div className="seekhint"><small>{info.place}</small><h3>{card.name}</h3><p>{L('灯りを近づけ、決め手を探す', 'Bring the light closer and find the telling detail')}</p></div>}
       {step === 'found' && <div className={`markname ${mark[1] > 0.6 ? 'up' : ''}`}><i className="brush" /><b>{info.mark}</b></div>}
-      {step === 'card' && <div className="gain"><CardView card={card} big /><div><h3>札を得た</h3><p className="n">{KIND[card.kind]}</p></div></div>}
+      {step === 'card' && <div className="gain"><CardView card={card} big /><div><h3>{L('札を得た', 'Card obtained')}</h3><p className="n">{KIND[card.kind]}</p></div></div>}
     </div>
   );
 }

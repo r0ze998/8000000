@@ -1,4 +1,5 @@
 import { PERSON_IDS } from './data/people';
+import { TEXT } from './data/texts';
 import { contradicts } from './facts';
 import { generateCase, RESERVE, SELF_SHARE } from './generate';
 import type { Card, CaseFile, PersonId, Statement, Testimony } from './types';
@@ -180,6 +181,14 @@ export function burnOut(g: GameState): GameState {
   return { ...g, beads, phase: beads <= 0 ? 'lost' : g.phase };
 }
 
+/** 木魚問答。幕の最後の嘘を剥がしたあと、言い逃れを拍で打ち返す。総打ちなら数珠が戻り、半分も打てなければ弾ける（最後の一つは残る） */
+export type MondoRank = 'all' | 'pass' | 'fail';
+export const mondoRank = (hits: number, total: number): MondoRank => (hits >= total ? 'all' : hits * 2 >= total ? 'pass' : 'fail');
+export function mondo(g: GameState, r: MondoRank): GameState {
+  if (g.phase !== 'debate' || r === 'pass') return g;
+  return { ...g, beads: r === 'all' ? Math.min(TUNING.maxBeads, g.beads + 1) : Math.max(1, g.beads - 1) };
+}
+
 export const dealAmount = (g: GameState, p: PersonId): number => Math.round(g.shares[p] * TUNING.dealRate);
 export const exposeAmount = (g: GameState, p: PersonId): number => Math.ceil(g.shares[p] / 2);
 
@@ -277,9 +286,9 @@ export function retry(g: GameState): GameState {
 export type Rank = { title: string; text: string };
 export function rank(g: GameState): Rank {
   const humanDeals = g.deals.filter((p) => p !== g.case.ai).length;
-  if (g.deals.includes(g.case.ai)) return { title: '機械と握った手', text: 'あなたは一度、AIと取引をした。向こうはそれを、合理的だと評価している。' };
-  if (humanDeals === 0) return { title: '清廉なる墓荒らし', text: '誰とも取引をしなかった。誰からも、二度と呼ばれない。' };
-  if (humanDeals === 6) return { title: '強欲の喪主', text: '全員の罪を買い取った。この家で一番重い秘密は、もうあなただ。' };
-  if (humanDeals >= 3) return { title: '共犯者', text: '多くの罪に目をつぶった。線香の煙は、ちょうどよく目に染みる。' };
-  return { title: '生者の側', text: '暴くべきものを暴き、黙るべきことを黙った。それを人間と呼ぶ。' };
+  const r = TEXT.ranks;
+  if (g.deals.includes(g.case.ai)) return r.machine;
+  if (humanDeals === 0) return r.none;
+  if (humanDeals === 6) return r.all;
+  return humanDeals >= 3 ? r.many : r.few;
 }
