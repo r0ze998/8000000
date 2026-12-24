@@ -144,6 +144,11 @@
   color: white;
 }
 
+/* .stat-value の金色が金の地に重なって読めないため、丸の文字色に合わせる */
+.stat-bubble .stat-value {
+  color: inherit;
+}
+
 /* モード切り替えタブ */
 .mode-tabs {
   display: flex;
