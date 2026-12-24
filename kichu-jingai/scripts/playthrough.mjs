@@ -1,8 +1,9 @@
 /**
  * 実ブラウザでの通しプレイ検証。手元の Chrome をヘッドレスで起動し、実際のクリックとキー入力だけで 1 事件を遊ぶ。
- *   npm run play              序章・1幕・2幕・3幕の捜査・3幕の論戦・告発・敗北とやり直し、の7区間を並列で検証（約1分半）
+ *   npm run play              序章・幕間・1幕・2幕・3幕の捜査・3幕の論戦・告発・敗北とやり直し、の8区間を並列で検証（約1分半）
+ *   npm run play -- --part rooms  全12部屋の全物証を一つずつ手に取る。3本並列（約1分半）
  *   npm run play -- --full    題字から結末まで切れ目なく1本で遊ぶ（約3分）
- *   共通: [--url http://localhost:5188] [--seed 3] [--policy expose|deal|mix] [--out 保存先] [--part story|1|2|3|3d|end|lose]
+ *   共通: [--url http://localhost:5188] [--seed 3] [--policy expose|deal|mix] [--out 保存先] [--part story|acts|1|2|3|3d|end|lose]
  * 区間実行では、前の幕までをエンジンで進めた状態から始める。
  * どの札が正しいかの判定にだけ、開発時に window.__kichu へ公開される状態を使う。
  */
@@ -20,8 +21,8 @@ const OUT = arg('out', join(tmpdir(), 'kichu-shots'));
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 mkdirSync(OUT, { recursive: true });
 const PART = arg('part', has('full') ? 'full' : null);
-if (!PART) {
-  const codes = await Promise.all(['story', '1', '2', '3', '3d', 'end', 'lose'].map((p) => new Promise((done) => {
+if (!PART || PART === 'rooms') {
+  const codes = await Promise.all((PART ? ['rooms0', 'rooms1', 'rooms2'] : ['story', 'acts', '1', '2', '3', '3d', 'end', 'lose']).map((p) => new Promise((done) => {
     const c = spawn(process.execPath, [...process.execArgv, process.argv[1], ...process.argv.slice(2), '--part', p, '--out', join(OUT, p)], { stdio: 'inherit' });
     c.on('exit', (x) => done(x ?? 1));
   })));
@@ -99,6 +100,33 @@ const talk = async (stop) => {
   await shot('STUCK'); throw new Error(`会話が進まない: ${stop}`);
 };
 const G = 'window.__kichu.g';
+const roomReady = () => until(`document.querySelector('.inv .relit[data-ready]')&&document.querySelector('.points.on')`, 15000, '部屋の描画');
+const goRoom = async (tab) => {
+  if (await ev(`document.querySelectorAll('.map .tab')[${tab}].classList.contains('on')`)) { await roomReady(); return; }
+  await roomReady(); await click('.map .tab', tab); await until(`document.querySelectorAll('.map .tab')[${tab}].classList.contains('on')`); await roomReady(); await sleep(650);
+};
+/** 幕間と結末を、一行も飛ばさず通す。name が空なら飛ばす */
+const tell = async (stop, name, pick = 0) => {
+  await until(`document.querySelector('.prologue')||(${stop})`);
+  if (!name) { if (await ev(`!!document.querySelector('.prologue')`)) { await sleep(150); await click('.skip'); } return; }
+  let last = '', stuck = 0, n = 0;
+  while (await ev(`!!document.querySelector('.prologue')`)) {
+    const s = await ev(`(()=>{const q=(x)=>document.querySelector(x);return{k:q('.choose')?'choose':q('.letter')?'letter':q('.when')?'when':q('.shade')?'shade':q('.cap')?'cap':q('.talkbox')?'say':'still',t:q('.choose h2,.cap p,.shade p,.talkbox p,.letter p,.when b')?.textContent??''}})()`);
+    if (s.k + s.t !== last) {
+      last = s.k + s.t; stuck = 0; n++;
+      if (s.k !== 'still') {
+        if (s.k !== 'choose' && s.k !== 'when' && s.k !== 'letter') await key('Enter');
+        await sleep(s.k === 'letter' ? 2300 : s.k === 'choose' ? 800 : 380);
+        const over = await ev(`[...document.querySelectorAll('.cap p,.shade p,.talkbox p,.letter p,.choose button,.when b')].filter(e=>{const r=e.getBoundingClientRect();const b=e.closest('.talkbox,.letter>div')?.getBoundingClientRect()??{left:0,right:1600,top:0,bottom:900};if(e.closest('.letter')&&e.scrollHeight>e.clientHeight+2)return true;return r.left<b.left-1||r.right>b.right+1||r.top<b.top-1||r.bottom>b.bottom+1}).map(e=>e.textContent)`);
+        if (over.length) throw new Error(`文字がはみ出す: ${over.join(' / ')}`);
+        await shot(`${name}-${s.k}`);
+      }
+    } else if (++stuck > 90) { await shot('STUCK'); throw new Error(`物語が止まる: ${last}`); }
+    if (s.k === 'choose') { await key(String(pick + 1)); await until(`!document.querySelector('.choose')`); } else await key('Enter');
+    await sleep(70);
+  }
+  perf[name] = `${n}場面`;
+};
 const perf = {};
 const t0 = Date.now();
 
@@ -140,28 +168,69 @@ async function main() {
   }
   await sleep(600); await click('.skip'); await until(`document.querySelector('.brief')`); await sleep(300); await click('.brief .btn');
   let decisions = 0;
+  if (PART.startsWith('rooms')) { // ありうる札をすべて集め、4部屋ずつ置いて巡る
+    const N = Number(PART.at(-1));
+    await until(`document.querySelector('.inv')`);
+    const total = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const m=new Map();for(let s=1;s<400;s++)for(const c of Object.values(E.generateCase(s).cards))m.set(c.art,c);
+      const rs=['study','butsuma','kitchen','kura','garden','hanare','kyakuma','garage','bath','attic','chashitsu','cellar'].slice(${N}*4,${N}*4+4);const cs=[...m.values()].filter(c=>rs.includes(c.room));
+      const g=E.newGame(7);const cards=Object.fromEntries(cs.map(c=>[c.art,{...c,id:c.art}]));const spots=[...cs.map(c=>({id:'k-'+c.art,room:c.room,kind:'key',cardId:c.art})),...rs.map(r=>({id:'b-'+r,room:r,kind:'money'}))];
+      window.__kichu.setG({...g,ap:99,case:{...g.case,cards:{...g.case.cards,...cards},acts:[{...g.case.acts[0],rooms:rs,spots,ap:9,present:{}}]}});return m.size})()`);
+    if (total !== 37) throw new Error(`物証の種類が ${total}`);
+    await sleep(300); await closeBanner(); let n = 0;
+    for (let tab = 0; tab < 4; tab++) {
+      await goRoom(tab); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 620, y: 420 }); await sleep(700); await shot(`room`);
+      while (await ev(`!!document.querySelector('.point2.key')`)) {
+        await click('.point2.key'); await until(`document.querySelector('.inspect .relit[data-ready]')`); await sleep(120); await key('Enter');
+        await until(`document.querySelector('.inspect.found')`, 5000, '決め手'); await sleep(650); await shot(await ev(`document.querySelector('.markname b').textContent`));
+        await until(`document.querySelector('.inspect.card')`); await sleep(250); await key('Enter'); await until(`!document.querySelector('.inspect')`); n++; await sleep(300);
+      }
+      for (const s of ['.point2.nook', '.point2.note']) { await click(s); await until(`document.querySelector('.found,.notepaper')`); await sleep(500); await key('Enter'); await until(`!document.querySelector('.found,.notepaper')`); }
+    }
+    return { items: n };
+  }
+  if (PART === 'acts') { // 三つの幕間を続けて見る
+    const skipTo = (n) => ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=E.newGame(${SEED});window.__kichu.setG(${n}<3?{...g,act:${n},ap:g.case.acts[${n}].ap}:{...g,act:3,phase:'accuse'})})()`);
+    await until(`document.querySelector('.inv')`);
+    for (const n of [1, 2, 3]) { await skipTo(n); await until(`document.querySelector('.prologue')`); await tell('false', `interlude${n}`, n === 1 ? 2 : 0); await until(n < 3 ? `document.querySelector('.inv')` : `document.querySelector('.acc')`); }
+    return { told: 3 };
+  }
   if (FIRST > 0) await ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=${G},n=0;for(let a=0;a<${FIRST};a++){for(const s of [...g.case.acts[a].spots].sort((x,y)=>(y.kind==='key')-(x.kind==='key')))g=E.search(g,s.id).state;g=E.startDebate(g).state;while(E.liesLeft(g)>0){const h=g.case.rounds[a].hand;const x=E.liveStatements(g).flatMap(s=>h.filter(i=>E.contradicts(g.case.cards[i].fact,s.claim)).map(i=>[s.id,i]))[0];g=E.strike(g,x[0],x[1],true).state;if(g.pending)g=E.resolveSecret(g,'${POLICY}'==='mix'?(n++%2?'deal':'expose'):'${POLICY}')}g=E.endDebate(g)}window.__kichu.setG(g)})()`);
   for (let act = FIRST; act <= LAST; act++) {
     if (PART === 'lose' || PART === '3d') await ev(`import('/src/engine/index.ts').then(E=>{window.__kichu.setG(E.startDebate(${G}).state)})`);
     else {
+    await tell(`document.querySelector('.inv')`, act === FIRST || PART !== 'full' ? '' : `interlude${act}`);
     await until(`document.querySelector('.inv .banner')`); await closeBanner();
-    await until(`!document.querySelector('.banner')`); await sleep(300);
+    await until(`!document.querySelector('.banner')`); await roomReady(); await sleep(500);
     await shot(`act${act + 1}-room`);
-    if (act === 0) perf.room = await fps(800);
-    await click('.stand'); await sleep(900); await shot(`act${act + 1}-talk`); await talk(`!document.querySelector('.dialogue')`);
-    for (let tab = 0; tab < await ev(`document.querySelectorAll('.map .tab').length`); tab++) {
-      await click('.map .tab', tab); await sleep(120);
-      if (act !== 1) await shot(`act${act + 1}-room${tab}`);
-      while (await ev(`!!document.querySelector('.spot.key:not(.done)')`)) {
-        await click('.spot.key:not(.done)'); await until(`document.querySelector('.found')`); await sleep(450);
-        if (tab === 0) await shot(`act${act + 1}-card`);
-        await key('Enter'); await until(`!document.querySelector('.found')`);
+    if (act === 0) perf.room = await fps(1200);
+    await click('.stand'); await until(`document.querySelector('.asking')`); await sleep(500); await shot(`act${act + 1}-ask`);
+    for (const k of [0, 1]) { await click('.topic', k); await sleep(700); if (k) await shot(`act${act + 1}-talk`); await talk(`!document.querySelector('.dialogue')`); }
+    await click('.topic.out'); await until(`!document.querySelector('.asking')`);
+    const tabs = await ev(`document.querySelectorAll('.map .tab').length`);
+    let seen = 0;
+    for (let tab = 0; tab < tabs; tab++) {
+      await goRoom(tab);
+      await shot(`act${act + 1}-room${tab}`);
+      if (await ev(`!!document.querySelector('.point2.note')`)) { await click('.point2.note'); await until(`document.querySelector('.notepaper')`); await sleep(900); if (tab === 0) await shot(`act${act + 1}-note`); await key('Enter'); await until(`!document.querySelector('.notepaper')`); }
+      while (await ev(`!!document.querySelector('.point2.key')`)) {
+        // 一つめはマウスで灯りを運び、二つめからは決定キーに任せる
+        if (seen % 2) { await until(`document.querySelector('.points.on')`); await ev(`document.querySelector('.point2.key').focus()`); await key('Enter'); } else await click('.point2.key');
+        await until(`document.querySelector('.inspect .relit[data-ready]')`); await sleep(500);
+        if (seen < 2) await shot(`act${act + 1}-seek`);
+        if (seen % 2) await key('Enter');
+        else {
+          const m = await ev(`(()=>{const r=document.querySelector('.mark').getBoundingClientRect();return[r.x,r.y]})()`);
+          for (let k = 1; k <= 8; k++) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300 + (m[0] - 300) * k / 8, y: 200 + (m[1] - 200) * k / 8 }); await sleep(30); }
+        }
+        await until(`document.querySelector('.inspect.found')`, 5000, '決め手'); await sleep(420); if (seen < 2) await shot(`act${act + 1}-mark`);
+        await until(`document.querySelector('.inspect.card')`); await sleep(500); if (seen < 2) await shot(`act${act + 1}-card`);
+        await key('Enter'); await until(`!document.querySelector('.inspect')`); seen++;
       }
     }
     while (await ev(`${G}.ap>0`)) {
-      for (let tab = 0; tab < await ev(`document.querySelectorAll('.map .tab').length`); tab++) {
-        await click('.map .tab', tab);
-        if (await ev(`${G}.ap>0&&!!document.querySelector('.spot:not(.done)')`)) { await click('.spot:not(.done)'); await sleep(300); await key('Enter'); await until(`!document.querySelector('.found')`); }
+      for (let tab = 0; tab < tabs; tab++) {
+        await goRoom(tab);
+        if (await ev(`${G}.ap>0&&!!document.querySelector('.point2.nook')`)) { await click('.point2.nook'); await until(`document.querySelector('.found')`); await sleep(500); if (act === 0) await shot('found'); await key('Enter'); await until(`!document.querySelector('.found')`); }
       }
     }
     if (act === 1) { await key('Tab'); await until(`document.querySelector('.book')`); await sleep(200); await shot('book-people'); await click('.book .tb', 1); await shot('book-cards'); await click('.book .tb', 2); await shot('book-rules'); await key('Escape'); await until(`!document.querySelector('.book')`); }
@@ -213,6 +282,7 @@ async function main() {
     }
   }
   if (LAST < 2 || PART === '3d') { await until(`${G}.act===${LAST + 1}||${G}.phase==='accuse'`); return ev(`({act:${G}.act,phase:${G}.phase,self:${G}.self,misses:${G}.misses})`); }
+  await tell(`document.querySelector('.acc')`, PART === 'full' ? 'dawn' : '');
   await until(`document.querySelector('.acc .banner')`); await closeBanner(); await until(`document.querySelector('.line7')`); await sleep(700); await shot('accuse');
   if (FAIL) {
     const wrong = await ev(`Object.keys(${G}.shares).indexOf(${G}.case.humans[0])`);
@@ -234,8 +304,8 @@ async function main() {
   const holding = key(' ', 2700); await sleep(1300); await shot('indo'); await holding;
   await until(`document.querySelector('.white')`); await sleep(200); await shot('white');
   await until(`document.querySelector('.dialogue')`); await sleep(1200); await shot('farewell');
-  await talk(`document.querySelector('.end')`); await sleep(400); await shot('ending');
-  if (PART === 'end' && !(await ev(`document.querySelector('.log .me .sin')?.textContent==='母が死んだことを、父に知らせなかった'`))) throw new Error('書いた罪が結末に載らない');
+  await talk(`document.querySelector('.prologue')`); await tell(`document.querySelector('.end')`, 'epilogue'); await until(`document.querySelector('.end')`); await sleep(400); await shot('ending');
+  if (PART === 'end' && !(await ev(`document.querySelector('.log .me .sin')?.textContent==='母が死んだことを、父に知らせなかった'&&document.querySelector('.log .me small')?.textContent==='子'`))) throw new Error('書いた罪が結末に載らない');
   const r = await ev(`(()=>{const g=${G};return{phase:g.phase,self:g.self,total:g.self+g.reserve+g.pool+Object.values(g.shares).reduce((a,b)=>a+b,0),dark:g.darkHits,misses:g.misses,beads:g.beads}})()`);
   if (r.phase !== 'won' || r.total !== 1000) throw new Error(`結末が不正: ${JSON.stringify(r)}`);
   await click('.end .btn'); await until(`document.querySelector('.inv .banner')`, 5000, '次の事件');

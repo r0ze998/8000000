@@ -117,6 +117,14 @@ export const sfx = {
   lampOut: () => { if (!ctx) return; const t = ctx.currentTime; tone({ f: 1900, to: 900, d: 0.03, v: 0.3, type: 'square', at: t }); tone({ f: 52, to: 24, d: 1.6, v: 0.9, at: t + 0.5, wet: 0.5 }); orin(0.35, 176, t + 0.55); },
   /** 戸や門が閉まる */
   shut: (v = 1) => { if (!ctx) return; const t = ctx.currentTime; noise({ f: 260, to: 620, d: 0.4, v: 0.45 * v, q: 0.8, at: t }); taiko(v, t + 0.42); noise({ f: 700, to: 90, d: 0.35, v: 0.9 * v, at: t + 0.42, type: 'lowpass', wet: 0.6 }); },
+  /** 廊下を歩く */
+  steps: () => { if (!ctx) return; const t = ctx.currentTime; [0, 0.19, 0.37].forEach((d, i) => { tone({ f: 95 - i * 6, to: 55, d: 0.1, v: 0.4, at: t + d, wet: 0.3 }); noise({ f: 420, d: 0.05, v: 0.22, at: t + d, type: 'lowpass' }); }); tone({ f: 340, to: 410, d: 0.16, v: 0.035, type: 'sawtooth', at: t + 0.25, lp: 1100 }); },
+  /** 身を乗り出す。衣擦れ */
+  lean: () => { noise({ f: 900, to: 2300, d: 0.32, v: 0.16, q: 0.6 }); tone({ f: 74, d: 0.4, v: 0.25 }); },
+  /** 灯りが決め手にかかった */
+  near: () => { tone({ f: 660, to: 880, d: 0.35, v: 0.09, wet: 0.6 }); },
+  /** 決め手を見つけた */
+  find: () => { if (!ctx) return; const t = ctx.currentTime; taiko(0.9, t); orin(0.3, 792, t + 0.04); noise({ f: 1200, to: 5200, d: 0.22, v: 0.35, at: t }); },
   bell: () => orin(0.42),
   bigBell: () => { orin(0.6, 264); orin(0.25, 396); taiko(0.7); },
   drum: () => taiko(0.9),

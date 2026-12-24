@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { PEOPLE, PERSON_IDS, TRAIT_LABEL, type GameState, type PersonId } from '../engine';
+import { PEOPLE, PERSON_IDS, ROOMS, TRAIT_LABEL, type GameState, type PersonId, type RoomId } from '../engine';
+import { SCENES } from './scene';
 import { sfx } from './audio';
 import { CardView, pct, plain, Portrait } from './bits';
 import { setSettings, useSettings } from './settings';
@@ -22,7 +23,7 @@ export function SettingsPanel({ onClose, onTitle }: { onClose: () => void; onTit
         <label><span>揺れと点滅を抑える<small>画面振動、グリッチ、背景の動きを弱めます</small></span><input type="checkbox" checked={s.calm} onChange={(e) => setSettings({ calm: e.target.checked })} /></label>
         <label><span>ゆっくり考える<small>証言と線香の進みを約半分にします</small></span><input type="checkbox" checked={s.relaxed} onChange={(e) => setSettings({ relaxed: e.target.checked })} /></label>
         <div className="keys">
-          <b>1〜6・← →</b><span>札を選ぶ</span><b>Space</b><span>急所を斬る／台詞を送る</span><b>Shift</b><span>息を止める（押している間）</span><b>F</b><span>問い詰める</span><b>Tab</b><span>香典帳</span>
+          <b>← →・Enter</b><span>捜査：灯りを次の気配へ送る／調べる</span><b>1〜6・← →</b><span>論戦：札を選ぶ</span><b>Space</b><span>急所を斬る／台詞を送る</span><b>Shift</b><span>息を止める（押している間）</span><b>F</b><span>問い詰める</span><b>Tab</b><span>香典帳</span>
         </div>
         <div className="row"><button type="button" className="btn" autoFocus onClick={onClose}>戻る</button>{onTitle && <button type="button" className="btn" onClick={onTitle}>題字へ戻る</button>}</div>
       </div>
@@ -32,8 +33,8 @@ export function SettingsPanel({ onClose, onTitle }: { onClose: () => void; onTit
 
 const STANCE = { neutral: '中立', ally: '味方', hostile: '敵対' } as const;
 
-export function Notebook({ g, marks, onMark, onClose }: { g: GameState; marks: Marks; onMark: (p: PersonId) => void; onClose: () => void }) {
-  const [tab, setTab] = useState<'ppl' | 'cards' | 'rules'>('ppl');
+export function Notebook({ g, notes, marks, onMark, onClose }: { g: GameState; notes: RoomId[]; marks: Marks; onMark: (p: PersonId) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<'ppl' | 'cards' | 'notes' | 'rules'>('ppl');
   useEffect(() => {
     sfx.page();
     const on = (e: KeyboardEvent) => {
@@ -49,11 +50,15 @@ export function Notebook({ g, marks, onMark, onClose }: { g: GameState; marks: M
       <div className="book">
         <header>
           <h3>香典帳</h3>
-          {([['ppl', '人物'], ['cards', `札（${g.found.length}）`], ['rules', '決まりごと']] as const).map(([k, l]) => (
+          {([['ppl', '人物'], ['cards', `札（${g.found.length}）`], ['notes', `筆談（${notes.length}）`], ['rules', '決まりごと']] as const).map(([k, l]) => (
             <button key={k} type="button" className={`tb ${tab === k ? 'on' : ''}`} onClick={() => { sfx.page(); setTab(k); }}>{l}</button>
           ))}
           <button type="button" className="btn" onClick={onClose}>閉じる</button>
         </header>
+        {tab === 'notes' && (
+          <div className="notes">{notes.length ? notes.map((r) => r !== 'own' && <figure key={r}><p>{SCENES[r].note.text}</p><figcaption>{ROOMS[r].name}・{SCENES[r].note.place}</figcaption></figure>)
+            : <p className="none">声を潰した玄蔵は、最後の夜、紙に字を残した。屋敷のどこかに、まだある。</p>}</div>
+        )}
         {tab === 'ppl' && (
           <div className="ppl">
             {PERSON_IDS.map((p) => {

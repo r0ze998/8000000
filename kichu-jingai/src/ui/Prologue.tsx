@@ -11,19 +11,28 @@ import { broken, PEEL, SINS, STORY, UPROAR, type Beat, type Place, type Sin } fr
 type Text = Extract<Beat, { k: 'cap' | 'shade' | 'say' }>;
 
 /** 場所ごとの背景。同じ場所が続くあいだは作り直さず、ゆっくり寄り続ける */
-function Scenery({ place, view, talking }: { place: Place; view?: string; talking?: PersonId }) {
+function Scenery({ place, view, talking, near }: { place: Place; view?: string; talking?: PersonId; near?: boolean }) {
   // 並びは人物の順と無関係。どれが乾いていても、誰かの手がかりにはならない
   if (place === 'black') return view ? <div className={`cloths ${view}`}>{PERSON_IDS.map((p, i) => <i key={p} style={{ animationDelay: `${i * 0.09}s`, transitionDelay: `${i * 0.1}s` }} />)}</div> : null;
+  // 停電。白い息は六つ。欠けた一つの位置は、人物の並びと無関係
+  if (place === 'dark') return (
+    <div className={`dark ${view ?? ''} ${near ? 'close' : ''}`}><div className="pane" style={{ backgroundImage: `url("${stageUrl('title')}")` }} /><Motes kind="rain" n={60} />
+      {PERSON_IDS.map((p, i) => <i key={p} className={`br ${i === 4 ? 'none' : ''}`} style={{ left: 150 + i * 200, top: 400 + (i % 3) * 46, animationDelay: `${-((i * 0.61) % 2.3)}s` }} />)}
+      <b className="eye" /><b className="eye r" />
+    </div>
+  );
   if (place === 'tv') return <div className="will"><div className="room" style={{ backgroundImage: roomUrl('butsuma') }} /></div>;
   const bg = `url("${stageUrl(place === 'zashiki' ? 'title' : place)}")`;
   return (
     <div className={`set ${place} ${view ?? ''}`}>
       <div className="pic" style={{ backgroundImage: bg }}>{place === 'gate' && <><b className="ki">忌</b><b className="ki chu">中</b></>}</div>
       {place === 'gate' && <Motes key="r" kind="rain" n={190} />}
+      {place === 'dawn' && <><div className="sun" /><Motes kind="petal" n={12} /></>}
+      {place === 'candle' && <><i className="smoke" /><i className="smoke b" /><i className="smoke c" /><Motes kind="dust" n={34} /></>}
       {place === 'desk' && <><div className="lamp" /><Motes kind="dust" n={26} /></>}
       {place === 'genkan' && <Motes kind="dust" n={40} />}
       {place === 'zashiki' && <>
-        <div className={`crowd ${talking ? 'back' : ''}`} aria-hidden>{PERSON_IDS.map((p, i) => <div key={p} style={{ left: 10 + i * 207, animationDelay: `${i * 0.05}s` }}><Portrait id={p} /></div>)}</div>
+        <div className={`crowd ${talking ? 'back' : ''}`} aria-hidden>{PERSON_IDS.map((p, i) => <div key={p} style={{ left: 10 + i * 207, animationDelay: `${i * 0.05}s` }}><Portrait id={p} expr={view === 'shaken' ? 'shaken' : 'normal'} /></div>)}</div>
         <Motes kind="petal" n={18} />
       </>}
     </div>
@@ -40,7 +49,7 @@ function Spoken({ b, next }: { b: Text; next: () => void }) {
   if (b.k === 'shade') return <div className="shade"><p aria-live="polite" data-t={tw.shown}>{words}</p>{more}</div>;
   const p = b.who === 'genzo' ? { name: '黒椿 玄蔵', role: '故人' } : PEOPLE[b.who];
   return <>
-    {b.who !== 'genzo' && <Portrait id={b.who} expr={b.expr} className={`talker ${b.card ? 'enter' : ''}`} />}
+    {b.who !== 'genzo' && <Portrait id={b.who} expr={b.expr} glitch={b.glitch} className={`talker ${b.card ? 'enter' : ''}`} />}
     {b.card && <div className="namecard"><i className="brush" /><small>{p.role}</small><b>{p.name}</b><em>{b.card}</em></div>}
     <div className="talkbox"><header><b>{p.name}</b><small>{p.role}</small></header><p aria-live="polite">{words}</p>{more}</div>
   </>;
@@ -128,21 +137,40 @@ function Brief({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function Prologue({ time, onSin, onDone }: { time: string; onSin: (s: Sin) => void; onDone: () => void }) {
+/** 三択までの返答。選んだ言葉は、あとで返ってくる */
+function Choose({ b, onPick }: { b: Extract<Beat, { k: 'choose' }>; onPick: (i: number) => void }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const pick = (i: number) => { if (picked !== null) return; setPicked(i); sfx.heart(); setTimeout(() => onPick(i), 750); };
+  useDigits(b.options.length, pick);
+  return (
+    <div className="choose"><h2>{b.q}</h2>
+      {b.options.map((o, i) => <button key={o.label} type="button" className={picked === i ? 'on' : picked !== null ? 'off' : ''} style={{ animationDelay: `${0.15 + i * 0.12}s` }} onClick={() => pick(i)}><kbd>{i + 1}</kbd>{broken(o.label)}</button>)}
+    </div>
+  );
+}
+
+/** 脚本を再生する。序章・幕間・結末で共通 */
+export function Play({ beats, time = '', sin, onSin, onChoose, onDone }: {
+  beats: Beat[]; time?: string; sin?: Sin; onSin?: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void;
+}) {
+  const [run, setRun] = useState(beats);
   const [i, setI] = useState(0);
-  const [sin, setSin] = useState<Sin | null>(null);
-  const over = i >= STORY.length;
-  const b = STORY[Math.min(i, STORY.length - 1)]!;
+  const b = run[i]!;
   let place: Place = 'black';
-  for (let k = Math.min(i, STORY.length - 1); k >= 0; k--) if (STORY[k]!.place) { place = STORY[k]!.place!; break; }
-  useEffect(() => { if (!over) STORY[i]!.on?.(); }, [i, over]);
+  for (let k = i; k >= 0; k--) if (run[k]!.place) { place = run[k]!.place!; break; }
+  useEffect(() => { b.on?.(); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => ambience('off'), []);
   // 筆の字は初出で遅れて出ないよう、使う文字を先に読み込む
-  useEffect(() => { void document.fonts.load('400 60px "Yuji Boku"', JSON.stringify([STORY, SINS]) + PERSON_IDS.map((p) => PEOPLE[p].name).join('')); }, []);
-  if (over) return <Brief onDone={onDone} />;
+  useEffect(() => { void document.fonts.load('400 60px "Yuji Boku"', JSON.stringify([beats, SINS]) + PERSON_IDS.map((p) => PEOPLE[p].name).join('')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const next = () => { sfx.ok(); setI(i + 1); };
-  const drift = () => setI(i + 1); // 自動で進むときは音を鳴らさない
+  const drift = () => { if (i + 1 < run.length) setI(i + 1); else onDone(); }; // 自動で進むときは音を鳴らさない
+  const next = () => { sfx.ok(); drift(); };
+  const choose = (n: number) => {
+    if (b.k !== 'choose') return;
+    const o = b.options[n]!;
+    onChoose?.(b.id, o.value);
+    setRun([...run.slice(0, i + 1), ...o.then, ...run.slice(i + 1)]); setI(i + 1);
+  };
   const answer: Text | null = b.k === 'answer' ? { k: 'say', who: 'haitani', text: (sin ?? SINS[0]!).reply } : null;
   const text = answer ?? (b.k === 'cap' || b.k === 'shade' || b.k === 'say' ? b : null);
   const tap = (e: React.MouseEvent) => {
@@ -151,21 +179,28 @@ export function Prologue({ time, onSin, onDone }: { time: string; onSin: (s: Sin
   };
   return (
     <div className="prologue" onClick={tap}>
-      <Scenery key={place} place={place} view={b.k === 'cap' ? b.view : undefined} talking={b.k === 'say' && b.who !== 'genzo' ? b.who : undefined} />
+      <Scenery key={place} place={place} view={b.k === 'cap' ? b.view : undefined} near={b.k === 'shade' || b.k === 'choose'} talking={b.k === 'say' && b.who !== 'genzo' ? b.who : undefined} />
       {place === 'tv' && (b.k !== 'say' || b.who === 'genzo') && b.k !== 'letter' && <div className={`tv ${b.k === 'peel' ? 'aside' : ''}`}>
         <div className="scene" style={{ backgroundImage: roomUrl('hanare') }} /><img src={portraitUrl('genzo', b.k === 'say' ? b.expr : undefined)} alt="黒椿 玄蔵" draggable={false} /><div className="bar" /><div className="rec">遺言</div>
       </div>}
-      {place === 'desk' && <div className="paper-ink" aria-live="polite">{STORY.slice(0, i + 1).filter((x) => x.k === 'ink').slice(-1).map((x) => x.k === 'ink' && <div key="ink"><b>{x.text}</b>{x.small && <span>{x.small}</span>}</div>)}</div>}
+      {place === 'desk' && <div className="paper-ink" aria-live="polite">{run.slice(0, i + 1).filter((x) => x.k === 'ink').slice(-1).map((x) => x.k === 'ink' && <div key="ink"><b>{x.text}</b>{x.small && <span>{x.small}</span>}</div>)}</div>}
       <div className="matte" />
       {text && <Spoken key={i} b={text} next={next} />}
       {b.k === 'when' && <Still key={i} next={next} onAuto={drift} auto={3000}><div className="when"><b>{b.text.replace('{T}', time)}</b><small>{b.sub}</small></div></Still>}
       {b.k === 'ink' && <Still key={i} next={next} onAuto={drift} min={700} auto={2600} />}
       {b.k === 'out' && <Still key={i} next={next} onAuto={drift} min={1200} auto={2600} />}
-      {b.k === 'letter' && <Still key={i} next={next} min={900}><div className="letter"><div>{b.text.map((t, n) => <p key={t} style={{ animationDelay: `${0.35 + n * 0.5}s` }}>{t}</p>)}<em style={{ animationDelay: `${0.35 + b.text.length * 0.5}s` }}>{b.sign}</em></div><i className="more on">▼</i></div></Still>}
-      {b.k === 'sin' && <WriteSin onPick={(s) => { setSin(s); onSin(s); next(); }} />}
+      {b.k === 'letter' && <Still key={i} next={next} min={900}><div className="letter"><div style={{ '--fz': `${Math.min(78, Math.floor(500 / Math.max(...b.text.map((t) => t.length))))}px` } as React.CSSProperties}>{b.text.map((t, n) => <p key={t} style={{ animationDelay: `${0.35 + n * 0.5}s` }}>{t}</p>)}<em style={{ animationDelay: `${0.35 + b.text.length * 0.5}s` }}>{b.sign}</em></div><i className="more on">▼</i></div></Still>}
+      {b.k === 'sin' && <WriteSin onPick={(s) => { onSin?.(s); next(); }} />}
+      {b.k === 'choose' && <Choose key={i} b={b} onPick={choose} />}
       {b.k === 'peel' && <Peel next={next} />}
       {b.k === 'uproar' && <Still key={i} next={next} min={900}><div className="uproar">{UPROAR.map(([p, t], n) => <div key={p} style={{ animationDelay: `${n * 0.07}s` }}><Portrait id={p} expr="shaken" /><b>{t}</b></div>)}</div></Still>}
-      {b.k !== 'uproar' && <button type="button" className="btn sub skip" onClick={() => { ambience('off'); setI(STORY.length); }}>物語を飛ばす</button>}
+      {b.k !== 'uproar' && <button type="button" className="btn sub skip" onClick={() => { ambience('off'); onDone(); }}>物語を飛ばす</button>}
     </div>
   );
+}
+
+export function Prologue({ time, sin, onSin, onDone }: { time: string; sin?: Sin; onSin: (s: Sin) => void; onDone: () => void }) {
+  const [over, setOver] = useState(false);
+  if (over) return <Brief onDone={onDone} />;
+  return <Play beats={STORY} time={time} sin={sin} onSin={onSin} onDone={() => setOver(true)} />;
 }

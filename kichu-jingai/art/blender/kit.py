@@ -10,7 +10,7 @@ RED = (0.72, 0.010, 0.028)
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    MATS.clear()
+    MATS.clear(); _FL.clear()
 
 
 MATS = {}

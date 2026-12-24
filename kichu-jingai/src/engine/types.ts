@@ -36,6 +36,8 @@ export interface Card {
   text: string;
   /** 札が見つかる部屋 */
   room: RoomId;
+  /** 物証の絵の名前 */
+  art: string;
   fact: Fact;
 }
 

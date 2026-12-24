@@ -10,21 +10,23 @@ import type { Expr } from './portraits';
  * - 七人の台詞に、昨夜の体験と、数字での言い間違いを入れない（本編の証拠になるため）
  * - 昨夜の事実（寒さ、玄蔵が声を潰していたこと、乾いた手巾）は本編の札と一致させる
  */
-export type Place = 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv';
+export type Place = 'candle' | 'dawn' | 'dark' | 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv';
 export type Who = PersonId | 'genzo';
 interface Common { on?: () => void; place?: Place }
 export type Beat = Common & (
   | { k: 'when'; text: string; sub?: string }
-  | { k: 'cap'; text: string; view?: 'shoes' | 'cloth' | 'dry' }
+  | { k: 'cap'; text: string; view?: 'shoes' | 'cloth' | 'dry' | 'breath' | 'six' | 'shaken' | 'walk' | 'desk' | 'sky' }
   | { k: 'ink'; text: string; small?: string }
   | { k: 'shade'; text: string }
   | { k: 'out' }
   | { k: 'letter'; text: string[]; sign: string }
-  | { k: 'say'; who: Who; text: string; expr?: Expr; card?: string }
+  | { k: 'say'; who: Who; text: string; expr?: Expr; card?: string; glitch?: 0 | 1 | 2 | 3 }
   | { k: 'sin' }
   | { k: 'answer' }
   | { k: 'peel' }
   | { k: 'uproar' }
+  /** 答えによって続きが変わる。value は結末まで覚えておく */
+  | { k: 'choose'; id: string; q: string; options: { label: string; value: string; then: Beat[] }[] }
 );
 
 /** 縦書きの札は / で改行する。文中で使うときは joined で外す */

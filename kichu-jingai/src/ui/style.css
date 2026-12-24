@@ -272,7 +272,7 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 .when{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;background:rgba(0,0,0,.6);animation:whenin 3s both}.when b{font-family:var(--mincho);font-weight:800;font-size:118px;letter-spacing:.12em;text-indent:.12em;text-shadow:0 0 40px #000}.when small{font-family:var(--mincho);font-weight:800;font-size:30px;letter-spacing:.3em;padding:8px 30px;border-top:2px solid var(--r)}
 @keyframes whenin{0%{background:#000}12%{background:#000}55%,100%{background:rgba(0,0,0,.3)}}
 .letter{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,2,8,.55)}.letter>div{position:relative;writing-mode:vertical-rl;height:640px;min-width:560px;padding:70px 84px;color:#160b0e;font-family:var(--brush);background:linear-gradient(100deg,rgba(255,255,255,.4),transparent 45%,rgba(120,50,40,.3)),var(--washi) center/520px;box-shadow:0 0 0 1px #a08a6a,0 40px 90px #000;transform:rotate(-2deg);animation:letterin .5s var(--out)}@keyframes letterin{from{transform:translateY(500px) rotate(9deg)}}
-.letter p{font-size:78px;line-height:1.62;white-space:nowrap;animation:inkin .7s ease-out both}.letter em{display:block;font-style:normal;font-size:44px;line-height:2;text-align:right;animation:inkin .7s ease-out both}.letter .more{right:80px;bottom:40px}
+.letter p{font-size:var(--fz,78px);line-height:1.62;white-space:nowrap;animation:inkin .7s ease-out both}.letter em{display:block;font-style:normal;font-size:44px;line-height:2;text-align:right;animation:inkin .7s ease-out both}.letter .more{right:80px;bottom:40px}
 .talker.enter{animation:enter .5s var(--out)}@keyframes enter{from{transform:translateX(420px);opacity:0}}
 .namecard{position:absolute;left:84px;top:150px;width:800px;transform:rotate(-4deg);animation:ncard .42s .1s var(--out) both}@keyframes ncard{from{transform:translateX(-900px) rotate(-10deg)}}
 .namecard .brush{position:absolute;left:-190px;top:-34px;width:1080px;height:330px;background:var(--brushred) center/100% 100% no-repeat;filter:drop-shadow(0 18px 24px rgba(0,0,0,.6))}
@@ -309,3 +309,85 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 .cloths i{position:relative;width:215px;height:300px;margin:0 -16px;background:linear-gradient(115deg,rgba(255,255,255,.7),transparent 32%,rgba(60,40,90,.16) 33%,transparent 60%,rgba(60,40,90,.24)),var(--washi) center/300px;box-shadow:0 0 0 1px #b9a98f,-14px 20px 34px rgba(0,0,0,.6);transform:rotate(-7deg);animation:clothin .55s var(--out) both}.cloths i:nth-child(even){transform:translateY(26px) rotate(5deg)}
 @keyframes clothin{from{translate:0 620px;opacity:0}}
 .cloths i:after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 46% 44%,rgba(58,52,92,.92),rgba(70,62,104,.7) 34%,rgba(80,70,110,.3) 52%,transparent 64%),linear-gradient(rgba(40,30,62,.4),rgba(40,30,62,.4));opacity:0;transition:opacity 1s;transition-delay:inherit}.cloths.dry i:not(:nth-child(5)):after{opacity:1}.cloths i:nth-child(5){transition:filter 1s,scale 1s var(--out)}.cloths.dry i:nth-child(5){z-index:2;scale:1.1;filter:brightness(1.12) drop-shadow(0 0 40px rgba(255,240,214,.75))}
+
+/* 捜査：手持ちの灯りで照らす部屋 */
+.relit{position:absolute;inset:0;width:100%;height:100%;display:block}
+.inv{background:#000}.inv.busy .stand{pointer-events:none}
+.inv .people{opacity:0;transition:opacity .35s}.inv .people.on{opacity:1}
+.inv .stand{bottom:104px;height:500px;filter:brightness(var(--lit,.5)) saturate(1.05);transition:none}.inv .stand:hover,.inv .stand:focus-visible{filter:brightness(1.12) drop-shadow(0 0 22px rgba(255,150,80,.55))}
+.points{position:absolute;inset:0;z-index:6;opacity:0;pointer-events:none;transition:opacity .25s}.points.on{opacity:1}
+.point2{--near:0;position:absolute;left:0;top:0;width:0;height:0;z-index:5}.points.on .point2{pointer-events:auto}
+.point2:before{content:'';position:absolute;width:116px;height:116px;left:-58px;top:-58px;border-radius:50%}
+.point2 i{--c1:255,70,50;position:absolute;left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,240,220,.95) 0 3%,rgba(var(--c1),.75) 9%,rgba(var(--c1),.22) 30%,transparent 62%);opacity:calc(.62 + var(--near)*.38);scale:calc(.62 + var(--near)*.6);animation:ember 2.4s ease-in-out infinite;mix-blend-mode:screen}
+.point2.nook i{--c1:255,186,80}.point2.note i{--c1:170,190,255}
+@keyframes ember{50%{filter:brightness(1.7)}}
+.point2 span{position:absolute;left:0;top:-104px;translate:-50% 8px;white-space:nowrap;padding:8px 24px 9px;font-family:var(--mincho);font-weight:800;font-size:27px;color:#fff6e4;background:linear-gradient(90deg,transparent,rgba(10,3,8,.92) 16% 84%,transparent);opacity:0;transition:.18s var(--out);pointer-events:none;text-shadow:0 2px 6px #000}
+.point2 span small{font-family:var(--goth);font-weight:700;font-size:15px;color:#ffc98a;margin-left:14px}.point2.note span small{color:#b9c8ff}
+.point2.near span,.point2:focus-visible span{opacity:1;translate:-50% 0}.point2:focus-visible{outline:0}.point2.near i{outline:2px solid rgba(255,235,200,.8);outline-offset:-20px}
+.point2.spent{filter:grayscale(.8);opacity:.6}
+.enterline{position:absolute;left:0;right:0;top:128px;z-index:12;text-align:center;font-family:var(--mincho);font-weight:800;font-size:29px;letter-spacing:.08em;color:#fff1dc;text-shadow:0 2px 4px #000,0 0 26px #000,0 0 40px #000;pointer-events:none;animation:enterline 5.4s ease both}
+@keyframes enterline{0%{opacity:0;transform:translateY(8px)}10%,78%{opacity:1;transform:none}100%{opacity:0}}
+.map .tab .dots i.w{background:#b9c8ff;border-radius:50%}
+
+/* 物証を手に取る */
+.inspect{position:absolute;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 50%,#150910,#030104 70%);animation:setin .28s both;cursor:none}.inspect.card,.inspect.found{cursor:pointer}
+.inspect .obj{position:absolute;left:200px;top:0;width:1200px;height:900px;transition:left .5s var(--out);-webkit-mask:radial-gradient(ellipse 50% 50%,#000 72%,transparent 100%);mask:radial-gradient(ellipse 50% 50%,#000 72%,transparent 100%)}
+.inspect.card .obj{left:-190px}
+.mark{--p:0;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.mark svg{position:absolute;left:-64px;top:-64px;width:128px;height:128px;rotate:-90deg;opacity:calc(var(--p)*3)}.mark circle{fill:none;stroke:#ffe49a;stroke-width:4;stroke-linecap:round;stroke-dasharray:var(--p) 1;filter:drop-shadow(0 0 6px #ff5a30)}
+.mark i{position:absolute;left:-40px;top:-40px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,rgba(255,250,235,.95) 0 3%,rgba(255,90,50,.6) 9%,transparent 45%);mix-blend-mode:screen;opacity:0;animation:hintglow 1.9s 3.2s ease-in-out infinite}
+@keyframes hintglow{0%,100%{opacity:0;scale:.5}50%{opacity:1;scale:1.15}}
+.inspect.found .mark i{animation:burst .6s var(--out) both}.inspect.card .mark{display:none}.inspect.found .mark svg{opacity:1;animation:ringout .5s var(--out) both}
+@keyframes burst{0%{opacity:1;scale:1}100%{opacity:0;scale:7}}@keyframes ringout{to{scale:1.7;opacity:0}}
+.seekhint{position:absolute;left:0;right:0;bottom:34px;text-align:center;pointer-events:none;text-shadow:0 2px 5px #000,0 0 26px #000}.seekhint small{font-weight:900;font-size:19px;color:#ffc98a;letter-spacing:.1em}.seekhint h3{font-family:var(--mincho);font-weight:800;font-size:46px;line-height:1.35}.seekhint p{font-size:20px;font-weight:700;opacity:.85}
+.markname{position:absolute;left:50%;bottom:92px;transform:translateX(-50%) rotate(-3deg);white-space:nowrap;animation:slamin .3s var(--out) both;pointer-events:none}.markname .brush{position:absolute;left:-150px;right:-150px;top:-36px;bottom:-36px;background:var(--brushred) center/100% 100% no-repeat;filter:drop-shadow(0 14px 20px #000)}.markname b{position:relative;font-family:var(--mincho);font-weight:800;font-size:92px;letter-spacing:.06em;color:#fffaf0;text-shadow:0 5px 0 #2a0410,0 10px 24px rgba(0,0,0,.8)}
+@keyframes slamin{from{transform:translateX(-50%) rotate(-3deg) scale(1.9);opacity:0}}
+.gain{position:absolute;right:70px;top:0;bottom:0;width:900px;display:flex;align-items:center;gap:44px;animation:deal .4s var(--out)}.gain .fuda{flex:none}.gain h3{font-family:var(--mincho);font-weight:800;font-size:64px;color:#fff3da;text-shadow:0 0 34px rgba(255,120,70,.7),0 4px 6px #000}.gain p.n{font-size:23px;font-weight:700;line-height:1.75;margin-top:10px;text-shadow:0 2px 5px #000}
+.found .pic{width:520px;height:390px;flex:none;background-size:cover;background-position:center;box-shadow:0 0 0 2px #2a1404,0 0 0 5px var(--g),0 26px 60px #000}.found .pic.shadowy{overflow:hidden;background:linear-gradient(#ffb86a,#a8481c)}.found .pic.shadowy .portrait{height:520px;margin:30px auto 0;filter:brightness(0) blur(5px);opacity:.82}
+.fuda .ph{background-size:cover;background-position:50% 52%;filter:saturate(1.1) brightness(1.35)}.fuda.big .ph{background-size:cover}
+
+/* 筆談の紙 */
+.notepaper{position:absolute;inset:0;z-index:40;background:rgba(6,2,9,.72);display:grid;place-items:center;cursor:pointer;animation:setin .3s both}
+.sheet1{position:relative;writing-mode:vertical-rl;height:600px;min-width:330px;padding:66px 80px;margin-bottom:70px;transform:rotate(-2.2deg);display:grid;place-items:center;background:linear-gradient(100deg,rgba(255,255,255,.4),transparent 45%,rgba(120,50,40,.3)),var(--washi) center/520px;box-shadow:0 30px 70px #000;color:#160b0e;animation:deal .45s var(--out)}
+.sheet1 p{font-family:var(--brush);font-size:42px;line-height:1.95;max-height:474px}.sheet1 span{display:block;animation:inkin .6s ease-out both}
+.cap2{position:absolute;bottom:58px;text-align:center;font-family:var(--mincho)}.cap2 b{display:block;font-weight:800;font-size:32px}.cap2 small{font-size:19px;font-weight:700;color:#b9c8ff}
+.notes{display:flex;flex-wrap:wrap;gap:18px;padding:22px 6px;align-content:flex-start}.notes figure{width:216px;height:268px;padding:20px;display:flex;flex-direction:column;background:linear-gradient(100deg,rgba(255,255,255,.5),transparent 50%),var(--washi) center/340px;box-shadow:0 8px 18px rgba(40,10,10,.4);color:#160b0e}.notes figure p{flex:1;writing-mode:vertical-rl;font-family:var(--brush);font-size:23px;line-height:1.6;align-self:center;max-height:196px}.notes figcaption{font-size:14px;font-weight:700;color:#7a2230}.notes .none{font-size:22px;font-weight:700;padding:40px}
+
+/* 話しかける */
+.asking{position:absolute;inset:0;z-index:30;background:linear-gradient(90deg,rgba(6,2,9,.75),rgba(6,2,9,.15) 70%);animation:setin .22s both}
+.topics{position:absolute;left:120px;top:250px;width:620px;display:flex;flex-direction:column;gap:18px}.topics header{margin-bottom:12px}.topics header b{font-family:var(--mincho);font-weight:800;font-size:64px;text-shadow:0 4px 12px #000}.topics header small{font-weight:700;font-size:20px;margin-left:20px;color:#ffe9bd}
+.topic{padding:20px 34px;font-family:var(--mincho);font-weight:800;font-size:32px;color:#1a0f15;background:linear-gradient(100deg,rgba(255,250,238,.55),transparent 50%,rgba(130,50,40,.25)),var(--washi) center/480px;box-shadow:0 0 0 2px #7a4b16,0 0 0 5px #160a11,0 0 0 6.5px #d9a94a,0 12px 26px rgba(0,0,0,.7);transition:.16s var(--out)}.topic:hover,.topic:focus-visible{transform:translateX(18px);outline:0;filter:brightness(1.1) saturate(1.2);color:#a80a22}.topic.was{opacity:.62}.topic.out{font-size:23px;padding:12px 34px;align-self:flex-start;color:#fff6e4;background:var(--kuro)}
+.inv.talking .map,.inv.talking .people{opacity:0}
+
+/* 物語の中の返答 */
+.choose{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;cursor:default;background:radial-gradient(ellipse at 50% 50%,rgba(60,4,16,.55),rgba(4,1,6,.9) 75%);animation:setin .35s both}
+.choose h2{font-family:var(--mincho);font-weight:800;font-size:40px;letter-spacing:.14em;margin-bottom:22px;color:#ffe9bd}
+.choose button{position:relative;width:860px;padding:26px 60px 26px 120px;white-space:pre-line;font-family:var(--mincho);font-weight:800;font-size:38px;line-height:1.4;color:#fff6e4;background:linear-gradient(rgba(255,255,255,.1),transparent 50%),var(--urushi) center/520px;box-shadow:0 0 0 2px #7a4b16,0 0 0 3.5px #e2b456,0 16px 34px #000;transition:.2s var(--out);animation:rise .4s var(--out) both}@keyframes rise{from{opacity:0;translate:0 24px}}
+.choose button:hover,.choose button:focus-visible{outline:0;scale:1.03;filter:brightness(1.6)}.choose button.on{background:var(--shu);scale:1.05}.choose button.off{opacity:.2!important}
+.choose kbd{position:absolute;left:40px;top:50%;translate:0 -50%;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;font-family:var(--dela);font-size:20px;background:#160b0e;box-shadow:0 0 0 2px var(--g)}
+.log tr.me small{display:inline;font-size:14px;margin-left:5px;padding:0 5px;background:#fff3da;color:#7a0a1e}
+.calm .point2 i,.calm .mark i{animation-duration:4s}.calm .inspect.found .mark i{animation:none}
+
+/* 停電 */
+.dark{position:absolute;inset:0;overflow:hidden;background:#010103}
+.dark .pane{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:brightness(.13) saturate(.4) hue-rotate(200deg) blur(3px)}
+.dark .br{position:absolute;width:210px;height:150px;border-radius:50%;opacity:0;background:radial-gradient(ellipse,rgba(200,215,255,.5),rgba(150,175,240,.16) 45%,transparent 70%);filter:blur(9px)}
+.dark.breath .br,.dark.six .br{animation:breath 2.9s ease-out infinite}.dark .br.none{visibility:hidden}
+@keyframes breath{0%{opacity:0;transform:scale(.25)}25%{opacity:.95}100%{opacity:0;transform:translate(-26px,-74px) scale(1.55)}}
+.dark.six:after{content:'';position:absolute;left:955px;top:440px;width:200px;height:200px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,60,50,.75),0 0 40px rgba(255,40,40,.55),inset 0 0 40px rgba(255,40,40,.3);animation:setin .8s .5s both}
+.dark .eye{position:absolute;left:640px;top:330px;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,#eaffff 0 5%,#19f0ff 12%,rgba(25,240,255,.28) 28%,transparent 66%);opacity:0;transform:scale(.3);transition:opacity .9s,transform 1.6s var(--out)}.dark .eye.r{left:900px}
+.dark.close .eye{opacity:1;transform:scale(1.7)}.dark.close .eye{animation:blinkeye 4.7s infinite}@keyframes blinkeye{0%,93%,100%{clip-path:inset(0)}96%{clip-path:inset(48% 0)}}
+.dark.close .pane{filter:brightness(.05) saturate(.4) hue-rotate(200deg) blur(8px);transition:filter 1.2s}
+.dark~.choose{background:radial-gradient(ellipse at 50% 50%,rgba(0,40,50,.35),rgba(1,1,5,.86) 75%)}
+.calm .dark .eye,.calm .dark .br{animation-duration:9s}
+.markname.up{bottom:auto;top:92px}
+
+/* 告発のあとの煙と、夜明け */
+.set.candle .pic{filter:brightness(.95) saturate(.8)}
+.smoke{position:absolute;left:180px;bottom:-200px;width:760px;height:1100px;border-radius:50%;background:radial-gradient(ellipse,rgba(190,185,210,.3),rgba(120,110,150,.1) 45%,transparent 68%);filter:blur(34px);animation:smoke 15s -5s linear infinite}.smoke.b{left:620px;animation-duration:19s;animation-delay:-7s}.smoke.c{left:980px;width:560px;animation-duration:12s;animation-delay:-4s}
+@keyframes smoke{0%{transform:translate(0,260px) scale(.7) rotate(0);opacity:0}30%{opacity:1}100%{transform:translate(-130px,-640px) scale(1.5) rotate(38deg);opacity:0}}
+.set.dawn .pic{animation:none;transition:scale 3.4s var(--out),translate 3.4s var(--out),filter 3.4s;transform-origin:50% 72%;scale:1.04}
+.set.dawn.walk .pic{scale:1.5}.set.dawn.desk .pic{scale:2.5;filter:brightness(1.1) blur(2px)}
+.set.dawn.sky .pic{transform-origin:20% 0;scale:1.3;animation:dawnup 7s ease-out both}@keyframes dawnup{from{translate:0 -60px;filter:brightness(.9)}to{translate:0 0;filter:brightness(1.35) saturate(1.1)}}
+.sun{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 60% 70% at 0 18%,rgba(255,205,150,.5),transparent 70%);mix-blend-mode:screen;animation:setin 6s both}.set.dawn.sky .sun{animation:sunup 6s ease-out both}@keyframes sunup{to{transform:scale(2.1);opacity:1}}
+.calm .smoke{animation-duration:60s}.calm .set.dawn .pic{transition:none}.calm .set.dawn.sky .pic,.calm .set.dawn.sky .sun{animation-duration:.01s}

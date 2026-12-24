@@ -606,12 +606,90 @@ ROOMS = dict(desk=desk, gate=gate, genkan=genkan, study=study, butsuma=butsuma, 
 # 部屋ごとの露出。人物と札が乗っても沈まない明るさに揃える
 EXPOSE = {'study': .85, 'kitchen': .75, 'kura': .6, 'chashitsu': .55, 'hanare': .5, 'cellar': .5, 'desk': .55, 'genkan': .35, 'gate': .35, 'attic': .55, 'bath': .2}
 
+
+
+def dawn():
+    """雨の上がった門前。結末で使う"""
+    gate(); s = bpy.context.scene; _hide('rain', 'moon')
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT': o.data.energy *= .22
+    for n in ('paperwarm', 'paperred', 'moonpaper'):
+        MATS[n].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value *= .25
+    _world((.34, .30, .42), .55); area((-9, 16, 9), (0, 0, 1), 5200, (1, .50, .28), (9, 6)); area((6, -7, 7), (0, 3, 1), 420, (.45, .55, .95), (6, 5))
+    haze((0, 9, 3.0), (28, 16, 6), .022, (1, .80, .72))
+
+
+ROOMS['dawn'] = dawn
+
+
+def _wide(k=.86):
+    """探索では視点が揺れるので、画角を広げて余白ごと焼く。ぼかしは外す"""
+    c = bpy.context.scene.camera.data; c.lens *= k; c.dof.use_dof = False
+
+
+def _hide(*names):
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and any(m and (m.name in names or m.name.startswith('haze')) or m and any(n.type.startswith('ShaderNodeVolume') or n.type in ('PRINCIPLED_VOLUME', 'VOLUME_SCATTER') for n in m.node_tree.nodes) for m in o.data.materials):
+            o.hide_render = True
+
+
+def _world(color, strength):
+    b = bpy.context.scene.world.node_tree.nodes['Background']; b.inputs[0].default_value = (*color, 1); b.inputs[1].default_value = strength
+
+
+def albedo(power=420):
+    """灯りを当てるための下地。照明を全部消し、均一な白い光だけで焼く"""
+    s = bpy.context.scene; _hide('rain')
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT': o.hide_render = True
+    for m in bpy.data.materials:
+        b = m.node_tree.nodes.get('Principled BSDF') if m.node_tree else None
+        if b:
+            for l in list(b.inputs['Emission Strength'].links): m.node_tree.links.remove(l)
+            b.inputs['Emission Strength'].default_value *= .12; b.inputs['Coat Weight'].default_value = 0
+            if m.name.startswith('genzo'): b.inputs['Emission Strength'].default_value = 0; b.inputs['Specular IOR Level'].default_value = 0  # 遺影が白く飛ばないように
+    _world((1, 1, 1), 1.0); area(tuple(s.camera.location), (0, 1.5, 1.2), power, (1, 1, 1), (4, 3))
+    s.view_settings.view_transform = 'Standard'; s.view_settings.look = 'None'; s.view_settings.exposure = .55 if not bpy.data.objects.get('photo') else -.55
+
+
+ZN, ZF = 1.8, 12.0
+
+
+def geometry():
+    """R,G=カメラから見た面の向き、B=奥行きの逆数"""
+    s = bpy.context.scene; _hide('rain', 'glass')
+    m = bpy.data.materials.new('aux'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear()
+    g = n.new('ShaderNodeNewGeometry'); v = n.new('ShaderNodeVectorTransform'); v.vector_type = 'NORMAL'; v.convert_from = 'WORLD'; v.convert_to = 'CAMERA'; l.new(g.outputs['Normal'], v.inputs[0])
+    sep = n.new('ShaderNodeSeparateXYZ'); l.new(v.outputs[0], sep.inputs[0]); cam = n.new('ShaderNodeCameraData'); com = n.new('ShaderNodeCombineColor')
+
+    def M(op, a, b, c=None):
+        q = n.new('ShaderNodeMath'); q.operation = op
+        for k, x in enumerate((a, b, c)):
+            if x is None: continue
+            if isinstance(x, (int, float)): q.inputs[k].default_value = x
+            else: l.new(x, q.inputs[k])
+        return q.outputs[0]
+    l.new(M('MULTIPLY_ADD', sep.outputs[0], .5, .5), com.inputs[0]); l.new(M('MULTIPLY_ADD', sep.outputs[1], .5, .5), com.inputs[1])
+    inv = M('DIVIDE', 1.0, cam.outputs['View Z Depth']); l.new(M('DIVIDE', M('SUBTRACT', inv, 1 / ZF), 1 / ZN - 1 / ZF), com.inputs[2])
+    e = n.new('ShaderNodeEmission'); l.new(com.outputs[0], e.inputs[0]); o = n.new('ShaderNodeOutputMaterial'); l.new(e.outputs[0], o.inputs[0])
+    s.view_layers[0].material_override = m; _world((.5, .5, 0), 1.0)
+    s.view_settings.view_transform = 'Raw'; s.view_settings.look = 'None'; s.view_settings.exposure = 0
+    s.cycles.use_denoising = False; s.cycles.samples = 12; s.cycles.max_bounces = 0; s.cycles.pixel_filter_type = 'BOX'
+
+
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
     names = list(ROOMS) if a[0] == 'all' else a[0].split(',')
+    explore = len(a) > 4 and a[4] == 'explore'
     for nm in names:
-        reset(); W = int(a[3]) if len(a) > 3 else 1920
-        setup(W, W * 9 // 16, int(a[2]) if len(a) > 2 else 192, exposure=EXPOSE.get(nm, 0))
-        ROOMS[nm]()
-        render(os.path.join(a[1], nm + '.png'))
+        for k in (('c', 'a', 'g') if explore else ('',)):
+            reset(); W = int(a[3]) if len(a) > 3 else 1920
+            if k == 'a': W = W * 3 // 4
+            if k == 'g': W = W * 3 // 8
+            setup(W, W * 9 // 16, (int(a[2]) if len(a) > 2 else 192) // (2 if k == 'a' else 1), exposure=EXPOSE.get(nm, 0))
+            ROOMS[nm]()
+            if k: _wide()
+            if k == 'a': albedo()
+            if k == 'g': geometry()
+            render(os.path.join(a[1], nm + ('_' + k if k else '') + '.png'))
         print('DONE', nm, flush=True)

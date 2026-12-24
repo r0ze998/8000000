@@ -101,15 +101,15 @@ function tryGenerate(seed: number, rng: Rng): CaseFile | null {
     const s = secret[p];
     return add({
       id: `sight-${p}`, kind: 'sighting', name: s.card.name, text: fill(s.card.text, { T }),
-      room: s.room, fact: { t: 'at', person: p, slot: DEATH_SLOT, room: s.room },
+      room: s.room, art: s.id, fact: { t: 'at', person: p, slot: DEATH_SLOT, room: s.room },
     });
   };
   const empty = (r: RoomId) => add({
     id: `empty-${r}`, kind: 'empty', name: ROOMS[r].empty.name, text: fill(ROOMS[r].empty.text, { T }),
-    room: r, fact: { t: 'empty', room: r, slot: DEATH_SLOT },
+    room: r, art: `empty-${r}`, fact: { t: 'empty', room: r, slot: DEATH_SLOT },
   });
   const world = (s: SlipData | BodySlipData, kind: 'slip' | 'body') => add({
-    id: `${kind}-${s.key}`, kind, name: s.card.name, text: s.card.text, room: s.room,
+    id: `${kind}-${s.key}`, kind, name: s.card.name, text: s.card.text, room: s.room, art: `${kind}-${s.key}`,
     fact: { t: 'world', key: s.key },
   });
 

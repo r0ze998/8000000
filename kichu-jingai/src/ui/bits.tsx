@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { PEOPLE, type Card, type PersonId } from '../engine';
 import { sfx, unlockAudio } from './audio';
 import { portraitUrl, type Expr } from './portraits';
-import { roomUrl } from './rooms';
+import { itemUrl } from './rooms';
 import { useSettings } from './settings';
 
 export const YEN_PER_UNIT = 888; // 0.1% = 888 万円（総額 88 億 8000 万円）
@@ -61,7 +61,7 @@ export function CardView({ card, big, selected, onClick, hotkey, dim }: {
   card: Card; big?: boolean; selected?: boolean; onClick?: () => void; hotkey?: string; dim?: boolean;
 }) {
   const body = <>
-    <i className="ph" style={{ backgroundImage: roomUrl(card.room) }} /><i className="cord" />
+    <i className="ph" style={{ backgroundImage: itemUrl(card.art) }} /><i className="cord" />
     <span className="kind">{KIND[card.kind]}</span>
     <b>{card.name}</b>
     <p><Rich text={card.text} /></p>
