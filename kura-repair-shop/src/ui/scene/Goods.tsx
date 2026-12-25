@@ -79,13 +79,6 @@ function pig(k: Kit) {
   k.rod(c, 0.32, 0.36, 0.3, [0, 0.98, 1.16], [Math.PI / 2, 0, 0]); for (const s of [-1, 1]) { k.ball(stuff(0x201612, 0.4), 0.05, [s * 0.12, 1, 1.32]); k.ball(stuff(0x201612, 0.4), 0.06, [s * 0.36, 1.35, 0.86]); k.add(new THREE.ConeGeometry(0.2, 0.4, 10), c, [s * 0.42, 1.78, 0.5], [0.4, 0, s * -0.5]); for (const z of [-0.6, 0.5]) k.rod(c, 0.15, 0.2, 0.5, [s * 0.5, 0.22, z]); }
   const pts: P3[] = []; for (let i = 0; i < 40; i++) { const a = i * 0.36; pts.push([Math.cos(a) * (0.1 + i * 0.011), 1 + Math.sin(a) * (0.1 + i * 0.011), -1.02]); } k.line(stuff(0x3f6a3a, 0.9), pts, 0.035, 90, 5);
 }
-/** 漆風呂。湿り気の中で漆を乾かす戸棚。戸の隙に、待っている品が見える */
-function furo(k: Kit) {
-  const w = WOOD(0x8f5f40), d = stuff(0x120d0b, 0.9), iron = IRON(); k.box(w, [3.4, 0.3, 7.6], [0, 0.15, 0]); k.box(w, [3.4, 0.3, 7.6], [0, 8.85, 0]); k.box(w, [0.25, 8.6, 7.4], [-1.55, 4.5, 0]); for (const z of [-3.65, 3.65]) k.box(w, [3.2, 8.6, 0.25], [0, 4.5, z]); for (const y of [3, 5.9]) k.box(w, [3, 0.18, 7.2], [0, y, 0]); k.box(d, [0.05, 8.4, 7.1], [-1.4, 4.5, 0]);
-  k.box(w, [0.2, 8.3, 3.8], [1.5, 4.5, 1.75]); k.box(w, [0.2, 8.3, 3.8], [1.28, 4.5, 1.0]); for (const y of [1.2, 4.5, 7.8]) k.box(WOOD(0x6e432a), [0.12, 0.35, 3.7], [1.63, y, 1.75]); k.ring(iron, 0.24, 0.05, [1.7, 4.4, 0.3], [0, Math.PI / 2, 0]);
-  const c = [0x141012, 0x8c2216, 0x2a3e38, 0x141012, 0x6b1a12]; for (let i = 0; i < 5; i++) k.turn(stuff(c[i]!, 0.14, { coat: 1 }), i % 2 ? CUP : JUG, [0.3, [3.1, 6, 0.32][i % 3]!, -2.9 + (i * 0.93) % 2.2], undefined, i % 2 ? 1.5 : 1.15); k.face(sheet('furo', 96, 256, (g) => { g.fillStyle = '#e8dcbf'; g.fillRect(0, 0, 96, 256); tate(g, '漆乾燥中', 48, 128, 44); }), 0.7, 1.9, [1.62, 6.3, 2.2], [0, Math.PI / 2, 0.02]);
-  crate(k, [0, 9, -1.8], [2.4, 1.5, 2.6], '色絵茶碗', 0x6b4a86); crate(k, [0.1, 9, 1.4], [2.2, 1.1, 2], '香合', 0x3d5a46, 0.1); crate(k, [0, 10.15, 1.3], [1.6, 0.9, 1.6], '棗', 0xa3492c, -0.1);
-}
 /** 作業台のそば。道具箱と、紙の筒と、筆立て */
 function side(k: Kit) {
   const w = WOOD(0x9a6844), iron = IRON(); k.at([0, 0, 0], [0, 0.18, 0], 1, () => { k.box(w, [4.4, 3.3, 2.8], [0, 1.65, 0], undefined, 6); k.box(w, [4.6, 0.2, 3], [0, 3.35, 0], undefined, 6); for (let j = 0; j < 3; j++) for (let i = 0; i < (j === 2 ? 1 : 3 - j); i++) { const n = j === 2 ? 1 : 3 - j, b = 4.1 / n; k.box(WOOD(0xb27d55), [b - 0.1, 0.92, 0.08], [-2.05 + b * (i + 0.5), 0.62 + j * 1.02, 1.42], undefined, 4); k.ring(iron, 0.15, 0.035, [-2.05 + b * (i + 0.5), 0.55 + j * 1.02, 1.5]); k.box(iron, [0.42, 0.14, 0.03], [-2.05 + b * (i + 0.5), 0.72 + j * 1.02, 1.47]); }
@@ -166,7 +159,7 @@ export function Goods() {
   const all = useMemo(() => build((k) => {
     shelfGoods(k, true);
     k.at([17.6, 15.6, ROOM.front + 1.9], [0, 0, 0], 1, () => kamidana(k)); k.at([-0.4, 15.7, ROOM.front + 1], [0.14, 0, 0], 0.8, () => plaque(k)); k.at([ROOM.x - 0.35, 11.6, -23.2], [0, -Math.PI / 2, 0], 1, () => toolWall(k)); doma(k); counter(k); kitchen(k); papers(k);
-    k.at([0.7, 0.1, -10.6], [0, 0.6, 0], 0.7, () => hibachi(k)); zabuton(k, [-12, 0.12, -4.4], 0x7f9fd0, 0.05); zabuton(k, [8, 0.12, 10.6], 0xd98a7c, 0.03); zabuton(k, [6.6, 0.1, -10.6], 0xf0cf90, 0.2); k.at([1, 0.12, 3.6], [0, 0.3, 0], 0.72, () => side(k)); k.at([-25.1, 0.12, 20], [0, 0, 0], 1, () => furo(k)); k.at([4.2, 0.12, -4.8], [0, -0.5, 0], 0.72, () => pig(k));
+    k.at([0.7, 0.1, -10.6], [0, 0.6, 0], 0.7, () => hibachi(k)); zabuton(k, [-12, 0.12, -4.4], 0x7f9fd0, 0.05); zabuton(k, [8, 0.12, 10.6], 0xd98a7c, 0.03); zabuton(k, [6.6, 0.1, -10.6], 0xf0cf90, 0.2); k.at([1, 0.12, 3.6], [0, 0.3, 0], 0.72, () => side(k)); k.at([4.2, 0.12, -4.8], [0, -0.5, 0], 0.72, () => pig(k));
   }), []), date = useMemo(() => build((k) => k.at([9.7, 9.8, ROOM.front + 1.75], [0, 0, 0], 0.92, () => calendar(k, day))), [day]), cushion = useMemo(() => build((k) => zabuton(k, [0, 0, 0], 0xb9cf8c)), []);
   useEffect(() => () => discard(all), [all]); useEffect(() => () => discard(date), [date]); useEffect(() => () => discard(cushion), [cushion]);
   const at: P3 = summer ? [12.6, -0.5, -11] : [-5.4, 0.12, -1.2], turn = summer ? 0.9 : 0.5;

@@ -3,7 +3,7 @@ import { Component, useEffect, useMemo, useState, type PointerEvent, type ReactN
 import { FINISHES, FINISH_NAME, FORMS, FORM_IDS, kindOf } from '../engine';
 import { Icon } from './bits';
 import { Dialogs } from './Dialogs';
-import { Advance, Back, BenchHud, Guide, LangButton, MarketPanel, ShelfPanel, Toasts, TopBar, Trip } from './Hud';
+import { Advance, Back, BenchHud, Guide, LangButton, MarketPanel, ShelfPanel, VaultPanel, Toasts, TopBar, Trip } from './Hud';
 import { dateOf, say, t, useLang } from './i18n';
 import { canRecord, record, stopRecording } from './record';
 import { Stage } from './scene/Stage';
@@ -56,7 +56,7 @@ function Photo() {
 
 function Hud() {
   const st = useStore(); if (st.view === 'photo') return <Photo />; if (st.mode === 'title') return <Title />;
-  return <>{st.view !== 'street' && st.view !== 'letter' && <TopBar />}{st.view !== 'shop' && st.view !== 'street' && st.view !== 'letter' && !st.modal && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && st.phase !== 'evening' && <ShelfPanel />}{!st.modal && (st.view === 'shop' || ((st.view === 'counter' || st.view === 'shelf') && st.phase !== 'noon' && st.phase !== 'morning') || (st.view === 'counter' && st.phase === 'morning')) && <><Guide /><Advance /></>}</>;
+  return <>{st.view !== 'street' && st.view !== 'letter' && <TopBar />}{st.view !== 'shop' && st.view !== 'street' && st.view !== 'letter' && !st.modal && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && st.phase !== 'evening' && <ShelfPanel />}{st.view === 'vault' && st.game && !st.modal && <VaultPanel />}{!st.modal && (st.view === 'shop' || ((st.view === 'counter' || st.view === 'shelf') && st.phase !== 'noon' && st.phase !== 'morning') || (st.view === 'counter' && st.phase === 'morning')) && <><Guide /><Advance /></>}</>;
 }
 
 export function App() {

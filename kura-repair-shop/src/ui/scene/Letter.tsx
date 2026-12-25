@@ -12,7 +12,7 @@ import { tile } from './textures';
 const lathe = (p: [number, number][], n = 40) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n);
 const BOWL: [number, number][] = [[0, 0.1], [0.5, 0], [0.6, 0], [0.62, 0.12], [1.05, 0.5], [1.2, 1.3], [1.16, 1.34], [1.0, 0.6], [0.5, 0.24], [0, 0.22]];
 export function Letter() {
-  const l = useSel((s) => s.letter), it = useMemo<Shown | null>(() => (l ? { form: l.keep.form, seed: l.keep.seed, step: l.keep.step, mask: l.keep.mask, finish: l.keep.finish } : null), [l]), bowl = useMemo(() => lathe(BOWL), []), kama = useMemo(() => lathe([[0, 0], [1.4, 0.1], [2.2, 1], [2.4, 2], [1.9, 3], [1.2, 3.3], [1.2, 3.6], [0.3, 3.75], [0.3, 4], [0, 4.1]]), []);
+  const l = useSel((s) => s.letter), it = useMemo<Shown | null>(() => (l ? { form: l.keep.form, seed: l.keep.seed, step: l.keep.step, mask: l.keep.mask, finish: l.keep.finish, trace: l.keep.trace } : null), [l]), bowl = useMemo(() => lathe(BOWL), []), kama = useMemo(() => lathe([[0, 0], [1.4, 0.1], [2.2, 1], [2.4, 2], [1.9, 3], [1.2, 3.3], [1.2, 3.6], [0.3, 3.75], [0.3, 4], [0, 4.1]]), []);
   const paper = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('washi').map, color: 0xfff4de, emissive: 0xffe6c0, emissiveMap: tile('washi').map, emissiveIntensity: 1.1 }), []);
   // 照らす先。舞台の中に置かないと、店の床を狙ってしまう
   const aim = useMemo(() => { const o = new THREE.Object3D(); o.position.set(0.6, 1, -1.4); return o; }, []);

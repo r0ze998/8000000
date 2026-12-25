@@ -146,7 +146,7 @@ export function Street() {
 /* ---- 宵山 ---- */
 /** 格子を外した向かいの座敷。屏風と、朱の毛氈と、花 */
 function Parlour({ own }: { own: boolean }) {
-  const keep = useSel((s) => s.game?.keeps.find((k) => k.story === 'byobu') ?? null), it = useMemo(() => (own && keep ? { form: keep.form, seed: keep.seed, step: keep.step, mask: keep.mask, finish: keep.finish } : { form: 'byobu' as const, seed: 77, step: 4, mask: null, finish: 'leaf' as const }), [own, keep]), wall = mat('plaster', { tint: 0xd8c49c }), wood = mat('beam', { env: 0.6 });
+  const keep = useSel((s) => s.game?.keeps.find((k) => k.story === 'byobu') ?? null), it = useMemo(() => (own && keep ? { form: keep.form, seed: keep.seed, step: keep.step, mask: keep.mask, finish: keep.finish, trace: keep.trace } : { form: 'byobu' as const, seed: 77, step: 4, mask: null, finish: 'leaf' as const }), [own, keep]), wall = mat('plaster', { tint: 0xd8c49c }), wood = mat('beam', { env: 0.6 });
   return (
     <group position={[0, STREET.y, STREET.far]}>
       <Slab s={[52, 0.6, 26]} p={[0, 3.6, -13.5]} m={mat('tatami')} per={18} cast={false} /><Slab s={[52, 3.4, 0.8]} p={[0, 1.7, -0.6]} m={wood} cast={false} /><Slab s={[52, 18, 0.6]} p={[0, 12, -26]} m={wall} cast={false} />{[-1, 1].map((k) => <Slab key={k} s={[0.6, 18, 26]} p={[k * 26, 12, -13]} m={wall} cast={false} />)}<Slab s={[52, 0.5, 26]} p={[0, 20.6, -13]} m={wood} cast={false} />

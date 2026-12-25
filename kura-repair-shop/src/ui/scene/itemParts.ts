@@ -1,11 +1,11 @@
 /** 品物の形と表面を、描ける形に組み立てる */
 import * as THREE from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
-import { FINISH_STEP, ROWS, STEPS, kindOf, type FinishId, type FormId, type Truth } from '../../engine';
+import { FINISH_STEP, ROWS, STEPS, kindOf, type FinishId, type FormId, type StepId, type Trace, type Truth } from '../../engine';
 import { cluesOf, type Broken } from '../../craft/fracture';
 import { shapeOf, uvOf, type Mesh, type V3 } from '../../craft/surface';
 import { fitting, scrollGear } from './itemGear';
-import { ItemMaterial, byteTex } from './itemMaterial';
+import { ItemMaterial, byteTex, zoneTex } from './itemMaterial';
 
 export function toGeometry(m: Mesh, far = false): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -20,7 +20,7 @@ export function markUv(form: FormId, at: readonly [number, number, number, numbe
 }
 /** 呼継ぎで迎える、よその器 */
 const FRIEND: Partial<Record<FormId, FormId>> = { raku: 'seiji', shino: 'imari', seiji: 'shino', imari: 'raku', bizen: 'imari', ninsei: 'raku', kenzan: 'ninsei' };
-export interface Parts { /** 工程と仕上げを、見た目に移す */ dress: (step: number, finish: FinishId | null, done: boolean, rich: boolean) => void; /** 手がかりの跡を貼る */ sign: (t: Truth) => void; form: FormId; body: THREE.Mesh; pieces: THREE.Mesh[]; material: ItemMaterial; mask: THREE.DataTexture; /** 外側をいちばん高く走る継ぎ目が、正面に来る向き */ front: number; paths: Broken['paths']; dispose: () => void }
+export interface Parts { /** 工程と仕上げを、見た目に移す */ dress: (step: number, finish: FinishId | null, done: boolean, rich: boolean) => void; /** 手がかりの跡を貼る */ sign: (t: Truth, seed: number) => void; /** 来歴の跡を、いまの工程に合わせる */ history: (t: Trace | null, now: StepId | null) => void; form: FormId; body: THREE.Mesh; pieces: THREE.Mesh[]; material: ItemMaterial; mask: THREE.DataTexture; map: THREE.DataTexture; /** 外側をいちばん高く走る継ぎ目が、正面に来る向き */ front: number; paths: Broken['paths']; dispose: () => void }
 
 const KNOB: Partial<Record<FinishId, [number, number, number]>> = { bone: [0xe9dfc6, 0.35, 0.4], ebony: [0x14100f, 0.25, 0.7], vermilion: [0x96190f, 0.16, 1] };
 /** 軸先の色 */
@@ -29,8 +29,8 @@ const knob = (side: number) => { const g = new THREE.LatheGeometry([[0, 0], [0.0
 
 /** raw は worker が用意した中身。bvh を作ると、面を指す計算が速くなる。far は、棚や台に飾って離れて見る時の粗い張り方 */
 const rise = (l: readonly (readonly number[])[]) => Math.max(...l.map((q) => q[1]!)) - Math.min(...l.map((q) => q[1]!));
-export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Array, map: Uint8Array, finish: FinishId | null, bvh = false, far = false): Parts {
-  const mt = byteTex(mask), m2 = byteTex(map), material = new ItemMaterial(form, mt, m2, markUv(form));
+export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Array, map: Uint8Array, zone: Uint8Array | null, finish: FinishId | null, bvh = false, far = false): Parts {
+  const mt = byteTex(mask), m2 = byteTex(map), zt = zone && zoneTex(zone), material = new ItemMaterial(form, mt, m2, markUv(form));
   const extra: { dispose: () => void }[] = [];
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; if (bvh) { (g as unknown as { boundsTree: MeshBVH }).boundsTree = new MeshBVH(g); o.raycast = acceleratedRaycast; } extra.push(g); return o; };
   const body = mesh(toGeometry(broken.body, far), material);
@@ -41,12 +41,13 @@ export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Ar
     material.dress(step, f, done, rich); const on = f === 'yobi' && !!near && step >= STEPS.ceramic.indexOf(FINISH_STEP.ceramic); if (on && !friend) { friend = new ItemMaterial(near!, mt, m2, markUv(form), material.u); extra.push(friend); }
     if (near && pieces[swap]) pieces[swap]!.material = on ? friend! : material;
   };
-  const sign = (t: Truth) => { const c = cluesOf({ ...broken, shape: shapeOf(form) }); material.sign(t, ROWS.map((r) => markUv(form, c[r], 2.2))); };
+  const history: Parts['history'] = (t, now) => material.history(zt, t, now);
+  const sign = (t: Truth, seed: number) => { const c = cluesOf({ ...broken, shape: shapeOf(form) }); material.sign(t, seed, ROWS.map((r) => markUv(form, c[r], 2.2))); };
   if (kindOf(form) === 'scroll') {
     for (const o of scrollGear(form, extra)) body.add(o);
   }
   // 鐶付・遊環など。胴の一部として、汚れも錆も同じだけ被る
   const gear = fitting(form); if (gear) { const o = new THREE.Mesh(gear, material); o.castShadow = o.receiveShadow = true; o.raycast = () => undefined; extra.push(gear); body.add(o); }
   const seam = broken.paths.filter((p) => p.patch === 0).sort((a, b) => rise(b.line) - rise(a.line))[0], o: [number, number, number] = [0, 0, 1]; if (seam && kindOf(form) !== 'scroll' && kindOf(form) !== 'screen') { const m = seam.line[seam.line.length >> 1]!; shapeOf(form).patches[0]!.pos(m[0], m[1], o); }
-  return { paths: broken.paths, dress, sign, form, body, pieces, material, mask: mt, front: Math.hypot(o[0], o[2]) < 0.05 ? 0 : -Math.atan2(o[0], o[2]), dispose: () => { extra.forEach((e) => e.dispose()); material.dispose(); mt.dispose(); m2.dispose(); } };
+  return { paths: broken.paths, dress, sign, history, form, body, pieces, material, mask: mt, map: m2, front: Math.hypot(o[0], o[2]) < 0.05 ? 0 : -Math.atan2(o[0], o[2]), dispose: () => { extra.forEach((e) => e.dispose()); material.dispose(); mt.dispose(); m2.dispose(); zt?.dispose(); } };
 }

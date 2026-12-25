@@ -20,6 +20,12 @@ export const SALE: P3 = [0, -440, 0];
 export const SHOW: readonly P3[] = [[2.6, -6.4], [6.4, -11.4]].flatMap(([y, z]) => [-3.4, -9, 2.2].map((x) => [x, y!, z!] as const));
 export const PATRON: P3 = [11.2, -440, -9.5];
 export const STAGE: P3 = [0, 80, 0];
+/** 蔵。売らずに残した品を並べる、土壁の部屋 */
+export const VAULT: P3 = [0, -620, 0];
+/** 客が差し出した品を置く、上がり口 */
+export const OFFERED: P3 = [-5.2, 0.02, -12.9];
+/** 漆風呂。畳の手前に据えて、乾きを待つ品がいつも見える */
+export const FURO: P3 = [-12.2, 0.12, 4.6];
 /** 通りの地面の高さと、向かいの家並の面 */
 export const STREET = { y: -4.4, far: -98 };
 /** 便りの場面を組む所 */
@@ -32,6 +38,7 @@ export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'sale' |
   shelf: { eye: [-1.2, -430.4, 14.6], at: [2.6, -436, -9], fov: 47, turn: 0.26 },
   // 夕方の売り場。品と客を並べて見る
   sale: { eye: [5, -430.4, 14.6], at: [5.4, -434.6, -9], fov: 47, turn: 0.2 },
+  vault: { eye: [4.6, -612, 17.5], at: [5.2, -612.8, -9], fov: 46, turn: 0.24 },
   garden: { eye: [24.4, 8, 1.6], at: [46, 2.4, -3.6], fov: 62, turn: 0.5 },
   // 外。表紙は雨の宵の店先、street は宵山の通り
   title: { eye: [21, 3.4, -86], at: [10.5, 9.4, -36], fov: 46, turn: 0.2 },

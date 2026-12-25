@@ -102,6 +102,17 @@ function charcoal(k: Kit) {
   const end = sheet('coal/end', 128, 96, (g) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, 128, 96); for (let i = 1; i < 15; i++) { g.strokeStyle = i % 2 ? 'rgba(120,124,130,.35)' : 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(20, 130, i * 11, 0, 7); g.stroke(); } g.strokeStyle = '#000'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(20, 130); g.lineTo(20 + 160 * Math.cos(-0.25 - i * 0.22), 130 + 160 * Math.sin(-0.25 - i * 0.22)); g.stroke(); } }, 0.6), c = stuff(0x1b1c1f, 0.62);
   k.add(plank(0.56, 0.22, 0.3, 0.018, 3), c, [0, 0.11, 0]); for (const s of [-1, 1]) k.face(end, 0.27, 0.2, [s * 0.281, 0.11, 0], [0, s * Math.PI / 2, 0]); const r = roll(12); for (let i = 0; i < 22; i++) { const x = -0.26 + r() * 0.3, z = -0.13 + r() * 0.26; k.box(stuff(i % 3 ? 0x060607 : 0x34363b, 0.8), [0.1 + r() * 0.24, 0.003, 0.004], [Math.min(0.14, x + 0.1), 0.2205, z]); } for (const [x, a] of [[-0.12, 0.1], [0.16, -0.06]] as const) k.box(stuff(0x030303, 1), [0.006, 0.2, 0.31], [x, 0.115, 0], [0, a, 0]);
 }
+/** 小刀。古い継ぎを起こす、片刃の切り出し。柄に藤を巻く */
+function knife(k: Kit) {
+  const steel = stuff(0xb9bcc0, 0.22, { metal: 1 }), s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.13, 0.2); s.lineTo(0.13, 0.66); s.lineTo(-0.03, 0.66); s.lineTo(-0.03, 0.05); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }); k.add(g, steel, [0, 0, -0.007]);
+  k.bar(stuff(0xeef0f2, 0.08, { metal: 1 }), [0.004, 0.012, 0.009], [0.126, 0.2, 0.009], 0.006, 4); k.add(plank(0.15, 0.08, 0.05, 0.01, 3), COPPER(), [0.05, 0.66, 0]); k.add(plank(0.15, 0.86, 0.075, 0.03, 4), WOOD(0x6f4126), [0.05, 1.1, 0]);
+  for (let i = 0; i < 15; i++) k.at([0.05, 0.78 + i * 0.022, 0], [0, 0, 0], [1, 1, 0.56], () => k.ring(stuff(i % 5 ? 0xc79a56 : 0xa8783a, 0.6), 0.083, 0.011, undefined, [Math.PI / 2, 0, 0], undefined, 16)); k.ball(COPPER(), 0.018, [0.05, 1.44, 0.036], [1, 1, 0.5]);
+}
+/** 檜の箆。先へ行くほど薄く削る。先に、盛る前の錆漆が付いている */
+function spatula(k: Kit) {
+  const g = new THREE.BoxGeometry(0.17, 1.35, 0.05, 4, 24, 2), p = g.attributes.position!; for (let i = 0; i < p.count; i++) { const y = (p.getY(i) + 0.675) / 1.35, t = Math.min(1, y * 2.2); p.setXYZ(i, p.getX(i) * (0.62 + 0.38 * Math.min(1, y * 5)) * (1 - 0.32 * Math.max(0, y - 0.5)), y * 1.35, p.getZ(i) * (0.12 + 0.88 * t)); } g.computeVertexNormals(); k.add(g, WOOD(0xe8c795));
+  k.add(new THREE.SphereGeometry(1, 16, 10), stuff(0x3a1c14, 0.42, { coat: 0.4 }), [0, 0.075, 0.012], [0.1, 0, 0], [0.062, 0.085, 0.024]); k.face(sheet('brand/hera', 48, 128, (q) => { q.fillStyle = '#deba86'; q.fillRect(0, 0, 48, 128); tate(q, '檜', 24, 64, 34, '#3a1a0c'); }), 0.07, 0.18, [0, 1.05, 0.027]);
+}
 /** 粉筒。葦の筒を斜めに切り、口に紗を張る。指で弾いて蒔く */
 function tube(k: Kit, finish: FinishId) {
   const skin = sheet('bamboo', 128, 256, (g) => { g.fillStyle = '#c3a262'; g.fillRect(0, 0, 128, 256); const r = roll(21); for (let i = 0; i < 90; i++) { g.fillStyle = r() > 0.55 ? `rgba(240,222,164,${r() * 0.35})` : `rgba(96,70,30,${r() * 0.28})`; g.fillRect(r() * 128, 0, 1 + r() * 3, 256); } for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(70,44,18,.3)'; g.beginPath(); g.ellipse(r() * 128, r() * 256, 1 + r() * 4, 3 + r() * 12, 0, 0, 7); g.fill(); } }, 0.68);
@@ -147,6 +158,8 @@ export function Tool({ id, step, finish = 'gold', wet = false, live = false, fin
     case 'cloth': return <group>{rag.map((g, i) => <mesh key={i} geometry={g} material={ragMat()} castShadow receiveShadow />)}</group>;
     case 'stone': return <Body id="stone" make={whetstone} />;
     case 'coal': return <Body id="coal" make={charcoal} />;
+    case 'blade': return <Body id="blade" make={knife} />;
+    case 'hera': return <Body id="hera" make={spatula} />;
     case 'powder': return <group position-y={live ? 0.2 : 0}><Body id={`tube${finish}`} make={(k) => tube(k, finish)} /></group>;
     case 'loupe': return <group><Body id="loupe" make={loupe} /><mesh rotation-x={Math.PI / 2} scale={[0.385, 0.05, 0.385]} material={std('glass', () => new THREE.MeshPhysicalMaterial({ color: 0xe8f4f2, roughness: 0.02, transparent: true, opacity: 0.2, depthWrite: false, clearcoat: 1 }))}><sphereGeometry args={[1, 40, 14]} /></mesh></group>;
   }
@@ -157,5 +170,6 @@ type Rest = readonly [readonly [number, number, number], readonly [number, numbe
 export const restOf = (id: ToolId, step?: StepId | null): Rest => { const l = lookOf(id, step); return l === 'coat' || l === 'paste' ? [[2.9, l === 'coat' ? 0.035 : 0.04, -1.03], [Math.PI / 2, 0, 1.52]] : l === 'press' ? [[-1.62, 0.05, -0.5], [Math.PI / 2, 0, 1.25]] : l === 'rust' ? [[-1.72, 0.13, -0.5], [Math.PI / 2, 0, 1.25]] : REST[id]; };
 const REST: Record<ToolId, Rest> = {
   brush: [[-1.72, 0.1, -0.5], [Math.PI / 2, 0, 1.25]], cloth: [[-2.25, 0.004, 0.55], [0, 0.35, 0]], fude: [[2.95, 0.18, -0.66], [0, -0.19, 1.641]],
+  blade: [[-2.5, 0.045, -0.28], [Math.PI / 2, 0, 1.38]], hera: [[2.95, 0.05, -0.34], [Math.PI / 2, 0, 1.5]],
   stone: [[2.2, 0.07, 0.78], [0, -0.3, 0]], powder: [[2.62, 0.05, -1.4], [0, -0.25, 0]], loupe: [[-2.75, 0.06, -1.35], [-Math.PI / 2, 0, -1.9]],
 };

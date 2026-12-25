@@ -1,11 +1,11 @@
 /** 画面の状態。engine に操作を送り、結果をどこにどう見せるかを決める。ルールは持たない */
 import { useSyncExternalStore } from 'react';
 import {
-  CASES, FINISHES, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, apply, appraise, createGame, dayOf, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, workable, yoiyama,
+  CASES, FINISHES, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS,
   type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId,
 } from '../engine';
 import { pack } from '../craft/codec';
-import { TOOLS, type Session } from '../craft/session';
+import { toolsOf, type Session } from '../craft/session';
 import { say, t } from './i18n';
 import { openSession } from './scene/textures';
 import { settings } from './settings';
@@ -13,18 +13,18 @@ import { rubStop, setHour, setScene, sfx } from './sound';
 
 /** 朝の出先。弘法市と天神市の日は境内へ、ほかの日は寺町の道具屋へ */
 export type Outing = 'kobo' | 'tenjin' | 'tera';
-export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'garden' | 'photo' | 'street' | 'letter';
+export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'garden' | 'vault' | 'photo' | 'street' | 'letter';
 /** 金継ぎの話。導入と、初めての節目 */
 export type TaleId = 'intro' | 'urushi' | 'keshiki' | 'yobi';
 const TOLD = 'kura.tales';
-export type Modal = 'settings' | 'pick' | 'cert' | 'guest' | 'evening' | 'ledger' | 'kura' | 'notes' | 'thanks' | 'letter' | 'yoiyama' | 'sandbox' | 'wipe' | null;
+export type Modal = 'settings' | 'pick' | 'cert' | 'guest' | 'evening' | 'ledger' | 'kura' | 'notes' | 'thanks' | 'letter' | 'yoiyama' | 'sandbox' | 'wipe' | 'early' | null;
 export type Shot = 'turn' | 'drift' | 'macro';
 export type Glow = 'warm' | 'cool' | 'rim';
 export interface Toast { id: number; text: string; tone: 'plain' | 'good' | 'bad' }
 const SAVE = 'kura.save';
 
-/** 手応え。もう済んだ所 / この道具では落ちない / 的から外れている / 含みが切れた / 速すぎる / 破片がずれている */
-export type Feel = 'clean' | 'stuck' | 'off' | 'dry' | 'fast' | 'loose';
+/** 手応え。もう済んだ所 / この道具では落ちない / 的から外れている / 含みが切れた / 速すぎる / 破片がずれている / まだ冷たい / もう緩んだ / 応えがない / 何か挟まっている / 縁が崩れる / 窪みに届かない */
+export type Feel = 'clean' | 'stuck' | 'off' | 'dry' | 'fast' | 'loose' | 'cold' | 'warm' | 'vain' | 'jam' | 'crumble' | 'dent';
 class Store {
   ready = false;
   progress = 0;
@@ -54,18 +54,20 @@ class Store {
   visit = 0;
   /** 納めたあとの、客の言葉 */
   thanks: { client: ClientId; line: L; fee: number; rep: number; bond: number; way: Way; secret: L | null } | null = null;
+  /** 乾く前に手を付けるか、尋ねている品 */
+  early: Item | null = null;
   /** 今朝の便り */
   letter: { keep: Keep; place: Place } | null = null;
   /** 宵山の頁 */
   pages: Page[] = [];
   page = 0;
-  photo: { form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null; from: 'title' | 'play' | 'sandbox' } | null = null;
+  photo: { form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null; trace: string | null; from: 'title' | 'play' | 'sandbox' } | null = null;
   shot: Shot = 'turn';
   /** 直す前と後の境。画面の左からの割合。null なら見比べない */
   split: number | null = null;
   glow: Glow = 'warm';
   /** 出かける・帰る間の暗転 */
-  trip: 'out' | 'home' | 'sale' | null = null;
+  trip: 'out' | 'home' | 'sale' | 'vault' | null = null;
   hud = true;
   recording = 0;
   toasts: Toast[] = [];
@@ -95,7 +97,7 @@ class Store {
   private save() { if (this.mode !== 'play' || !this.game) return; try { localStorage.setItem(SAVE, JSON.stringify(this.game)); } catch { /* 保存できなくても遊べる */ } }
 
   /* ---- 出入り ---- */
-  private clear() { this.trip = null; this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.offer = null; this.loupe = false; this.photo = null; this.hud = true; this.finish = null; this.toasts = []; this.thanks = null; this.letter = null; this.pages = []; this.page = 0; rubStop(); }
+  private clear() { this.trip = null; this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.offer = null; this.loupe = false; this.photo = null; this.hud = true; this.finish = null; this.toasts = []; this.thanks = null; this.early = null; this.letter = null; this.pages = []; this.page = 0; rubStop(); }
   /** 空模様と囃子の遠さを、音に伝える */
   private air() { setHour(this.phase); setScene({ rain: this.today.weather === 'rain', day: this.dayNo, open: this.view === 'street' || this.view === 'market', fair: this.view === 'market' }); }
   start(seed: number) { this.clear(); this.mode = 'play'; this.game = createGame(seed); this.taught.clear(); this.air(); this.save(); this.tell('intro', () => sfx.door()); this.poke(); }
@@ -111,7 +113,7 @@ class Store {
   /* ---- 店の中 ---- */
   go(v: View) {
     if (v === this.view && !(v === 'counter' && this.guest)) return;
-    if (v === 'market' || v === 'shelf' || this.view === 'market' || this.view === 'shelf') { this.travel(v); return; }
+    if (FAR_VIEWS.has(v) || FAR_VIEWS.has(this.view)) { this.travel(v); return; }
     if (this.view === 'bench' && v !== 'bench') this.stash();
     this.view = v; this.modal = null; this.loupe = false; this.offer = null; this.chosen = null; sfx.walk();
     if (v === 'counter' && this.guest) this.modal = 'guest';
@@ -120,13 +122,13 @@ class Store {
   }
   /** 市や店の間へ行く、作業場へ戻る。暗くしてから場所を替え、描き終えてから明ける */
   private travel(v: View) {
-    if (this.trip || (v === 'market' && this.phase !== 'morning')) return; const trip = (this.trip = v === 'market' ? 'out' : v === 'shelf' ? 'sale' : 'home'); this.modal = null; this.loupe = false; if (trip === 'out') sfx.door(); else sfx.walk(); this.poke();
+    if (this.trip || (v === 'market' && this.phase !== 'morning')) return; const trip = (this.trip = v === 'market' ? 'out' : v === 'shelf' ? 'sale' : v === 'vault' ? 'vault' : 'home'); this.modal = null; this.loupe = false; if (trip === 'out') sfx.door(); else if (trip === 'vault') sfx.vault(); else sfx.walk(); this.poke();
     window.setTimeout(() => { if (this.trip !== trip) return; this.view = v; this.offer = null; this.chosen = null; this.air(); if (trip === 'home') sfx.door(); this.poke(); this.reveal(trip); }, 620);
   }
   /** 新しい場所を描き終えてから、幕を上げる */
-  private reveal(trip: 'out' | 'home' | 'sale') { this.trip = trip; requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => { if (this.trip === trip) { this.trip = null; this.poke(); } }, 700))); }
+  private reveal(trip: NonNullable<Store['trip']>) { this.trip = trip; requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => { if (this.trip === trip) { this.trip = null; this.poke(); } }, 700))); }
   /** 時が移って、その場で場所が替わる */
-  private cut(v: View) { const far = v === 'shelf' || this.view === 'shelf'; if (far && v !== this.view) this.reveal(v === 'shelf' ? 'sale' : 'home'); this.view = v; }
+  private cut(v: View) { const far = FAR_VIEWS.has(v) || FAR_VIEWS.has(this.view); if (far && v !== this.view) this.reveal(v === 'shelf' ? 'sale' : 'home'); this.view = v; }
   /** 夕方の客を迎えに、店の間へ */
   toEvening() { this.cut('shelf'); this.modal = 'evening'; sfx.page(); this.poke(); }
   /** 作業台を選んだ。直す品が載っていなければ、選ぶ札を開く */
@@ -150,6 +152,9 @@ class Store {
       case 'haggled': if (e.won) sfx.soroban(); else sfx.no(); this.toast(`${t(e.won ? 'hagWon' : 'hagLost')}　¥${e.price.toLocaleString()}`, e.won ? 'good' : 'bad'); break;
       case 'bought': sfx.pay(); break;
       case 'delivered': { sfx.pay(); const o = this.game!.orders.find((x) => x.id === e.order)!; this.thanks = { client: o.client, line: e.line, fee: e.fee, rep: e.rep, bond: e.bond, way: e.way, secret: null }; break; }
+      case 'tested': this.sound(e.row); break;
+      case 'stored': sfx.vault(); this.toast(t('vaultIn').replace('{n}', String(e.count)), 'good'); break;
+      case 'rest': { const i = itemOf(this.game!, e.item); if (i) this.toast(t('dried').replace('{p}', say(FORMS[i.form].label)), 'good'); break; }
       case 'upgraded': sfx.pay(); if (e.id === 'furin') sfx.chime(0.8); break;
       case 'note': this.toast(say(e.text), e.tone); break;
       default: break;
@@ -181,8 +186,19 @@ class Store {
   toggleLoupe() { this.loupe = !this.loupe; sfx.pick(); this.poke(); }
   spot(what: Spot) { if (this.offer !== null) this.send({ c: 'find', offer: this.offer, what }); else if (this.item && this.mode === 'play') this.send({ c: 'discover', item: this.item.id, what }); else if (what !== 'mark') { if (this.item && !this.item.seen.includes(what)) { this.item = { ...this.item, seen: [...this.item.seen, what] }; this.react({ t: 'found', form: this.item.form, what }); this.poke(); } } else if (this.item && this.item.mark && !this.item.found) { this.item = { ...this.item, found: true }; this.react({ t: 'found', form: this.item.form, what: 'mark' }); this.poke(); } }
 
-  /** 見立てを書く。同じ札をもう一度選ぶと消える */
-  read(row: Row, as: Truth[Row]) { const i = this.item; if (!i) return; if (this.mode === 'play') this.send({ c: 'read', item: i.id, row, as }); else this.item = { ...i, read: { ...i.read, [row]: as } }; sfx.page(); this.poke(); }
+  /** 手や耳や水で試す。市では、手に取るだけ */
+  test(row: Row) { if (this.offer !== null) { this.send({ c: 'test', offer: this.offer, row }); return; } const i = this.item; if (!i) return; if (this.mode === 'play') this.send({ c: 'test', item: i.id, row }); else if (!i.tried.includes(row)) { this.item = { ...i, tried: [...i.tried, row] }; this.sound(row); } this.poke(); }
+  /** 試した応えを、音で返す。鈍いか澄んでいるかは、帳面の文と揃える */
+  private sound(row: Row) { const r = this.offer !== null ? this.lot : this.item; if (!r) return; const k = kindOf(r.form), how = proofOf(row, r.truth, r.seed).test; if (row === 'cause' && k !== 'scroll' && k !== 'screen') sfx.knock(k, how); else if (row === 'past' && (k === 'ceramic' || k === 'metal')) sfx.drop(); else if (row === 'past') sfx.mist(); else if (k === 'scroll' || k === 'screen') sfx.page(); else sfx.pick(); }
+  /** 前の漆の継ぎを、残すか外すか */
+  settle(as: 'keep' | 'redo') { const i = this.item; if (!i) return; if (this.mode === 'play') { if (!this.send({ c: 'old', item: i.id, as })) return; } else this.item = { ...i, old: as }; sfx.pick(); this.reroute(); this.poke(); }
+  get deciding(): boolean { return !!this.session && this.session.now === 'fit' && this.item?.read.past === 'urushi' && !this.item.old && kindOf(this.item.form) === 'ceramic'; }
+  /** 帳面が変わり、手順が変わったら、台の上の品にも伝える */
+  private reroute() { const s = this.session, i = this.item; if (!s || !i || i.result) return; const was = s.now; s.retrace(readTrace(traceOf(i))); if (s.now !== was) this.enter(); else this.meter = { ...this.meter, p: s.progress() }; }
+  /** 効くはずのない手を当てた。跡が残る */
+  spoil() { const i = this.item, s = this.session?.now; if (!i || !s || i.vain) return; if (this.mode === 'play') this.send({ c: 'touch', item: i.id, step: s }); else this.item = { ...i, vain: true }; }
+  /** 見立てを書く */
+  read(row: Row, as: Truth[Row]) { const i = this.item; if (!i) return; if (this.mode === 'play') this.send({ c: 'read', item: i.id, row, as }); else this.item = { ...i, read: { ...i.read, [row]: as }, old: row === 'past' && as !== 'urushi' ? null : i.old }; sfx.page(); this.reroute(); this.poke(); }
   /** その客に、前に納めたことがあるか */
   knows(c: ClientId) { return !!this.game?.orders.some((o) => o.client === c && o.state === 'done'); }
 
@@ -190,17 +206,22 @@ class Store {
   async work(it: Item) {
     if (this.opening) return;
     if (this.mode === 'play' && it.step === 0 && this.game!.hands <= 0) { sfx.no(); this.toast(t('noHands'), 'bad'); return; }
-    this.opening = true; this.item = it; this.session = null; this.modal = null; this.view = 'bench'; this.finish = it.finish; sfx.walk(); this.poke();
-    const ses = await openSession(it.form, it.seed, it.step, it.mask);
+    if (it.dry !== null && this.early?.id !== it.id) { this.early = it; this.open('early'); return; }
+    this.early = null; this.opening = true; this.item = it; this.session = null; this.modal = null; this.view = 'bench'; this.finish = it.finish; sfx.walk(); this.poke();
+    const ses = await openSession(it.form, it.seed, it.step, it.mask, traceOf(it));
     this.opening = false; if (this.item?.id !== it.id) return;
     this.session = ses; this.enter(); this.poke();
   }
-  try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], read: {}, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
-  private enter() { const s = this.session!; this.tool = (s.now && TOOLS[s.now][0]) || 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1 }; }
+  /** 乾きを待たずに進める */
+  hurry() { const i = this.early; if (i) void this.work(i); }
+  try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], tried: [], rare: false, read: {}, did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
+  private enter() { const s = this.session!; this.tool = this.kit[0] ?? 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1 }; }
+  /** いまの工程で使う道具 */
+  get kit(): readonly ToolId[] { const s = this.session; return s?.now ? toolsOf(s.now, s.kind, s.trace) : []; }
   hold(tool: ToolId) {
     if (tool === 'loupe') { this.toggleLoupe(); return; }
-    const now = this.session?.now; this.loupe = false;
-    if (now && TOOLS[now].includes(tool)) { this.tool = tool; this.feel = null; sfx.pick(); } else sfx.no(); this.poke();
+    this.loupe = false;
+    if (this.kit.includes(tool)) { this.tool = tool; this.feel = null; sfx.pick(); } else sfx.no(); this.poke();
   }
   /** 仕上げを選ぶ必要があるか */
   get choosing(): boolean { return !!this.session && !!this.item && this.session.now === FINISH_STEP[kindOf(this.item.form)] && !this.finish; }
@@ -212,16 +233,28 @@ class Store {
   hide() { this.stash(); }
   advance() {
     const s = this.session, i = this.item; if (!s || !i || !s.now || this.meter.p < 0.5) return;
-    const step = s.now, marks = s.judge(), mask = s.close(), finish = this.finish ?? undefined; rubStop(); sfx.done(); this.burst++;
+    const step = s.now, marks = s.judge(), finish = this.finish ?? undefined;
+    // 進められないときは、品に手を付ける前に断る。漆風呂がいっぱい、など
+    if (this.mode === 'play') { const no = apply(this.game!, { c: 'work', item: i.id, step, marks, finish, mask: '' }).error; if (no) { sfx.no(); this.toast(say(no), 'bad'); return; } }
+    const mask = s.close(); rubStop(); sfx.done(); this.burst++;
     if (this.mode === 'play') { if (!this.send({ c: 'work', item: i.id, step, marks, finish, mask })) return; }
     else {
-      const n: Item = { ...i, marks: { ...i.marks, [step]: marks }, mask, step: i.step + 1, finish: this.finish };
+      const n: Item = { ...i, marks: { ...i.marks, [step]: marks }, mask, step: EXTRAS.has(step) ? i.step : i.step + 1, did: EXTRAS.has(step) ? [...i.did, step] : i.did, finish: this.finish };
       if (n.step >= STEPS[kindOf(n.form)].length) n.result = appraise(n, this.finish!, { want: null, weigh: null, richGold: false });
       this.item = n;
     }
-    if (this.item?.result) { const g = this.item.result.grade; const id = this.item.id, show = () => { if (this.item?.id !== id || !this.item.result) return; this.modal = 'cert'; sfx.cert(g === 'S'); this.poke(); }, f = this.item.result.finish; window.setTimeout(() => { if (this.item?.id !== id) return; if (kindOf(this.item.form) !== 'ceramic') show(); else if (f === 'yobi') this.tell('yobi', show); else if (f === 'gold') this.tell('keshiki', show); else show(); }, 1500); } else { this.enter(); if (step === 'urushi' && kindOf(i.form) === 'ceramic') this.tell('urushi', () => undefined); }
+    if (this.item?.home) { const id = this.item.id; window.setTimeout(() => { if (this.item?.id === id && this.item.result) this.deliver(); }, 1500); }
+    else if (this.item && this.item.dry !== null) this.lay(step === 'urushi' && kindOf(i.form) === 'ceramic');
+    else if (this.item?.result) { const g = this.item.result.grade; const id = this.item.id, show = () => { if (this.item?.id !== id || !this.item.result) return; this.modal = 'cert'; sfx.cert(g === 'S'); this.poke(); }, f = this.item.result.finish; window.setTimeout(() => { if (this.item?.id !== id) return; if (kindOf(this.item.form) !== 'ceramic') show(); else if (f === 'yobi') this.tell('yobi', show); else if (f === 'gold') this.tell('keshiki', show); else show(); }, 1500); } else { this.enter(); if (step === 'urushi' && kindOf(i.form) === 'ceramic') this.tell('urushi', () => undefined); }
     this.poke();
   }
+  /** 漆を引いた品は漆風呂へ、糊を引いた紙は仮張りへ。店へ戻って、乾くのを待つ */
+  private lay(tale: boolean) {
+    const i = this.item!, days = daysToDry(i, this.game!.day), go = () => { if (this.item?.id !== i.id) return; this.putAway('shop'); sfx.peg(); this.toast(t(restKind(i.form) === 'urushi' ? 'dryIn' : 'dryIn2').replace('{n}', String(days)), 'good'); };
+    this.resting = true; window.setTimeout(() => { this.resting = false; if (this.item?.id !== i.id) return; if (tale) this.tell('urushi', go); else go(); }, 1500);
+  }
+  /** 乾かしに移すまでの間。手元の札を隠す */
+  resting = false;
   /** 初めての節目なら話を挟み、終えてから続ける。聞いた話は、店を替えても繰り返さない */
   private tell(id: TaleId, then: () => void) {
     let told: string[] = []; try { told = JSON.parse(localStorage.getItem(TOLD) ?? '[]') as string[]; } catch { /* 初めてとみなす */ }
@@ -243,23 +276,33 @@ class Store {
     this.putAway('counter'); if (this.thanks) this.thanks.secret = secret; this.modal = 'thanks'; this.poke();
   }
   endThanks() { this.thanks = null; this.modal = null; this.view = 'shop'; sfx.page(); this.poke(); }
+  /** 帰ってきた品を、預かるか、そのまま返すか */
+  greet(as: 'care' | 'leave') {
+    const o = this.guest; if (!o || !this.send({ c: 'greet', order: o.id, as })) return; if (this.thanks) { this.modal = 'thanks'; this.view = 'counter'; } else { sfx.peg(); this.view = this.guest ? 'counter' : 'shop'; this.modal = this.guest ? 'guest' : null; } this.poke();
+  }
+  /** 売らずに、蔵へ */
+  keepIn(id: number) { if (this.send({ c: 'store', item: id })) { this.chosen = null; this.poke(); } }
   toShelf() { this.putAway('shelf'); sfx.walk(); }
   putDown() { this.putAway('shop'); if (this.mode === 'sandbox') this.modal = 'sandbox'; sfx.page(); this.poke(); }
 
   /* ---- 撮影 ---- */
-  shoot(p: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'> | null, compare = false) {
+  shoot(p: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'> & { trace?: string | null } | null, compare = false, back: View | null = null) {
     const pick = p ?? (this.game ? onShelf(this.game)[0] ?? null : null) ?? SAMPLE('raku');
-    this.photo = { form: pick.form, seed: pick.seed, step: pick.step, mask: pick.mask, finish: pick.finish, from: this.mode }; this.view = 'photo'; this.modal = null; this.hud = true; this.shot = 'turn'; this.split = compare ? 0.5 : null; sfx.shutter(); this.poke();
+    this.photo = { form: pick.form, seed: pick.seed, step: pick.step, mask: pick.mask, finish: pick.finish, trace: p && 'truth' in p ? traceOf(p as Item) : p?.trace ?? (p ? null : this.game && onShelf(this.game)[0] ? traceOf(onShelf(this.game)[0]!) : null), from: this.mode }; this.backTo = back; this.view = 'photo'; this.modal = null; this.hud = true; this.shot = 'turn'; this.split = compare ? 0.5 : null; sfx.shutter(); this.poke();
   }
-  sample(form: FormId) { if (!this.photo) return; const s = SAMPLE(form); this.photo = { ...s, from: this.photo.from }; sfx.tap(); this.poke(); }
+  /** 撮影台から戻る先 */
+  private backTo: View | null = null;
+  sample(form: FormId) { if (!this.photo) return; const s = SAMPLE(form); this.photo = { ...s, trace: null, from: this.photo.from }; sfx.tap(); this.poke(); }
   dress(f: FinishId) { if (this.photo) { this.photo = { ...this.photo, finish: f }; sfx.glint(); this.poke(); } }
-  endShoot() { const from = this.photo?.from; this.photo = null; this.hud = true; this.view = this.session ? 'bench' : 'shop'; if (from === 'sandbox' && !this.session) this.modal = 'sandbox'; if (this.item?.result) this.modal = 'cert'; sfx.page(); this.poke(); }
+  endShoot() { const from = this.photo?.from; this.photo = null; this.hud = true; this.view = this.session ? 'bench' : 'shop'; if (from === 'sandbox' && !this.session) this.modal = 'sandbox'; if (this.item?.result) this.modal = 'cert'; if (this.backTo) { this.view = this.backTo; this.modal = this.backTo === 'counter' && this.guest ? 'guest' : null; this.backTo = null; } sfx.page(); this.poke(); }
   compare() { this.split = this.split === null ? 0.5 : null; sfx.tap(); this.poke(); }
   slide(k: number) { if (this.split === null) return; const v = Math.min(0.94, Math.max(0.06, k)); if (Math.floor(v * 24) !== Math.floor(this.split * 24)) sfx.graze(); this.split = v; this.poke(); }
   toggleHud() { this.hud = !this.hud; this.poke(); }
 }
+/** 作業場から離れた、別の場所 */
+const FAR_VIEWS: ReadonlySet<View> = new Set(['market', 'shelf', 'vault']);
 /** はみ出しを測る工程 */
-const LINES = new Set<string>(['urushi', 'makie', 'lining', 'haku']);
+const LINES = new Set<string>(['urushi', 'makie', 'lining', 'haku', 'tome', 'koku']);
 /** 撮影用の、仕上がった見本。マスクの代わりに step で「完成」を知らせる */
 export const SAMPLE = (form: FormId) => ({ form, seed: 42, step: STEPS[kindOf(form)].length, mask: null as string | null, finish: FORMS[form].suits });
 

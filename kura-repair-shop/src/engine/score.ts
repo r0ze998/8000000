@@ -1,8 +1,11 @@
 /** 出来ばえの採点。工程ごとの数字と見立てを、鑑定書の五つの軸にまとめる */
 import { FORMS, GRADE_AT, GRADE_VALUE, MARK_BONUS, STEPS, kindOf } from './data';
 import { ORIGIN_RATE, insightOf } from './clues';
+import { EXTRAS, FLAW_COST, flawsOf } from './route';
 import type { Craft, FinishId, FormId, Grade, Item, Result, StepId } from './types';
 
+/** 名のある品の値 */
+export const RARE_RATE = 2.8;
 /** 工程が、どの軸にどれだけ効くか */
 const WEIGHT: Record<StepId, Craft> = {
   dust: { clean: 1, precise: 0, patina: 0.4 }, fit: { clean: 0, precise: 0.8, patina: 0 }, urushi: { clean: 0, precise: 1.2, patina: 0 }, togi: { clean: 0.2, precise: 0.6, patina: 0.6 }, maki: { clean: 0.2, precise: 0.6, patina: 0 },
@@ -10,12 +13,13 @@ const WEIGHT: Record<StepId, Craft> = {
   polish: { clean: 1, precise: 0.2, patina: 1 }, coat: { clean: 0.7, precise: 0.5, patina: 0 }, makie: { clean: 0, precise: 1.2, patina: 0.2 },
   rust: { clean: 1, precise: 0.5, patina: 1.6 }, tea: { clean: 0.4, precise: 0.6, patina: 0.4 },
   haku: { clean: 0.4, precise: 1.4, patina: 0.6 },
+  toku: { clean: 0.4, precise: 0.3, patina: 0.3 }, hagi: { clean: 0.2, precise: 0.4, patina: 0.6 }, katame: { clean: 0, precise: 0.3, patina: 0.5 }, tome: { clean: 0, precise: 0.5, patina: 0.2 }, koku: { clean: 0.2, precise: 0.5, patina: 0.2 }, care: { clean: 0.3, precise: 0.3, patina: 0.3 },
 };
 export const gradeOf = (total: number): Grade => GRADE_AT.find(([, at]) => total >= at)![0];
 
 export function gather(form: FormId, marks: Item['marks']): Craft {
   const sum = { clean: 0, precise: 0, patina: 0 }, w = { clean: 0, precise: 0, patina: 0 };
-  for (const st of STEPS[kindOf(form)]) {
+  for (const st of [...STEPS[kindOf(form)], ...EXTRAS]) {
     const m = marks[st];
     if (!m) continue;
     for (const k of ['clean', 'precise', 'patina'] as const) { sum[k] += m[k] * WEIGHT[st][k]; w[k] += WEIGHT[st][k]; }
@@ -30,12 +34,16 @@ export function tasteOf(form: FormId, finish: FinishId, c: Craft, j: Judge): num
   const fit = j.taste !== undefined ? j.taste : j.want ? (finish === j.want ? 100 : finish === FORMS[form].suits ? 62 : 38) : finish === FORMS[form].suits ? 100 : 80;
   return Math.round(j.weigh ? fit * 0.6 + c[j.weigh] * 0.4 : fit);
 }
-export function appraise(it: Pick<Item, 'form' | 'marks' | 'found'> & Partial<Pick<Item, 'truth' | 'read' | 'seen'>>, finish: FinishId, j: Judge): Result {
-  const c = gather(it.form, it.marks);
+/** 稽古のように来歴の要らない所では、truth から先を渡さない */
+export function appraise(it: Pick<Item, 'form' | 'marks' | 'found'> & Partial<Pick<Item, 'truth' | 'read' | 'did' | 'old' | 'soft' | 'vain' | 'rare'>>, finish: FinishId, j: Judge): Result {
+  const c = gather(it.form, it.marks), flaws = it.truth && it.did ? flawsOf({ form: it.form, truth: it.truth, did: it.did, old: it.old ?? null, soft: !!it.soft, vain: !!it.vain }) : [];
+  for (const f of flaws) for (const k of ['clean', 'precise', 'patina'] as const) c[k] = Math.max(0, c[k] - FLAW_COST[f][k]);
+  // 古い継ぎを残せば、前の手も風合いになる。そのぶん、少し煤けて見える
+  if (it.old === 'keep' && it.truth?.past === 'urushi') { c.patina = Math.min(100, c.patina + 5); c.clean = Math.max(0, c.clean - 4); }
   const taste = tasteOf(it.form, finish, c, j);
-  const insight = j.read && it.truth && it.read && it.seen ? insightOf({ truth: it.truth, read: it.read, seen: it.seen }) : null, hand = c.clean * 0.27 + c.precise * 0.28 + c.patina * 0.25 + taste * 0.2;
+  const insight = j.read && it.truth && it.read ? insightOf({ truth: it.truth, read: it.read }) : null, hand = c.clean * 0.27 + c.precise * 0.28 + c.patina * 0.25 + taste * 0.2;
   const total = Math.round(insight === null ? hand : hand * 0.88 + insight * 0.12);
   const grade = gradeOf(total);
-  const value = FORMS[it.form].value * GRADE_VALUE[grade] * (it.truth ? ORIGIN_RATE[it.truth.origin] : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? 1.15 : 1);
-  return { ...c, insight, taste, total, grade, finish, value: Math.round(value / 50) * 50 };
+  const value = FORMS[it.form].value * (it.rare ? RARE_RATE : 1) * GRADE_VALUE[grade] * (it.truth ? ORIGIN_RATE[it.truth.origin] : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? 1.15 : 1);
+  return { ...c, insight, taste, total, grade, finish, value: Math.round(value / 50) * 50, flaws };
 }

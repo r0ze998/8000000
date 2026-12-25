@@ -11,7 +11,7 @@ import { MeshBuilder, SHEET, shapeOf, type Mesh, type Patch, type Shape, type V3
 export type Line = readonly (readonly [number, number])[];
 export interface Path { patch: number; line: Line }
 export interface Piece { mesh: Mesh | null; /** 重心。はめ込む先でもある */ home: V3; /** 掛け軸の軸先なら左右どちらか */ side: number }
-export interface Broken { shape: Shape; kind: Kind; body: Mesh; pieces: Piece[]; paths: Path[] }
+export interface Broken { shape: Shape; kind: Kind; body: Mesh; pieces: Piece[]; paths: Path[]; /** 止めずにいると、入が伸びていく先 */ run?: Line }
 
 const TAU = Math.PI * 2;
 /** 縁の近くを割る高さ。形ごとに、割れて自然な範囲 */
@@ -70,8 +70,9 @@ function shatter(sh: Shape, r: HasRng): Broken {
   paths.push({ patch: 0, line: col(loose - 1, 1) });
   // 胴へ伸びる入（にゅう）。破片は外れないが、漆で留める
   const c = 1 + int(r, 0, loose - 2 < 0 ? 0 : loose - 2), [s0, t0] = [seam(c, depth[c]!), depth[c]!];
-  paths.push({ patch: 0, line: Array.from({ length: 24 }, (_, j) => { const y = j / 23; return [s0 + fbm(y * 4, k, 21, 3) * 0.06 * y, t0 - y * 0.17] as const; }) });
-  return { shape: sh, kind: 'ceramic', body: body.done(), pieces, paths };
+  const hair = (from: number, to: number): Line => Array.from({ length: 24 }, (_, j) => { const y = from + ((to - from) * j) / 23; return [s0 + fbm(y * 4, k, 21, 3) * 0.06 * y, t0 - y * 0.17] as const; });
+  paths.push({ patch: 0, line: hair(0, 1) });
+  return { shape: sh, kind: 'ceramic', body: body.done(), pieces, paths, run: hair(1, 1.9) };
 }
 
 /** 掛け軸の破れ。横の折れから裂けた線と、端から入った裂け目 */

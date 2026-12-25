@@ -4,7 +4,7 @@
  * こする音は、道具を動かす速さに合わせて鳴り続ける。
  */
 import modal from '@audio/synth-modal';
-import { hayashiOf, type ToolId } from '../engine';
+import { hayashiOf, type Kind, ToolId } from '../engine';
 import { onSettings, settings } from './settings';
 
 let ctx: AudioContext | null = null;
@@ -102,6 +102,18 @@ export const sfx = {
   /** 工程が仕上がる */
   done: () => { ring('rin', { gain: 0.24, pitch: 1.5 }); ring('furin', { gain: 0.07, at: 0.18 }); },
   cert: (s: boolean) => { tone(110, 0.16, { gain: 0.5, to: 48 }); puff(0.07, { gain: 0.3, freq: 460 }); ring('rin', { gain: 0.32, at: 0.25 }); if (s) [1.5, 2, 2.5].forEach((p, i) => ring('furin', { gain: 0.12, pitch: p * 0.5, at: 0.5 + i * 0.14 })); },
+  /** 弾く・叩く。応えの鈍さは、帳面の文と揃える。0=こもる、1=よう響く、2=割れの所で切れる */
+  knock: (k: Kind, how: number) => { const p = k === 'metal' ? 0.8 : k === 'lacquer' ? 1.2 : 1; if (k === 'metal') ring('rin', { gain: how === 0 ? 0.1 : 0.26, pitch: (how === 0 ? 0.62 : 1.1) * p }); else if (k === 'lacquer') ring('wood', { gain: 0.5, pitch: how === 0 ? 0.8 : 1.5 }); else ring('shard', { gain: how === 0 ? 0.14 : 0.34, pitch: how === 0 ? 0.55 : how === 1 ? 1.35 : 1.05 }); tone(how === 0 ? 120 : 210, how === 1 ? 0.12 : 0.05, { gain: 0.2, to: how === 0 ? 80 : 150 }); if (how === 0) puff(0.05, { gain: 0.05, freq: 320 }); },
+  /** 水を一滴 */
+  drop: () => { tone(760, 0.07, { gain: 0.12, to: 1500 }); tone(520, 0.05, { gain: 0.06, to: 900, at: 0.08 }); },
+  /** 霧や息を吹く */
+  mist: () => { puff(0.5, { gain: 0.09, freq: 2600, to: 1500, q: 0.6, attack: 0.12 }); },
+  /** 合わない割れ口が、嫌がる */
+  jam: () => { puff(0.06, { gain: 0.09, freq: 900, q: 1.4 }); ring('shard', { gain: 0.12, pitch: 0.6 }); },
+  /** 脆い縁が、ぱらぱらと落ちる */
+  crumble: () => { for (let i = 0; i < 7; i++) ring('shard', { gain: 0.03 + Math.random() * 0.05, pitch: 1.8 + Math.random() * 1.4, at: 0.03 + i * 0.045 * vary(0.5) }); puff(0.18, { gain: 0.05, freq: 3400, q: 0.8 }); },
+  /** 蔵の扉。重い土の戸が、敷居を擦る */
+  vault: () => { puff(1.1, { gain: 0.16, freq: 130, to: 210, q: 1.1, attack: 0.3 }); ring('wood', { gain: 0.6, pitch: 0.42, at: 1.0 }); tone(58, 0.24, { gain: 0.4, to: 36, at: 1.02 }); },
   glint: () => { ring('furin', { gain: 0.16, pitch: 1.5 }); ring('furin', { gain: 0.1, pitch: 2, at: 0.09 }); },
   /** 引き戸：敷居を滑り、戸当たりで止まる */
   door: () => { puff(0.74, { gain: 0.17, freq: 260, to: 420, q: 0.9, attack: 0.16 }); for (let i = 0; i < 9; i++) ring('wood', { gain: 0.05 + 0.04 * Math.random(), pitch: 0.7 * vary(0.2), at: 0.07 + i * 0.075 }); ring('wood', { gain: 0.55, pitch: 0.6, at: 0.78 }); tone(82, 0.14, { gain: 0.3, to: 46, at: 0.78 }); },
@@ -119,7 +131,7 @@ let voice: Voice | null = null, kindNow: string | null = null, hush = 0, grit = 
 /** 帯域1 / 帯域2 / 粗さ。馬毛は乾いて高く、布は湿って低く、漆は鈍く粘り、砥石はざらつく */
 const RUB: Record<Exclude<ToolId, 'loupe'> | 'urushi' | 'paper', { f: number; q: number; g: number; f2: number; q2: number; g2: number; rough: number }> = {
   brush: { f: 3300, q: 0.7, g: 0.3, f2: 7200, q2: 0.8, g2: 0.14, rough: 26 }, cloth: { f: 820, q: 0.6, g: 0.42, f2: 2300, q2: 1.6, g2: 0.12, rough: 7 }, fude: { f: 1500, q: 0.8, g: 0.16, f2: 420, q2: 2.2, g2: 0.2, rough: 5 },
-  urushi: { f: 330, q: 3.2, g: 0.5, f2: 1250, q2: 2.4, g2: 0.09, rough: 9 }, stone: { f: 2500, q: 1.1, g: 0.36, f2: 5600, q2: 1.6, g2: 0.2, rough: 46 }, powder: { f: 8200, q: 1.1, g: 0.09, f2: 11000, q2: 0.8, g2: 0.06, rough: 60 }, paper: { f: 1900, q: 0.6, g: 0.28, f2: 5200, q2: 0.7, g2: 0.12, rough: 14 },
+  urushi: { f: 330, q: 3.2, g: 0.5, f2: 1250, q2: 2.4, g2: 0.09, rough: 9 }, stone: { f: 2500, q: 1.1, g: 0.36, f2: 5600, q2: 1.6, g2: 0.2, rough: 46 }, powder: { f: 8200, q: 1.1, g: 0.09, f2: 11000, q2: 0.8, g2: 0.06, rough: 60 }, blade: { f: 2900, q: 1.6, g: 0.22, f2: 6100, q2: 2.4, g2: 0.16, rough: 32 }, hera: { f: 520, q: 1.6, g: 0.4, f2: 1700, q2: 1.8, g2: 0.12, rough: 12 }, paper: { f: 1900, q: 0.6, g: 0.28, f2: 5200, q2: 0.7, g2: 0.12, rough: 14 },
 };
 export type RubKind = keyof typeof RUB;
 export function rub(k: RubKind, speed: number, /** 道具の下の汚れ。きれいな所は、軽く滑る音になる */ soil = 1) {

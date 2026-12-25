@@ -31,7 +31,7 @@ describe('筆', () => {
     for (let k = 0; k < 5 && dry.ink > 0.03; k++) sweep(dry, 'fude', along(dry, 0.12), 0.6); const g = sum(dry, 1), b = sweep(dry, 'fude', pts, 0.6).laid; expect(dry.ink).toBeLessThan(0.03); expect(sum(dry, 1)).toBeGreaterThanOrEqual(g); expect(b).toBeLessThan(a * 0.5);
   });
   it('速く引くと細く掠れる', () => { const slow = at('seiji', 'urushi'), fast = at('seiji', 'urushi'), pts = along(slow); sweep(slow, 'fude', pts, 0.5); sweep(fast, 'fude', pts, 9); expect(sum(fast, 1)).toBeLessThan(sum(slow, 1) * 0.9); });
-  it('含みを持つのは、塗る工程だけ', () => { expect(Object.keys(CARRY).sort()).toEqual(['coat', 'lining', 'makie', 'tea', 'urushi']); });
+  it('含みを持つのは、塗る工程だけ', () => { expect(Object.keys(CARRY).sort()).toEqual(['coat', 'katame', 'koku', 'lining', 'makie', 'tea', 'tome', 'urushi']); });
 });
 describe('効く所と、効かない所', () => {
   it('砥石は漆の盛り上がりに効き、漆の無い所は釉を曇らせるだけ', () => {

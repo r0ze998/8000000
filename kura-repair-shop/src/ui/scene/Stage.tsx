@@ -3,8 +3,8 @@ import { Html, MeshReflectorMaterial, PerformanceMonitor } from '@react-three/dr
 import { Canvas, createPortal, invalidate, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { STEPS, kindOf, onShelf, priceOf, summerRoom, type FormId, type Item, type ToolId } from '../../engine';
-import { TOOLS } from '../../craft/session';
+import { kindOf, onShelf, orderOf, priceOf, restKind, stepsOf, summerRoom, type ToolId } from '../../engine';
+import { toolsOf } from '../../craft/session';
 import { SHEET, shapeOf } from '../../craft/surface';
 import { t, yen, type Key } from '../i18n';
 import { useSettings } from '../settings';
@@ -16,14 +16,16 @@ import { Fair } from './Fair';
 import { INDOOR } from './Fuse';
 import { hand } from './hand';
 import { Hold } from './Hold';
-import { ItemView, pieceGap, useParts, type Shown } from './ItemView';
+import { ItemView, pieceGap, scaleOf, slim, useParts, type Shown } from './ItemView';
 import type { Parts } from './itemParts';
 import { Lens } from './Lens';
+import { Furo } from './Furo';
+import { Kura } from './Kura';
 import { Lights } from './Lights';
 import { Mise } from './Mise';
 import { Motes, emit } from './Motes';
 import { People } from './People';
-import { BENCH, DESK, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
+import { BENCH, DESK, OFFERED, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
 import { nearFirst } from './order';
 import { Rig, reel } from './Rig';
 import './shade';
@@ -34,9 +36,6 @@ import { paperTag, setAniso, softDot } from './textures';
 import { Tool, restOf } from './Tools';
 import { BenchTop } from './Bench';
 
-const slim = (i: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'>): Shown => ({ form: i.form, seed: i.seed, step: i.step, mask: i.mask, finish: i.finish });
-/** 掛け軸は大きいので、台や棚では縮めて飾る */
-const scaleOf = (f: FormId, k: number) => (kindOf(f) === 'scroll' ? k * 0.62 : kindOf(f) === 'screen' ? k * 0.62 : f === 'imari' || f === 'kenzan' ? k * 0.82 : k);
 
 const ndc = new THREE.Vector3();
 /** 札は画面の外へ出さない。縦長の画面でも、どの場所へも移れるように */
@@ -63,12 +62,12 @@ function Bench() {
   const st = useStore(), near = st.view === 'bench', ses = st.session, now = ses?.now, it = st.item, [hot, set] = useState<ToolId | null>(null), shown = useMemo(() => (it ? slim(it) : null), [it]);
   const place = useMemo<P3>(() => { if (!ses) return PIVOT; const sh = shapeOf(ses.form), k = scaleOf(ses.form, 1); return [BENCH[0], BENCH[1] + 0.34 + (kindOf(ses.form) === 'scroll' ? 0.98 : kindOf(ses.form) === 'screen' ? 0.95 : Math.max(0.42, (sh.height / 2) * k)), BENCH[2]]; }, [ses]);
   // その品に使う道具だけを出す
-  const kind = it ? kindOf(it.form) : 'ceramic', ids = (['brush', 'cloth', 'fude', 'stone', 'powder', 'loupe'] as const).filter((id) => id === 'loupe' || STEPS[kind].some((q) => TOOLS[q].includes(id)));
+  const kind = it ? kindOf(it.form) : 'ceramic', road = stepsOf(it ?? { form: 'raku', step: 0, did: [], read: {}, old: null }), ids = (['brush', 'cloth', 'blade', 'hera', 'fude', 'stone', 'powder', 'loupe'] as const).filter((id) => id === 'loupe' || road.some((q) => toolsOf(q.step, kind, ses?.trace ?? null).includes(id))), kit = st.kit;
   return (
     <group>
       <group position={BENCH as [number, number, number]}>
         <BenchTop kind={kind} finish={st.finish} />
-        {ids.map((id) => { const using = near && !!now && st.tool === id && !st.loupe && TOOLS[now].length > 0, can = near && (id === 'loupe' || (!!now && TOOLS[now].includes(id))), lift = using || (near && hot === id && can), [p, r] = restOf(id, now); if ((id === 'loupe' && near && st.loupe)) return null;
+        {ids.map((id) => { const using = near && !!now && st.tool === id && !st.loupe && kit.length > 0, can = near && (id === 'loupe' || kit.includes(id)), lift = using || (near && hot === id && can), [p, r] = restOf(id, now); if ((id === 'loupe' && near && st.loupe)) return null;
           return <Tooling key={id} p={p} r={r} up={lift ? 0.16 : 0} mine={using} glow={can && !using && !st.choosing} act={() => { if (near && ses) store.hold(id); }} hover={(v) => { if (near) set(v ? id : null); }}><Tool id={id} step={now} finish={st.finish ?? 'gold'} fine={id === 'brush' ? st.gear.brush : id === 'fude' && st.gear.fude} /></Tooling>; })}
         {st.opening && <Html center position={[0, 1.2, 0]}><span className="wait">{t('loading')}…</span></Html>}
       </group>
@@ -106,8 +105,15 @@ function Tag({ text, p, tone, turn = 0 }: { text: string; p: P3; tone?: string; 
 const SHOWN = (['raku', 'seiji', 'natsume'] as const).map((f) => slim(SAMPLE(f)));
 /** 作業場の棚。預かった品と、直し終えて行き先を待つ品 */
 function Shelf() {
-  const st = useStore(), list = st.mode === 'play' && st.game ? st.game.items.filter((i) => !i.shelf && i.id !== st.item?.id && (i.order !== null || i.step > 0 || i.result)).slice(0, SLOTS.length).map(slim) : SHOWN;
+  const st = useStore(), list = st.mode === 'play' && st.game ? st.game.items.filter((i) => !i.shelf && i.id !== st.item?.id && !(i.dry !== null && restKind(i.form) === 'urushi') && orderOf(st.game!, i.order)?.state !== 'waiting' && (i.order !== null || i.step > 0 || i.result)).slice(0, SLOTS.length).map(slim) : SHOWN;
   return <>{list.map((s, k) => <group key={`${s.form}${s.seed}`} position={SLOTS[k] as [number, number, number]} rotation-y={Math.PI / 2}><ItemView item={s} scale={scaleOf(s.form, 1.9)} /></group>)}</>;
+}
+/** 客が差し出した品。風呂敷を敷いて、上がり口に置く */
+const cloth = new THREE.PlaneGeometry(3.9, 3.9, 30, 30).rotateX(-Math.PI / 2); { const p = cloth.attributes.position!; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.max(Math.abs(x), Math.abs(z)) / 1.95; p.setY(i, 0.12 + 0.07 * r * r * (1 + Math.sin(x * 5 + z * 2.3) * Math.cos(z * 4.1 - x)) + 0.01 * Math.sin(x * 9)); p.setX(i, x * (1 - 0.05 * Math.cos(z * 1.6))); } cloth.computeVertexNormals(); }
+function Offered() {
+  const st = useStore(), o = st.guest, i = o && st.game?.items.find((q) => q.id === o.item), at = st.view === 'counter' && i ? slim(i) : null, m = useMemo(() => new THREE.MeshStandardMaterial({ color: 0x5d4a86, roughness: 0.75, side: THREE.DoubleSide }), []); useEffect(() => () => m.dispose(), [m]);
+  if (!at) return null; const tall = kindOf(at.form) === 'scroll' || kindOf(at.form) === 'screen';
+  return <group position={OFFERED as [number, number, number]} rotation-y={0.12}>{!tall && <mesh geometry={cloth} material={m} rotation-y={0.7} receiveShadow castShadow />}<group position-y={0.14}><ItemView close item={at} scale={scaleOf(at.form, tall ? 1.9 : 1.75)} base /></group></group>;
 }
 /** 店の間に並べた品 */
 function ForSale() {
@@ -129,7 +135,7 @@ function Versus({ before, after }: { before: Parts | null; after: Parts | null }
 }
 /** 撮影台。店を消して、品だけを照らす */
 function Studio() {
-  const ph = useSel((s) => s.photo), rich = useSel((s) => s.has('gold')), q = useSettings().quality, shot = useSel((s) => s.shot), root = useRef<THREE.Group>(null), shade = useMemo(softDot, []), shown = useMemo(() => (ph ? slim(ph) : null), [ph]), parts = useParts(shown, false, rich), versus = useSel((s) => s.split !== null), first = useMemo<Shown | null>(() => (ph && versus ? { form: ph.form, seed: ph.seed, step: 0, mask: null, finish: null } : null), [ph, versus]), old = useParts(first), past = useRef<THREE.Group>(null);
+  const ph = useSel((s) => s.photo), rich = useSel((s) => s.has('gold')), q = useSettings().quality, shot = useSel((s) => s.shot), root = useRef<THREE.Group>(null), shade = useMemo(softDot, []), shown = useMemo(() => (ph ? slim(ph) : null), [ph]), parts = useParts(shown, false, rich), versus = useSel((s) => s.split !== null), first = useMemo<Shown | null>(() => (ph && versus ? { form: ph.form, seed: ph.seed, step: 0, mask: null, finish: null, trace: ph.trace } : null), [ph, versus]), old = useParts(first), past = useRef<THREE.Group>(null);
   const form = ph?.form ?? 'raku', sh = shapeOf(form), flat = kindOf(form) === 'scroll', k = flat ? 0.5 : 1 / Math.max(sh.radius * 1.15, sh.height * 0.8), tall = flat ? SHEET.h * k : sh.height * k, gap = shown ? pieceGap(shown) : false;
   useEffect(() => { hand.pivot.set(0, 0.42 + tall / 2, 0); hand.reach = flat ? 1.5 : Math.max(sh.radius * k, tall / 2) * 1.35; }, [tall, sh, k, flat]);
   useEffect(() => { const g = root.current; if (!parts || !g) return; g.rotation.y = flat ? 0 : parts.front - 0.35; g.add(parts.body); parts.pieces.forEach((m, i) => { if (flat) m.position.set((i ? 1 : -1) * (SHEET.w / 2 + 0.13), -0.06, 0); if (!gap) g.add(m); }); return () => { g.clear(); }; }, [parts, flat, gap]);
@@ -158,15 +164,15 @@ function useRest(): boolean {
   useEffect(() => { if (!rest) return; const t = setInterval(() => invalidate(), 400); return () => clearInterval(t); }, [rest]); return rest && on;
 }
 export function Stage() {
-  const rest = useRest(), photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
+  const rest = useRest(), photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), vault = useSel((s) => s.view === 'vault'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
   return (
     <Canvas className="stage" frameloop={rest ? 'demand' : 'always'} shadows={{ type: THREE.PCFShadowMap }} dpr={Math.max(0.6, most * k)} camera={{ fov: 54, near: 0.25, far: 420, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
       <color attach="background" args={[0x0b0908]} />
       {/* 描画が追いつかないときは、解像度を少しずつ下げて滑らかさを守る */}
       {!rest && <PerformanceMonitor flipflops={4} onDecline={() => set((x) => Math.max(0.55, x * 0.86))} onIncline={() => set((x) => Math.min(1, x * 1.1))} />}
       <Boot /><Rig /><Lights />
-      <group visible={!photo && !away && !sale}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /></Inside>{!sale && <People />}<Spots /></>}</group>
-      {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <People at={PATRON} />}</>}{photo && <Studio />}
+      <group visible={!photo && !away && !sale && !vault}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /><Furo /><Offered /></Inside>{!sale && <People />}<Spots /></>}</group>
+      {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <People at={PATRON} />}</>}{vault && <Kura />}{photo && <Studio />}
       <Motes /><Lens /><Effects />
     </Canvas>
   );

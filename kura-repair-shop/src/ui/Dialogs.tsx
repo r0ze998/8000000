@@ -1,8 +1,8 @@
 /** 紙の窓。依頼・鑑定書・夕方の客・大福帳・稽古場・設定 */
 import { useState } from 'react';
-import { CASES, CLIENTS, FINISH_NAME, FORMS, FORM_IDS, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, STEPS, UPGRADES, UPGRADE_IDS, feeOf, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Kind, type L, type Order, type Way } from '../engine';
+import { CASES, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, feeOf, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Kind, type L, type Order, type Row, type Way } from '../engine';
 import { Bar, Icon, Seal, Sheet } from './bits';
-import { LangButton } from './Hud';
+import { LangButton, OldChoice, stepName } from './Hud';
 import { dateOf, say, t, yen } from './i18n';
 import { setSettings, useSettings, type Settings } from './settings';
 import { sfx } from './sound';
@@ -12,7 +12,7 @@ export function Dialogs() {
   const st = useStore();
   switch (st.modal) {
     case 'settings': return <Options />; case 'pick': return <Pick />; case 'cert': return st.item?.result ? <Cert /> : null; case 'guest': return st.guest ? <Guest /> : <Nobody />;
-    case 'evening': return st.game ? <Evening /> : null; case 'ledger': return st.game ? <Ledger /> : null; case 'kura': return st.game ? <Kura /> : null; case 'notes': return st.item ? <Notes /> : null; case 'thanks': return st.thanks ? <Thanks /> : null; case 'letter': return st.letter ? <Letter /> : null; case 'yoiyama': return st.pages.length ? <Yoiyama key={st.page} /> : null; case 'sandbox': return <Sandbox />; case 'wipe': return <Wipe />; default: return null;
+    case 'evening': return st.game ? <Evening /> : null; case 'ledger': return st.game ? <Ledger /> : null; case 'kura': return st.game ? <Kura /> : null; case 'notes': return st.item ? <Notes /> : null; case 'thanks': return st.thanks ? <Thanks /> : null; case 'letter': return st.letter ? <Letter /> : null; case 'yoiyama': return st.pages.length ? <Yoiyama key={st.page} /> : null; case 'sandbox': return <Sandbox />; case 'wipe': return <Wipe />; case 'early': return st.early && st.game ? <Early /> : null; default: return null;
   }
 }
 const shut = () => store.open(null);
@@ -39,23 +39,30 @@ function Options() {
 }
 
 function Pick() {
-  const st = useStore(), g = st.game, list = g ? workable(g) : [], done = g ? g.items.filter((i) => i.result && !i.shelf) : [];
+  const st = useStore(), g = st.game, all = g ? workable(g) : [], list = all.filter((i) => i.dry === null), wet = all.filter((i) => i.dry !== null), done = g ? g.items.filter((i) => i.result && !i.shelf) : [];
   return (
     <Sheet title={t('benchHead')} close={shut}>
-      {!list.length && !done.length && <p className="lead">{t('benchNone')}</p>}
-      <ul className="picks">{list.map((i) => { const o = orderOf(g!, i.order), n = STEPS[kindOf(i.form)].length; return <li key={i.id}><button type="button" data-pick={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small>{o ? `${t('order')}・${say(CLIENTS[o.client].name)}・${t('due').replace('{n}', dateOf(o.due))}` : t('own')}</small></span><span className="dots">{Array.from({ length: n }, (_, k) => <i key={k} className={k < i.step ? 'on' : ''} />)}</span><em>{t(i.step || i.mask ? 'continueIt' : 'bench2')}</em></button></li>; })}</ul>
+      {!all.length && !done.length && <p className="lead">{t('benchNone')}</p>}
+      <ul className="picks">{list.map((i) => { const o = orderOf(g!, i.order), dots = stepsOf(i); return <li key={i.id}><button type="button" data-pick={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small>{o ? `${t('order')}・${say(CLIENTS[o.client].name)}・${t('due').replace('{n}', dateOf(o.due))}${i.home ? `・${t(`b_${i.worn ?? 'use'}`)}` : ''}` : i.cost ? t('own') : t('leftNote')}</small></span><span className="dots">{dots.map((d) => <i key={d.step} className={d.done ? 'on' : ''} />)}</span><em>{t(i.step || i.mask ? 'continueIt' : 'bench2')}</em></button></li>; })}</ul>
+      {wet.length > 0 && <><h3>{t('restHead')}<small>{t('furo')} {inFuro(g!).length}/{furoSize(g!)}</small></h3><ul className="picks">{wet.map((i) => { const o = orderOf(g!, i.order), n = daysToDry(i, g!.day), late = !!o && g!.day + n > o.due; return <li key={i.id}><button type="button" data-wet={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small className={late ? 'late' : ''}>{t(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa').replace('{n}', String(n))}{o && `・${t('due').replace('{n}', dateOf(o.due))}`}</small></span><em>{t('earlyGo')}</em></button></li>; })}</ul><p className="quiet">{t('wetRain')}</p></>}
       {done.length > 0 && <><h3>{t('ready2')}</h3><ul className="picks">{done.map((i) => <li key={i.id}><button type="button" onClick={() => { st.item = i; st.session = null; if (i.order === null) st.toShelf(); else st.open('cert'); }}><Seal g={i.result!.grade} /><span><b>{say(titleOf(i))}</b><small>{say(FINISH_NAME[i.result!.finish])}</small></span><em>{t(i.order === null ? 'toShelf' : 'deliver')}</em></button></li>)}</ul></>}
     </Sheet>
   );
 }
 
+/** 乾く前に手を付けるか。継ぎが甘くなることと、期日を並べて見せる */
+function Early() {
+  const st = useStore(), g = st.game!, i = st.early!, o = orderOf(g, i.order), n = daysToDry(i, g.day), stop = () => { st.early = null; st.open(null); };
+  return <Sheet title={t('earlyHead')} sub={say(titleOf(i))} close={stop}><p className="lead">{t(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa').replace('{n}', String(n))}</p><p>{t('earlyNote')}</p>{o && g.day + n > o.due && <p className="late">{t('earlyLate')}　{t('due').replace('{n}', dateOf(o.due))}</p>}<footer><button type="button" className="plain" data-early onClick={() => st.hurry()}>{t('earlyGo')}</button><button type="button" className="go" data-wait onClick={stop}>{t('earlyWait')}</button></footer></Sheet>;
+}
 function Cert() {
   const st = useStore(), i = st.item!, r = i.result!, o = st.order, shelf = st.game && onShelf(st.game).length >= shelfSize(st.game);
   return (
     <Sheet title={t('cert')} tone="cert">
       <Seal g={r.grade} big /><h3 className="name">{say(titleOf(i))}</h3><p className="lead">{say(FINISH_NAME[r.finish])}{i.found && <>　{t('found')}：{say(FORMS[i.form].mark)}</>}</p>
       <div className="axes"><Bar label={t('clean')} v={r.clean} /><Bar label={t('precise')} v={r.precise} /><Bar label={t('patina')} v={r.patina} />{r.insight !== null && <Bar label={t('insight')} v={r.insight} />}<Bar label={t('taste')} v={r.taste} note={o ? say(CLIENTS[o.client].name) : undefined} /></div>
-      <p className="total"><small>{t(o ? 'fee' : 'worth')}</small><b>{yen(o ? feeOf(o, r.grade) : r.value)}</b></p>
+      <p className="total"><small>{t(o ? 'fee' : 'worth')}</small><b>{yen(o ? feeOf(o, r.grade, st.game?.vault.length ?? 0) : r.value)}</b></p>
+      {r.flaws.length > 0 && <div className="flaws"><h3>{t('flawsHead')}</h3><ul>{r.flaws.map((f) => <li key={f}>{say(FLAW_NAME[f])}</li>)}</ul></div>}
       <button type="button" className="versus" data-versus onClick={() => st.shoot(i, true)}>{t('versusOn')}</button>
       <footer><button type="button" className="plain" onClick={() => st.shoot(i)}><Icon n="camera" />{t('shootIt')}</button>{st.mode === 'sandbox' ? <><button type="button" className="plain" onClick={() => st.try(i.form)}>{t('again')}</button><button type="button" className="go" onClick={() => st.putDown()}>{t('another')}</button></> : o ? <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-deliver onClick={() => st.deliver()}>{t('deliver')}</button></> : <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-shelve disabled={!!shelf} onClick={() => { st.chosen = i.id; const id = i.id; st.toShelf(); st.chosen = id; st.poke(); }}>{t('toShelf')}</button></>}</footer>
     </Sheet>
@@ -69,6 +76,7 @@ const introducer = (bond: Partial<Record<ClientId, number>>) => (Object.keys(INT
 function Guest() {
   const st = useStore(), o = st.guest!, c = CLIENTS[o.client], g = st.game!, i = g.items.find((x) => x.id === o.item)!, story = o.story ? CASES[o.story] : null, left = 2 - o.asked.length;
   const say2 = (yes: boolean) => { if (!st.send({ c: 'answer', order: o.id, yes })) return; st.view = st.guest ? 'counter' : 'shop'; st.open(st.guest ? 'guest' : null); if (yes) sfx.peg(); };
+  if (o.back !== null) return <Returned key={o.id} />;
   return (
     <Sheet key={o.id} title={say(c.name)} sub={say(c.role)} close={() => st.go('shop')} tone="talk">
       {o.story === 'byobu' && <p className="aside">{say(INTRO[introducer(g.bond)]!)}</p>}
@@ -80,17 +88,37 @@ function Guest() {
     </Sheet>
   );
 }
-/** 見立て帳。見つけた跡の文を読み、三つの行に自分の読みを書く */
+/** 納めた品が、使われた姿で帰ってきた。手入れするか、そのまま返すかを決める */
+function Returned() {
+  const st = useStore(), o = st.guest!, c = CLIENTS[o.client], i = st.game!.items.find((x) => x.id === o.item)!, w = i.worn ?? 'use';
+  return (
+    <Sheet title={say(c.name)} sub={t('backSub')} close={() => st.go('shop')} tone="talk">
+      <blockquote>{say(HOME[o.client][w])}</blockquote>
+      <dl className="facts"><div><dt>{t('subject')}</dt><dd>{say(titleOf(i))}</dd></div><div><dt>{t('state')}</dt><dd>{t(`b_${w}`)}</dd></div>{w !== 'use' && <div><dt>{t('until')}</dt><dd>{t('due').replace('{n}', dateOf(o.due))}</dd></div>}</dl>
+      <button type="button" className="versus" data-look onClick={() => st.shoot(i, false, 'counter')}>{t('b_look')}</button>
+      <footer>{w === 'use' ? <button type="button" className="go" data-greet="leave" onClick={() => st.greet('leave')}>{t('b_see')}</button> : <><button type="button" className="plain" data-greet="leave" onClick={() => st.greet('leave')}>{t(w === 'tarnish' ? 'b_asis' : 'b_leave')}</button><button type="button" className={w === 'tarnish' ? 'plain' : 'go'} data-greet="care" onClick={() => st.greet('care')}>{t(w === 'tarnish' ? 'b_shine' : 'b_care')}</button></>}</footer>
+    </Sheet>
+  );
+}
+/** その読みが、手順をどう変えるか */
+function Adds({ r }: { r: Row }) {
+  const i = useStore().item!, k = kindOf(i.form), v = i.read[r]; if (!v || r === 'origin' || v === 'true' || v === 'copy' || v === 'fake') return null; const s = needOf(k, v); if (!s) return <small className="adds">{t('addsNot')}</small>;
+  if (r === 'past' && v === 'urushi' && !i.did.includes(s) && inTime(i, s)) return <><small className="adds">{t('oldHead')}</small><OldChoice /></>;
+  return <small className={`adds${i.did.includes(s) ? '' : inTime(i, s) ? ' on' : ' late'}`}>{t(i.did.includes(s) ? 'addsDone' : planned(i).includes(s) && inTime(i, s) ? 'adds' : 'addsLate').replace('{s}', stepName(s, k))}</small>;
+}
+/** 見立て帳。ルーペで見た跡と、試した応えを突き合わせ、三つの行に自分の読みを書く */
 function Notes() {
   const st = useStore(), i = st.item!, k = kindOf(i.form), o = st.order, open = !i.result;
   return (
-    <Sheet title={t('notes')} sub={say(titleOf(i))} close={shut} wide={!!o} tone="notes">
-      <div className={o ? 'cols' : ''}><section>
-        <p className="quiet">{t('notesSub')}</p>
-        {ROWS.map((r) => { const on = i.seen.includes(r); return <div key={r} className={`read${on ? ' on' : ''}`}><h3>{say(ROW_NAME[r])}</h3><p>{on ? say(signOf(k, r, i.truth)) : t('notSeen')}</p>{on && <div className="picks3">{READS[r].map((v) => <button type="button" key={v} data-read={`${r}:${v}`} className={i.read[r] === v ? 'on' : ''} aria-pressed={i.read[r] === v} disabled={!open} onClick={() => st.read(r, v)}>{say(readName(k, v))}</button>)}</div>}</div>; })}
-      </section>
-      {o && <section><h3>{t('heard')}　{say(CLIENTS[o.client].name)}</h3>{linesOf(o, i.form).map((l, n) => <blockquote key={n}>{say(l)}</blockquote>)}{o.story && o.asked.map((q) => <div key={q} className="asked"><p>{say(CASES[o.story!].asks[q]!.q)}</p><blockquote>{say(CASES[o.story!].asks[q]!.a)}</blockquote></div>)}</section>}</div>
-      {o && open && <footer className="between"><small>{t(i.seen.length ? 'leaveNote' : 'leaveNo')}</small><button type="button" className="plain" data-leave disabled={!i.seen.length} onClick={() => st.giveBack()}>{t('leave')}</button></footer>}
+    <Sheet title={t('notes')} sub={say(titleOf(i))} close={shut} wide tone="notes">
+      <p className="quiet">{t('pairNote')}</p>
+      <div className="trio">
+        {ROWS.map((r) => { const eye = i.seen.includes(r), hand = i.tried.includes(r), on = eye || hand; return <div key={r} className={`read${on ? ' on' : ''}`}><h3>{say(ROW_NAME[r])}</h3>
+          <dl className="proof"><div className={eye ? 'on' : ''}><dt>{t('eye')}</dt><dd>{eye ? say(signOf(k, r, i.truth, i.seed)) : t('notSeen')}</dd></div><div className={hand ? 'on' : ''}><dt>{t('hand2')}</dt><dd>{hand ? say(testOf(k, r, i.truth, i.seed)) : open ? <button type="button" className="plain" data-test={r} onClick={() => st.test(r)}>{say(howOf(k, r))}</button> : t('testNo')}</dd></div></dl>
+          {on && <details><summary>{t('loreHead')}</summary><p>{say(loreOf(k, r))}</p></details>}{on && <div className="picks3">{READS[r].map((v) => <button type="button" key={v} data-read={`${r}:${v}`} className={i.read[r] === v ? 'on' : ''} aria-pressed={i.read[r] === v} disabled={!open} onClick={() => st.read(r, v)}>{say(readName(k, v))}</button>)}</div>}{on && open && <Adds r={r} />}</div>; })}
+      </div>
+      {o && <section className="heard"><h3>{t('heard')}　{say(CLIENTS[o.client].name)}</h3>{linesOf(o, i.form).map((l, n) => <blockquote key={n}>{say(l)}</blockquote>)}{o.story && o.asked.map((q) => <div key={q} className="asked"><p>{say(CASES[o.story!].asks[q]!.q)}</p><blockquote>{say(CASES[o.story!].asks[q]!.a)}</blockquote></div>)}</section>}
+      {o && open && !i.home && <footer className="between"><small>{t(i.seen.length || i.tried.length ? 'leaveNote' : 'leaveNo')}</small><button type="button" className="plain" data-leave disabled={!i.seen.length && !i.tried.length} onClick={() => st.giveBack()}>{t('leave')}</button></footer>}
     </Sheet>
   );
 }
@@ -101,7 +129,7 @@ function Thanks() {
     <Sheet title={say(c.name)} sub={say(c.role)} tone="talk">
       <blockquote>{say(x.line)}</blockquote>
       {x.secret && <div className="secret"><p>{t('readTrue')}</p><blockquote>{say(x.secret)}</blockquote></div>}
-      <dl className="facts"><div><dt>{t('fee')}</dt><dd>+{yen(x.fee)}</dd></div><div><dt>{t('rep')}</dt><dd>{x.rep >= 0 ? '+' : '−'}{Math.abs(x.rep)}</dd></div></dl>
+      <dl className="facts">{x.fee > 0 && <div><dt>{t('fee')}</dt><dd>+{yen(x.fee)}</dd></div>}<div><dt>{t('rep')}</dt><dd>{x.rep >= 0 ? '+' : '−'}{Math.abs(x.rep)}</dd></div></dl>
       {x.bond !== 0 && <p className={`bond${x.bond > 0 ? '' : ' down'}`}>{t(x.bond > 0 ? 'bondUp' : 'bondDown')}</p>}
       <footer><button type="button" className="go" data-seeoff onClick={() => st.endThanks()}>{t('seeOff')}</button></footer>
     </Sheet>
@@ -143,7 +171,7 @@ function Kura() {
   return (
     <Sheet title={t('kura')} sub={t('chapter')} wide tone="kura">
       <div className="cols"><section><ul className="kept">{g.keeps.map((k) => { const c = CASES[k.story]; return <li key={k.story}><span><b>{say(titleOf({ form: c.form, name: c.name }))}</b><small>{say(CLIENTS[c.client].name)}</small></span><em>{wayName(k.way)}</em></li>; })}</ul></section>
-        <section><dl className="facts">{([['rep', g.rep], ['repaired', s.repaired], ['delivered', s.delivered], ['soldN', s.sold], ['sN', s.s], ['marksN', s.marks]] as const).map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}<div><dt>{t('best')}</dt><dd>{yen(s.best)}</dd></div><div><dt>{t('yen')}</dt><dd>{yen(g.yen)}</dd></div></dl></section></div>
+        <section><dl className="facts">{([['rep', g.rep], ['repaired', s.repaired], ['delivered', s.delivered], ['soldN', s.sold], ['sN', s.s], ['marksN', s.marks], ['backN', s.back]] as const).map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}<div><dt>{t('vaultN')}</dt><dd>{g.vault.length} / {GOODS.length}</dd></div><div><dt>{t('best')}</dt><dd>{yen(s.best)}</dd></div><div><dt>{t('yen')}</dt><dd>{yen(g.yen)}</dd></div></dl></section></div>
       <footer className="between"><small>{t('kuraNote')}</small><button type="button" className="go" data-close onClick={() => st.closeJuly()}>{t('keep')}</button></footer>
     </Sheet>
   );

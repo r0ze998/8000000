@@ -1,6 +1,6 @@
 /** 質感の置き場。計算は worker、描き込みは Canvas。外の画像ファイルは一つも使わない */
 import * as THREE from 'three';
-import type { FormId, Kind } from '../../engine';
+import { readTrace, type FormId, type Kind } from '../../engine';
 import type { Maps, TileId } from '../../craft/paint';
 import { Session, type Raw } from '../../craft/session';
 import { SHEET } from '../../craft/surface';
@@ -29,8 +29,8 @@ function pump() {
   }
 }
 const ask = (job: Job, urgent = false) => new Promise<Reply>((ok) => { queue.push({ job, ok, urgent }); pump(); });
-export const prepare = async (form: FormId, seed: number, step: number, mask: string | null, urgent = false): Promise<Raw> => ((await ask({ t: 'item', form, seed, step, mask }, urgent)) as { raw: Raw }).raw;
-export const openSession = async (form: FormId, seed: number, step: number, mask: string | null) => new Session(form, seed, step, null, await prepare(form, seed, step, mask, true));
+export const prepare = async (form: FormId, seed: number, step: number, mask: string | null, trace: string | null = null, urgent = false): Promise<Raw> => ((await ask({ t: 'item', form, seed, step, mask, trace }, urgent)) as { raw: Raw }).raw;
+export const openSession = async (form: FormId, seed: number, step: number, mask: string | null, trace: string | null) => new Session(form, seed, step, null, await prepare(form, seed, step, mask, trace, true), trace ? readTrace(trace) : null);
 
 /* ---- Canvas へ ---- */
 export interface Skin { map: THREE.Texture; normal: THREE.Texture; orm: THREE.Texture }

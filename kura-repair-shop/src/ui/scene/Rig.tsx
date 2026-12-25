@@ -14,7 +14,7 @@ const cam = (): Cam => ({ eye: new THREE.Vector3(), at: new THREE.Vector3(), fov
 export const reel = { t: 0, spin: 0 };
 
 /** 店の作業場から離れた、別の場所か */
-const isAway = (v: View) => v === 'market' || v === 'shelf';
+const isAway = (v: View) => v === 'market' || v === 'shelf' || v === 'vault';
 export function Rig() {
   const { camera, gl, size } = useThree(), view = useSel((s) => s.view), offer = useSel((s) => s.offer), title = useSel((s) => s.mode === 'title'), scene = useSel((s) => s.pages[s.page]?.scene ?? ''), bench = useSel((s) => s.session?.form ?? s.item?.form ?? ''), shot = useSel((s) => s.shot), form = useSel((s) => s.photo?.form ?? '');
   const from = useMemo(cam, []), now = useMemo(cam, []), to = useMemo(cam, []), k = useRef(1), lower = useRef(0.3), rise = useRef(0), look = useMemo(() => ({ x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, on: false, mx: 0, my: 0 }), []);
@@ -51,6 +51,8 @@ export function Rig() {
         if (view === 'market' && tall < 1) { to.eye.z += Math.min(9, 4.4 / tall); to.eye.y += 1.6; to.at.x = to.eye.x = 0; }
         // 夕方の客は、会話の紙の上に顔が出るように寄せる
         if (view === 'shelf' && tall < 1) { const eve = store.phase === 'evening'; to.eye.x = to.at.x = eve ? 5.4 : -3.4; to.eye.z += eve ? 6 : 3.4 / tall; to.at.y -= 5; }
+        if (view === 'counter' && store.guest?.back != null) { to.at.y -= 1.5; to.eye.y += 0.5; }
+        if (view === 'vault' && tall < 1) { to.eye.x = to.at.x = 0; to.eye.z += 3.2 / tall; to.at.y -= 4; }
         if (title && moving) { to.eye.x += Math.sin(t * 0.06) * 2.4; to.eye.y += Math.sin(t * 0.045) * 0.5; } if (view === 'street' && moving) to.eye.x += Math.sin(t * 0.08) * 0.8;
         // 鉾は足もとから提灯まで、ゆっくり見上げて、また戻る
         if (view === 'street' && scene === 'hoko') { rise.current += dt; to.at.y += moving ? 9 - 9 * Math.cos(Math.max(0, rise.current - 4) * 0.22) : 4; } else rise.current = 0;

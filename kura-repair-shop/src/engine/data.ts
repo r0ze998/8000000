@@ -8,6 +8,9 @@ export const START_YEN = 6000;
 export const RENT = 1100;
 export const SHELF_BASE = 3;
 export const SHELF_MORE = 6;
+/** 漆風呂に一度に入る数 */
+export const FURO_BASE = 2;
+export const FURO_MORE = 4;
 
 export const KIND_NAME: Record<Kind, L> = {
   ceramic: l('茶碗・陶器', 'Ceramics'), scroll: l('掛け軸・古文書', 'Scrolls'), lacquer: l('漆器・茶入', 'Lacquerware'), metal: l('鉄瓶・古銅', 'Iron & Bronze'), screen: l('屏風', 'Folding Screens'),
@@ -24,6 +27,7 @@ export const STEP_NAME: Record<StepId, L> = {
   stain: l('染み・黴落とし', 'Lift Stains'), lining: l('裏打ち', 'Back the Tears'), press: l('皺伸ばし', 'Smooth Creases'), jiku: l('軸先の取り付け', 'Fit Roller Knobs'),
   polish: l('傷の研磨', 'Polish Scratches'), coat: l('艶出し漆', 'Gloss Coat'), makie: l('蒔絵', 'Maki-e'),
   rust: l('赤錆落とし', 'Lift Red Rust'), tea: l('仕上げの拭き', 'Final Rub'), haku: l('焦げの手当て', 'Tend the Scorches'),
+  toku: l('前の手を解く', 'Undo the Last Repair'), hagi: l('古い漆を外す', 'Take Off the Old Urushi'), katame: l('脆い所を固める', 'Firm the Weak Part'), tome: l('入を止める', 'Stop the Hairline'), koku: l('欠けを埋める', 'Fill the Chip'), care: l('手入れ', 'Tend It'),
 };
 /** 仕上げを選ぶ工程と、その選択肢 */
 export const FINISHES: Record<Kind, readonly FinishId[]> = {
@@ -142,5 +146,6 @@ export const UPGRADES: Record<UpgradeId, { name: L; note: L; price: number }> = 
   shelf: { name: l('陳列棚の拡張', 'Extended Shelves'), note: l('並べられる品が3点から6点に', 'Display six pieces instead of three'), price: 8500 },
   andon: { name: l('行灯の照明', 'Andon Lanterns'), note: l('夜なべができる。一日の修理が1回増える', 'Work by lamplight: one more repair a day'), price: 11000 },
   furin: { name: l('ガラスの風鈴', 'Glass Wind Chime'), note: l('音に誘われ、夕方の客が1人増える', 'Its sound draws one more evening visitor'), price: 2800 },
+  furo: { name: l('漆風呂の増し棚', 'Second Shelf for the Curing Cupboard'), note: l('一度に乾かせる漆の品が、2点から4点に', 'Cure four lacquered pieces at once instead of two'), price: 6800 },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];

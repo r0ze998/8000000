@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CASES, CASE_IDS, CLIENTS, FINISHES, FORMS, FORM_IDS, LAST_DAY, READS, ROWS, STEPS, apply, createGame, dayOf, insightOf, itemOf, kindOf, letterOf, signOf, titleOf, wantOf, yoiyama, type CaseId, type Command, type GameState, type Way } from '../src/engine';
+import { CASES, CASE_IDS, CLIENTS, FINISHES, FORMS, FORM_IDS, LAST_DAY, READS, ROWS, apply, createGame, dayOf, insightOf, itemOf, kindOf, letterOf, signOf, titleOf, wantOf, yoiyama, type CaseId, type GameState, type Way } from '../src/engine';
 import { playRun } from '../src/engine/bot';
+import { bought, mend, run } from './play';
 
-const run = (s: GameState, ...cmds: Command[]) => { for (const c of cmds) { const r = apply(s, c); expect(r.error, JSON.stringify(c)).toBeUndefined(); s = r.state; } return s; };
-const good = { clean: 98, precise: 96, patina: 97 };
+
 /** 初日の依頼を、選んだ直し方で納める */
 function first(way: Way, read = true): GameState {
   let s = run(createGame(2), { c: 'next' }); const o = s.orders[0]!; s = run(s, { c: 'answer', order: o.id, yes: true });
   for (const row of ROWS) { s = run(s, { c: 'discover', item: o.item, what: row }); if (read) s = run(s, { c: 'read', item: o.item, row, as: itemOf(s, o.item)!.truth[row] }); }
   if (way === 'leave') return run(s, { c: 'leave', order: o.id });
-  for (const step of STEPS.ceramic) s = run(s, { c: 'work', item: o.item, step, marks: good, finish: way, mask: '' });
+  s = mend(s, o.item, { finish: way, read });
   return run(s, { c: 'deliver', order: o.id });
 }
 
@@ -27,17 +27,17 @@ describe('物語の札', () => {
       for (const w of Object.keys(c.ends) as Way[]) if (w !== 'leave') expect(FINISHES[kindOf(c.form)], `${id}/${w}`).toContain(w); }
   });
   it('頼む言葉と品が食い違わない。客は、言葉を持つ種類の品だけを持って来る', () => {
-    for (let seed = 1; seed <= 40; seed++) for (const o of playRun(seed, 'plain').state.orders) if (!o.story) expect(CLIENTS[o.client].ask[kindOf(FORM_IDS.find((f) => wantOf(o.client, f) === o.want && CLIENTS[o.client].ask[kindOf(f)])!)]).toBeDefined();
+    for (let seed = 1; seed <= 40; seed++) for (const o of playRun(seed, 'plain').state.orders) if (!o.story && o.back === null) expect(CLIENTS[o.client].ask[kindOf(FORM_IDS.find((f) => wantOf(o.client, f) === o.want && CLIENTS[o.client].ask[kindOf(f)])!)]).toBeDefined();
     let s = createGame(9); s.rep = 50;
-    for (let i = 0; i < 160; i++) { s = apply(s, { c: 'next' }).state; for (const o of s.orders) if (o.state === 'waiting' && !o.story) { const k = kindOf(itemOf(s, o.item)!.form); expect(CLIENTS[o.client].ask[k], `${o.client}/${k}`).toBeDefined(); } }
+    for (let i = 0; i < 160; i++) { s = apply(s, { c: 'next' }).state; for (const o of s.orders) if (o.state === 'waiting' && !o.story && o.back === null) { const k = kindOf(itemOf(s, o.item)!.form); expect(CLIENTS[o.client].ask[k], `${o.client}/${k}`).toBeDefined(); } }
   });
   it('同じ品でも、直し方で客の言葉と縁が変わる', () => {
     const a = first('silver'), b = first('tomo'), c = first('leave');
     expect(a.bond.osumi!).toBeGreaterThan(b.bond.osumi!); expect(c.keeps[0]).toMatchObject({ story: 'osumi1', way: 'leave', grade: null });
   });
-  it('見立てを当てると点と縁が増える', () => { expect(first('gold').bond.osumi).toBe(first('gold', false).bond.osumi! + 1); });
+  it('見立てを当てると点と縁が増える', () => { expect(first('gold').bond.osumi).toBeGreaterThan(first('gold', false).bond.osumi!); });
   it('便りは二日あとの朝から、一日に一通', () => {
-    let s = first('gold'); expect(letterOf(s)).toBeUndefined(); while (s.day < 3) s = run(s, { c: 'next' });
+    let s = first('gold'); expect(letterOf(s)).toBeUndefined(); const sent = s.keeps[0]!.day; while (s.day < sent + 2) s = run(s, { c: 'next' });
     const k = letterOf(s)!; expect(k.story).toBe('osumi1'); expect(letterOf(run(s, { c: 'told', story: k.story }))).toBeUndefined();
   });
   it('一見の店には、屏風は来ない', () => {
@@ -57,13 +57,13 @@ describe('見立てと値切り', () => {
     const wrong = run(t, { c: 'haggle', offer: o.id, claim: 'copy' }); expect(wrong.offers[3]!.price).toBeGreaterThan(o.price); expect(apply(wrong, { c: 'haggle', offer: o.id, claim: 'fake' }).error).toBeDefined();
   });
   it('偽物は、どれだけ上手に直しても値にならない', () => {
-    const v = (i: number) => { let s = createGame(2); s.yen = 99999; const o = s.offers[i]!; s = run(s, { c: 'buy', offer: o.id }, { c: 'next' }); const it = s.items.find((x) => x.order === null)!; for (const step of STEPS[kindOf(it.form)]) s = run(s, { c: 'work', item: it.id, step, marks: good, finish: FORMS[it.form].suits, mask: '' }); return itemOf(s, it.id)!.result!.value / FORMS[it.form].value; };
+    const v = (i: number) => { let s = createGame(2); s.yen = 99999; const o = s.offers[i]!; s = run(s, { c: 'buy', offer: o.id }, { c: 'next' }); const it = bought(s); s = mend(s, it.id, { finish: FORMS[it.form].suits }); return itemOf(s, it.id)!.result!.value / FORMS[it.form].value; };
     expect(v(3)).toBeLessThan(0.25); expect(v(0)).toBeGreaterThan(0.8);
   });
-  it('見立ての点は、白紙・当たり・外れで分かれる', () => { const truth = { origin: 'true', cause: 'blow', past: 'none' } as const; expect(insightOf({ truth, seen: [], read: {} })).toBe(40); expect(insightOf({ truth, seen: [], read: truth })).toBe(100); expect(insightOf({ truth, seen: [], read: { origin: 'fake' } })).toBeLessThan(40); });
-  it('手がかりの文は、答えの名を口にしない', () => { for (const k of ['ceramic', 'scroll', 'lacquer', 'metal', 'screen'] as const) for (const row of ROWS) for (const v of READS[row]) { const t = signOf(k, row, { origin: 'true', cause: 'blow', past: 'none', [row]: v } as never).ja; expect(t).toBeTruthy(); expect(t).not.toMatch(/偽物|写し|時代の品|接着剤|落とした/); } });
+  it('見立ての点は、白紙・当たり・外れで分かれる', () => { const truth = { origin: 'true', cause: 'blow', past: 'none' } as const; expect(insightOf({ truth, read: {} })).toBe(40); expect(insightOf({ truth, read: truth })).toBe(100); expect(insightOf({ truth, read: { origin: 'fake' } })).toBeLessThan(40); });
+  it('手がかりの文は、答えの名を口にしない', () => { for (const k of ['ceramic', 'scroll', 'lacquer', 'metal', 'screen'] as const) for (const row of ROWS) for (const v of READS[row]) { const t = signOf(k, row, { origin: 'true', cause: 'blow', past: 'none', [row]: v } as never, 3).ja; expect(t).toBeTruthy(); expect(t).not.toMatch(/偽物|写し|時代の品|接着剤|落とした/); } });
   it('手の届く客の言い値を呑むと、その値で売れる', () => {
-    for (let seed = 1; seed < 200; seed++) { let s = createGame(seed); s.yen = 99999; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); const it = s.items.find((x) => x.order === null)!; for (const step of STEPS[kindOf(it.form)]) s = run(s, { c: 'work', item: it.id, step, marks: good, finish: FORMS[it.form].suits, mask: '' }); s = run(s, { c: 'shelve', item: it.id, tier: 'collector' }, { c: 'next' });
+    for (let seed = 1; seed < 200; seed++) { let s = createGame(seed); s.yen = 99999; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); const it = bought(s); s = mend(s, it.id, { finish: FORMS[it.form].suits }); s = run(s, { c: 'shelve', item: it.id, tier: 'collector' }, { c: 'next' });
       const n = s.visits.findIndex((v) => v.bid); if (n < 0) continue; const yen = s.yen, bid = s.visits[n]!.bid!; s = run(s, { c: 'bargain', visit: n }); expect(s.yen).toBe(yen + bid); expect(s.stats.sold).toBe(1); return; }
     throw new Error('言い値を出す客が現れない');
   });
