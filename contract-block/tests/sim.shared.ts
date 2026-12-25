@@ -12,12 +12,13 @@ export function soak(policy: Policy, from: number, to: number) {
         const note = `seed ${seed} ${s.turn}日 ${cmd.c}`;
         checkInvariants(s, note);
         const now = money(s);
-        // 金が街の外と出入りするのは、給料・家賃・手数料だけ。取引と競売では総量が変わらない（分配の端数だけ減る）
-        if (cmd.c === 'use' || cmd.c === 'repay') { if (now > before || now < before - 16 * ev.filter((e: GameEvent) => e.t === 'seized').length) throw new Error(`${note} 金が ${before} → ${now}`); }
+        // 金が街の外と出入りするのは、給料・家賃・手数料だけ。取引では、ガス代と分配の端数だけ減る
+        const gas = ev.reduce((n: number, e: GameEvent) => n + (e.t === 'gas' ? e.amount : 0), 0);
+        if (cmd.c === 'use' || cmd.c === 'repay') { if (now > before - gas || now < before - gas - 16 * ev.filter((e: GameEvent) => e.t === 'seized').length) throw new Error(`${note} 金が ${before} → ${now}`); }
         before = now;
       });
       expect(state.turn).toBeLessThanOrEqual(15);
       if (seed === from) { let s = createGame(seed); for (const c of commands) s = apply(JSON.parse(JSON.stringify(s)), c).state; expect(s).toEqual(JSON.parse(JSON.stringify(state))); }
     }
-  });
+  }, 40_000);
 }

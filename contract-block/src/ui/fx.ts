@@ -8,7 +8,7 @@ const TAU = Math.PI * 2, rand = (a: number, b: number) => a + Math.random() * (b
 
 class Fx {
   private c: HTMLCanvasElement | null = null; private bits: Bit[] = []; private wheels: Wheel[] = []; private raf = 0; private last = 0; private hold = 0;
-  private wire: { a: number; b: number; ca: string; cb: string; hot: boolean } | null = null;
+  private wires: { a: number; b: number; ca: string; cb: string; hot: boolean }[] = [];
   readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   onTick: () => void = () => undefined;
 
@@ -16,9 +16,9 @@ class Fx {
   clear() { this.bits = this.bits.filter((b) => b.kind === 'paper'); this.wheels = []; this.hold = 0; }
   rect(plot: number): DOMRect | null { return document.querySelector(`[data-plot="${plot}"]`)?.getBoundingClientRect() ?? null; }
   center(plot: number): Pt | null { const r = this.rect(plot); return r && { x: r.x + r.width / 2, y: r.y + r.height * 0.5 }; }
-  private purse(): Pt { const r = document.querySelector('.cash dd')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : { x: 160, y: 30 }; }
+  private purse(): Pt { const r = document.querySelector('.cash')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : { x: 160, y: 30 }; }
 
-  setWire(w: Fx['wire']) { this.wire = w; this.kick(); }
+  setWires(w: Fx['wires']) { this.wires = w; this.kick(); }
   /** 当たる瞬間の「止め」。ミリ秒だけ全部を凍らせる */
   freeze(ms: number) { if (!this.calm) this.hold = ms / 1000; }
 
@@ -45,7 +45,7 @@ class Fx {
   burst(p: Pt, color: string, n = 16) { if (this.calm) return; this.add({ kind: 'ring', ...p, vx: 0, vy: 0, age: 0, life: 0.32, color, size: 14 + n, spin: 0 }); for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(60, 240); this.add({ kind: 'spark', ...p, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, age: 0, life: rand(0.25, 0.6), color, size: rand(1.4, 2.6), spin: 0 }); } }
   /** 店がつぶれる：火花、瓦礫、土煙 */
   collapse(plot: number) {
-    this.wire = null; const r = this.rect(plot); if (!r || this.calm) return;
+    this.wires = []; const r = this.rect(plot); if (!r || this.calm) return;
     for (let i = 0; i < 26; i++) this.add({ kind: 'spark', x: r.x + rand(0.12, 0.88) * r.width, y: r.y + r.height * rand(0.3, 0.5), vx: rand(-150, 150), vy: rand(-230, 10), age: -rand(0, 0.14), life: rand(0.4, 0.9), color: i % 3 ? '#ffd36b' : '#fff3d0', size: rand(1.4, 2.8), spin: 0 });
     for (let i = 0; i < 14; i++) this.add({ kind: 'dust', x: r.x + rand(0, 1) * r.width, y: r.bottom - 22, vx: rand(-40, 40), vy: rand(-46, -10), age: -0.3, life: rand(0.7, 1.3), color: '#8b93a8', size: rand(9, 20), spin: 0 });
   }
@@ -75,10 +75,16 @@ class Fx {
     const d = Math.min(1.5, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
     if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
     const g = c.getContext('2d')!; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
-    if (this.wire) this.drawWire(g, now / 1000);
+    if (this.wires.length) {
+      // 狭い画面では、上に貼りついた柱の下に電線を潜らせる
+      const top = w <= 960 ? document.querySelector('.rail')?.getBoundingClientRect().bottom ?? 0 : 0;
+      g.save(); g.beginPath(); g.rect(0, top, w, h - top); g.clip();
+      for (const q of this.wires) this.drawWire(g, q, now / 1000);
+      g.restore();
+    }
     this.bits = this.bits.filter((b) => { b.age += dt; if (b.age >= b.life) { b.hit?.(); return false; } if (b.age > 0) this.bit(g, b, dt); return true; });
     this.wheels = this.wheels.filter((q) => { q.age += dt; this.drawWheel(g, q); return q.age < q.ms + 0.62; });
-    if (this.bits.length || this.wheels.length || (this.wire && !this.calm)) this.raf = requestAnimationFrame(this.frame);
+    if (this.bits.length || this.wheels.length || (this.wires.length && !this.calm)) this.raf = requestAnimationFrame(this.frame);
   };
 
   private bit(g: CanvasRenderingContext2D, b: Bit, dt: number) {
@@ -111,9 +117,9 @@ class Fx {
     g.restore();
   }
 
-  /** トレイに入れた2軒を結ぶ電線。1件目から2件目へ光が走る */
-  private drawWire(g: CanvasRenderingContext2D, t: number) {
-    const w = this.wire!, a = this.rect(w.a), b = this.rect(w.b); if (!a || !b) return;
+  /** 台に置いた店を、置いた順に結ぶ電線。先の店から次の店へ光が走る */
+  private drawWire(g: CanvasRenderingContext2D, w: Fx['wires'][number], t: number) {
+    const a = this.rect(w.a), b = this.rect(w.b); if (!a || !b) return;
     const p = { x: a.x + a.width / 2, y: a.y + 24 }, q = { x: b.x + b.width / 2, y: b.y + 24 }, d = Math.hypot(q.x - p.x, q.y - p.y), m = { x: (p.x + q.x) / 2, y: Math.max(p.y, q.y) + Math.min(60, 18 + d * 0.1) };
     const grad = g.createLinearGradient(p.x, p.y, q.x + 0.1, q.y); grad.addColorStop(0, w.ca); grad.addColorStop(1, w.cb);
     const line = () => { g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(m.x, m.y, q.x, q.y); g.stroke(); };

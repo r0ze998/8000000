@@ -8,7 +8,7 @@ import { checkMonopoly, closeBooks, hammer, nextBid, proceed, put, raise, settle
 import { chance, shuffle } from './rng';
 import type { Actor, ActorId, Command, GameState, Plot, Result } from './types';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export function createGame(seed: number): GameState {
   const mk = (id: ActorId): Actor => ({ id, cash: id === 'you' ? BAL.startCash : RESIDENTS[id].cash, repaid: 0, dues: 0, broken: 0, honored: 0, notoriety: 0, lossToday: 0 });
@@ -25,6 +25,9 @@ export function createGame(seed: number): GameState {
     const p = s.plots[(RESIDENTS[id].vip ? vip : outer).pop()!]!;
     p.owner = id; p.contract = structuredClone(RESIDENTS[id].open);
   }
+  // 初日から、他人の保険に寄りかかっている賭場が1軒ある
+  const by = (id: ActorId) => s.plots.find((p) => p.owner === id)!;
+  by('r6').contract!.call = { plot: by('r7').id, holder: 'owner' };
   const x = ctx(s);
   news(x, `15日間の営業許可が下りた。あなたの土地は${address(plotsOf(s, 'you')[0]!.id)}。`, 'good', plotsOf(s, 'you')[0]!.id);
   return s;
@@ -55,7 +58,7 @@ function dispatch(x: Ctx, cmd: Command) {
       go(x, 'you', cmd.steps);
       s.ap--;
       const net = me.cash - before;
-      if (cmd.steps.length === 2) s.stats.combos++;
+      if (cmd.steps.length >= 2) s.stats.combos++;
       if (!debt) { s.stats.earned += net; s.stats.best = Math.max(s.stats.best, net); }
       checkMonopoly(x);
       return;
@@ -64,7 +67,7 @@ function dispatch(x: Ctx, cmd: Command) {
       const p = s.plots[cmd.plot];
       if (!p || p.owner !== 'you') throw new UserError('自分の区画にしか建てられない。');
       if (p.contract && p.deployedOn === s.turn) throw new UserError('書き換えは1日1回まで。');
-      const no = invalid(cmd.contract);
+      const no = invalid(cmd.contract) ?? (cmd.contract.call?.plot === p.id ? '自分の区画は組み込めない。' : null);
       if (no) throw new UserError(no);
       const fee = p.contract ? BAL.redeployFee : 0;
       if (me.cash < fee) throw new UserError(`書き換えには ${fee} CR かかる。`);
@@ -90,9 +93,9 @@ function dispatch(x: Ctx, cmd: Command) {
       if (s.tip) throw new UserError('今日の情報はもう買った。');
       if (me.cash < BAL.tipFee) throw new UserError(`情報料は ${BAL.tipFee} CR。`);
       me.cash -= BAL.tipFee;
-      const best = opportunities(s, 'you', { pairs: true }).find((o) => o.ev > 0 && o.worst >= -0.35 * Math.max(200, me.cash));
+      const best = opportunities(s, 'you', { pairs: true, depth: BAL.chain }).find((o) => o.ev > 0 && o.worst >= -0.35 * Math.max(200, me.cash));
       s.tip = best ? best.steps.map((st) => st.plot) : [];
-      news(x, best ? `情報屋「${best.steps.map((st) => address(st.plot)).join(' と ')}。条件をよく読め」` : '情報屋「今日はどこも堅い。無理はするな」', 'good', s.tip[0] ?? null);
+      news(x, best ? `情報屋「${best.steps.map((st) => address(st.plot)).join(best.steps.length > 2 ? ' → ' : ' と ')}。条件をよく読め」` : '情報屋「今日はどこも堅い。無理はするな」', 'good', s.tip[0] ?? null);
       return;
     }
     case 'bid': {
@@ -128,5 +131,5 @@ export * from './data';
 export { credit, held, kindOf, owed, payoutOf, plotValue, plotsOf, pledged, ranking, rentOf, rentTotal, worth, rentStep } from './core';
 export { audit, danger, exposure, findings, opportunities, type Audit, type Chance, type Finding, type Outcome } from './audit';
 export { nextBid } from './town';
-export { invalid, refusal } from './vm';
+export { invalid, refusal, callable, gasOf } from './vm';
 export { parseContract, normalize, EXAMPLES, starter, type Reading } from './parser';

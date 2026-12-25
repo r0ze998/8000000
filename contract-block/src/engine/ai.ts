@@ -2,9 +2,9 @@
 import { AI_IDS, BAL, RESIDENTS, address, casino, crash, fund, hypeOf, insurance, isAi, isVip, loan, nameOf, relief } from './data';
 import { actor, clamp, kindOf, news, plotsOf, rentTotal, type Ctx } from './core';
 import { opportunities } from './audit';
-import { refusal, transact } from './vm';
+import { callable, refusal, transact } from './vm';
 import { chance, int, pick, rnd, shuffle, weighted } from './rng';
-import type { ActorId, AiId, Archetype, Contract, Hurt, Plot, Step } from './types';
+import type { ActorId, AiId, Archetype, Call, Contract, Hurt, Plot, Step } from './types';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const ten = (n: number) => Math.max(10, Math.round(n / 10) * 10);
@@ -32,6 +32,21 @@ function design(x: Ctx, id: AiId, plot: Plot): Contract {
       ? fund(pick(s, ['束になって落とそう', '小口でオーナー気分']), 20, 200, r2(rnd(s) * 0.1), 0.4)
       : casino(pick(s, ['町内会ルーレット', 'みんなの福引き']), 0.4, 2, 10, bank(0.3));
   }
+}
+
+/** 組み込む相手を選ぶ。冷徹なボットは店を守り、勢いで商売する者は客へのおまけにする */
+function lean(x: Ctx, id: AiId, home: Plot): Call | null {
+  const near = x.s.plots.filter((p) => callable(p) && p.owner !== id && p.id !== home.id && !p.contract.call && p.contract.entry.min > 0 && p.contract.entry.min <= home.contract!.entry.max * 0.4);
+  if (!near.length) return null;
+  const to = pick(x.s, near), safe = to.contract!.crossPlot?.on === 'loss' && !to.contract!.crossPlot.excludeOwn;
+  return { plot: to.id, holder: safe && RESIDENTS[id].kind !== 'cartel' ? 'owner' : 'guest' };
+}
+
+function attach(x: Ctx, id: AiId, home: Plot): Call | null {
+  const c = home.contract!, to = lean(x, id, home);
+  c.call = to;
+  if (to?.holder === 'owner') c.entry.max = Math.min(BAL.maxStake, ten(c.entry.max * BAL.bold));
+  return to;
 }
 
 // ── 条件を直す ──────────────────────────────────
@@ -104,6 +119,7 @@ export function appeal(x: { s: Ctx['s'] }, plot: Plot, who: AiId): number {
   const c = plot.contract!, k = kindOf(c), q = c.condition;
   let w = TASTE[RESIDENTS[who].kind][k]! * (isVip(plot.id) ? BAL.vipTraffic : 1) * (1 + hypeOf(c.sign) * 0.15) * (1 - actor(x.s, plot.owner!).notoriety / 160);
   if (k === 'casino' && q.t === 'chance') w *= clamp((q.p * c.payout.mult * (1 - c.payout.ownerCut) - 0.35) * 1.8, 0.05, 1.5);
+  if (c.call?.holder === 'guest' && callable(x.s.plots[c.call.plot])) w *= 1.35;
   if (k === 'insurance' || k === 'relief') w *= clamp(c.payout.mult, 0.2, 1.4) * clamp(60 / Math.max(20, c.entry.max), 0.2, 1.5);
   return w;
 }
@@ -121,10 +137,10 @@ function stroll(x: Ctx, id: AiId) {
   go(x, id, [{ plot: plot.id, stake: Math.round(stake) }]);
 }
 
-const GREED: Record<Archetype, { tries: number; pairs: boolean; p: number; fear: number; least: number }> = {
-  arb: { tries: 2, pairs: true, p: 1, fear: 0.25, least: 20 },
+const GREED: Record<Archetype, { tries: number; pairs: boolean; depth?: number; p: number; fear: number; least: number }> = {
+  arb: { tries: 3, pairs: true, depth: 4, p: 1, fear: 0.25, least: 20 },
   roller: { tries: 1, pairs: false, p: 0.9, fear: 0.02, least: 0 },
-  shark: { tries: 1, pairs: true, p: 0.3, fear: 0.3, least: 30 },
+  shark: { tries: 1, pairs: true, depth: 3, p: 0.4, fear: 0.3, least: 30 },
   insurer: { tries: 1, pairs: false, p: 0.15, fear: 0.5, least: 20 },
   cartel: { tries: 1, pairs: true, p: 0.25, fear: 0.4, least: 25 },
 };
@@ -132,7 +148,7 @@ function attack(x: Ctx, id: AiId) {
   const s = x.s, g = GREED[RESIDENTS[id].kind];
   if (!chance(s, g.p)) return;
   for (let i = 0; i < g.tries; i++) {
-    const best = opportunities(s, id, { pairs: g.pairs })
+    const best = opportunities(s, id, { pairs: g.pairs, depth: g.depth })
       .map((o) => ({ o, v: o.ev - g.fear * Math.max(0, -o.worst) - promise(x, id, o.steps) }))
       .sort((a, b) => b.v - a.v)[0];
     if (!best || best.v < g.least) return;
@@ -174,33 +190,48 @@ export function openShops(x: Ctx) {
     if (!p.owner || !isAi(p.owner)) continue;
     if (!p.contract) {
       p.contract = design(x, p.owner, p); p.deployedOn = 0; p.slow = 0;
+      if (kindOf(p.contract) === 'casino' && chance(s, BAL.lean)) attach(x, p.owner, p);
       if (p.share && p.contract.entry.to === 'pool') p.share.rate = p.contract.payout.memberShare;
-      news(x, `${nameOf(p.owner)}が${address(p.id)}に「${p.contract.sign}」を開店。`, 'plain', p.id);
-    } else if (p.slow >= 2 && chance(s, 0.6)) revise(x, p, sweeten(p.contract), '客を呼ぼうと');
+      news(x, `${nameOf(p.owner)}が${address(p.id)}に「${p.contract.sign}」を開店。${p.contract.call ? `${address(p.contract.call.plot)}の契約を組み込んでいる。` : ''}`, 'plain', p.id);
+    } else if (p.contract.call && !callable(s.plots[p.contract.call.plot])) {
+      const n = structuredClone(p.contract), to = lean(x, p.owner, p);
+      n.call = to; n.version++;
+      revise(x, p, { contract: n, what: to ? `組み込み先を${address(to.plot)}に付け替え` : '消えた組み込みを外した' }, '寄りかかる先を失い、');
+    } else if (p.slow >= 2 && chance(s, 0.6)) {
+      const tie = kindOf(p.contract) === 'casino' && !p.contract.call && chance(s, BAL.lean) ? lean(x, p.owner, p) : null;
+      if (tie) revise(x, p, { contract: { ...structuredClone(p.contract), call: tie, version: p.contract.version + 1 }, what: `${address(tie.plot)}の契約を${tie.holder === 'guest' ? '客へのおまけに' : '後ろ盾に'}組み込み` }, '客を呼ぼうと');
+      else revise(x, p, sweeten(p.contract), '客を呼ぼうと');
+    }
   }
   // 街に保険があるほど連結の余地が生まれる。毎朝、欲を出した店が目玉を打つ
   const able = shuffle(s, s.plots.filter((p) => p.owner && isAi(p.owner) && p.contract && p.pool === 0 && actor(s, p.owner).cash >= 200));
   const covers = (p: Plot) => p.contract!.payout.basis === 'loss';
   const first = chance(s, BAL.promoCover) ? able.find(covers) ?? able.find((p) => RESIDENTS[p.owner as AiId].kind === 'insurer') ?? able[0] : undefined;
   if (first) promote(x, first, true);
-  const second = able.find((p) => p !== first && !covers(p));
+  const part = first && chance(s, BAL.promoPart) ? able.find((p) => p !== first && p.contract!.crossPlot?.on === 'broke') ?? able.find((p) => p !== first && !covers(p) && kindOf(p.contract!) !== 'casino') : undefined;
+  if (part) promote(x, part, false, true);
+  const second = able.find((p) => p !== first && p !== part && !covers(p));
   if (second && chance(s, BAL.promoOther)) promote(x, second, false);
 }
 /** 本日の目玉。客寄せのために、採算を忘れた条件を出す */
-function promote(x: Ctx, p: Plot, cover: boolean) {
+function promote(x: Ctx, p: Plot, cover: boolean, part = false) {
   const s = x.s, cash = actor(s, p.owner!).cash, c = structuredClone(p.contract!), y = c.payout, k = kindOf(c);
-  const cap = ten(clamp(cash * 0.7, 150, 250 + s.turn * 25));
+  const cap = ten(chance(s, BAL.rash) ? clamp(cash * 1.4, 200, 900) : clamp(cash * 0.7, 150, 250 + s.turn * 25));
   let n: Contract, what: string;
-  if (cover && y.basis !== 'loss') {
-    n = insurance(pick(s, ['本日限り！負けたら全額返金', '転ばぬ先の杖 特別版']), ten(25 + rnd(s) * 25), pick(s, [1, 1.1, 1.25]), cap, chance(s, 0.5), chance(s, 0.4) ? { t: 'notorietyMax', max: 30 } : { t: 'always' }); what = `保険屋に業態転換。損失の ${Math.round(n.payout.mult * 100)}% を補償`;
+  if (part) {
+    n = c.crossPlot?.on === 'broke' ? c : crash(pick(s, ['緊急予報 次はどこが潰れる', '他人の破滅で一杯どうぞ']), 20, ten(clamp(cash * 0.2, 40, 140)), 3, 1);
+    n.payout.mult = Math.max(n.payout.mult, pick(s, [2.5, 3, 3.5])); n.entry.max = Math.max(n.entry.max, ten(clamp(cash * 0.2, 40, 140))); n.condition = { t: 'always' };
+    what = `今日どこかが破綻すれば掛金の ${n.payout.mult} 倍`;
+  } else if (cover && y.basis !== 'loss') {
+    n = insurance(pick(s, ['本日限り！負けたら全額返金', '転ばぬ先の杖 特別版']), ten(25 + rnd(s) * 25), pick(s, [0.9, 1, 1.1]), cap, chance(s, 0.5), chance(s, 0.4) ? { t: 'notorietyMax', max: 30 } : { t: 'always' }); what = `保険屋に業態転換。損失の ${Math.round(n.payout.mult * 100)}% を補償`;
   } else if (y.basis === 'loss') {
-    y.mult = pick(s, [1, 1.15, 1.3, 1.4]); y.cap = cap; c.condition = c.condition.t === 'lossToday' ? c.condition : chance(s, 0.5) ? { t: 'notorietyMax', max: 30 } : { t: 'always' };
+    y.mult = pick(s, [0.9, 1, 1.1, 1.25]); y.cap = cap; c.condition = c.condition.t === 'lossToday' ? c.condition : chance(s, 0.5) ? { t: 'notorietyMax', max: 30 } : { t: 'always' };
     c.entry.min = c.entry.max = Math.min(c.entry.max, 40);
     if (c.crossPlot) c.crossPlot.excludeOwn = chance(s, 0.5);
     n = c; what = `補償を ${Math.round(y.mult * 100)}%、上限 ${cap} CR に拡大`;
   } else if (k === 'casino' && c.condition.t === 'chance') {
     const p0 = c.condition.p < 0.08 ? 0.12 : c.condition.p;
-    c.condition.p = p0; y.mult = Math.round(((1.04 + rnd(s) * 0.18) / p0) * 10) / 10; c.entry.max = Math.max(c.entry.min, ten(clamp((cash * 0.8) / y.mult, 60, 150 + s.turn * 20)));
+    c.condition.p = p0; y.mult = Math.round(((1.01 + rnd(s) * 0.12) / p0) * 10) / 10; c.entry.max = Math.max(c.entry.min, ten(clamp((cash * 0.8) / y.mult, 60, 150 + s.turn * 20)));
     n = c; what = `倍率を ${y.mult} 倍に引き上げ`;
   } else if (k === 'loan') {
     c.debt!.principal = ten(clamp(cash * 0.35, 100, 350)); c.collateral = null; c.condition = { t: 'always' };
@@ -232,13 +263,15 @@ export function go(x: Ctx, who: ActorId, steps: Step[]) {
   const ev = x.ev.slice(from), net = actor(s, who).cash - before;
   const claims = ev.filter((e) => e.t === 'claim' && e.who === who), roll = ev.find((e) => e.t === 'roll'), seized = ev.filter((e) => e.t === 'seized');
   if (net >= 120 && !lent) actor(s, who).notoriety = clamp(actor(s, who).notoriety + 5, 0, 100);
-  const me = nameOf(who), a = names[0]!, b = names[1];
+  const me = nameOf(who), a = names[0]!, b = names[1], all = names.map((n) => `「${n.sign}」`).join(names.length > 2 ? '→' : 'と');
   if (b && names.some((n) => n.owner === who) && claims.length) news(x, `【自作自演】${me}が自分の「${names.find((n) => n.owner === who)!.sign}」でわざと負け、${nameOf(names.find((n) => n.owner !== who)?.owner ?? who)}から ${Math.max(0, net)} CR を抜いた。`, 'hot', a.plot);
-  else if (b && claims.length && net > 0) news(x, `【裁定】${me}、「${a.sign}」と「${b.sign}」を連結。負けたのに ${net} CR の儲け。`, 'hot', a.plot);
+  else if (b && claims.length && net > 0) news(x, `【裁定】${me}、${all}を連結。負けたのに ${net} CR の儲け。`, 'hot', a.plot);
   else if (roll?.t === 'roll' && roll.win && net >= 150) news(x, `【大勝】${me}が「${s.plots[roll.plot]!.contract?.sign ?? names.find((n) => n.plot === roll.plot)?.sign}」で ${net} CR の勝ち。`, 'hot', roll.plot);
   else if (claims.length && net >= 120) news(x, `${me}、「${a.sign}」から ${net} CR を引き出す。`, 'hot', a.plot);
   else if (who === 'you' && !lent) news(x, `あなたの取引：${net >= 0 ? '+' : ''}${net} CR。`, net >= 0 ? 'good' : 'plain', a.plot);
   if (who === 'you') x.ev.push({ t: 'net', amount: net });
+  // 組み込んだ保険が倒れ、寄りかかっていた店まで落ちたとき
+  for (const e of ev) if (e.t === 'call' && !e.why && [e.from, e.plot].every((p) => seized.some((z) => z.t === 'seized' && z.plot === p))) news(x, `【共倒れ】${address(e.plot)}に寄りかかっていた${address(e.from)}も、同じ取引で落ちた。`, 'hot', e.from);
   if (seized.length > 1) news(x, `【連鎖】1件の取引で ${seized.length} 区画が同時に破綻した。`, 'hot');
   react(x);
 }

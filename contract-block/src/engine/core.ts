@@ -4,7 +4,7 @@ import type { Actor, ActorId, Contract, GameEvent, GameState, Hurt, Kind, Lot, P
 
 export class UserError extends Error {}
 /** odds は確率判定の答え。本番は乱数、監査では全分岐を順に返す（audit.ts） */
-export interface Ctx { s: GameState; ev: GameEvent[]; odds: (p: number) => boolean; dry: boolean }
+export interface Ctx { s: GameState; ev: GameEvent[]; odds: (p: number) => boolean; dry: boolean; /** 実行中の店。同じ店への再入を防ぐ */ stack?: number[] }
 
 export const actor = (s: GameState, id: ActorId): Actor => s.actors[id];
 export const plotsOf = (s: GameState, id: ActorId) => s.plots.filter((p) => p.owner === id);
@@ -13,7 +13,7 @@ export const credit = (a: Actor) => (a.dues === 0 ? 1 : a.repaid / a.dues);
 export const payoutOf = (c: Contract, stake: number, loss: number) =>
   Math.floor(Math.min(c.payout.cap ?? Infinity, c.payout.mult * (c.payout.basis === 'loss' ? loss : stake)) * (1 - c.payout.ownerCut) + 1e-9);
 
-/** 6ブロックの組み合わせから、施設の種類を導く */
+/** 7ブロックの組み合わせから、施設の種類を導く */
 export function kindOf(c: Contract): Kind {
   if (c.debt) return 'loan';
   if (c.entry.to === 'pool') return 'fund';

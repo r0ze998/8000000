@@ -1,4 +1,4 @@
-/** 契約の6ブロックを、専門用語なしの一文に直す */
+/** 契約のブロックを、専門用語なしの一文に直す */
 import { address, type BlockId, type Contract, type Kind } from '../engine';
 
 export const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
@@ -8,12 +8,12 @@ const range = (c: Contract) => (c.entry.min === c.entry.max ? cr(c.entry.max) : 
 
 export const BLOCKS: { id: BlockId; name: string }[] = [
   { id: 'entry', name: '参加費' }, { id: 'condition', name: '条件' }, { id: 'payout', name: '配当' },
-  { id: 'debt', name: '貸出' }, { id: 'collateral', name: '担保' }, { id: 'crossPlot', name: '他区画参照' },
+  { id: 'debt', name: '貸出' }, { id: 'collateral', name: '担保' }, { id: 'crossPlot', name: '他区画参照' }, { id: 'call', name: '組み込み' },
 ];
 
 /** null はブロックが使われていないこと */
 export function blockText(c: Contract, id: BlockId): string | null {
-  const { entry: e, condition: q, payout: p, debt: d, collateral: k, crossPlot: x } = c;
+  const { entry: e, condition: q, payout: p, debt: d, collateral: k, crossPlot: x, call } = c;
   switch (id) {
     case 'entry':
       if (e.max === 0) return d ? '無料で申し込める' : '無料';
@@ -45,6 +45,7 @@ export function blockText(c: Contract, id: BlockId): string | null {
       if (x.on === 'breach') return `${x.term}日間、片方が相手の店から配当を取ったら保証金を没収`;
       return '街で競売が始まると、自動で入札する';
     }
+    case 'call': return call && (call.holder === 'owner' ? `客が賭けるたび、店が ${address(call.plot)} を自動で使う。当てられた損をそこから埋める` : `客が賭けるたび、店の払いで ${address(call.plot)} を客に付ける`);
   }
   return null;
 }

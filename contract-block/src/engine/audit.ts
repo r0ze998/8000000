@@ -1,7 +1,7 @@
 /** 監査。本番と同じ実行器を、確率の全分岐で走らせて厳密な期待値を出す。近似も別計算もしない */
 import { ACTOR_IDS, BAL, address } from './data';
 import { UserError, actor, fork, held, kindOf, owed, payoutOf, rentTotal, type Ctx } from './core';
-import { transact } from './vm';
+import { callable, transact } from './vm';
 import type { ActorId, Contract, GameState, Step } from './types';
 
 export interface Outcome {
@@ -11,6 +11,10 @@ export interface Outcome {
   cash: number;
   hits: { id: ActorId; amount: number }[];
   broke: ActorId[];
+  /** 店ごとに、その店とのやりとりで自分の手元がいくら動いたか */
+  by: Partial<Record<number, number>>;
+  /** この分岐で差し押さえになる区画 */
+  fallen: number[];
   rolls: boolean[];
 }
 export interface Audit { outcomes: Outcome[]; ev: number; worst: number; best: number; pLoss: number; pRuin: number; pBreak: number; damage: { id: ActorId; amount: number }[]; pending: string[] }
@@ -48,7 +52,9 @@ export function audit(s: GameState, who: ActorId, steps: Step[]): Audit | string
         const d = x.s.actors[id].cash - s.actors[id].cash;
         if (id !== who && d < 0) hits.push({ id, amount: -d });
       }
-      return { net: liquid(x.s, who) - before, cash: x.s.actors[who].cash, hits, broke: x.s.lots.slice(s.lots.length).map((l) => l.former) };
+      const by: Outcome['by'] = {};
+      for (const e of x.ev) if (e.t === 'flow' && (e.from === who || e.to === who)) by[e.plot] = (by[e.plot] ?? 0) + (e.to === who ? e.amount : -e.amount);
+      return { by, fallen: x.s.lots.slice(s.lots.length).map((l) => l.plot), net: liquid(x.s, who) - before, cash: x.s.actors[who].cash, hits, broke: x.s.lots.slice(s.lots.length).map((l) => l.former) };
     }).map((o) => ({ p: o.p, rolls: o.rolls, ...o.value })).sort((a, b) => b.net - a.net);
   } catch (e) {
     if (e instanceof UserError) return e.message;
@@ -87,6 +93,13 @@ export function findings(s: GameState, plot: number, c: Contract): Finding[] {
     const most = payoutOf(c, c.entry.max, 0);
     if (most > cash + c.entry.max) f('user', `最高額で当てると ${most} CR。店の金庫（${cash} CR）では払い切れず破綻する`);
   }
+  if (c.call) {
+    const to = s.plots[c.call.plot], y2 = callable(to) ? to.contract : null;
+    if (!y2) f('user', `組み込み先の ${address(c.call.plot)} が消えている。いまは素通し`);
+    else if (c.call.holder === 'guest') f('user', `客が賭けるたび、店の払いで ${address(c.call.plot)}「${y2.sign}」がついてくる`);
+    else if (y2.crossPlot?.on === 'loss' && y2.crossPlot.excludeOwn) f('user', `${address(c.call.plot)} は「自分の店での負け」を断っている。組み込んでも掛金だけが消える`);
+    else f('owner', `店は ${address(c.call.plot)}「${y2.sign}」に寄りかかっている。向こうが倒れると、こちらも払えなくなる`);
+  }
   if (kind === 'insurance' && cp!.on === 'loss' || kind === 'relief' && y.basis === 'loss') {
     if (y.mult > 1) f('user', `補償が損失の ${Math.round(y.mult * 100)}%。負けたほうが儲かる`);
     if (y.cap === null) f('user', '支払いに上限がない');
@@ -117,7 +130,7 @@ function stakes(c: Contract, cash: number): number[] {
   return [...new Set([lo, Math.round((lo + hi) / 2), hi])];
 }
 /** 街じゅうの契約から、単体と2件連結の両方で得になる手を探す。AI 住民も情報屋もこれを使う */
-export function opportunities(s: GameState, who: ActorId, opt: { pairs: boolean; only?: number } = { pairs: true }): Chance[] {
+export function opportunities(s: GameState, who: ActorId, opt: { pairs: boolean; only?: number; depth?: number } = { pairs: true }): Chance[] {
   const cash = actor(s, who).cash, out: Chance[] = [];
   const open = s.plots.filter((p) => p.contract && p.owner && !s.used.includes(`${who}:${p.id}`));
   const test = (steps: Step[]) => {
@@ -138,6 +151,18 @@ export function opportunities(s: GameState, who: ActorId, opt: { pairs: boolean;
       const x = { plot: a.id, stake: fee }, y = { plot: b.id, stake };
       test(first ? [x, y] : [y, x]);
     }
+  }
+  out.sort((a, b) => b.ev - a.ev);
+  // 3軒目からは、良い手に1軒ずつ挟み込んで伸ばす。総当たりにはしない
+  const spice = open.filter((p) => p.owner !== who && ['insurance', 'relief', 'casino'].includes(kindOf(p.contract!)));
+  let from = out.length;
+  for (let n = 3, beam = out.filter((o) => o.steps.length === 2).slice(0, 3); n <= (opt.depth ?? 2) && beam.length; n++) {
+    for (const o of beam) for (const p of spice) {
+      if (o.steps.some((t) => t.plot === p.id)) continue;
+      const c = p.contract!, late = !c.crossPlot; // 待つ契約は先頭、見舞金と賭けは後ろ
+      for (const stake of new Set([c.entry.min, Math.min(c.entry.max, Math.max(c.entry.min, cash))])) test(late ? [...o.steps, { plot: p.id, stake }] : [{ plot: p.id, stake }, ...o.steps]);
+    }
+    beam = out.slice(from).sort((a, b) => b.ev - a.ev).slice(0, 2); from = out.length;
   }
   return out.sort((a, b) => b.ev - a.ev);
 }

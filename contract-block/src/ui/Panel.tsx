@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ARCHETYPES, BAL, EXAMPLES, KINDS, RESIDENTS, address, exposure, findings, hypeOf, invalid, isAi, kindOf, nameOf, parseContract, pledged, plotValue, plotsOf, ranking, refusal, starter,
+  ARCHETYPES, BAL, EXAMPLES, KINDS, RESIDENTS, address, callable, exposure, findings, hypeOf, invalid, isAi, kindOf, nameOf, parseContract, pledged, plotValue, plotsOf, ranking, refusal, starter,
   type Contract, type Kind, type Reading,
 } from '../engine';
 import { lessonDeal, reveal } from './City';
@@ -26,6 +26,7 @@ function Shop({ plot }: { plot: number }) {
   if (!p.owner) return <div className="nobody"><h2>{address(plot)}　差し押さえ中</h2><p>明朝の強制競売にかかる。評価額 {cr(plotValue(g, plot))} CR。契約はすべて無効になった。</p></div>;
   if (!c) return <div className="nobody"><h2>{address(plot)}　あなたの更地</h2><p>店がないと客は来ない。家賃だけが毎晩かかる。</p><button className="btn go is-next" onClick={() => st.build(plot)}>店を建てる</button></div>;
   const k = kindOf(c), inTray = st.tray.some((t) => t.plot === plot), used = BLOCKS.map((b) => ({ ...b, text: blockText(c, b.id) })).filter((b) => b.text), no = refusal(g, 'you', { plot, stake: Math.min(c.entry.max, Math.max(c.entry.min, Math.min(g.actors.you.cash, c.entry.max))) });
+  const leaning = g.plots.filter((q) => q.contract?.call?.plot === plot);
   return (
     <section className={`shop k-${k}`} key={`${plot}.${c.version}.${c.sign}`}>
       <div className="marquee">
@@ -35,7 +36,8 @@ function Shop({ plot }: { plot: number }) {
       </div>
       <div className="paper deed">
         <h3>本当の契約<span>{KINDS[k].name}　v{c.version}</span></h3>
-        <ol className="blocks">{used.map((b, i) => <li key={b.id} className={`b-${b.id}`} style={{ animationDelay: `${0.05 + i * 0.05}s` }}><b>{b.name}</b><span>{b.text}</span></li>)}</ol>
+        <ol className="blocks">{used.map((b, i) => <li key={b.id} className={`b-${b.id}`} style={{ animationDelay: `${0.05 + i * 0.05}s` }}><b>{b.name}</b><span>{b.text}{b.id === 'call' && <button className="goto" onClick={() => st.select(c.call!.plot)}>{g.plots[c.call!.plot]!.contract ? `「${g.plots[c.call!.plot]!.contract!.sign}」を見る` : 'いまは店が消えている'}</button>}</span></li>)}</ol>
+        {leaning.length > 0 && <p className="leaned">この契約に寄りかかる店：{leaning.map((q) => <button key={q.id} onClick={() => st.select(q.id)}>{address(q.id)}</button>)}</p>}
         {used.length < BLOCKS.length && <p className="unused">使っていないブロック：{BLOCKS.filter((b) => !blockText(c, b.id)).map((b) => b.name).join('、')}</p>}
       </div>
       {mine ? (
@@ -112,6 +114,23 @@ function fields(c: Contract): Field[] {
   return F;
 }
 
+/** 他人の契約を、自分の店の部品にする */
+function Plug({ plot, c, edit }: { plot: number; c: Contract; edit: (f: (d: Contract) => void) => void }) {
+  const g = useStore().game!, able = g.plots.filter((p) => callable(p) && p.owner !== 'you' && p.id !== plot), to = c.call && g.plots[c.call.plot]!.contract, fee = to?.entry.min ?? 0;
+  return (
+    <div className="plugin">
+      <label htmlFor="plug">他人の契約を組み込む</label>
+      <select id="plug" value={c.call?.plot ?? ''} onChange={(e) => edit((d) => { d.call = e.target.value === '' ? null : { plot: Number(e.target.value), holder: d.call?.holder ?? 'owner' }; })}>
+        <option value="">組み込まない</option>
+        {able.map((p) => <option key={p.id} value={p.id}>{address(p.id)}「{p.contract!.sign}」{cr(p.contract!.entry.min)} CR</option>)}
+        {c.call && !able.some((p) => p.id === c.call!.plot) && <option value={c.call.plot}>{address(c.call.plot)}（店が消えている）</option>}
+      </select>
+      {c.call && <><div className="choice"><span>受け取るのは</span>{([['owner', '店（損の穴埋め）'], ['guest', '客（おまけ）']] as const).map(([h, name]) => <button key={h} aria-pressed={c.call!.holder === h} onClick={() => edit((d) => { d.call!.holder = h; })}>{name}</button>)}</div>
+        <p>{fee} CR 以上賭けた客が来るたび、賭け金から {fee} CR を {address(c.call.plot)} に払う。{c.call.holder === 'guest' ? '客足が35%増える。' : '当てられた損を、払う前にそこから受け取る。'}</p></>}
+    </div>
+  );
+}
+
 function Builder() {
   const st = useStore(), g = st.game!, { plot, draft: c } = st.builder!, k = kindOf(c), old = g.plots[plot]!.contract;
   const [text, setText] = useState(''), [reading, setReading] = useState<Reading | string | null>(null);
@@ -132,6 +151,7 @@ function Builder() {
         {k === 'loan' && <div className="choice"><span>返せないとき</span>{([[null, '何もしない'], ['sales', '売上天引き'], ['plot', '区画没収']] as const).map(([t, name]) => <button key={name} aria-pressed={(c.collateral?.take ?? null) === t} onClick={() => edit((d) => { d.collateral = t && { take: t, firstLien: t === 'plot' }; })}>{name}</button>)}</div>}
         {k === 'insurance' && c.crossPlot!.on === 'loss' && <label className="check"><input type="checkbox" checked={c.crossPlot!.excludeOwn} onChange={(e) => edit((d) => { d.crossPlot!.excludeOwn = e.target.checked; })} />客が自分の店でわざと負けた分は払わない</label>}
       </div>
+      {k === 'casino' && <Plug plot={plot} c={c} edit={edit} />}
       <div className="write">
         <label htmlFor="rule">ふつうの文章で書く</label>
         <textarea id="rule" rows={2} value={text} maxLength={200} placeholder="例：掛金60で、負けた分の半分を補償。上限120。" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.shiftKey) { e.preventDefault(); read(text); } }} />

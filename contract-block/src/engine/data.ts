@@ -12,14 +12,26 @@ export const BAL = {
   valueOuter: 300, valueVip: 750,
   vipTraffic: 3,
   /** AI 住民が本業で稼いで街に持ち込む金。あなたには出ない */
-  wage: 100,
+  wage: 120,
   visits: 4,
   /** 毎朝「本日の目玉」が出る確率。保険系と、それ以外 */
   promoCover: 0.6, promoOther: 0.4,
+  /** 保険の目玉が出た朝に、それとかみ合う部品（破綻予報か、もう1枚の保険）も並ぶ確率 */
+  promoPart: 0.75,
+  /** 目玉の保険が、金庫より大きな額を約束してしまう確率。連鎖破綻の火種になる */
+  rash: 0.35,
   redeployFee: 30,
   tipFee: 30,
   garnish: 0.5,
   maxStake: 1000,
+  /** 1回の取引でつなげる店の数と、何軒目かごとに燃えるガス代 */
+  chain: 4, gas: [0, 0, 15, 25],
+  /** 組み込みが組み込みを呼べる深さ */
+  depth: 3,
+  /** 住民が新しい賭場に他人の契約を組み込む確率 */
+  lean: 0.6,
+  /** 保険に寄りかかった賭場は、気が大きくなって賭け金の上限をこれだけ広げる */
+  bold: 1.8,
 } as const;
 
 export const VIP = [5, 6, 9, 10];
@@ -42,7 +54,7 @@ export const ARCHETYPES: Record<Archetype, { name: string; creed: string; bid: n
 type C = Omit<Contract, 'version'>;
 const base: C = {
   sign: '', entry: { min: 0, max: 0, to: 'owner' }, condition: { t: 'always' },
-  payout: { mult: 0, basis: 'stake', cap: null, ownerCut: 0, memberShare: 0 }, debt: null, collateral: null, crossPlot: null,
+  payout: { mult: 0, basis: 'stake', cap: null, ownerCut: 0, memberShare: 0 }, debt: null, collateral: null, crossPlot: null, call: null,
 };
 /** ブロックを組んで契約にする。version は配置するときにエンジンが付ける */
 export const make = (sign: string, c: Partial<C>): Contract => ({ ...base, ...c, sign, version: 1 });

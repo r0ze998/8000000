@@ -1,13 +1,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { apply, audit, casino, crash, createGame, exposure, findings, fund, insurance, loan, make, owed, pact, relief, type Audit } from '../src/engine';
+import { apply, audit, gasOf, opportunities, casino, crash, createGame, exposure, findings, fund, insurance, loan, make, owed, pact, relief, type Audit } from '../src/engine';
 import { explore } from '../src/engine/audit';
 import { patch, sweeten } from '../src/engine/ai';
 import { combo, money, run, town } from './helpers';
 
 const plotLien = { take: 'plot', firstLien: true } as const;
 
-describe('6ブロックの自動執行', () => {
+describe('7ブロックの自動執行', () => {
   it('entry と payout：外れれば参加費が店へ、当たれば倍率ぶんが客へ動く', () => {
     const lose = town({ 1: casino('賭場', 0.5, 3, 10, 100) });
     run(lose, 'you', { plot: 1, stake: 100 }, false);
@@ -133,6 +133,74 @@ describe('2区画コンボ', () => {
     const r = apply(pair(), { c: 'use', steps: [A, B] });
     expect(r.state.ap).toBe(2);
     expect(apply(r.state, { c: 'use', steps: [B] }).error).toContain('1日1回');
+  });
+});
+
+describe('4軒までの連鎖', () => {
+  const crashy = () => town({ 1: insurance('全額+3割', 40, 1.3, 800), 2: casino('天国か地獄', 0.35, 2.6, 50, 500), 3: crash('破綻予報', 20, 120, 3, 2), 4: relief('見舞金', 15, 50, 0.5, 200) }, { r1: 420 });
+  const full = [{ plot: 3, stake: 120 }, { plot: 1, stake: 40 }, { plot: 2, stake: 360 }, { plot: 4, stake: 15 }];
+  it('予報 → 保険 → 賭博 → 見舞金：1回の負けが、破綻と支払いを次々に呼ぶ', () => {
+    const s = crashy(), before = money(s), x = combo(s, 'you', full, false);
+    // 保険 460（全額 468 に届かず破綻）、予報 360、見舞金 180、ガス代 40
+    expect(s.actors.you.cash - 1000).toBe(-120 - 40 - 360 - 15 - 40 + 460 + 360 + 180);
+    expect(s.lots.map((l) => l.plot)).toEqual([1]);
+    expect(x.ev.filter((e) => e.t === 'claim').map((e) => e.plot)).toEqual([1, 3, 4]);
+    expect(money(s)).toBe(before - 40);
+  });
+  it('途中の1軒が条件に合わなければ、そこだけ飛ばす', () => {
+    const s = crashy(); combo(s, 'you', full, true);
+    expect(s.actors.you.cash - 1000).toBe(-120 - 40 - 40 - 360 + 936);
+  });
+  it('2軒まではガス代がかからず、5軒と重複は断る', () => {
+    expect([1, 2, 3, 4].map(gasOf)).toEqual([0, 0, 15, 40]);
+    expect(apply(crashy(), { c: 'use', steps: [...full, { plot: 5, stake: 0 }] }).error).toContain('4軒');
+    expect(apply(crashy(), { c: 'use', steps: [full[0]!, full[1]!, full[0]!] }).error).toContain('別々');
+  });
+  it('長い連鎖でも、監査の分岐のどれかが本番と一致する', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const s = createGame(seed), best = opportunities(s, 'you', { pairs: true, depth: 4 }).find((o) => o.steps.length > 2)!;
+      const a = audit(s, 'you', best.steps) as Audit, r = apply(s, { c: 'use', steps: best.steps });
+      expect(r.error).toBeUndefined();
+      expect(a.outcomes.map((o) => o.net)).toContain(r.state.actors.you.cash - s.actors.you.cash);
+    }
+  });
+});
+
+describe('組み込み', () => {
+  const shop = (holder: 'owner' | 'guest', to = 2) => ({ ...casino('組み込み賭場', 0.5, 3, 10, 200), call: { plot: to, holder } });
+  const kids = (holder: 'owner' | 'guest', own = false) => town({ 1: shop(holder), 2: insurance('保険', 20, 1, 800, own) });
+  it('店を守る：当てられた損を、組み込んだ保険から受け取ってから客に払う', () => {
+    const s = kids('owner'); run(s, 'you', { plot: 1, stake: 100 }, true);
+    expect([s.actors.you.cash, s.actors.r1.cash, s.actors.r2.cash]).toEqual([1200, 1000 - 200 - 20 + 200, 1000 + 20 - 200]);
+    const t = kids('owner'); run(t, 'you', { plot: 1, stake: 100 }, false);
+    expect([t.actors.you.cash, t.actors.r1.cash, t.actors.r2.cash]).toEqual([900, 1080, 1020]);
+    expect(t.positions).toHaveLength(0);
+  });
+  it('客に付ける：掛金は店が払い、客の負けを保険屋が埋める', () => {
+    const s = kids('guest'); run(s, 'you', { plot: 1, stake: 100 }, false);
+    expect([s.actors.you.cash, s.actors.r1.cash, s.actors.r2.cash]).toEqual([1000, 1080, 920]);
+  });
+  it('寄りかかった保険屋が倒れると、店も払えずに共倒れになる', () => {
+    const s = kids('owner'); s.actors.r1.cash = 0; s.actors.r2.cash = 30;
+    run(s, 'you', { plot: 1, stake: 100 }, true);
+    expect(s.lots.map((l) => l.plot)).toEqual([2, 1]);
+  });
+  it('「自分の店での負けは対象外」の保険では、店を守れない', () => {
+    const s = kids('owner', true); run(s, 'you', { plot: 1, stake: 100 }, true);
+    expect([s.actors.r1.cash, s.actors.r2.cash]).toEqual([1000 - 200 - 20, 1020]);
+  });
+  it('賭け金が足りない、先が消えている、輪になっているときは素通りする', () => {
+    const why = (s: ReturnType<typeof town>, stake: number) => run(s, 'you', { plot: 1, stake }, false, false, false).ev.flatMap((e) => (e.t === 'call' && e.why ? [e.why] : []));
+    expect(why(kids('owner'), 10)).toEqual(['賭け金が参加費に足りない']);
+    const gone = kids('owner'); gone.plots[2]!.contract = null;
+    expect(why(gone, 100)).toEqual(['組み込み先の店が消えている']);
+    const loop = town({ 1: shop('guest', 2), 2: shop('guest', 1) });
+    expect(why(loop, 100)).toEqual(['呼び出しが一周した']);
+  });
+  it('賭博場だけが組み込め、自分の区画は組み込めない', () => {
+    const s = town();
+    expect(apply(s, { c: 'deploy', plot: 0, contract: { ...insurance('保険', 20, 1, 100), call: { plot: 1, holder: 'owner' } } }).error).toContain('賭博場だけ');
+    expect(apply(s, { c: 'deploy', plot: 0, contract: shop('owner', 0) }).error).toContain('自分の区画');
   });
 });
 

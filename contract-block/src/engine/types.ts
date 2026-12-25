@@ -1,7 +1,7 @@
 export type AiId = 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r8' | 'r9' | 'r10' | 'r11' | 'r12' | 'r13' | 'r14' | 'r15';
 export type ActorId = 'you' | AiId;
 export type Archetype = 'shark' | 'roller' | 'insurer' | 'arb' | 'cartel';
-/** 施設の呼び名。契約には書かれず、6ブロックの組み合わせから導く（kindOf） */
+/** 施設の呼び名。契約には書かれず、7ブロックの組み合わせから導く（kindOf） */
 export type Kind = 'casino' | 'loan' | 'insurance' | 'fund' | 'pact' | 'relief';
 export type Tone = 'plain' | 'good' | 'bad' | 'hot' | 'gavel';
 
@@ -25,6 +25,12 @@ export interface Collateral { take: 'sales' | 'plot'; firstLien: boolean }
 /** 6. 他区画参照トリガー。term は有効な日数（1＝今日だけ） */
 export interface CrossPlot { on: 'loss' | 'broke' | 'breach' | 'auction'; plot: number | 'any'; excludeOwn: boolean; term: number }
 
+/**
+ * 7. 組み込み。客が賭けるたび、賭け金の中から plot の店を自動で使う。
+ * holder は受け取る側。owner なら当てられた損を埋め、guest なら客へのおまけになる
+ */
+export interface Call { plot: number; holder: 'owner' | 'guest' }
+
 export interface Contract {
   sign: string;
   version: number;
@@ -34,8 +40,9 @@ export interface Contract {
   debt: Debt | null;
   collateral: Collateral | null;
   crossPlot: CrossPlot | null;
+  call: Call | null;
 }
-export type BlockId = 'entry' | 'condition' | 'payout' | 'debt' | 'collateral' | 'crossPlot';
+export type BlockId = 'entry' | 'condition' | 'payout' | 'debt' | 'collateral' | 'crossPlot' | 'call';
 
 // ── 街 ───────────────────────────────────────
 export interface Actor {
@@ -70,7 +77,7 @@ export interface Loan {
   garnish: boolean;
 }
 /** 結ばれた契約。contract は署名した時点の写しで、あとから v2 にされても変わらない */
-export interface Position { id: number; plot: number; holder: ActorId; stake: number; contract: Contract; until: number }
+export interface Position { id: number; plot: number; holder: ActorId; stake: number; contract: Contract; until: number; /** 組み込みで結ばれた1回かぎりの契約なら、その賭場の区画 */ via: number | null }
 export interface Claim { to: ActorId; amount: number }
 export interface Lot { plot: number; former: ActorId; reason: 'rent' | 'insolvent'; claims: Claim[]; unsold: number; /** 最後に競売にかけた日 */ seen: number }
 export interface Bidder { id: ActorId; fund: number | null }
@@ -118,6 +125,9 @@ export type GameEvent =
   | { t: 'flow'; from: ActorId | null; to: ActorId | null; plot: number; amount: number; dir: 'in' | 'out' }
   | { t: 'roll'; plot: number; who: ActorId; win: boolean; amount: number }
   | { t: 'claim'; plot: number; who: ActorId; amount: number }
+  /** 組み込み先を呼び出した。why があれば、断られて素通りした */
+  | { t: 'call'; from: number; plot: number; who: ActorId; stake: number; why: string | null }
+  | { t: 'gas'; who: ActorId; amount: number }
   | { t: 'seized'; plot: number; former: ActorId; reason: Lot['reason'] }
   | { t: 'taken'; plot: number; from: ActorId; to: ActorId }
   | { t: 'patched'; plot: number; version: number; what: string }

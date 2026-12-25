@@ -2,10 +2,12 @@
 import { ACTOR_IDS, BAL, RESIDENTS, plotsOf, worth, type GameState } from '../src/engine';
 import { playRun, type Policy } from '../src/engine/bot';
 
+// 数値を試すとき: BAL='{"rash":0.3}' npm run sim -- 30 sharp
+Object.assign(BAL, JSON.parse(process.env.BAL ?? '{}'));
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const n = Number(args[0] ?? 100), from = Number(args[2] ?? 1);
 const avg = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length));
-for (const policy of (args[1] ? [args[1]] : ['sharp', 'honest', 'gambler', 'random', 'idle']) as Policy[]) {
+for (const policy of (args[1] ? [args[1]] : ['sharp', 'pairs', 'honest', 'gambler', 'random', 'idle']) as Policy[]) {
   const ends: Record<string, number> = {}, champ: Record<string, number> = {}, rank: number[] = [], w: number[] = [], top: number[] = [], steps: number[] = [];
   const c = { insolvent: 0, rent: 0, taken: 0, patched: 0, claims: 0, sold: 0, lost: 0 };
   const curve = Array.from({ length: BAL.lastTurn + 1 }, () => ({ you: [] as number[], best: [] as number[], broke: 0, home: [] as number[], opp: 0 }));

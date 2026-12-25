@@ -8,8 +8,8 @@ import { apply, createGame } from './index';
 import { nextBid } from './town';
 import type { Command, Contract, GameEvent, GameState } from './types';
 
-/** sharp＝穴を探して突く。honest＝店だけで稼ぐ。gambler＝コンボを使わず賭ける。random＝でたらめ。idle＝何もしない */
-export type Policy = 'sharp' | 'honest' | 'gambler' | 'random' | 'idle';
+/** sharp＝4軒までつないで穴を突く。pairs＝2軒までしかつながない。honest＝店だけで稼ぐ。gambler＝コンボを使わず賭ける。random＝でたらめ。idle＝何もしない */
+export type Policy = 'sharp' | 'pairs' | 'honest' | 'gambler' | 'random' | 'idle';
 type Mem = { rng: number };
 
 const SHOP: Contract = casino('絶対当たる！夢の2倍', 0.34, 2, 20, 250);
@@ -37,7 +37,7 @@ export function decide(s: GameState, policy: Policy, m: Mem): Command {
   if (s.phase === 'auction') {
     if (policy === 'idle') return { c: 'pass' };
     if (policy === 'random') { const n = nextBid(s.auction!); return chance(m, 0.4) && me.cash >= n ? { c: 'bid', amount: n } : { c: 'pass' }; }
-    return bid(s, policy === 'sharp' ? 0.95 : 0.85);
+    return bid(s, policy === 'sharp' || policy === 'pairs' ? 0.95 : 0.85);
   }
   if (policy === 'idle') return { c: 'endTurn' };
   if (policy === 'random') {
@@ -53,11 +53,11 @@ export function decide(s: GameState, policy: Policy, m: Mem): Command {
   const late = s.loans.find((l) => l.borrower === 'you' && me.cash > l.due + 200);
   if (late) return { c: 'repay', loan: late.id };
   if (s.ap > 0 && policy !== 'honest') {
-    const best = opportunities(s, 'you', { pairs: policy === 'sharp' })
-      .filter((o) => policy === 'sharp' || o.steps.every((st) => kindOf(s.plots[st.plot]!.contract!) === 'casino'))
-      .map((o) => ({ o, v: policy === 'sharp' ? o.ev - 0.2 * Math.max(0, -o.worst) : o.ev + 25 }))
+    const best = opportunities(s, 'you', { pairs: policy === 'sharp' || policy === 'pairs', depth: policy === 'sharp' ? BAL.chain : 2 })
+      .filter((o) => policy !== 'gambler' || o.steps.every((st) => kindOf(s.plots[st.plot]!.contract!) === 'casino'))
+      .map((o) => ({ o, v: policy !== 'gambler' ? o.ev - 0.2 * Math.max(0, -o.worst) : o.ev + 25 }))
       .sort((p, q) => q.v - p.v)[0];
-    if (best && best.v > (policy === 'sharp' ? 8 : 0)) return { c: 'use', steps: best.o.steps };
+    if (best && best.v > (policy !== 'gambler' ? 8 : 0)) return { c: 'use', steps: best.o.steps };
   }
   return { c: 'endTurn' };
 }

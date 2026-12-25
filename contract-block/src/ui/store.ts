@@ -1,7 +1,7 @@
 /** 画面の状態。engine の結果を受け取り、出来事を1つずつ見せる順番を管理する。ルールは持たない */
 import { useSyncExternalStore } from 'react';
 import {
-  STATE_VERSION, apply, audit, createGame, kindOf, nameOf, plotsOf, starter,
+  BAL, STATE_VERSION, address, apply, audit, createGame, kindOf, nameOf, plotsOf, starter,
   type ActorId, type Audit, type Bidder, type Command, type Contract, type GameEvent, type GameState, type News, type Step,
 } from '../engine';
 import { fx } from './fx';
@@ -24,7 +24,7 @@ export interface Play {
   sold: { to: string; price: number } | null;
   /** 演出中の所持金。約定の1行ごとに動く */
   cash: number;
-  /** 実行中の取引。2軒なら電線でつなぐ */
+  /** 実行中の取引。置いた順に電線でつなぐ */
   pair: Step[];
 }
 interface Frame { ms: number; run: () => void }
@@ -39,6 +39,8 @@ class Store {
   tray: Step[] = [];
   /** 監査ボタンを押したか。トレイの中身が変わるまで数字を出し続ける */
   audited = false;
+  /** 結果の札にカーソルを乗せて、覗いている分岐 */
+  branch: number | null = null;
   builder: { plot: number; draft: Contract } | null = null;
   tab: Tab = 'news';
   help = false;
@@ -109,7 +111,8 @@ class Store {
     const me = this.game!.actors.you.cash, s = stake ?? Math.max(c.entry.min, Math.min(c.entry.max, Math.round((c.entry.min + Math.min(c.entry.max, me * 0.6)) / 2 / 10) * 10));
     const i = this.tray.findIndex((t) => t.plot === plot);
     if (i >= 0) this.tray = this.tray.map((t, k) => (k === i ? { plot, stake: s } : t));
-    else this.tray = [...this.tray, { plot, stake: s }].slice(-2);
+    else if (this.tray.length >= BAL.chain) { sfx.no(); this.say(`つなげるのは${BAL.chain}軒まで。どれかを外してから置く。`); return; }
+    else this.tray = [...this.tray, { plot, stake: s }];
     if (i < 0) { this.audited = false; sfx.tap(); }
     this.emit();
   }
@@ -119,13 +122,16 @@ class Store {
   place(plot: number, at: number) {
     const rest = this.tray.filter((t) => t.plot !== plot), old = this.tray; this.tray = []; this.put(plot);
     const it = this.tray[0]; if (!it) { this.tray = old; return; }
-    this.tray = (rest.length < 2 ? (at === 0 ? [it, ...rest] : [...rest, it]) : rest.map((t, i) => (i === at ? it : t))).slice(0, 2);
-    this.sel = plot; this.audited = false; sfx.brick(at); this.emit();
+    // 空きがあれば、その位置に挟み込む。満杯なら入れ替える
+    this.tray = rest.length < BAL.chain ? [...rest.slice(0, at), it, ...rest.slice(at)] : rest.map((t, i) => (i === at ? it : t));
+    this.sel = plot; this.audited = false; this.branch = null; sfx.brick(at); this.emit();
   }
   fill(steps: Step[]) { this.tray = steps; this.audited = false; this.sel = steps[0]?.plot ?? this.sel; sfx.tap(); this.emit(); }
-  take(plot: number) { this.tray = this.tray.filter((t) => t.plot !== plot); this.audited = false; this.emit(); }
-  swap() { this.tray = [...this.tray].reverse(); sfx.tap(); this.emit(); }
-  check() { this.audited = true; sfx.stamp(); this.emit(); }
+  take(plot: number) { this.tray = this.tray.filter((t) => t.plot !== plot); this.audited = false; this.branch = null; this.emit(); }
+  /** i 軒目と、その次を入れ替える */
+  swap(i: number) { const t = [...this.tray]; [t[i], t[i + 1]] = [t[i + 1]!, t[i]!]; this.tray = t; this.branch = null; sfx.tap(); this.emit(); }
+  view(i: number | null) { if (this.branch !== i) { this.branch = i; this.emit(); } }
+  check() { this.audited = true; this.branch = null; sfx.stamp(); this.emit(); }
   say(text: string) {
     const id = this.n++; this.toast = { id, text };
     window.setTimeout(() => { if (this.toast?.id === id) { this.toast = null; this.emit(); } }, 3600);
@@ -141,7 +147,7 @@ class Store {
     this.play = { mode: cmd.c === 'endTurn' ? 'night' : cmd.c === 'bid' || cmd.c === 'pass' ? 'auction' : 'deal', flows: {}, taped: [], news: [], flash: null, receipts: [], net: null, bids: [], sold: null, cash: this.game.actors.you.cash, pair: cmd.c === 'use' ? cmd.steps : [] };
     if (cmd.c === 'endTurn') { sfx.night(); this.builder = null; this.tray = []; this.audited = false; }
     this.frames = cmd.c === 'use' ? this.deal(r.events) : cmd.c === 'endTurn' ? this.night(r.events) : cmd.c === 'bid' || cmd.c === 'pass' ? this.gavel(r.events, cmd) : [];
-    if (cmd.c === 'use') { this.tray = []; this.audited = false; if (this.lesson === 0) this.lesson = 1; }
+    if (cmd.c === 'use') { this.tray = []; this.audited = false; this.branch = null; if (this.lesson === 0) this.lesson = 1; }
     if (cmd.c === 'deploy') { sfx.deploy(); fx.rise(cmd.plot, NEON[kindOf(cmd.contract)]); this.builder = null; if (this.lesson === 1) this.lesson = 2; }
     if (cmd.c === 'repay') sfx.coin();
     this.emit(); this.pump();
@@ -152,8 +158,13 @@ class Store {
   private deal(ev: GameEvent[]): Frame[] {
     const p = this.play!, g = this.game!, fs: Frame[] = [], say = (r: Receipt, ms: number, extra?: () => void) => fs.push({ ms, run: () => { p.receipts = [...p.receipts, r]; extra?.(); } });
     const sign = (id: number) => g.plots[id]?.contract?.sign ?? '';
+    const lent = new Set<number>();
     for (const e of ev) {
-      if (e.t === 'flow' && e.from === 'you' && e.dir === 'in') say({ text: `「${sign(e.plot)}」に ${cr(e.amount)} CR 支払い`, tone: 'plain' }, 520, () => { p.flash = e.plot; p.cash -= e.amount; sfx.tick(); fx.pay(e.plot, e.amount, false); });
+      if (e.t === 'gas') say({ text: `${this.play!.pair.length}軒ぶんのガス代 ${cr(e.amount)} CR`, tone: 'plain' }, 360, () => { p.cash -= e.amount; sfx.tick(); });
+      else if (e.t === 'call' && !e.why) { lent.add(e.plot); say({ text: `「${sign(e.from)}」が ${address(e.plot)} を自動で呼び出す（掛金 ${cr(e.stake)} CR）`, tone: 'hot' }, 620, () => { p.flash = e.plot; sfx.zap(); fx.flow(e.from, e.plot, NEON.insurance, 300); }); }
+      else if (e.t === 'call') say({ text: `組み込み先 ${address(e.plot)} は素通り：${e.why}`, tone: 'plain' }, 420);
+      else if (e.t === 'flow' && e.dir === 'out' && e.to && e.to !== 'you' && lent.has(e.plot)) say({ text: `${address(e.plot)} が${nameOf(e.to)}の損 ${cr(e.amount)} CR を肩代わり`, tone: 'hot' }, 620, () => { p.flash = e.plot; fx.over(e.plot, `−${cr(e.amount)}`, '#ff7a70', 20); });
+      else if (e.t === 'flow' && e.from === 'you' && e.dir === 'in') say({ text: `「${sign(e.plot)}」に ${cr(e.amount)} CR 支払い`, tone: 'plain' }, 520, () => { p.flash = e.plot; p.cash -= e.amount; sfx.tick(); fx.pay(e.plot, e.amount, false); });
       else if (e.t === 'flow' && e.to === 'you') say({ text: `${nameOf(e.from ?? 'you')}から ${cr(e.amount)} CR 受け取り`, tone: 'good' }, 720, () => { p.flash = e.plot; p.cash += e.amount; sfx.cascade(); fx.pay(e.plot, e.amount, true); fx.over(e.plot, `+${cr(e.amount)}`, '#55e39a'); });
       else if (e.t === 'roll' && e.who === 'you') {
         const c = g.plots[e.plot]!.contract!, spin = 1080;

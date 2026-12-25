@@ -1,8 +1,8 @@
 /**
- * 日本語の一文を6ブロックに変換する。chrono（日付の自然文解析）と同じく、小さな規則を並べて順に当てる。
+ * 日本語の一文を7ブロックに変換する。chrono（日付の自然文解析）と同じく、小さな規則を並べて順に当てる。
  * 読めた所と読めなかった所を両方返し、勝手な補完を隠さない。
  */
-import { casino, crash, fund, insurance, loan, pact, relief } from './data';
+import { address, casino, crash, fund, insurance, loan, pact, relief } from './data';
 import { invalid } from './vm';
 import type { BlockId, Contract, Kind } from './types';
 
@@ -40,6 +40,8 @@ const n = (m: RegExpExecArray, i = 1) => Math.round(Number(m[i]));
 const pct = (m: RegExpExecArray, i = 1) => Math.round(Number(m[i])) / 100;
 const fixed = (c: Contract, v: number) => { c.entry.min = c.entry.max = v; return `参加費 ${v} CR`; };
 
+/** 「C-4の保険に客を自動で入れる」のような、他の店の呼び出し */
+const CALL = /(?:客[をにが][^、。]*?)?([A-Da-d])-?([1-4])[^、。]*(?:自動|組み込|組込|おまけ|つける|付ける)[^、。]*/;
 /** 上から順に当て、使った文字は次の規則に見せない */
 const RULES: Rule[] = [
   { on: 'any', re: new RegExp(`${CR}\\s*(?:から|〜|~|-)\\s*${CR}(?:\\s*まで)?(?:\\s*(?:の)?(?:賭け|掛け金|預け|出資))?`), block: 'entry', set: (c, m) => { c.entry.min = n(m); c.entry.max = Math.max(n(m), n(m, 2)); return `${c.entry.min}〜${c.entry.max} CR`; } },
@@ -49,6 +51,7 @@ const RULES: Rule[] = [
   { on: 'casino', re: new RegExp(`(?:オーナー|店|胴元|テラ銭|手数料)[^\\d、。]{0,8}${N}\\s*%`), block: 'payout', set: (c, m) => { c.payout.ownerCut = pct(m); return `オーナーが配当の ${n(m)}% を取る`; } },
   { on: 'fund', re: new RegExp(`(?:手数料|運営費)[^\\d、。]{0,6}${N}\\s*%`), block: 'payout', set: (c, m) => { c.payout.ownerCut = pct(m); return `主催者の手数料 ${n(m)}%`; } },
   { on: 'fund', re: new RegExp(`(?:分配|山分け|還元|配当|組合員|売上)[^\\d、。]{0,8}${N}\\s*%|${N}\\s*%\\s*(?:を)?(?:分配|山分け|還元)`), block: 'payout', set: (c, m) => { c.payout.memberShare = Number(m[1] ?? m[2]) / 100; return `売上の ${m[1] ?? m[2]}% を組合員に分配`; } },
+  { on: 'casino', re: CALL, block: 'call', set: (c, m) => { const plot = 'ABCD'.indexOf(m[1]!.toUpperCase()) * 4 + Number(m[2]) - 1, holder = /客[をにが]/.test(m[0]) ? 'guest' : 'owner'; c.call = { plot, holder }; return `${address(plot)} を組み込む。受け取るのは${holder === 'guest' ? '客' : '店'}`; } },
   // 保険
   { on: 'insurance', re: /(?:自分の店|自作自演|自分の区画)[^、。]*(?:対象外|除く|除外|お断り|払わない)/, block: 'crossPlot', set: (c) => { c.crossPlot!.excludeOwn = true; return '自分の店での負けは対象外'; } },
   { on: 'insurance', re: /(?:上限(?:は|が)?(?:なし|無し|無制限)|無制限|青天井)/, block: 'payout', set: (c) => { c.payout.cap = null; return '支払いの上限なし'; } },
@@ -88,7 +91,7 @@ const START: Record<Kind | 'crash', () => Contract> = {
 export function parseContract(src: string): Reading | string {
   const quoted = /「([^」]{1,24})」/.exec(src);
   let t = normalize(src.replace(/「[^」]*」/g, '、'));
-  const kind = kindOfText(t);
+  const kind = kindOfText(t.replace(CALL, ''));
   if (!t.replace(/[、。\s]/g, '')) return '作りたい店のルールを、ふつうの文で書いてください。';
   if (!kind) return '何の店か読み取れません。「勝率」「貸す」「補償」「共同出資」「不戦条約」のどれかを入れてください。';
   const c = START[kind](), read: Reading['read'] = [];
@@ -118,6 +121,7 @@ export const EXAMPLES = [
   '勝率34%で2倍。賭け金は20から250まで。',
   '200CRを2日、利息30%で貸す。返せなければ区画を没収。二重担保はお断り。',
   '掛金60で、負けた分の半分を補償。上限120。自分の店での負けは対象外。',
+  '勝率40%で2倍。賭け金は50から200まで。C-4の保険に客を自動で入れる。',
   '共同出資で競売を落とす。20〜300まで。手数料25%、売上の3割を山分け。',
   'どこかが1日以内に破綻したら1.8倍払う。賭け金は20から100まで。',
   '不戦条約。保証金120を預けて4日間、満期に5%上乗せ。',
