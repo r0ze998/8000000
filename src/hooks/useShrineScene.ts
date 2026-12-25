@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { isTreeId } from '../constants/trees';
 import { buildFind, buildGlint } from '../scene/finds';
 import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
+import { getAir } from '../scene/air';
 import { createLand, createPlaced } from '../scene/precinct';
+import { buildSign, SignId } from '../scene/signs';
 import { disposeObject, Inset, Stage } from '../scene/stage';
 import { GuestId, PartId, PlacedPart, Season, Sky, Trace } from '../types';
 import { PresentGuest } from '../utils/guests';
@@ -23,6 +25,11 @@ interface ShrineSceneOptions {
   openCells?: Cell[];
   /** 印をつけるマス */
   focusCell?: Cell | null;
+  /** いまの候。舞うものと、地面の花が変わる */
+  kou?: number;
+  /** 手前に浮かぶ、暦の小島の景色 */
+  sign?: SignId | null;
+  onSignTap?: () => void;
   onCellTap?: (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => void;
   guests?: PresentGuest[];
   /** 近くに寄って見せる来客 */
@@ -38,6 +45,9 @@ type SceneStatus = 'ready' | 'error';
 
 /** 風に揺れるもの */
 const isSwaying = (id: PartId) => isTreeId(id) || id === 'flag-1' || id === 'goshinboku-1';
+/** 暦の小島のある向きと、土地の縁からの間 */
+const SIGN_AT = [-0.117, 0.992] as const;
+const SIGN_GAP = 1.95;
 const NO_CELLS: Cell[] = [];
 const NO_GUESTS: PresentGuest[] = [];
 const NO_TRACES: Trace[] = [];
@@ -52,6 +62,9 @@ export function useShrineScene({
   inset,
   openCells = NO_CELLS,
   focusCell = null,
+  kou,
+  sign = null,
+  onSignTap,
   onCellTap,
   guests = NO_GUESTS,
   focusGuest = null,
@@ -68,12 +81,15 @@ export function useShrineScene({
   const tracesRef = useRef(new Map<GuestId, THREE.Group>());
   const markersRef = useRef<THREE.Group | null>(null);
   const focusRef = useRef<THREE.Mesh | null>(null);
+  const signRef = useRef<THREE.Group | null>(null);
   const onCellTapRef = useRef(onCellTap);
+  const onSignTapRef = useRef(onSignTap);
   const [status, setStatus] = useState<SceneStatus>('ready');
 
   useEffect(() => {
     onCellTapRef.current = onCellTap;
-  }, [onCellTap]);
+    onSignTapRef.current = onSignTap;
+  }, [onCellTap, onSignTap]);
 
   // 舞台
   useEffect(() => {
@@ -112,6 +128,8 @@ export function useShrineScene({
       markers.children.forEach(marker => {
         ((marker as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.7 + Math.sin(elapsed * 3.2) * 0.2;
       });
+      const islet = signRef.current;
+      if (islet && !stage.calm) islet.position.y = (islet.userData.y as number) + Math.sin(elapsed * 0.8) * 0.05;
       if (!stage.calm) visitors.forEach(object => moveGuest(object, elapsed));
       if (!stage.calm) {
         finds.forEach(object => {
@@ -161,6 +179,12 @@ export function useShrineScene({
           partCell = { x: item.x, y: item.y };
         }
       });
+      // 暦の小島は、手前にあって境内の物と重ならない
+      const islet = signRef.current;
+      if (islet && raycaster.ray.intersectsBox(new THREE.Box3().setFromObject(islet))) {
+        onSignTapRef.current?.();
+        return;
+      }
       // 小さくて押しにくいので、姿の少し外側でも応える
       let guest: GuestId | null = null;
       visitors.forEach((object, id) => {
@@ -191,14 +215,15 @@ export function useShrineScene({
       stage.dispose();
       stageRef.current = null;
       landRef.current = null;
+      signRef.current = null;
     };
     // autoRotate と interactive は表示中に変わらない
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    stageRef.current?.setAtmosphere(sky, season);
-  }, [sky, season]);
+    stageRef.current?.setAtmosphere(sky, season, kou === undefined ? undefined : getAir(kou).drift);
+  }, [sky, season, kou]);
 
   const { top, bottom, left, right } = inset;
   useEffect(() => {
@@ -206,6 +231,7 @@ export function useShrineScene({
   }, [radius, top, bottom, left, right]);
 
   // 土地と本殿
+  const flowers = kou === undefined ? undefined : getAir(kou).flowers;
   const groundKey = JSON.stringify(placed.map(item => [cellKey(item), item.partId]));
   useEffect(() => {
     const stage = stageRef.current;
@@ -214,10 +240,31 @@ export function useShrineScene({
       stage.root.remove(landRef.current);
       disposeObject(landRef.current);
     }
-    const land = createLand(stage, radius, season, new Map(JSON.parse(groundKey) as Array<[string, PartId]>));
+    const land = createLand(stage, radius, season, new Map(JSON.parse(groundKey) as Array<[string, PartId]>), flowers);
     landRef.current = land;
     stage.root.add(land);
-  }, [radius, season, groundKey]);
+  }, [radius, season, groundKey, flowers]);
+
+  // 暦の小島
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !sign) return undefined;
+    const islet = stage.createObject(buildSign(sign));
+    const scale = 0.46 + radius * 0.08;
+    islet.scale.setScalar(scale);
+    const [x, y, z] = [SIGN_AT[0] * (radius + SIGN_GAP), -0.3, SIGN_AT[1] * (radius + SIGN_GAP)];
+    islet.position.set(x, y, z);
+    islet.userData.y = y;
+    // 景色の正面を、はじめの視点に向ける
+    islet.rotation.y = 0.42;
+    signRef.current = islet;
+    stage.root.add(islet);
+    return () => {
+      signRef.current = null;
+      stage.root.remove(islet);
+      disposeObject(islet);
+    };
+  }, [sign, radius]);
 
   // 置いた部品。変わったものだけ作り直す
   useEffect(() => {

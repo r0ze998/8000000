@@ -234,6 +234,8 @@ export type OmikujiRank = '大吉' | '中吉' | '吉' | '小吉' | '末吉' | '�
 export interface OmikujiResult {
   rank: OmikujiRank;
   message: string;
+  /** 百番のうちの番号。3.8.0 より前に引いたものには無い */
+  number?: number;
   timestamp: number;
 }
 

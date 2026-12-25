@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Festival } from '../../../constants/festivals';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
 import { parseTree } from '../../../constants/trees';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
@@ -9,6 +10,8 @@ import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../..
 import { tapLightly } from '../../../utils/native';
 import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
+import Phrase from '../../common/Phrase';
+import FestivalStep from './FestivalStep';
 import WashStep from './WashStep';
 import './Ritual.css';
 
@@ -17,6 +20,8 @@ interface RitualProps {
   /** 育てる木。無ければ、新しく植える */
   treeId?: TreeId;
   question: Question;
+  /** 行事の日なら、清めがその日の所作に替わる */
+  festival: Festival | null;
   state: GameState;
   sky: Sky;
   season: Season;
@@ -36,7 +41,7 @@ const STEPS: Array<{ id: Step[]; label: string }> = [
 const FLY_MS = 1700;
 
 /** 所作で祈る。水で清め、問いに向き合い、息で木を育て、二拝二拍手一拝で納める */
-const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, state, sky, season, onFinish, onCancel }) => {
+const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, festival, state, sky, season, onFinish, onCancel }) => {
   const [step, setStep] = useState<Step>('wash');
   const [openedAt] = useState(() => Date.now());
   const { sound } = state.settings;
@@ -44,8 +49,10 @@ const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, state, sk
 
   return (
     <div className="ritual">
-      {step === 'wash' ? (
-        <WashStep sky={sky} season={season} sound={sound} onDone={() => setStep('ask')} />
+      {step === 'wash' && festival && festival.id !== 'newyear' ? (
+        <FestivalStep festival={festival} state={state} sky={sky} sound={sound} onDone={() => setStep('ask')} />
+      ) : step === 'wash' ? (
+        <WashStep sky={sky} season={season} sound={sound} isFirstWater={festival?.id === 'newyear'} onDone={() => setStep('ask')} />
       ) : (
         <Sanctuary
           step={step}
@@ -63,7 +70,7 @@ const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, state, sk
         <ol className="ritual-steps" aria-label="祈りの順">
           {STEPS.map(({ id, label }) => (
             <li key={label} aria-current={id.includes(step) ? 'step' : undefined}>
-              {label}
+              {id.includes('wash') && festival ? festival.step : label}
             </li>
           ))}
         </ol>
@@ -75,7 +82,7 @@ const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, state, sk
   );
 };
 
-interface SanctuaryProps extends Omit<RitualProps, 'onFinish' | 'onCancel'> {
+interface SanctuaryProps extends Omit<RitualProps, 'festival' | 'onFinish' | 'onCancel'> {
   step: Exclude<Step, 'wash'>;
   onStep: (step: Step) => void;
   onFinish: (result: Omit<RitualResult, 'duration'>) => void;
@@ -184,7 +191,7 @@ const Ask: React.FC<{ question: Question; isPlanting: boolean; onAnswer: (word: 
         if (word.trim()) onAnswer(word.trim());
       }}
     >
-      <h1>{question.text}</h1>
+      <h1><Phrase>{question.text}</Phrase></h1>
       <div className="ritual-words">
         {question.words.map(item => (
           <button key={item} type="button" aria-pressed={word === item} onClick={() => setWord(word === item ? '' : item)}>

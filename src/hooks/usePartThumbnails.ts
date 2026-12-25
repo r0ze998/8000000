@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import type { SignId } from '../scene/signs';
 import { FindId, GuestId, PartId } from '../types';
 
-type PictureId = PartId | GuestId | FindId;
+export type PictureId = PartId | GuestId | FindId | SignId;
 
 type Listener = (image: string) => void;
 

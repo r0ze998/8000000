@@ -1,0 +1,8 @@
+.phrase {
+  display: inline-block;
+  text-wrap: balance;
+}
+
+.phrase > span {
+  display: inline-block;
+}

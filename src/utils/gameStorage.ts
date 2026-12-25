@@ -6,7 +6,8 @@ import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { isGuestId } from '../constants/guests';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
-import { LAND_STAGES, OMIKUJI, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
+import { findSlip, OMIKUJI } from '../constants/omikuji';
+import { LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
 import { isTreeId } from '../constants/trees';
 import {
   ActivePrayer,
@@ -165,7 +166,12 @@ export const parseGameState = (value: unknown): GameState | null => {
       OMIKUJI.some(item => item.rank === omikuji.rank) &&
       isText(omikuji.message) &&
       isTime(omikuji.timestamp)
-        ? { rank: omikuji.rank, message: omikuji.message, timestamp: omikuji.timestamp }
+        ? {
+            rank: omikuji.rank,
+            message: omikuji.message,
+            timestamp: omikuji.timestamp,
+            ...(findSlip(omikuji.number)?.rank === omikuji.rank && { number: omikuji.number })
+          }
         : null,
     customShrines: list(value.customShrines).filter(isShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,

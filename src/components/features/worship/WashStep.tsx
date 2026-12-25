@@ -8,6 +8,8 @@ interface WashStepProps {
   sky: Sky;
   season: Season;
   sound: boolean;
+  /** 元日の若水 */
+  isFirstWater?: boolean;
   onDone: () => void;
 }
 
@@ -16,7 +18,7 @@ const PETAL_NAMES: Record<Season, string> = { spring: '花びら', summer: '葉'
 const REST_MS = 2100;
 
 /** 清める。水面をなでて、浮かんだ花びらを縁へ寄せる */
-const WashStep: React.FC<WashStepProps> = ({ sky, season, sound, onDone }) => {
+const WashStep: React.FC<WashStepProps> = ({ sky, season, sound, isFirstWater = false, onDone }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const basinRef = useRef<WaterBasin | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -94,8 +96,8 @@ const WashStep: React.FC<WashStepProps> = ({ sky, season, sound, onDone }) => {
         onPointerCancel={handleUp}
       />
       <div className="ritual-head">
-        <h1>{isClear ? '清まりました' : '清める'}</h1>
-        <p>{isClear ? '水面が、静かになりました' : `水面をなでて、${PETAL_NAMES[season]}を縁へ寄せます`}</p>
+        <h1>{isClear ? '清まりました' : isFirstWater ? '若水' : '清める'}</h1>
+        <p>{isClear ? '水面が、静かになりました' : `${isFirstWater ? '年のはじめの水です。' : ''}水面をなでて、${PETAL_NAMES[season]}を縁へ寄せます`}</p>
       </div>
       <div className="ritual-foot">
         <button

@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import { PRAYER_DURATIONS } from '../../../constants';
 import { PRAYER_TYPES, PrayerType } from '../../../constants/prayerTypes';
-import { getQuestion, Question } from '../../../constants/questions';
+import { Question } from '../../../constants/questions';
 import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getVarietyFor, parseTree, toTreeId, VARIETY_HOURS } from '../../../constants/trees';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Season, Sky, TreeId, TreeSpecies } from '../../../types';
 import { hash } from '../../../utils/hash';
+import { getFestival } from '../../../utils/koyomi';
 import { dayKey, getTreeLabel, hasGrownOn, listTrees } from '../../../utils/shrineGame';
 import { getSky } from '../../../utils/skyUtils';
 import { playBell, unlockSound } from '../../../utils/soundUtils';
+import { getTodaysQuestion } from '../../../utils/todaysQuestion';
 import { PartThumb } from '../../common/PartList';
+import Phrase from '../../common/Phrase';
 import TreePicker from './TreePicker';
 import './Worship.css';
 
@@ -38,7 +41,8 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
     const trees = listTrees(game.state);
     return initialTree ?? trees.find(id => !hasGrownOn(game.state, id, now.getTime())) ?? trees[0] ?? null;
   });
-  const question = getQuestion(prayer.id, season, now.getTime());
+  const { question, source } = getTodaysQuestion(game.state, prayer.id, season, now.getTime());
+  const festival = getFestival(now.getTime());
 
   // いま植えると育つ品種を、若木の姿で見せる。枝ぶりは日ごとの見本で、授かる木とは違う
   const getSample = (type: PrayerType) =>
@@ -82,8 +86,8 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
   return (
     <div className="worship page">
       <header className="worship-question">
-        <p>{prayer.title}</p>
-        <h1>{isQuiet ? prayer.message : question.text}</h1>
+        <p>{!isQuiet && source ? `${source}の問い` : prayer.title}</p>
+        <h1><Phrase>{isQuiet ? prayer.message : question.text}</Phrase></h1>
       </header>
 
       <div className="worship-tree">
@@ -152,7 +156,7 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
             ))}
           </div>
         ) : (
-          <p className="worship-about">水で清め、息を木に届けて納めます。1〜2分</p>
+          <p className="worship-about">{festival ? `${festival.lead}。1〜2分` : '水で清め、息を木に届けて納めます。1〜2分'}</p>
         )}
         <button type="button" className="button button-primary" onClick={handleStart}>
           祈りを捧げる

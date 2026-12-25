@@ -51,6 +51,11 @@
   fill: var(--orb);
 }
 
+/* 新月の夜は、月明かりがない */
+[data-sky='night'] .backdrop-glow {
+  opacity: var(--moonlight);
+}
+
 .backdrop-snow {
   fill: #fff;
   opacity: 0.88;

@@ -1,12 +1,12 @@
 import React from 'react';
 import { getPart } from '../../constants/shrineParts';
 import { useNear } from '../../hooks/useNear';
-import { usePartThumbnail } from '../../hooks/usePartThumbnails';
-import { FindId, GuestId, PartId } from '../../types';
+import { PictureId, usePartThumbnail } from '../../hooks/usePartThumbnails';
+import { PartId } from '../../types';
 import './PartList.css';
 
 /** 部品の絵。画面に近づいてから描き、描き終わるまでは場所だけ確保する */
-export const PartThumb: React.FC<{ id: PartId | GuestId | FindId; size: number }> = ({ id, size }) => {
+export const PartThumb: React.FC<{ id: PictureId; size: number }> = ({ id, size }) => {
   const { ref, isNear } = useNear<HTMLSpanElement>();
   const source = usePartThumbnail(id, isNear);
 

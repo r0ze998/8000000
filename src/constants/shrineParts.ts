@@ -99,12 +99,3 @@ export const LAND_STAGES: [LandStage, ...LandStage[]] = [
 ];
 
 export const VISIT_CAPITAL = { first: 100, again: 50 } as const;
-
-export const OMIKUJI: Array<{ rank: OmikujiRank; weight: number; messages: string[] }> = [
-  { rank: '大吉', weight: 16, messages: ['思い立った日が、いちばんいい日。', '今日の一歩は、遠くまで届く。'] },
-  { rank: '中吉', weight: 22, messages: ['急がなくても、ちゃんと近づいている。', '人に譲った分だけ、道がひらく。'] },
-  { rank: '吉', weight: 24, messages: ['いつもの道に、いい知らせがある。', '小さく続けたことが、根を張る。'] },
-  { rank: '小吉', weight: 18, messages: ['少し早く帰って、よく眠るとよい。', '足もとを片づけると、風が通る。'] },
-  { rank: '末吉', weight: 14, messages: ['つぼみの時期。水をやって待つとよい。', '遅れて咲く花ほど、長く残る。'] },
-  { rank: '凶', weight: 6, messages: ['ここに結んで、置いていこう。', '底を見た日は、あとは上るだけ。'] }
-];

@@ -19,6 +19,7 @@ import { Completion } from './components/features/worship/CompletionModal';
 import { ProfileView } from './components/features/profile/Profile';
 
 // Constants
+import { Festival } from './constants/festivals';
 import { Question } from './constants/questions';
 import { getStageLabel, getTreeStage, getVariety, parseTree } from './constants/trees';
 
@@ -35,6 +36,7 @@ import { markBackedUp } from './utils/backup';
 import { askToKeepRecords, mayLoseRecords } from './utils/deviceUtils';
 import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward } from './utils/native';
 import { notifyPrayerEnd, syncReminder } from './utils/reminders';
+import { getFestival, getMoonPhase } from './utils/koyomi';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell } from './utils/soundUtils';
 import { dayKey, getQuietTree, getTreeLabel } from './utils/shrineGame';
@@ -79,7 +81,7 @@ const App: React.FC = () => {
   const [prayTree, setPrayTree] = useState<TreeId | null>(null);
   const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
   const [profileView, setProfileView] = useState<ProfileView>('chronicle');
-  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId } | null>(null);
+  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId; festival: Festival | null } | null>(null);
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isAlertClosed, setIsAlertClosed] = useState(false);
@@ -93,6 +95,9 @@ const App: React.FC = () => {
 
   const sky = getSky(state.settings.sky, now);
   const season = getSeason(now);
+  // 月の形は、1日に何度も描き直すほどは変わらない
+  const moon = Math.round(getMoonPhase(now.getTime()) * 120) / 120;
+  const festival = getFestival(now.getTime());
 
   // 時刻に合わせて空を変える
   useEffect(() => {
@@ -243,7 +248,7 @@ const App: React.FC = () => {
   if (needsOnboarding) {
     return (
       <div className="app" data-sky={sky}>
-        <Backdrop />
+        <Backdrop moon={moon} />
         <Welcome
           sky={sky}
           season={season}
@@ -271,7 +276,7 @@ const App: React.FC = () => {
   if (state.activePrayer) {
     return (
       <div className="app" data-sky={sky}>
-        <Backdrop />
+        <Backdrop moon={moon} />
         <PrayerSession
           prayer={state.activePrayer}
           state={state}
@@ -287,11 +292,12 @@ const App: React.FC = () => {
   if (ritual) {
     return (
       <div className="app" data-sky={sky}>
-        <Backdrop />
+        <Backdrop moon={moon} />
         <Ritual
           prayerType={ritual.prayerType}
           treeId={ritual.treeId}
           question={ritual.question}
+          festival={ritual.festival}
           state={state}
           sky={sky}
           season={season}
@@ -304,7 +310,7 @@ const App: React.FC = () => {
 
   return (
     <div className="app" data-sky={sky} data-tab={activeTab}>
-      <Backdrop />
+      <Backdrop moon={moon} />
       <main className="app-main">
         {activeTab === 'myshrine' && (
           <MyShrine
@@ -330,7 +336,7 @@ const App: React.FC = () => {
             season={season}
             now={now}
             initialTree={prayTree}
-            onRitual={(prayerType, question, treeId) => setRitual({ prayerType, question, treeId })}
+            onRitual={(prayerType, question, treeId) => setRitual({ prayerType, question, treeId, festival })}
           />
         )}
         {activeTab === 'explore' && (

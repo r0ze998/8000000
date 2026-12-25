@@ -34,3 +34,19 @@ export const formatMoment = (timestamp: number): string => {
   const date = new Date(timestamp);
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日の${HOURS[getSky('auto', date)]}`;
 };
+
+const DIGITS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
+/** 1 から 100 までの漢数字 */
+export const toKanjiNumber = (n: number): string => {
+  if (n >= 100) return '百';
+  const ten = Math.floor(n / 10);
+  return `${ten > 1 ? DIGITS[ten] : ''}${ten > 0 ? '十' : ''}${DIGITS[n % 10]}`;
+};
+
+/** 「2月4日〜8日」。月をまたぐときは、両方に月をつける */
+export const formatSpan = (from: number, to: number): string => {
+  const [start, end] = [new Date(from), new Date(to)];
+  const month = start.getMonth() === end.getMonth() ? '' : `${end.getMonth() + 1}月`;
+  return `${start.getMonth() + 1}月${start.getDate()}日〜${month}${end.getDate()}日`;
+};

@@ -5,6 +5,7 @@ import { FindId, GuestId, PartId } from '../types';
 import { buildFind } from './finds';
 import { buildGuest } from './guests';
 import { buildPart } from './models';
+import { buildSign, isSignId, SignId } from './signs';
 import { disposeObject, Stage } from './stage';
 
 const SIZE = 352;
@@ -59,14 +60,15 @@ const closeStudio = () => {
   studio = null;
 };
 
-const build = (id: PartId | GuestId | FindId) => {
+const build = (id: PartId | GuestId | FindId | SignId) => {
+  if (isSignId(id)) return buildSign(id);
   const find = parseFind(id);
   if (find) return buildFind(find);
   return isGuestId(id) ? buildGuest(id) : buildPart(id as PartId, 'summer');
 };
 
 /** 境内と同じ立体から、一覧に並べる小さな絵を作る */
-export const renderThumbnail = (id: PartId | GuestId | FindId): string => {
+export const renderThumbnail = (id: PartId | GuestId | FindId | SignId): string => {
   clearTimeout(idleTimer);
   if (!studio || studio.stage.renderer.getContext().isContextLost()) {
     closeStudio();

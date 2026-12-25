@@ -78,7 +78,7 @@ const addPetals = (mesh: RawMesh, at: Vec3, size: number, color: string, petals:
 };
 
 /** 空に浮かぶ島。遊べるマスは平らに保ち、その外側だけを崩して自然な縁にする */
-export const buildLand = (radius: number, season: Season, ground: Ground): ModelBuilder => {
+export const buildLand = (radius: number, season: Season, ground: Ground, flowers: string[] = PALETTES[season].flowers): ModelBuilder => {
   const builder = new ModelBuilder(season === 'winter');
   const random = createRandom(radius * 101 + 7);
   const noise = createNoise(radius);
@@ -237,7 +237,7 @@ export const buildLand = (radius: number, season: Season, ground: Ground): Model
         const local = createRandom(Math.floor(kind * 1e6));
         if (isBare) continue;
         if (kind < 0.62) addTuft(plants, at, 0.07 + local() * 0.06, 5, palette.blade, local);
-        else if (kind < 0.86) addPetals(plants, [at[0], 0.03 + local() * 0.04, at[2]], 0.034, palette.flowers[Math.floor(local() * 3)] as string, 5, local);
+        else if (kind < 0.86) addPetals(plants, [at[0], 0.03 + local() * 0.04, at[2]], 0.034, flowers[Math.floor(local() * flowers.length)] as string, 5, local);
         else if (kind < 0.93 && season !== 'winter') addPetals(plants, [at[0], 0.008, at[2]], 0.05, palette.grass[1], 3, local);
       }
     }

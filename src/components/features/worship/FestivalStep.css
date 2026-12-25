@@ -1,0 +1,103 @@
+/* 夜の行事は、いまの空によらず夜の色で包む */
+.ritual-festival[data-sky] {
+  background: var(--sky);
+  color: var(--ink);
+}
+
+.ritual:has(.ritual-festival[data-sky]) .ritual-bar {
+  color: #eef3ff;
+}
+
+.ritual-gone {
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+
+/* 五色の短冊 */
+.ritual-tanzaku {
+  display: flex;
+  gap: 10px;
+}
+
+.ritual-tanzaku button {
+  display: grid;
+  align-content: start;
+  justify-content: center;
+  width: 46px;
+  padding-top: 10px;
+  height: 92px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 6px 16px rgb(6 12 34 / 0.4);
+  transition: transform 0.3s, opacity 0.3s;
+}
+
+.ritual-tanzaku button::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #17234a;
+}
+
+.ritual-tanzaku button:disabled {
+  opacity: 0;
+  transform: translateY(-80px);
+}
+
+.ritual-tanzaku [data-color='0'] {
+  --paper: #3f7fc0;
+}
+
+.ritual-tanzaku [data-color='1'] {
+  --paper: #d8432f;
+}
+
+.ritual-tanzaku [data-color='2'] {
+  --paper: #f0bf3c;
+}
+
+.ritual-tanzaku [data-color='3'] {
+  --paper: #fbf8ef;
+}
+
+.ritual-tanzaku [data-color='4'] {
+  --paper: #7a4a9a;
+}
+
+/* 火の粉と一緒に上がる、今年の言葉 */
+.ritual-ember {
+  position: absolute;
+  top: 58%;
+  right: 24px;
+  left: 24px;
+  color: #ffe3a3;
+  font-family: var(--font-display);
+  font-size: 22px;
+  text-align: center;
+  text-shadow: 0 0 14px #ff8a30;
+  pointer-events: none;
+  animation: ritual-ember 4.6s ease-out both;
+}
+
+@media (max-height: 640px) {
+  .ritual-tanzaku button {
+    height: 62px;
+  }
+}
+
+@keyframes ritual-ember {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.7);
+  }
+  18%,
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--side) * 34px), -34vh);
+  }
+}

@@ -119,3 +119,22 @@ export const playClap = () => {
 
 /** おじぎの衣ずれ */
 export const playBow = () => hiss({ from: 1800, to: 700, sharpness: 0.6, volume: 0.06, rise: 0.25, seconds: 0.8 });
+
+/** 豆がぱらぱらと落ちる音 */
+export const playBeans = () => {
+  for (let i = 0; i < 7; i += 1) {
+    const pitch = 1700 + Math.random() * 1500;
+    hiss({ from: pitch, to: pitch * 0.8, sharpness: 6, volume: 0.12 + Math.random() * 0.12, rise: 0.001, seconds: 0.035, delay: 0.26 + Math.random() * 0.2 });
+  }
+};
+
+/** 雲を払う風 */
+export const playWind = (strength: number) =>
+  hiss({ from: 380, to: 620, sharpness: 1.1, volume: 0.04 + strength * 0.08, rise: 0.12, seconds: 0.6 });
+
+/** 薪をくべて、火のはぜる音 */
+export const playFire = () => {
+  ring([[130, 0.12, 0.12], [212, 0.05, 0.08]]);
+  hiss({ from: 260, to: 520, sharpness: 0.7, volume: 0.1, rise: 0.2, seconds: 1.4, delay: 0.1 });
+  for (let i = 0; i < 6; i += 1) hiss({ from: 2400, to: 1500, sharpness: 2, volume: 0.1 + Math.random() * 0.12, rise: 0.001, seconds: 0.03, delay: 0.15 + Math.random() * 1.1 });
+};

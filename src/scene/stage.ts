@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PartId, Season, Sky } from '../types';
+import { Drift, SEASON_DRIFT } from './air';
 import { ModelBuilder } from './modelBuilder';
 import { buildPart } from './models';
 import { createRandom } from './noise';
@@ -33,13 +34,6 @@ const LIGHTS: Record<Sky, SkyLight> = {
   night: { hemiSky: '#8ea6e6', hemiGround: '#2b3560', hemi: 0.85, sun: '#a9beff', sunPower: 0.85, sunFrom: [-5, 11, 4], cloud: '#8496cc', lamp: 1 },
 };
 
-const DRIFT: Record<Season, { color: string; count: number; size: number; fall: number }> = {
-  spring: { color: '#fbc4d2', count: 46, size: 0.055, fall: 0.32 },
-  summer: { color: '#ffe27a', count: 16, size: 0.05, fall: -0.05 },
-  autumn: { color: '#e0672f', count: 36, size: 0.06, fall: 0.36 },
-  winter: { color: '#ffffff', count: 90, size: 0.034, fall: 0.42 },
-};
-
 /** 最初にカメラのある向き */
 const FRONT = Math.atan2(13, 9);
 
@@ -69,6 +63,9 @@ const createGlowTexture = () => {
   return new THREE.CanvasTexture(canvas);
 };
 
+/** 手前に浮かぶ暦の小島まで寄れるように、視点の動く範囲を広げる幅 */
+const KOYOMI_REACH = 2;
+
 type Frame = (elapsed: number, delta: number) => void;
 
 /** 光・空気・カメラ・描画の繰り返しをまとめた舞台。中身は使う側が root に入れる */
@@ -97,7 +94,7 @@ export class Stage {
   /** 遠くに浮かぶ小島 */
   private readonly islets = new THREE.Group();
   private season: Season = 'spring';
-  private drift: { mesh: THREE.InstancedMesh; fall: number; seeds: number[][] } | null = null;
+  private drift: { mesh: THREE.InstancedMesh; look: Drift; seeds: number[][] } | null = null;
   private readonly frames = new Set<Frame>();
   private readonly observer: ResizeObserver;
   private readonly clock = new THREE.Clock();
@@ -139,7 +136,7 @@ export class Stage {
       const { target } = this.controls;
       target.clamp(
         new THREE.Vector3(-this.fitRadius, 0, -this.fitRadius),
-        new THREE.Vector3(this.fitRadius, 0.5, this.fitRadius)
+        new THREE.Vector3(this.fitRadius, 0.5, this.fitRadius + KOYOMI_REACH)
       );
     });
     // 操作しない背景では、ページのスクロールを妨げない
@@ -157,7 +154,8 @@ export class Stage {
     return () => this.frames.delete(frame);
   }
 
-  setAtmosphere(sky: Sky, season: Season) {
+  /** drift は、その時期に空から舞うもの。渡さなければ、季節のもの */
+  setAtmosphere(sky: Sky, season: Season, drift: Drift = SEASON_DRIFT[season]) {
     const light = LIGHTS[sky];
     this.hemi.color.set(light.hemiSky);
     this.hemi.groundColor.set(light.hemiGround);
@@ -171,7 +169,7 @@ export class Stage {
     this.pool.opacity = light.lamp * 0.62;
     this.halo.visible = light.lamp > 0;
     this.pool.visible = light.lamp > 0;
-    this.buildDrift(season);
+    this.buildDrift(drift, sky);
     if (season !== this.season) {
       this.season = season;
       if (this.islets.children.length) this.buildIslets(this.fitRadius);
@@ -192,6 +190,11 @@ export class Stage {
     Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 60 });
     camera.updateProjectionMatrix();
     this.resize();
+  }
+
+  /** 主役だけを見せる場面で、遠くの小島を消す */
+  hideIslets() {
+    this.islets.visible = false;
   }
 
   /** その場所へ寄る。null なら島全体に戻る */
@@ -293,7 +296,7 @@ export class Stage {
     });
   }
 
-  private buildDrift(season: Season) {
+  private buildDrift(look: Drift, sky: Sky) {
     if (this.drift) {
       this.scene.remove(this.drift.mesh);
       disposeObject(this.drift.mesh);
@@ -302,39 +305,49 @@ export class Stage {
       this.drift = null;
     }
     if (this.calm) return;
-    const { color, count, size, fall } = DRIFT[season];
+    const { colors, count, size, shape } = look;
     const random = createRandom(9);
-    const mesh = new THREE.InstancedMesh(
-      new THREE.CircleGeometry(size, 6).scale(0.68, 1, 1),
-      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
-      count
-    );
+    const isRain = shape === 'rain';
+    const geometry = isRain ? new THREE.PlaneGeometry(size * 0.12, size) : new THREE.CircleGeometry(size, 6).scale(shape === 'petal' ? 0.68 : shape === 'leaf' ? 0.55 : 1, 1, 1);
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: isRain, opacity: isRain ? 0.55 : 1 });
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    // 自分で光るもののほかは、夕方と夜の空の色に沈める
+    const shade = new THREE.Color(look.isLight ? '#ffffff' : sky === 'night' ? '#b4c0e6' : sky === 'dusk' ? '#f3d2cc' : '#ffffff');
+    for (let i = 0; i < count; i += 1) mesh.setColorAt(i, new THREE.Color(colors[i % colors.length]).multiply(shade));
     mesh.frustumCulled = false;
-    this.drift = { mesh, fall, seeds: Array.from({ length: count }, () => [random(), random(), random(), random()]) };
+    this.drift = { mesh, look, seeds: Array.from({ length: count }, () => [random(), random(), random(), random()]) };
     this.scene.add(mesh);
   }
 
   private updateDrift() {
     if (!this.drift) return;
-    const { mesh, fall, seeds } = this.drift;
+    const { mesh, seeds, look } = this.drift;
+    const { fall, wind = 0, shape } = look;
+    const isRain = shape === 'rain';
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Euler();
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const height = 3.2 + this.fitRadius * 0.5;
     const spread = this.fitRadius * 2 + 2;
+    // 雨粒は、いつも細い面をカメラへ向ける
+    const facing = Math.atan2(this.camera.position.x - this.controls.target.x, this.camera.position.z - this.controls.target.z);
     seeds.forEach(([a, b, c, d], i) => {
       const t = ((((b as number) - (this.elapsed * fall * (0.7 + (d as number) * 0.6)) / height) % 1) + 1) % 1;
-      rotation.set(this.elapsed * (0.6 + (d as number)), this.elapsed * 0.7 + i, 0);
+      if (isRain) rotation.set(0, facing, -wind * 0.12);
+      else rotation.set(this.elapsed * (0.6 + (d as number)), this.elapsed * 0.7 + i, 0);
       matrix.makeRotationFromEuler(rotation);
+      const sway = isRain ? 0 : 1;
+      const blown = ((((a as number) + (this.elapsed * wind * (0.7 + (c as number) * 0.6)) / spread) % 1) + 1) % 1;
       position.set(
-        ((a as number) - 0.5) * spread + Math.sin(this.elapsed * 0.6 + i) * 0.35,
+        (blown - 0.5) * spread + Math.sin(this.elapsed * 0.6 + i) * 0.35 * sway,
         t * height,
-        ((c as number) - 0.5) * spread + Math.cos(this.elapsed * 0.5 + i) * 0.25
+        ((c as number) - 0.5) * spread + Math.cos(this.elapsed * 0.5 + i) * 0.25 * sway
       );
       // カメラのすぐ前を横切るものは、大きな破片に見えるので隠す
       const near = position.distanceTo(this.camera.position);
-      matrix.scale(scale.setScalar(THREE.MathUtils.smoothstep(near, 4, 9)));
+      const blink = look.isLight ? 0.35 + 0.65 * Math.max(0, Math.sin(this.elapsed * (0.8 + (d as number)) + i * 2)) : 1;
+      matrix.scale(scale.setScalar(THREE.MathUtils.smoothstep(near, 4, 9) * blink));
       matrix.setPosition(position);
       mesh.setMatrixAt(i, matrix);
     });

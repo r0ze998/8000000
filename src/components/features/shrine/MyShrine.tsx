@@ -3,14 +3,17 @@ import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/g
 import { getFind, toFindId } from '../../../constants/finds';
 import { getGuest, GUESTS } from '../../../constants/guests';
 import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
+import type { FestivalId } from '../../../constants/festivals';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { usePhotoImage } from '../../../hooks/usePhotoImage';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
+import type { SignId } from '../../../scene/signs';
 import { AwayPhoto, GoenId, GuestId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
 import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
+import { getFestival, getKou } from '../../../utils/koyomi';
 import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
@@ -35,6 +38,7 @@ import { PartThumb } from '../../common/PartList';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
 import GuestBook, { GuestBookView } from './GuestBook';
+import KoyomiModal from './KoyomiModal';
 import PhotoView from './PhotoView';
 import './MyShrine.css';
 
@@ -79,6 +83,16 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowRight: [1, 0]
 };
 
+/** 暦の小島に載せる景色。門松は七草まで、笹と茅の輪は当日の1週間前から飾る */
+const toSignId = (now: Date, kou: number, festival?: FestivalId): SignId => {
+  if (festival) return `sign-${festival}`;
+  const [month, date] = [now.getMonth() + 1, now.getDate()];
+  if (month === 1 && date <= 7) return 'sign-newyear';
+  if (month === 6 && date >= 24) return 'sign-nagoshi';
+  if (month === 7 && date <= 7) return 'sign-tanabata';
+  return `sign-${kou}`;
+};
+
 const MyShrine: React.FC<MyShrineProps> = ({
   game,
   shrineName,
@@ -106,6 +120,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [picked, setPicked] = useState<GuestId | null>(null);
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [book, setBook] = useState<GuestBookView | null>(null);
+  const [isKoyomiOpen, setIsKoyomiOpen] = useState(false);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const isWide = useMediaQuery('(min-width: 900px)');
@@ -144,6 +159,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
 
   // 来客。境内を開いて姿を見たら、会ったことになる
   const time = now.getTime();
+  const kou = getKou(time);
+  const festival = getFestival(time);
   const { placed, prayers } = state;
   // 会った記録で state が変わっても、顔ぶれは数え直さない
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -214,6 +231,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
     inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
     openCells,
     focusCell,
+    kou: kou.index,
+    sign: toSignId(now, kou.index, festival?.id),
+    onSignTap: () => setIsKoyomiOpen(true),
     onCellTap: handleCellTap,
     guests,
     focusGuest: shownGuest?.id ?? null,
@@ -423,6 +443,11 @@ const MyShrine: React.FC<MyShrineProps> = ({
         </button>
       </div>
 
+      <button type="button" className="my-shrine-koyomi" onClick={() => setIsKoyomiOpen(true)} aria-label={`暦。いまは${kou.name}、${kou.reading}`}>
+        <span>{festival?.name ?? kou.name}</span>
+        <small>{festival?.reading ?? kou.reading}</small>
+      </button>
+
       <section className="my-shrine-panel">
         {activePart ? (
           <div className="my-shrine-guide">
@@ -622,6 +647,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
           }}
           onClose={() => setPhotoId(null)}
         />
+      )}
+      {isKoyomiOpen && (
+        <KoyomiModal game={game} now={now} onPray={() => onPray()} onClose={() => setIsKoyomiOpen(false)} />
       )}
       {book && (
         <GuestBook

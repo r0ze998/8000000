@@ -39,13 +39,20 @@ test('祈った日は労い、日が変わると誘い、1日あくと続いた�
   const state = withPrayers(23, 24, 25);
   expect(shownAt(state, at(25, 20), at(25, 23))).toMatchObject({ title: '手を合わせました', note: '3日つづいています' });
   expect(shownAt(state, at(25, 20), at(26, 0))).toMatchObject({ title: '手を合わせる', note: '3日つづいています' });
-  expect(shownAt(state, at(25, 20), at(27, 0))).toMatchObject({ title: '手を合わせる', note: '祈ると、木が育ちます' });
+  expect(shownAt(state, at(25, 20), at(27, 0))).toMatchObject({ title: '手を合わせる', note: '麋角解' });
 });
 
 test('昨日まで続いていて今日まだなら、今日のうちだけ日数を出す', () => {
   const state = withPrayers(23, 24);
   expect(shownAt(state, at(25), at(25, 23))?.note).toBe('2日つづいています');
-  expect(shownAt(state, at(25), at(26, 1))?.note).toBe('祈ると、木が育ちます');
+  expect(shownAt(state, at(25), at(26, 1))?.note).toBe('乃東生');
+});
+
+test('開かなくても、暦と行事の日が移っていき、先の分がなくなれば元の言葉に戻る', () => {
+  const lines = getWidgetLines(createInitialState(), at(25));
+  expect(lines.slice(0, 5).map(line => line.note)).toEqual(['乃東生', '麋角解', '大晦日', '元日', '雪下出麦']);
+  expect(shownAt(createInitialState(), at(25), new Date(2027, 1, 2, 12).getTime())?.note).toBe('鶏始乳');
+  expect(shownAt(createInitialState(), at(25), new Date(2027, 1, 20).getTime())).toEqual({ title: '手を合わせる', note: '祈ると、木が育ちます' });
 });
 
 test('空は時刻で変わり、設定で固定できる', () => {

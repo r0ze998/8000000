@@ -5,13 +5,13 @@
 import {
   LAND_STAGES,
   LUCKY_RANKS,
-  OMIKUJI,
   ORNAMENT_POOL,
   STARTER_PARTS,
   STOCK_LIMITS,
   VISIT_CAPITAL,
   VISIT_MILESTONES
 } from '../constants/shrineParts';
+import { OMIKUJI } from '../constants/omikuji';
 import { findGoen, getGoenLevel, parseGoenPart, toGoenPart } from '../constants/goen';
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
 import { isMemorialShrine } from '../constants/memorialShrines';
@@ -641,9 +641,11 @@ export const drawOmikuji = (
   if (LUCKY_RANKS.includes(drawn.rank)) parts = pickOrnament(state, random);
   if (drawn.rank === '凶') parts = limitParts(state, ['musubi-1']);
 
+  const slip = pick(drawn.slips, random);
   const result: OmikujiResult = {
     rank: drawn.rank,
-    message: pick(drawn.messages, random),
+    message: slip.message,
+    number: slip.number,
     timestamp: now
   };
   return {

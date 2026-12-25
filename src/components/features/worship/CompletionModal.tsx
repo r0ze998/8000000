@@ -1,16 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getGreatShrine } from '../../../constants/greatShrines';
 import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../../constants/goen';
 import { getGuest } from '../../../constants/guests';
 import { WORD_LENGTH } from '../../../constants/questions';
+import { findSlip } from '../../../constants/omikuji';
 import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord } from '../../../types';
+import { toKanjiNumber } from '../../../utils/formatUtils';
 import { getPresentGuests } from '../../../utils/guests';
 import { canDrawOmikuji, findTreePrayers, getNextLandStage } from '../../../utils/shrineGame';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
+import Phrase from '../../common/Phrase';
 import TextForm from '../../common/TextForm';
 import BackupPrompt from '../../common/BackupPrompt';
 import { RingDisc } from '../provenance/TreeRings';
@@ -42,6 +45,11 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   const [isWriting, setIsWriting] = useState(false);
   const [omikuji, setOmikuji] = useState<{ result: OmikujiResult; parts: PartId[] } | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const paperRef = useRef<HTMLDivElement>(null);
+  // 下のボタンを押して開くので、背の低い画面でもくじの頭から見せる
+  useEffect(() => {
+    paperRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [omikuji]);
   // 慰霊の神社では何も授からない
   const { tree } = reward;
   const look = tree && parseTree(tree.id);
@@ -71,14 +79,25 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
     <Modal title={omikuji ? 'おみくじ' : title} onClose={onClose}>
       {omikuji ? (
         <div className="completion">
-          <div className="omikuji-paper">
+          <div ref={paperRef} className="omikuji-paper">
             <svg className="omikuji-frame" viewBox="0 0 260 300" preserveAspectRatio="none" aria-hidden="true">
               <rect x="8" y="8" width="244" height="284" />
               <rect x="13" y="13" width="234" height="274" />
             </svg>
-            <p className="omikuji-title">御神籤</p>
+            <p className="omikuji-title">
+              御神籤
+              {omikuji.result.number && <span>第{toKanjiNumber(omikuji.result.number)}番</span>}
+            </p>
             <p className="omikuji-rank">{omikuji.result.rank}</p>
-            <p className="omikuji-message">{omikuji.result.message}</p>
+            <p className="omikuji-message"><Phrase>{omikuji.result.message}</Phrase></p>
+            <dl className="omikuji-omens">
+              {findSlip(omikuji.result.number)?.omens.map(({ label, text }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
           {omikuji.parts.length > 0 && (
             <>

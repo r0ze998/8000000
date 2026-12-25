@@ -39,8 +39,21 @@ const Haze: React.FC<{ x: number; y: number; scale?: number; className: string }
   </g>
 );
 
+const MOON = { x: 850, y: 236, r: 46 };
+
+/** 光っている側の形。phase は 0 が新月、0.5 が満月 */
+const drawMoon = (phase: number): string => {
+  const { x, y, r } = MOON;
+  // 欠けぎわは、横につぶれた半円になる
+  const edge = Math.cos(phase * Math.PI * 2);
+  const isWaxing = phase < 0.5;
+  const limb = isWaxing ? 1 : 0;
+  const inner = edge > 0 ? 1 - limb : limb;
+  return `M${x} ${y - r}A${r} ${r} 0 0 ${limb} ${x} ${y + r}A${(Math.abs(edge) * r).toFixed(1)} ${r} 0 0 ${inner} ${x} ${y - r}Z`;
+};
+
 /** 画面の奥に広がる空と山並み。色は時刻ごとの CSS 変数で変わる */
-const Backdrop: React.FC = React.memo(() => (
+const Backdrop: React.FC<{ moon: number }> = React.memo(({ moon }) => (
   <svg className="backdrop" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <radialGradient id="backdrop-glow">
@@ -61,9 +74,17 @@ const Backdrop: React.FC = React.memo(() => (
     <g className="backdrop-stars">
       {STARS.map(star => <circle key={`${star.x}`} cx={star.x} cy={star.y} r={star.r} />)}
     </g>
-    <circle cx="830" cy="236" r="210" fill="url(#backdrop-glow)" />
+    <circle
+      className="backdrop-glow"
+      cx="830" cy="236" r="210"
+      fill="url(#backdrop-glow)"
+      style={{ '--moonlight': (1 - Math.cos(moon * Math.PI * 2)) / 2 } as React.CSSProperties}
+    />
     <circle className="backdrop-orb" cx="830" cy="236" r="50" />
-    <path className="backdrop-moon" d="M848 194a46 46 0 1 0 28 62a38 38 0 0 1-28-62z" />
+    <g className="backdrop-moon" transform={`rotate(24 ${MOON.x} ${MOON.y})`}>
+      <circle cx={MOON.x} cy={MOON.y} r={MOON.r} opacity="0.1" />
+      <path d={drawMoon(moon)} />
+    </g>
 
     <path
       fill="url(#backdrop-fuji)"

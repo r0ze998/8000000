@@ -35,8 +35,8 @@ interface BirdLook {
   ring?: string;
 }
 
-/** 丸くふくらんだ小鳥 */
-const smallBird = (b: ModelBuilder, o: BirdLook) => {
+/** 丸くふくらんだ小鳥。候のしるしにも使う */
+export const smallBird = (b: ModelBuilder, o: BirdLook) => {
   b.ball(0.28, o.belly, { at: [0, 0.34, 0.02], size: [1, 0.96, 1.08] });
   b.ball(0.275, o.body, { at: [0, 0.38, -0.05], size: [1.02, 0.94, 1.08] });
   b.ball(0.2, o.cap, { at: [0, 0.6, 0.12], size: [1.04, 0.92, 1] });
@@ -52,7 +52,7 @@ const smallBird = (b: ModelBuilder, o: BirdLook) => {
   b.box(0.14, 0.03, 0.26, o.wing, { at: [0, 0.4, -0.4], turn: [0.35, 0, 0] });
 };
 
-const sparrow: Draw = b => {
+export const sparrow: Draw = b => {
   smallBird(b, { body: '#a87447', belly: '#f3e8d5', cap: '#8f5030', wing: '#7c5233', beak: '#4b4038' });
   // ほおの黒い点とのど
   [-1, 1].forEach(s => b.ball(0.045, INK, { at: [s * 0.17, 0.535, 0.24], size: [0.6, 1, 1] }, 7));
@@ -87,7 +87,7 @@ const butterfly: Draw = b => {
   });
 };
 
-const fireflies: Draw = b => {
+export const fireflies: Draw = b => {
   const spots: Vec3[] = [[0, 0, 0], [0.42, 0.24, 0.2], [-0.4, 0.34, -0.12], [0.18, 0.52, -0.34], [-0.24, 0.12, 0.38], [-0.06, 0.66, 0.14]];
   spots.forEach(([x, y, z], i) => {
     b.ball(0.034, INK, { at: [x, y + 0.02, z + 0.03], size: [0.8, 0.8, 1.4] }, 6);
@@ -96,7 +96,7 @@ const fireflies: Draw = b => {
   });
 };
 
-const dragonfly: Draw = b => {
+export const dragonfly: Draw = b => {
   const red = '#d6402a';
   b.limb([0, 0, 0.04], [0, 0.02, -0.5], 0.034, 0.02, red);
   b.ball(0.065, '#b5331f', { at: [0, 0.01, 0.06], size: [0.9, 0.9, 1.3] }, 9);
