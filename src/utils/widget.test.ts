@@ -10,7 +10,8 @@ const mockRender = jest.fn();
 jest.mock('@capacitor/core', () => ({
   ...jest.requireActual('@capacitor/core'),
   registerPlugin: () => ({
-    getArt: async () => ({ art: mockArt }),
+    // iPhone は、まだ何もないとき入れ物ごと無い
+    getArt: async () => (mockArt === undefined ? undefined : { art: mockArt }),
     save: async (options: { data: string; files: Record<string, string> }) => {
       mockSaved.push(options);
       mockArt = JSON.parse(options.data).art;

@@ -13,11 +13,8 @@ public class WidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     @objc func getArt(_ call: CAPPluginCall) {
-        if let saved = WidgetStore.read() {
-            call.resolve(["art": saved.art])
-        } else {
-            call.resolve()
-        }
+        // 引数なしの resolve() は、画面側では undefined になる
+        call.resolve(["art": WidgetStore.read()?.art ?? ""])
     }
 
     @objc func save(_ call: CAPPluginCall) {

@@ -31,8 +31,8 @@ export interface WidgetData {
 }
 
 interface WidgetPlugin {
-  /** 保存してある絵の元。まだなければ空 */
-  getArt(): Promise<{ art?: string }>;
+  /** 保存してある絵の元。まだなければ空。端末によっては入れ物ごと無い */
+  getArt(): Promise<{ art?: string } | undefined>;
   /** files は、ファイル名と PNG の中身。渡さなかった絵はそのまま残す */
   save(options: { data: string; files: Record<string, string> }): Promise<void>;
   /** 端末の確認画面を出す。Android だけ */
@@ -78,7 +78,7 @@ const saveWidget = async (state: GameState, name: string, season: Season, canDra
   const skies = getWidgetSkies(state);
   let art = getArtKey(state.placed, season, skies);
   const files: Record<string, string> = {};
-  const saved = (await Widget.getArt()).art;
+  const saved = (await Widget.getArt())?.art;
   if (saved !== art && !canDraw) {
     if (!saved) return;
     art = saved;
