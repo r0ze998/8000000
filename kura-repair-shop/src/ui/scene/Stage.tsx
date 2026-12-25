@@ -1,6 +1,6 @@
 /** 店の全景。立ち位置ごとに、触れる物を入れ替える */
 import { Html, MeshReflectorMaterial, PerformanceMonitor } from '@react-three/drei';
-import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, createPortal, invalidate, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { STEPS, kindOf, onShelf, priceOf, summerRoom, type FormId, type Item, type ToolId } from '../../engine';
@@ -13,6 +13,7 @@ import { SAMPLE, store, useSel, useStore, type View } from '../store';
 import { paper } from './doll';
 import { Effects } from './Effects';
 import { Fair } from './Fair';
+import { INDOOR } from './Fuse';
 import { hand } from './hand';
 import { Hold } from './Hold';
 import { ItemView, pieceGap, useParts, type Shown } from './ItemView';
@@ -23,6 +24,7 @@ import { Mise } from './Mise';
 import { Motes, emit } from './Motes';
 import { People } from './People';
 import { BENCH, DESK, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
+import { nearFirst } from './order';
 import { Rig, reel } from './Rig';
 import './shade';
 import { Room } from './Room';
@@ -145,17 +147,25 @@ function Studio() {
     </group>
   );
 }
-function Boot() { const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { gl.localClippingEnabled = true; setAniso(gl.capabilities.getMaxAnisotropy()); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
+function Boot() { const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { gl.localClippingEnabled = true; nearFirst(gl, camera); setAniso(gl.capabilities.getMaxAnisotropy()); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
 
+/** 店の奥の物。通りへ出て小物の層が消えている間は、これも描かない */
+function Inside({ children }: { children: React.ReactNode }) { const g = useRef<THREE.Group>(null); useFrame(({ camera }) => { g.current!.visible = camera.layers.isEnabled(INDOOR); }); return <group ref={g}>{children}</group>; }
+/** 語りの画面が全体を覆っている間は、裏の店を休ませる。初めの組み立てが済むよう、ときどき一枚だけ描く */
+function useRest(): boolean {
+  const on = useSel((s) => s.tale !== null), [rest, set] = useState(false);
+  useEffect(() => { if (!on) { set(false); return; } const t = setTimeout(() => set(true), 1500); return () => clearTimeout(t); }, [on]);
+  useEffect(() => { if (!rest) return; const t = setInterval(() => invalidate(), 400); return () => clearInterval(t); }, [rest]); return rest && on;
+}
 export function Stage() {
-  const photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
+  const rest = useRest(), photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
   return (
-    <Canvas className="stage" shadows={{ type: THREE.PCFShadowMap }} dpr={Math.max(0.6, most * k)} camera={{ fov: 54, near: 0.25, far: 420, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
+    <Canvas className="stage" frameloop={rest ? 'demand' : 'always'} shadows={{ type: THREE.PCFShadowMap }} dpr={Math.max(0.6, most * k)} camera={{ fov: 54, near: 0.25, far: 420, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
       <color attach="background" args={[0x0b0908]} />
       {/* 描画が追いつかないときは、解像度を少しずつ下げて滑らかさを守る */}
-      <PerformanceMonitor flipflops={4} onDecline={() => set((x) => Math.max(0.55, x * 0.86))} onIncline={() => set((x) => Math.min(1, x * 1.1))} />
+      {!rest && <PerformanceMonitor flipflops={4} onDecline={() => set((x) => Math.max(0.55, x * 0.86))} onIncline={() => set((x) => Math.min(1, x * 1.1))} />}
       <Boot /><Rig /><Lights />
-      <group visible={!photo && !away && !sale}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Bench /><Shelf />{!sale && <People />}<Spots /></>}</group>
+      <group visible={!photo && !away && !sale}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /></Inside>{!sale && <People />}<Spots /></>}</group>
       {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <People at={PATRON} />}</>}{photo && <Studio />}
       <Motes /><Lens /><Effects />
     </Canvas>

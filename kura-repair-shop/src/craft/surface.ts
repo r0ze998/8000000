@@ -151,21 +151,25 @@ export function locate(sh: Shape, u: number, v: number): [number, number, number
 }
 
 /** 画面に渡す三角形の束。wall は割れ口（素地が見える面） */
-export interface Mesh { position: Float32Array; normal: Float32Array; uv: Float32Array; wall: Float32Array; index: Uint32Array }
+export interface Mesh { position: Float32Array; normal: Float32Array; uv: Float32Array; wall: Float32Array; index: Uint32Array; /** 離れて見る時の、目の粗い張り方。頂点は同じものを使う */ far: Uint32Array }
 export class MeshBuilder {
-  private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private wall: number[] = []; private idx: number[] = [];
-  /** 面の一部を格子で張る。at は格子の番号を (s, t) に写す */
-  grid(p: Patch, ni: number, nj: number, at: (i: number, j: number) => readonly [number, number]) {
+  private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private wall: number[] = []; private idx: number[] = []; private far: number[] = [];
+  /** 面の一部を格子で張る。at は格子の番号を (s, t) に写す。keep は、粗く張る時にも飛ばさない段 */
+  grid(p: Patch, ni: number, nj: number, at: (i: number, j: number) => readonly [number, number], keep: readonly number[] = []) {
     const base = this.pos.length / 3, P: V3 = [0, 0, 0], n: V3 = [0, 0, 0];
     for (let j = 0; j <= nj; j++) for (let i = 0; i <= ni; i++) {
       const [s, t] = at(i, j);
       p.pos(s, t, P); normalAt(p, s, t, n);
       this.pos.push(...P); this.nor.push(...n); this.uv.push(...uvOf(p, s, t)); this.wall.push(0);
     }
-    for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
-      const a = base + j * (ni + 1) + i, b = a + 1, c = a + ni + 1, d = c + 1;
-      if (p.sign > 0) this.idx.push(a, b, d, a, d, c); else this.idx.push(a, d, b, a, c, d);
-    }
+    const lay = (to: number[], us: readonly number[], vs: readonly number[]) => {
+      for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < us.length - 1; i++) {
+        const a = base + vs[j]! * (ni + 1) + us[i]!, b = base + vs[j]! * (ni + 1) + us[i + 1]!, c = base + vs[j + 1]! * (ni + 1) + us[i]!, d = base + vs[j + 1]! * (ni + 1) + us[i + 1]!;
+        if (p.sign > 0) to.push(a, b, d, a, d, c); else to.push(a, d, b, a, c, d);
+      }
+    };
+    const all = (n: number) => Array.from({ length: n + 1 }, (_, i) => i), thin = (n: number, hold: readonly number[]) => all(n).filter((i) => n < 28 || i % 2 === 0 || i === n || hold.includes(i));
+    lay(this.idx, all(ni), all(nj)); lay(this.far, thin(ni, []), thin(nj, keep));
   }
   /** 割れ口。外側と内側を結ぶ壁 */
   rim(o: Patch, i: Patch, line: readonly (readonly [number, number])[], flip: boolean) {
@@ -178,7 +182,7 @@ export class MeshBuilder {
       const x = e[1] * f[2] - e[2] * f[1], y = e[2] * f[0] - e[0] * f[2], z = e[0] * f[1] - e[1] * f[0], l = (Math.hypot(x, y, z) || 1) * (flip ? -1 : 1);
       for (const q of [a, b]) { this.pos.push(...q); this.nor.push(x / l, y / l, z / l); this.uv.push(...uvOf(o, s, t)); this.wall.push(1); }
     });
-    for (let k = 0; k < line.length - 1; k++) { const p = base + k * 2; if (flip) this.idx.push(p, p + 1, p + 3, p, p + 3, p + 2); else this.idx.push(p, p + 3, p + 1, p, p + 2, p + 3); }
+    for (let k = 0; k < line.length - 1; k++) { const p = base + k * 2, q = flip ? [p, p + 1, p + 3, p, p + 3, p + 2] : [p, p + 3, p + 1, p, p + 2, p + 3]; this.idx.push(...q); this.far.push(...q); }
   }
-  done(): Mesh { return { position: new Float32Array(this.pos), normal: new Float32Array(this.nor), uv: new Float32Array(this.uv), wall: new Float32Array(this.wall), index: new Uint32Array(this.idx) }; }
+  done(): Mesh { return { position: new Float32Array(this.pos), normal: new Float32Array(this.nor), uv: new Float32Array(this.uv), wall: new Float32Array(this.wall), index: new Uint32Array(this.idx), far: new Uint32Array(this.far) }; }
 }

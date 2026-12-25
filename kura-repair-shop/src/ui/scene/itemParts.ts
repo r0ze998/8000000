@@ -7,9 +7,9 @@ import { shapeOf, uvOf, type Mesh, type V3 } from '../../craft/surface';
 import { fitting, scrollGear } from './itemGear';
 import { ItemMaterial, byteTex } from './itemMaterial';
 
-export function toGeometry(m: Mesh): THREE.BufferGeometry {
+export function toGeometry(m: Mesh, far = false): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(m.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2)); g.setAttribute('wall', new THREE.BufferAttribute(m.wall, 1)); g.setIndex(new THREE.BufferAttribute(m.index, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(m.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2)); g.setAttribute('wall', new THREE.BufferAttribute(m.wall, 1)); g.setIndex(new THREE.BufferAttribute(far ? m.far : m.index, 1));
   g.computeBoundingSphere(); return g;
 }
 /** 銘の置き場所を、テクスチャ座標と拡大率に直す */
@@ -27,14 +27,14 @@ const KNOB: Partial<Record<FinishId, [number, number, number]>> = { bone: [0xe9d
 export function knobMaterial(f: FinishId | null): THREE.MeshPhysicalMaterial { const [c, r, k] = KNOB[f ?? 'bone'] ?? KNOB.bone!; return new THREE.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: k, clearcoatRoughness: 0.1 }); }
 const knob = (side: number) => { const g = new THREE.LatheGeometry([[0, 0], [0.085, 0], [0.085, 0.05], [0.1, 0.1], [0.125, 0.22], [0.13, 0.25], [0.115, 0.27], [0, 0.275]].map(([x, y]) => new THREE.Vector2(x, y! - 0.13)), 28); g.rotateZ(-side * Math.PI / 2); return g; };
 
-/** raw は worker が用意した中身。bvh を作ると、面を指す計算が速くなる */
+/** raw は worker が用意した中身。bvh を作ると、面を指す計算が速くなる。far は、棚や台に飾って離れて見る時の粗い張り方 */
 const rise = (l: readonly (readonly number[])[]) => Math.max(...l.map((q) => q[1]!)) - Math.min(...l.map((q) => q[1]!));
-export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Array, map: Uint8Array, finish: FinishId | null, bvh = false): Parts {
+export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Array, map: Uint8Array, finish: FinishId | null, bvh = false, far = false): Parts {
   const mt = byteTex(mask), m2 = byteTex(map), material = new ItemMaterial(form, mt, m2, markUv(form));
   const extra: { dispose: () => void }[] = [];
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; if (bvh) { (g as unknown as { boundsTree: MeshBVH }).boundsTree = new MeshBVH(g); o.raycast = acceleratedRaycast; } extra.push(g); return o; };
-  const body = mesh(toGeometry(broken.body), material);
-  const pieces = broken.pieces.map((p) => { if (p.mesh) return mesh(toGeometry(p.mesh), material); const km = knobMaterial(finish); extra.push(km); return mesh(knob(p.side), km); });
+  const body = mesh(toGeometry(broken.body, far), material);
+  const pieces = broken.pieces.map((p) => { if (p.mesh) return mesh(toGeometry(p.mesh, far), material); const km = knobMaterial(finish); extra.push(km); return mesh(knob(p.side), km); });
   // 呼継ぎの破片は、同じ割れ口のまま、釉だけがよその器になる
   let friend: ItemMaterial | null = null; const near = FRIEND[form], swap = broken.pieces.length > 1 ? 1 : 0;
   const dress: Parts['dress'] = (step, f, done, rich) => {

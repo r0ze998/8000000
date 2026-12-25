@@ -31,7 +31,7 @@ export function Letter() {
       {pl === 'shop' && <>{[[-6, -4, 2.6], [6.2, -4.6, 3.4], [8.8, -1.6, 1.8]].map(([x, z, h]) => <Slab key={x} s={[3, h!, 2.6]} p={[x!, h! / 2, z!]} m={mat('kiri')} />)}</>}
       {/* 笹を一枝 */}
       {(pl === 'inn' || pl === 'studio') && <group position={at([-5.6, 0.7, -5])}><mesh material={skin(0x2d3a36, 0.3)} position-y={1.3} castShadow><cylinderGeometry args={[0.7, 0.9, 2.6, 24]} /></mesh><Bits at={Array.from({ length: 26 }, (_, i) => ({ p: [Math.sin(i * 2.4) * (0.3 + i * 0.05), 2.9 + i * 0.15, Math.cos(i * 1.9) * 0.6], s: [1.15, 0.02, 0.2], r: [0.2, i * 1.3, -0.5] }))} m={skin(0x5b8040, 0.7)} /></group>}
-      <group position={at(scroll ? [1.6, 0.9, -5.6] : pl === 'inn' ? [2.4, 0.82, -3.8] : [0, 0.02, 0])} rotation-y={0.2}><ItemView item={it} scale={scroll ? 2.5 : kindOf(it.form) === 'metal' ? 2.6 : 3} base={false} /></group>
+      <group position={at(scroll ? [1.6, 0.9, -5.6] : pl === 'inn' ? [2.4, 0.82, -3.8] : [0, 0.02, 0])} rotation-y={0.2}><ItemView close item={it} scale={scroll ? 2.5 : kindOf(it.form) === 'metal' ? 2.6 : 3} base={false} /></group>
     </group>
   );
 }

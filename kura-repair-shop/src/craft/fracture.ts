@@ -53,7 +53,7 @@ function shatter(sh: Shape, r: HasRng): Broken {
   const NB = 120, NR = 96;
   // 高さの格子に、両端の割れ始めの点を必ず含める
   const ts = [...Array.from({ length: NR + 1 }, (_, j) => j / NR), depth[0]!, depth[loose]!].sort((a, b) => a - b);
-  for (const p of [outer, inner]) body.grid(p, NB, ts.length - 1, (a, b) => [lerp(L(ts[b]!), R(ts[b]!), a / NB), ts[b]!]);
+  for (const p of [outer, inner]) body.grid(p, NB, ts.length - 1, (a, b) => [lerp(L(ts[b]!), R(ts[b]!), a / NB), ts[b]!], [ts.indexOf(depth[0]!), ts.indexOf(depth[loose]!)]);
   body.rim(outer, inner, col(loose - 1, 1), false);
   body.rim(outer, inner, col(0, 0).map(([s, t]) => [s, t] as const), true);
 

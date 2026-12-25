@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { settings, useSettings } from '../settings';
 import { useSel, type Outing } from '../store';
 import { Crowd, type Body } from './Block';
+import { Fuse } from './Fuse';
 import { DEALER, person } from './crowd';
 import { FONT, Kit, build, discard, roll, sheet } from './kit';
 import { FAIR, MARKET, STREET, air, mixHour, type P3 } from './places';
@@ -102,7 +103,7 @@ export function Fair() {
       <primitive object={g} /><Dealer />
       {/* 荷を広げる台。毛氈を掛ける */}
       <group position={[x, y, z]}><Slab s={[17, 0.4, 5.6]} p={[0, -0.35, 0]} m={wood} /><Slab s={[15.6, 0.12, 6]} p={[0, -0.08, 0]} m={felt} per={3.5} /><Slab s={[15.6, 1.4, 0.1]} p={[0, -0.76, 3]} m={felt} per={3.5} />{[-7.6, 7.6].map((k) => <Slab key={k} s={[0.6, 3, 4.6]} p={[k, -2, 0]} m={wood} />)}</group>
-      {to === 'tera' && [-54, 0, 54].map((a, i) => <group key={a} position={[a, G, -92]}><House x={0} v={i} open={false} noren={([['古書', '#3c3a2e', '#e6dcc6'], ['古美術', '#1f2a44', '#e6dcc6'], ['表具', '#7c2b24', '#f0dfbf']] as const)[i]!} /></group>)}
+      {to === 'tera' && <Fuse>{[-54, 0, 54].map((a, i) => <group key={a} position={[a, G, -92]}><House x={0} v={i} open={false} noren={([['古書', '#3c3a2e', '#e6dcc6'], ['古美術', '#1f2a44', '#e6dcc6'], ['表具', '#7c2b24', '#f0dfbf']] as const)[i]!} /></group>)}</Fuse>}
       <Crowd at={FAIR} who={people} />{rain && <group position={[0, 0, -26]}><Rain /></group>}
     </group>
   );

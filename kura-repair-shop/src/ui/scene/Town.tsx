@@ -11,6 +11,7 @@ import { ParlourTrim } from './Fest';
 import { Fuse, INDOOR, LIVE, Layer, UNMIRRORED } from './Fuse';
 import { Hoko } from './Hoko';
 import { ItemView } from './ItemView';
+import { Opening, reach } from './order';
 import { ROOM, STREET, air, mixHour, type P3 } from './places';
 import { Many, Slab, mat } from './Room';
 import { LAMP, Yard } from './Yard';
@@ -184,8 +185,11 @@ export function Garden() {
   const reed = useMemo(() => { const t = canvasTex(board(256, 512, (g) => { g.clearRect(0, 0, 256, 512); for (let x = 0; x < 256; x += 4) { g.fillStyle = `rgba(${150 + (x * 7) % 40},${118 + (x * 5) % 30},70,.9)`; g.fillRect(x, 0, 2.6, 512); } g.fillStyle = 'rgba(60,40,24,.9)'; for (let y = 40; y < 512; y += 96) g.fillRect(0, y, 256, 3); }), true, THREE.RepeatWrapping); return new THREE.MeshStandardMaterial({ map: t, transparent: true, side: THREE.DoubleSide, roughness: 0.8, alphaTest: 0.05, emissive: 0x6a5634, emissiveIntensity: 0.25 }); }, []);
   const frame = mat('kiri', { tint: 0x5a3c28 }), glowM = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa040, emissiveIntensity: 0 }), []); useFrame(() => { glowM.emissiveIntensity = 2.4 * air.glow; });
   const seen = useSel((s) => s.mode !== 'title' && s.view !== 'street' && s.view !== 'letter');
+  // 店の中からは、縁の開口部ごしに見える物だけを描く。visible は中の仕掛けが使うので、層で隠す
+  const root = useRef<THREE.Group>(null), eye = useMemo(() => new THREE.Vector3(), []), gap = useMemo(() => new Opening(([[-1, -14], [-1, 9], [16, 9], [16, -14]] as const).map(([y, z]) => new THREE.Vector3(ROOM.x, y, z))), []);
+  useFrame(({ camera }) => { if (!seen) return; eye.setFromMatrixPosition(camera.matrixWorld); const all = eye.x > ROOM.x - 1; if (!all) gap.look(eye); root.current!.traverse((o) => { if (o instanceof THREE.Mesh) o.layers.mask = all || gap.shows(reach(o)) ? 1 : 0; }); });
   return (
-    <><group visible={seen}>
+    <><group visible={seen} ref={root}>
       <Yard /><Fuse when={`${summer}/${close}`}><mesh material={glowM} position={LAMP as [number, number, number]}><cylinderGeometry args={[1.12, 1.12, 1.8, 6]} /></mesh>
       <mesh material={wall} position={[62, 7, -3]}><boxGeometry args={[1, 20, 42]} /></mesh>{[-23, 17].map((z) => <mesh key={z} material={wall} position={[45, 7, z]}><boxGeometry args={[36, 20, 1]} /></mesh>)}<group position={[61, 17, -3]} rotation-y={-Math.PI / 2}><Roof w={42} y={0} z={-2} deep={4} slope={0.4} /></group>
       {/* 濡れ縁 */}

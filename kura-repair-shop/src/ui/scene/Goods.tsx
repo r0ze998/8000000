@@ -2,6 +2,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dayOf, summerRoom } from '../../engine';
 import { settings } from '../settings';
 import { useSel } from '../store';
@@ -151,7 +152,10 @@ function Cat({ p, r }: { p: P3; r: number }) {
     const t = new THREE.Group(); t.add(mesh(soft(1.35, 1.25, 0.72, 1), 1, [0, 0.92, 0])); t.add(mesh(soft(0.92, 1, 0.78, 1), 2.2, [-0.95, 0.8, 0.35])); const head = mesh(soft(0.74, 1, 0.86, 0.94), 0.4, [1.15, 0.86, 0.92]); t.add(head); t.add(mesh(soft(0.3, 1.2, 0.7, 0.9), 9, [1.42, 0.66, 1.42])); t.add(mesh(soft(0.34, 1.9, 0.6, 0.8), 9, [0.35, 0.36, 1.25]));
     const eye = stuff(0x1b1210, 0.5), nose = stuff(0xc9786a, 0.5); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 5, 12, Math.PI), eye); e.position.set(1.34 + s * 0.3, 0.98, 1.54 - s * 0.12 - (s > 0 ? 0.06 : 0)); e.rotation.set(0, 0.42 + s * 0.2, Math.PI); t.add(e); } const no = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), nose); no.position.set(1.52, 0.78, 1.69); t.add(no);
     const cone = () => new THREE.ConeGeometry(0.27, 0.5, 12).scale(1, 1, 0.5) as THREE.BufferGeometry; const l = mesh(cone(), 4.2, [0.86, 1.48, 1]); l.rotation.set(-0.1, 0.4, 0.3); t.add(l); const f = new THREE.Group(); f.position.set(1.5, 1.42, 0.78); const q = mesh(cone(), 1.4); q.rotation.set(-0.1, 0.4, -0.35); f.add(q);
-    const tg = new THREE.Group(), curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.1, -0.1, 0.9), new THREE.Vector3(0.7, -0.12, 1.5), new THREE.Vector3(1.6, -0.12, 1.55)]); tg.add(mesh(new THREE.TubeGeometry(curve, 24, 0.17, 10), 6)); tg.add(mesh(new THREE.SphereGeometry(0.17, 10, 8), 6, [1.6, -0.12, 1.55])); tg.position.set(-1.6, 0.36, 0.3); return [t, tg, f] as const;
+    const tg = new THREE.Group(), curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.1, -0.1, 0.9), new THREE.Vector3(0.7, -0.12, 1.5), new THREE.Vector3(1.6, -0.12, 1.55)]); tg.add(mesh(new THREE.TubeGeometry(curve, 24, 0.17, 10), 6)); tg.add(mesh(new THREE.SphereGeometry(0.17, 10, 8), 6, [1.6, -0.12, 1.55])); tg.position.set(-1.6, 0.36, 0.3);
+    // 一緒に動く毛皮は、一つの形にまとめる
+    for (const g of [t, tg]) { const l = g.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.material === fur), one = new THREE.Mesh(mergeGeometries(l.map((o) => { o.updateMatrix(); return o.geometry.applyMatrix4(o.matrix); })), fur); one.castShadow = one.receiveShadow = true; l.forEach((o) => { g.remove(o); o.geometry.dispose(); }); g.add(one); }
+    return [t, tg, f] as const;
   }, []);
   useFrame(({ clock }) => { if (!settings().motion) return; const t = clock.elapsedTime; body.current!.scale.set(1 + 0.008 * Math.sin(t * 1.5), 1 + 0.028 * Math.sin(t * 1.5), 1); const w = Math.max(0, Math.sin(t * 0.37)) ** 6; tail.current!.rotation.y = 0.22 * w * Math.sin(t * 3.4); ear.current!.rotation.z = -0.4 * Math.max(0, Math.sin(t * 0.53 + 1)) ** 40; });
   return <group position={p as [number, number, number]} rotation-y={r} scale={1.05}><group ref={body}><primitive object={trunk} /><group ref={ear}><primitive object={flick} /></group></group><group ref={tail}><primitive object={tip} /></group></group>;
@@ -160,10 +164,11 @@ function Cat({ p, r }: { p: P3; r: number }) {
 export function Goods() {
   const day = useSel((s) => s.dayNo), summer = summerRoom(day), night = useSel((s) => s.mode !== 'title' && s.view !== 'street' && s.view !== 'letter');
   const all = useMemo(() => build((k) => {
+    shelfGoods(k, true);
     k.at([17.6, 15.6, ROOM.front + 1.9], [0, 0, 0], 1, () => kamidana(k)); k.at([-0.4, 15.7, ROOM.front + 1], [0.14, 0, 0], 0.8, () => plaque(k)); k.at([ROOM.x - 0.35, 11.6, -23.2], [0, -Math.PI / 2, 0], 1, () => toolWall(k)); doma(k); counter(k); kitchen(k); papers(k);
     k.at([0.7, 0.1, -10.6], [0, 0.6, 0], 0.7, () => hibachi(k)); zabuton(k, [-12, 0.12, -4.4], 0x7f9fd0, 0.05); zabuton(k, [8, 0.12, 10.6], 0xd98a7c, 0.03); zabuton(k, [6.6, 0.1, -10.6], 0xf0cf90, 0.2); k.at([1, 0.12, 3.6], [0, 0.3, 0], 0.72, () => side(k)); k.at([-25.1, 0.12, 20], [0, 0, 0], 1, () => furo(k)); k.at([4.2, 0.12, -4.8], [0, -0.5, 0], 0.72, () => pig(k));
-  }), []), goods = useMemo(() => build((k) => shelfGoods(k, true)), []), date = useMemo(() => build((k) => k.at([9.7, 9.8, ROOM.front + 1.75], [0, 0, 0], 0.92, () => calendar(k, day))), [day]), cushion = useMemo(() => build((k) => zabuton(k, [0, 0, 0], 0xb9cf8c)), []);
-  useEffect(() => () => discard(all), [all]); useEffect(() => () => discard(goods), [goods]); useEffect(() => () => discard(date), [date]); useEffect(() => () => discard(cushion), [cushion]);
+  }), []), date = useMemo(() => build((k) => k.at([9.7, 9.8, ROOM.front + 1.75], [0, 0, 0], 0.92, () => calendar(k, day))), [day]), cushion = useMemo(() => build((k) => zabuton(k, [0, 0, 0], 0xb9cf8c)), []);
+  useEffect(() => () => discard(all), [all]); useEffect(() => () => discard(date), [date]); useEffect(() => () => discard(cushion), [cushion]);
   const at: P3 = summer ? [12.6, -0.5, -11] : [-5.4, 0.12, -1.2], turn = summer ? 0.9 : 0.5;
-  return <><group><primitive object={all} /><primitive object={goods} /><primitive object={date} /></group><group visible={night}><primitive object={cushion} visible={!summer} position={at} rotation-y={turn} /><Cat p={[at[0], at[1] + 0.62, at[2]]} r={turn} /></group><Bulb p={[8, 14.6, 1.6]} len={5} /><Bulb p={[-12, 13.4, -9]} len={6} /></>;
+  return <><group><primitive object={all} /><primitive object={date} /></group><group visible={night}><primitive object={cushion} visible={!summer} position={at} rotation-y={turn} /><Cat p={[at[0], at[1] + 0.62, at[2]]} r={turn} /></group><Bulb p={[8, 14.6, 1.6]} len={5} /><Bulb p={[-12, 13.4, -9]} len={6} /></>;
 }

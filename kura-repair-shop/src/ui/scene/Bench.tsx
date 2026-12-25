@@ -96,13 +96,13 @@ function heap(): THREE.BufferGeometry { const g = new THREE.CircleGeometry(1, 40
 const CLOTH = { ceramic: 0x515b6e, lacquer: 0x515b6e, metal: 0x5b5446, scroll: 0x4f6157, screen: 0x4f6157 } as const satisfies Record<Kind, number>;
 
 export function BenchTop({ kind, finish }: { kind: Kind; finish: FinishId | null }) {
-  const body = useMemo(() => build(table), []), mat3 = useMemo(cloth, []), hill = useMemo(heap, []), powders = kind !== 'scroll' && kind !== 'metal';
-  const wares = useMemo(() => build((k) => { notes(k); holders(k, kind); if (kind === 'metal') iron(k); else if (kind === 'scroll' || kind === 'screen') paper(k); else urushi(k, kind); if (kind === 'screen') { packet(k, [0.5, 0, -1.62], 0.12, '金粉'); } }), [kind]);
+  const mat3 = useMemo(cloth, []), hill = useMemo(heap, []), powders = kind !== 'scroll' && kind !== 'metal';
+  const wares = useMemo(() => build((k) => { table(k); notes(k); holders(k, kind); if (kind === 'metal') iron(k); else if (kind === 'scroll' || kind === 'screen') paper(k); else urushi(k, kind); if (kind === 'screen') { packet(k, [0.5, 0, -1.62], 0.12, '金粉'); } }), [kind]);
   const dish = useMemo(() => build((k) => { k.turn(lacquer(0x5c130d), DISH, undefined, undefined, 1, 40); k.ring(BRASS(), 0.239, 0.005, [0, 0.106, 0], [Math.PI / 2, 0, 0], undefined, 40); }), []), dish2 = useMemo(() => build((k) => { k.turn(lacquer(0x5c130d), DISH, undefined, undefined, 1, 40); k.ring(BRASS(), 0.239, 0.005, [0, 0.106, 0], [Math.PI / 2, 0, 0], undefined, 40); }), []), dark = useMemo(() => build((k) => { k.turn(lacquer(0x15100f), DISH, undefined, undefined, 1, 40); k.ring(BRASS(), 0.239, 0.005, [0, 0.106, 0], [Math.PI / 2, 0, 0], undefined, 40); }), []);
-  useEffect(() => () => { [body, dish, dish2, dark].forEach(discard); mat3.dispose(); hill.dispose(); }, [body, dish, dish2, dark, mat3, hill]); useEffect(() => () => discard(wares), [wares]);
+  useEffect(() => () => { [dish, dish2, dark].forEach(discard); mat3.dispose(); hill.dispose(); }, [dish, dish2, dark, mat3, hill]); useEffect(() => () => discard(wares), [wares]);
   return (
     <group>
-      <primitive object={body} /><mesh material={marks()} rotation-x={-Math.PI / 2} position-y={0.003} receiveShadow raycast={() => undefined}><planeGeometry args={[9, 4.6]} /></mesh>
+      <mesh material={marks()} rotation-x={-Math.PI / 2} position-y={0.003} receiveShadow raycast={() => undefined}><planeGeometry args={[9, 4.6]} /></mesh>
       <mesh geometry={mat3} material={feltOf(CLOTH[kind])} position={[0, 0.003, 0.1]} receiveShadow /><mesh material={sashiko()} rotation-x={-Math.PI / 2} position={[0, 0.0285, 0.1]} receiveShadow raycast={() => undefined}><planeGeometry args={[2.98, 2.38]} /></mesh>
       <primitive object={wares} />
       {powders && (['gold', 'silver', 'red'] as const).map((f, i) => <group key={f} position={[1.02 + i * 0.54, 0, (kind === 'screen' ? -1.35 : -1.62) + i * 0.05]} scale={finish === f ? 1.12 : 1}><primitive object={[dish, dish2, dark][i]!} /><mesh geometry={hill} material={powderMat(f)} position-y={0.05} rotation-y={i * 2.1} scale={[0.155, 0.075, 0.155]} castShadow receiveShadow /></group>)}

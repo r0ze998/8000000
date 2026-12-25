@@ -89,9 +89,14 @@ const mapleLeaf = () => { const s = new THREE.Shape(), n = 7; s.moveTo(0, -0.24)
 /** 笹の葉。五枚ひと組で、先が垂れる */
 const sasa = () => build((k) => { const g = new THREE.PlaneGeometry(1, 1, 1, 5), a = g.attributes.position!; for (let i = 0; i < a.count; i++) { const t = a.getY(i) + 0.5; a.setXYZ(i, a.getX(i) * 0.34 * Math.sin(Math.PI * Math.min(1, 0.1 + 0.9 * t) ** 0.7), t * 2.5, -0.9 * t * t); } g.computeVertexNormals(); for (let i = 0; i < 5; i++) k.add(g, skin(0xffffff, 0.6), [0, 0, 0], [0.2, 0.3 * (i % 2), (i - 2) * 0.5], 1 - 0.07 * Math.abs(i - 2)); }, false);
 interface Leaf { p: P3; r: P3; s: number; c: number }
+/** 葉の群れ。庭の一部しか見えない時に省けるよう、奥行きで三つに分ける */
 function Leaves({ geo, at, sway }: { geo: THREE.BufferGeometry; at: readonly Leaf[]; sway: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null), root = useRef<THREE.Group>(null); const n = Math.ceil(at.length * (useSettings().quality === 'low' ? 0.5 : 1));
-  useLayoutEffect(() => { const o = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < n; i++) { const b = at[Math.floor((i * at.length) / n)]!; o.position.set(...b.p); o.rotation.set(...b.r); o.scale.setScalar(b.s); o.updateMatrix(); ref.current!.setMatrixAt(i, o.matrix); ref.current!.setColorAt(i, c.setHex(b.c)); } ref.current!.instanceMatrix.needsUpdate = true; ref.current!.instanceColor!.needsUpdate = true; ref.current!.computeBoundingSphere(); }, [at, n]);
+  const low = useSettings().quality === 'low', sets = useMemo(() => { const n = Math.ceil(at.length * (low ? 0.5 : 1)), l = Array.from({ length: n }, (_, i) => at[Math.floor((i * at.length) / n)]!).sort((a, b) => a.p[2] - b.p[2]), k = Math.ceil(n / 3); return [0, 1, 2].map((i) => l.slice(i * k, (i + 1) * k)); }, [at, low]);
+  return <>{sets.map((l, i) => <Tuft key={i} geo={geo} at={l} sway={sway} />)}</>;
+}
+function Tuft({ geo, at, sway }: { geo: THREE.BufferGeometry; at: readonly Leaf[]; sway: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null), root = useRef<THREE.Group>(null), n = at.length;
+  useLayoutEffect(() => { const o = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < n; i++) { const b = at[i]!; o.position.set(...b.p); o.rotation.set(...b.r); o.scale.setScalar(b.s); o.updateMatrix(); ref.current!.setMatrixAt(i, o.matrix); ref.current!.setColorAt(i, c.setHex(b.c)); } ref.current!.instanceMatrix.needsUpdate = true; ref.current!.instanceColor!.needsUpdate = true; ref.current!.computeBoundingSphere(); }, [at, n]);
   useFrame(({ clock }) => { const t = settings().motion ? clock.elapsedTime : 0; root.current!.position.set(sway * Math.sin(t * 0.7), 0, sway * (Math.sin(t * 1.1 + 1) + 0.4 * Math.sin(t * 2.7))); });
   return <group ref={root}><instancedMesh key={n} ref={ref} args={[geo, dyed(0.6, 1, true), n]} receiveShadow /></group>;
 }

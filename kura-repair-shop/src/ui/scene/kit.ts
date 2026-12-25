@@ -34,6 +34,16 @@ export function pool(m: THREE.Material): THREE.Material | null {
   const metal = Math.round(m.metalness * 2) / 2, coat = m.clearcoat ? 0.8 : 0, key = [rough, metal, coat].join(); let p = pools.get(key); if (!p) pools.set(key, (p = new THREE.MeshPhysicalMaterial({ roughness: rough, metalness: metal, clearcoat: coat, clearcoatRoughness: 0.2, side: THREE.DoubleSide, vertexColors: true }))); return p;
 }
 
+/** 広い場所に散った物は、一区画ごとに分けてまとめる。映らない区画と、影の届かない区画を、丸ごと省ける */
+const PLOT = 14, LEAST = 4000;
+const count = (g: THREE.BufferGeometry) => g.index!.count / 3;
+function plots(l: THREE.BufferGeometry[]): THREE.BufferGeometry[][] {
+  if (l.reduce((n, g) => n + count(g), 0) < LEAST * 2) return [l];
+  const cells = new Map<string, { n: number; l: THREE.BufferGeometry[] }>(), c = new THREE.Vector3();
+  for (const g of l) { g.computeBoundingBox(); g.boundingBox!.getCenter(c); const key = `${Math.floor(c.x / PLOT)},${Math.floor(c.z / PLOT)}`; let s = cells.get(key); if (!s) cells.set(key, (s = { n: 0, l: [] })); s.n += count(g); s.l.push(g); }
+  const out: THREE.BufferGeometry[][] = [], rest: THREE.BufferGeometry[] = []; for (const s of cells.values()) if (s.n < LEAST) rest.push(...s.l); else out.push(s.l); if (rest.length) out.push(rest); return out;
+}
+
 export class Kit {
   private bag = new Map<THREE.Material, THREE.BufferGeometry[]>(); private now = new THREE.Matrix4();
   /** 場所を移して、その中で組む */
@@ -54,7 +64,7 @@ export class Kit {
   make(cast = true): THREE.Group {
     const g = new THREE.Group(), sets = new Map<THREE.Material, THREE.BufferGeometry[]>();
     for (const [m, l] of this.bag) { const p = pool(m), c = (m as THREE.MeshStandardMaterial).color; if (p) for (const q of l) { const n = q.attributes.position!.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); } const k = p ?? m, was = sets.get(k); if (was) was.push(...l); else sets.set(k, [...l]); }
-    for (const [m, l] of sets) { const x = new THREE.Mesh(mergeGeometries(l), m); l.forEach((q) => q.dispose()); x.castShadow = cast && !m.transparent && !m.userData.flat; x.receiveShadow = true; g.add(x); } this.bag.clear(); return g;
+    for (const [m, all] of sets) for (const l of m.transparent ? [all] : plots(all)) { const x = new THREE.Mesh(mergeGeometries(l), m); l.forEach((q) => q.dispose()); x.castShadow = cast && !m.transparent && !m.userData.flat; x.receiveShadow = true; g.add(x); } this.bag.clear(); return g;
   }
 }
 export const build = (f: (k: Kit) => void, cast = true) => { const k = new Kit(); f(k); return k.make(cast); };
