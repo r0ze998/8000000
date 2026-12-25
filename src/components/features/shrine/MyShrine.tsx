@@ -6,6 +6,7 @@ import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
 import { PartId, Season, Sky } from '../../../types';
 import { formatDate } from '../../../utils/formatUtils';
+import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import {
   canPlaceAt,
@@ -85,6 +86,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         unlockSound();
         playPlace();
       }
+      tapLightly();
     },
     [activePart, game]
   );

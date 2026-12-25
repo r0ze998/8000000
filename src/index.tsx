@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { restoreFromDevice } from './utils/native';
 
 // 書体の一覧は大きいので、最初の表示を待たせないよう後から読み込む
 import('./fonts');
@@ -19,4 +20,4 @@ if ('serviceWorker' in navigator) {
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
 );
-root.render(<App />);
+restoreFromDevice().then(() => root.render(<App />));

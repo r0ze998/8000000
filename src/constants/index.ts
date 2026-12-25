@@ -2,7 +2,7 @@
 // Application Constants
 // =============================================================================
 
-export const APP_VERSION = '3.2.0';
+export const APP_VERSION = '3.3.0';
 
 // Prayer durations (in seconds)
 export const PRAYER_DURATIONS = [
@@ -29,5 +29,7 @@ export const STORAGE_KEYS = {
   BACKUP: 'shrineBackup',
   /** iPhone で記録を残す案内を閉じた */
   KEEP_NOTICE_CLOSED: 'keepNoticeClosed',
+  /** 毎日のお知らせの時刻（スマホアプリだけ） */
+  REMINDER: 'reminderHour',
   ONBOARDING_COMPLETED: 'hasCompletedOnboarding'
 } as const;

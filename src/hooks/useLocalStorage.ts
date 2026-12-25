@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { mirrorToDevice } from '../utils/native';
 
 /**
  * React + localStorage Hook
@@ -20,7 +21,9 @@ export function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T)
     try {
       const valueToStore = value instanceof Function ? value(storedValue) : value;
       setStoredValue(valueToStore);
-      window.localStorage.setItem(key, JSON.stringify(valueToStore));
+      const raw = JSON.stringify(valueToStore);
+      window.localStorage.setItem(key, raw);
+      mirrorToDevice(key, raw);
     } catch (error) {
       console.error(`Error setting localStorage key "${key}":`, error);
     }

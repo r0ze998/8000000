@@ -1,3 +1,5 @@
+import { mirrorToDevice } from './native';
+
 // Debug utilities
 export const debugLog = (message: string, data?: any) => {
   if (process.env.NODE_ENV === 'development') {
@@ -50,7 +52,9 @@ export const loadFromLocalStorage = <T>(key: string, defaultValue: T): T => {
 /** 保存できたかどうかを返す */
 export const saveToLocalStorage = <T>(key: string, value: T): boolean => {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const raw = JSON.stringify(value);
+    localStorage.setItem(key, raw);
+    mirrorToDevice(key, raw);
     return true;
   } catch (error) {
     console.error('Failed to save to localStorage:', error);

@@ -1,0 +1,90 @@
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { Preferences } from '@capacitor/preferences';
+import { STORAGE_KEYS } from '../constants';
+import { loadFromLocalStorage, saveToLocalStorage } from './index';
+import { restoreFromDevice } from './native';
+import { loadReminderHour, notifyPrayerEnd, setReminderHour } from './reminders';
+
+jest.mock('@capacitor/preferences', () => ({ Preferences: { get: jest.fn(), set: jest.fn() } }));
+jest.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: {
+    checkPermissions: jest.fn(),
+    requestPermissions: jest.fn(),
+    schedule: jest.fn(),
+    cancel: jest.fn(),
+    removeDeliveredNotificationsById: jest.fn()
+  }
+}));
+
+const preferences = Preferences as jest.Mocked<typeof Preferences>;
+const notifications = LocalNotifications as jest.Mocked<typeof LocalNotifications>;
+
+let device: Record<string, string>;
+let isGranted: boolean;
+const flush = async () => {
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  jest.clearAllMocks();
+  device = {};
+  isGranted = true;
+  jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+  preferences.set.mockImplementation(async ({ key, value }) => {
+    device[key] = value;
+  });
+  preferences.get.mockImplementation(async ({ key }) => ({ value: device[key] ?? null }));
+  const permission = async () => ({ display: isGranted ? ('granted' as const) : ('denied' as const) });
+  notifications.checkPermissions.mockImplementation(permission);
+  notifications.requestPermissions.mockImplementation(permission);
+  notifications.schedule.mockResolvedValue({ notifications: [] });
+  notifications.cancel.mockResolvedValue(undefined);
+  notifications.removeDeliveredNotificationsById.mockResolvedValue(undefined);
+});
+
+test('保存した記録は、画面側が消されても端末から戻る', async () => {
+  saveToLocalStorage(STORAGE_KEYS.SHRINE_NAME, '杜');
+  localStorage.clear();
+  await restoreFromDevice();
+  expect(loadFromLocalStorage(STORAGE_KEYS.SHRINE_NAME, '')).toBe('杜');
+});
+
+test('残っている記録は、端末の古い控えで上書きしない', async () => {
+  localStorage.setItem(STORAGE_KEYS.SHRINE_NAME, '"新"');
+  device[STORAGE_KEYS.SHRINE_NAME] = '"旧"';
+  await restoreFromDevice();
+  expect(localStorage.getItem(STORAGE_KEYS.SHRINE_NAME)).toBe('"新"');
+  expect(device[STORAGE_KEYS.SHRINE_NAME]).toBe('"新"');
+});
+
+test('ブラウザでは端末の機能に触れない', async () => {
+  jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+  saveToLocalStorage(STORAGE_KEYS.SHRINE_NAME, '杜');
+  await restoreFromDevice();
+  notifyPrayerEnd(Date.now() + 60000, '桜')();
+  await flush();
+  expect(Preferences.set).not.toHaveBeenCalled();
+  expect(LocalNotifications.checkPermissions).not.toHaveBeenCalled();
+});
+
+test('毎日のお知らせは、許可されたときだけ予約して覚える', async () => {
+  expect(await setReminderHour(7)).toBe(true);
+  expect(loadReminderHour()).toBe(7);
+  expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
+
+  isGranted = false;
+  expect(await setReminderHour(18)).toBe(false);
+  expect(loadReminderHour()).toBeNull();
+  expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
+});
+
+test('祈りの途中でやめたら、終わりのお知らせを取り消す', async () => {
+  const stop = notifyPrayerEnd(Date.now() + 60000, '桜');
+  await flush();
+  expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
+  stop();
+  await flush();
+  expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id: 1 }] });
+});

@@ -5,6 +5,7 @@ import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Shrine } from '../../../types';
 import { formatDate, formatDistance } from '../../../utils/formatUtils';
+import { isNative } from '../../../utils/native';
 import { checkArrival, getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
 import { countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
@@ -50,7 +51,9 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       }
       setMessage(
         arrival === 'unclear'
-          ? `今の位置は誤差が約${formatDistance(location.accuracy)}あり、判断できませんでした。空の見える場所でもう一度お試しください`
+          ? `今の位置は誤差が約${formatDistance(location.accuracy)}あり、判断できませんでした。空の見える場所でもう一度お試しください${
+              isNative() ? '。端末の設定で「正確な位置情報」を許可しているかも、確かめてください' : ''
+            }`
           : `まだ境内から離れています（約${formatDistance(getDistance(location, shrine.location))}）。着いたら、もう一度押してください`
       );
     } catch (error) {

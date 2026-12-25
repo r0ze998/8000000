@@ -31,6 +31,8 @@ import { PartId, Shrine } from './types';
 import { loadFromLocalStorage, saveToLocalStorage } from './utils';
 import { markBackedUp } from './utils/backup';
 import { askToKeepRecords, mayLoseRecords } from './utils/deviceUtils';
+import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward } from './utils/native';
+import { notifyPrayerEnd, syncReminder } from './utils/reminders';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell } from './utils/soundUtils';
 
@@ -84,7 +86,15 @@ const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.dataset.sky = sky;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[sky]);
+    setBarsForSky(sky);
   }, [sky]);
+
+  useEffect(() => {
+    hideSplash();
+    syncReminder();
+    window.addEventListener('pagehide', resetBars);
+    return () => window.removeEventListener('pagehide', resetBars);
+  }, []);
 
   const openTab = useCallback((tab: TabType) => {
     setSelectedPart(null);
@@ -92,12 +102,31 @@ const App: React.FC = () => {
     setActiveTab(tab);
   }, []);
 
+  // 祈っている間と境内では、戻る操作でアプリを離れる
+  const canGoHome = !needsOnboarding && !state.activePrayer && activeTab !== 'myshrine';
+  useEffect(
+    () =>
+      listenBack(() => {
+        if (canGoHome) openTab('myshrine');
+        return canGoHome;
+      }),
+    [canGoHome, openTab]
+  );
+
+  const prayerEndsAt = state.activePrayer?.endsAt;
+  const prayerPart = PRAYER_TYPES.find(item => item.id === state.activePrayer?.prayerType)?.partId;
+  useEffect(
+    () => (prayerEndsAt && prayerPart ? notifyPrayerEnd(prayerEndsAt, getPart(prayerPart).name) : undefined),
+    [prayerEndsAt, prayerPart]
+  );
+
   const handlePrayerFinish = useCallback(() => {
     const result = completePrayer();
     if (!result) return;
     const { prayers, settings } = result.state;
     const type = PRAYER_TYPES.find(item => item.id === prayers[prayers.length - 1]?.prayerType);
     if (settings.sound) playBell();
+    tapForReward();
     if (type) setCompletion({ title: `${getPart(type.partId).name}が育ちました`, reward: result.reward });
   }, [completePrayer]);
 
@@ -106,6 +135,7 @@ const App: React.FC = () => {
       const result = recordVisit(shrine);
       if (!result) return;
       askToKeepRecords();
+      tapForReward();
       setCompletion({
         title: 'ようこそお参りくださいました',
         reward: result.reward,

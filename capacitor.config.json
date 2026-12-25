@@ -1,0 +1,10 @@
+{
+  "appId": "app.yaoyorozu.shrine",
+  "appName": "8000000",
+  "webDir": "build",
+  "backgroundColor": "#c6e8ee",
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#c6e8ee" },
+    "LocalNotifications": { "smallIcon": "ic_stat_torii", "iconColor": "#c93a22" }
+  }
+}

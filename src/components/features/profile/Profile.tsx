@@ -2,9 +2,11 @@ import React, { useRef, useState } from 'react';
 import { APP_VERSION } from '../../../constants';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { SkySetting } from '../../../types';
-import { exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
+import { BACKUP_ACCEPT, exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
 import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
+import { isNative } from '../../../utils/native';
+import { loadReminderHour, REMINDER_HOURS, setReminderHour } from '../../../utils/reminders';
 import { calculateStreak, countVisitedShrines } from '../../../utils/shrineGame';
 import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
@@ -34,6 +36,8 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
   const { state } = game;
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
+  const [reminderHour, setHour] = useState(loadReminderHour);
+  const [reminderMessage, setReminderMessage] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -46,6 +50,16 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
     { label: '続いている日', value: calculateStreak(state, Date.now()), unit: '日' },
     { label: '文化資本', value: state.culturalCapital, unit: '' }
   ];
+
+  const handleReminder = async (hour: number | null) => {
+    try {
+      const isAllowed = await setReminderHour(hour);
+      setHour(isAllowed ? hour : null);
+      setReminderMessage(isAllowed ? null : '通知が許可されていません。端末の設定で、このアプリに許可すると使えます');
+    } catch {
+      setReminderMessage('お知らせを設定できませんでした');
+    }
+  };
 
   const handleExport = async () => {
     if (await exportBackup(state, shrineName)) setBackupMessage('記録の控えを書き出しました');
@@ -137,17 +151,41 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
             ))}
           </select>
         </label>
+        {isNative() && (
+          <label className="profile-row">
+            <span>
+              毎日のお知らせ
+              <small>許可すると、祈りの途中で画面を離れたときも、終わりをお知らせします</small>
+            </span>
+            <select
+              className="profile-select"
+              value={reminderHour ?? ''}
+              onChange={event => handleReminder(event.target.value ? Number(event.target.value) : null)}
+            >
+              <option value="">なし</option>
+              {REMINDER_HOURS.map(hour => (
+                <option key={hour} value={hour}>{hour}時ごろ</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {reminderMessage && <p className="profile-message" role="status">{reminderMessage}</p>}
         <div className="profile-row profile-backup">
           <span>
             記録の控え
-            <small>記録はこの端末のブラウザにだけあります。ブラウザのデータを消すか、端末を替えると失われます。ときどき書き出し、新しい端末で読み込んでください。</small>
+            <small>
+              {isNative()
+                ? '記録はこの端末の中にあります。アプリを消すか、端末を替えると失われることがあります。'
+                : '記録はこの端末のブラウザにだけあります。ブラウザのデータを消すか、端末を替えると失われます。'}
+              ときどき書き出し、新しい端末で読み込んでください。
+            </small>
             <small>{mark ? `前回の控え: ${formatDate(mark.timestamp)}` : 'まだ控えを書き出していません'}</small>
           </span>
           <div>
             <button type="button" className="button button-small" onClick={handleExport}>書き出す</button>
             <button type="button" className="button button-small" onClick={() => fileRef.current?.click()}>読み込む</button>
           </div>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={handleFile} />
+          <input ref={fileRef} type="file" accept={BACKUP_ACCEPT} hidden onChange={handleFile} />
         </div>
         {backupMessage && <p className="profile-message" role="status">{backupMessage}</p>}
         {mayLoseRecords() && (

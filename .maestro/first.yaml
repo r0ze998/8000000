@@ -1,0 +1,33 @@
+# iPhone の模擬端末で、はじめてから参拝を記録するまで。.github/workflows/app.yml から使う
+appId: app.yaoyorozu.shrine
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "神社をひらく"
+    timeout: 60000
+- takeScreenshot: 01-welcome
+- tapOn: "神社をひらく"
+- extendedWaitUntil:
+    visible: "参拝帳"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 02-home
+- tapOn: "参拝"
+- tapOn: "神社を検索"
+- inputText: "明治神宮"
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 03-search
+- tapOn: "明治神宮.*渋谷.*|明治神宮, .*|明治神宮 .*"
+- extendedWaitUntil:
+    visible: "着いたので参拝する"
+    timeout: 15000
+- takeScreenshot: 04-detail
+- tapOn: "着いたので参拝する"
+- extendedWaitUntil:
+    visible: "ようこそお参りくださいました"
+    timeout: 30000
+- takeScreenshot: 05-visit
