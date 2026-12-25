@@ -1,53 +1,45 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useGoogleMaps } from '../../../hooks/useGoogleMaps';
+import React, { useMemo, useState } from 'react';
+import ShrineMap from '../../common/ShrineMap';
 import { shrines } from '../../../data/shrines';
-import { Shrine } from '../../../types';
+import { UserLocation } from '../../../hooks/useShrineMap';
 import './Explore.css';
 
 const Explore: React.FC = () => {
-  const [selectedShrine, setSelectedShrine] = useState<Shrine | null>(null);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [locationMessage, setLocationMessage] = useState<string | null>(null);
 
-  const mapRef = useRef<HTMLDivElement>(null);
-  const { isLoaded, error, addMarkers } = useGoogleMaps({ lat: 35.6762, lng: 139.6503 }, 15);
+  const filteredShrines = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return shrines.filter(shrine =>
+      [shrine.name, shrine.description, shrine.location.address].some(text =>
+        text.toLowerCase().includes(query)
+      )
+    );
+  }, [searchQuery]);
 
-  const filteredShrines = shrines.filter(shrine =>
-    shrine.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    shrine.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(event.target.value);
+    setLocationMessage(null);
+  };
 
-  useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setUserLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          });
-        },
-        () => {
-          setUserLocation({ lat: 35.6812, lng: 139.7671 });
-        }
-      );
-    } else {
-      setUserLocation({ lat: 35.6812, lng: 139.7671 });
+  const handleLocate = () => {
+    if (!navigator.geolocation) {
+      setLocationMessage('この端末では現在地を使えません');
+      return;
     }
-  }, []);
-
-  useEffect(() => {
-    if (isLoaded && mapRef.current && filteredShrines.length > 0) {
-      addMarkers(filteredShrines);
-    }
-  }, [isLoaded, filteredShrines, addMarkers]);
-
-  const getRarityColor = (rarity: string) => {
-    switch (rarity) {
-      case 'legendary': return '#FFD700';
-      case 'rare': return '#9F7AEA';
-      case 'uncommon': return '#4299E1';
-      default: return '#48BB78';
-    }
+    setLocationMessage('現在地を調べています...');
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setLocationMessage(null);
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+      },
+      () => setLocationMessage('現在地を取得できませんでした'),
+      { timeout: 10000 }
+    );
   };
 
   return (
@@ -59,49 +51,22 @@ const Explore: React.FC = () => {
             type="text"
             className="search-input"
             placeholder="神社を検索..."
+            aria-label="神社を検索"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={handleSearch}
           />
+          <button type="button" className="locate-button" onClick={handleLocate}>
+            📍 現在地
+          </button>
         </div>
       </div>
 
-      <div className="map-container">
-        {error ? (
-          <div className="error-message">
-            <p>{error}</p>
-          </div>
-        ) : (
-          <>
-            <div ref={mapRef} className="google-map" />
-            {!isLoaded && (
-              <div className="loading-overlay">
-                <div className="loading-spinner">
-                  <div className="spinner"></div>
-                  <p>地図を読み込み中...</p>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-
-        {selectedShrine && (
-          <div className="shrine-details">
-            <button 
-              className="close-button"
-              onClick={() => setSelectedShrine(null)}
-            >
-              ×
-            </button>
-            <h3 className="shrine-name">{selectedShrine.name}</h3>
-            <p 
-              className="shrine-rarity"
-              style={{ color: getRarityColor(selectedShrine.rarity) }}
-            >
-              {selectedShrine.rarity}
-            </p>
-            <p>{selectedShrine.description}</p>
-          </div>
-        )}
+      <div className="explore-map">
+        <ShrineMap
+          shrines={filteredShrines}
+          userLocation={userLocation}
+          message={filteredShrines.length === 0 ? '見つかりませんでした' : locationMessage}
+        />
       </div>
     </div>
   );

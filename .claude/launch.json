@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "kichu-jingai", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "kichu-jingai", "run", "dev"], "port": 5188 }
+    { "name": "kichu-jingai", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "kichu-jingai", "run", "dev"], "port": 5188 },
+    { "name": "zeppan-island", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "zeppan-island", "run", "dev"], "port": 4320 }
   ]
 }
