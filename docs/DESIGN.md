@@ -1,4 +1,4 @@
-# 8000000 設計メモ（v3.2）
+# 8000000 設計メモ（v3.3）
 
 祈りと参拝で、自分の神社を育てるアプリ。中心の流れは1つだけにした。
 
@@ -56,6 +56,7 @@
 | 祈りの時計 | Focus-Forest、openforest | 残り秒数を減らさず、終わりの時刻で持つ。画面が裏に回ってもずれない |
 | 神社の位置 | Overpass API、Wikidata | Wikidata から作った静的ファイル。公開の Overpass をアプリの裏側として使わずに済む |
 | 社殿の屋根 | procedural-temple | 高さの式から面を張る方法。四方へ流れて隅が反り上がる屋根に使う。切妻は断面を押し出す |
+| スマホアプリ | Voyager、Super Productivity（Capacitor）、Bubblewrap | Capacitor。Bubblewrap は Android だけで、サイトをそのまま開くため、iPhone の審査で求められる独自の機能を足せない |
 | 多数の印 | Leaflet.markercluster、PruneCluster、supercluster | supercluster |
 
 ## 絵のつくり
@@ -83,10 +84,18 @@ node scripts/build-shrines.mjs
 
 Wikidata の位置が境内から外れていた6社と、載っていなかった4社は、`scripts/shrine-corrections.mjs` で直している。作り直しても消えない。
 
+## お知らせ
+
+- 通知の許可は、起動したときではなく、毎日のお知らせを選んだときに求める。
+- 許可されていれば、祈りの途中で画面を離れたときも、終わりを知らせる。画面を開いたまま終えたときは鳴らさない。
+- 数分ずれても困らないので、正確な時刻のアラームは求めない。
+- 参拝を急かしたり、続いた日数が途切れると告げたりはしない。
+
 ## 記録の保存
 
 - `localStorage` の `shrineGame` に保存する。読むときに検証し、読めないデータは `shrineGame.broken` に移す。
 - iPhone と iPad のブラウザは、7日ほど開かないサイトの保存データを消す（[WebKit の説明](https://webkit.org/tracking-prevention/)）。ホーム画面に追加したものは対象外だが、保存場所が別になる。そのため、**記録を始める前**にホーム画面への追加を案内する。
 - 控え（`src/utils/backup.ts`）は、参拝のあとに勧める。控えのない参拝が、消えやすい環境では1回、ほかでは3回たまったとき。iPhone では共有の画面から保存する。
 - はじめの画面からも控えを読み込める。ホーム画面のアプリや新しい端末に移るときに使う。
+- スマホアプリでは、保存するたびに端末のアプリ用の領域（Preferences）にも同じものを置く。画面側の保存は、空き容量が減ると端末に消されることがあるため（[Capacitor の説明](https://capacitorjs.com/docs/guides/storage)）。起動時は画面側を優先し、ないものだけを戻す。
 - ブロックチェーンにはまだつながっていない。画面にもそう書いている。
