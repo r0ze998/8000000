@@ -1,0 +1,7 @@
+# これがないと Netlify はビルドせず、リポジトリの中身をそのまま公開して / が 404 になる
+[build]
+  command = "npm run build"
+  publish = "build"
+
+[build.environment]
+  NODE_VERSION = "22"
