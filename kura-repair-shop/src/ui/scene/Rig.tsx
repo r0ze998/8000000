@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { settings } from '../settings';
 import { store, useSel } from '../store';
+import { INDOOR, UNMIRRORED } from './Fuse';
 import { hand } from './hand';
-import { STAGE, VIEWS, type P3, GUEST } from './places';
+import { ROOM, STAGE, VIEWS, type P3, GUEST } from './places';
 
 interface Cam { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
 const cam = (): Cam => ({ eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 45 }), ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -49,7 +50,7 @@ export function Rig() {
         const dx = to.at.x - to.eye.x, dy = to.at.y - to.eye.y, dz = to.at.z - to.eye.z, cy = Math.cos(look.x), sy = Math.sin(look.x), flat = Math.hypot(dx, dz); to.at.set(to.eye.x + dx * cy + dz * sy, to.eye.y + dy + Math.tan(look.y) * flat, to.eye.z - dx * sy + dz * cy);
       }
       k.current = moving ? Math.min(1, k.current + dt / 1.15) : 1; const e = ease(k.current);
-      now.eye.lerpVectors(from.eye, to.eye, e); now.at.lerpVectors(from.at, to.at, e); now.fov = from.fov + (to.fov - from.fov) * e; if (e < 1) now.eye.y += Math.sin(e * Math.PI) * 0.5;
+      now.eye.lerpVectors(from.eye, to.eye, e); now.at.lerpVectors(from.at, to.at, e); now.fov = from.fov + (to.fov - from.fov) * e; if (store.view === 'street' && now.eye.z < ROOM.front - 2) c.layers.disable(INDOOR); else c.layers.enable(INDOOR); c.layers.enable(UNMIRRORED); if (e < 1) now.eye.y += Math.sin(e * Math.PI) * 0.5;
     }
     c.position.copy(now.eye); c.up.set(0, 1, 0); c.lookAt(now.at); if (Math.abs(c.fov - now.fov) > 0.001) { c.fov = now.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   });

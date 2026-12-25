@@ -8,6 +8,7 @@ import { settings, useSettings } from '../settings';
 import { store, useSel } from '../store';
 import { Block } from './Block';
 import { ParlourTrim } from './Fest';
+import { Fuse, INDOOR, LIVE, Layer, UNMIRRORED } from './Fuse';
 import { Hoko } from './Hoko';
 import { ItemView } from './ItemView';
 import { ROOM, STREET, air, mixHour, type P3 } from './places';
@@ -59,7 +60,7 @@ export function Chochin({ p, text, s = 1, tint = '#efe3c8', ink = '#a3271c' }: {
   const m = useMemo(() => { const t = canvasTex(board(512, 256, (g) => { g.fillStyle = tint; g.fillRect(0, 0, 512, 256); for (let y = 0; y < 256; y += 13) { g.fillStyle = 'rgba(90,60,30,.22)'; g.fillRect(0, y, 512, 2); } g.fillStyle = ink; g.font = `800 ${text.length > 1 ? 86 : 120}px ${MINCHO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [128, 384]) [...text].forEach((c, i) => g.fillText(c, x, 128 + (i - (text.length - 1) / 2) * 92)); })); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffa95c, roughness: 0.9 }); }, [text, tint, ink]);
   const g = useMemo(() => { const a: [number, number][] = []; for (let i = 0; i <= 24; i++) { const t = i / 24; a.push([1.3 * Math.sin(Math.PI * (0.16 + 0.68 * t)) ** 0.6 + 0.03 * Math.cos(i * Math.PI), t * 3.8]); } return lathe(a, 28); }, []), root = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { m.emissiveIntensity = 0.12 + 1.9 * air.glow; root.current!.rotation.z = settings().motion ? 0.03 * Math.sin(clock.elapsedTime * 1.1 + p[0]) : 0; });
-  return <group position={p as [number, number, number]} scale={s}><group ref={root}><group position-y={-4.4}><mesh geometry={g} material={m} />{[0, 3.8].map((y) => <mesh key={y} position-y={y} material={skin(0x15100e, 0.5)}><cylinderGeometry args={[0.68, 0.68, 0.24, 20]} /></mesh>)}</group></group></group>;
+  return <group userData={LIVE} position={p as [number, number, number]} scale={s}><group ref={root}><group position-y={-4.4}><mesh geometry={g} material={m} />{[0, 3.8].map((y) => <mesh key={y} position-y={y} material={skin(0x15100e, 0.5)}><cylinderGeometry args={[0.68, 0.68, 0.24, 20]} /></mesh>)}</group></group></group>;
 }
 /** 虫籠窓。漆喰の縦桟 */
 const Mushiko = ({ x, y, z, w }: { x: number; y: number; z: number; w: number }) => <group position={[x, y, z]}><mesh material={skin(0x0e0b0a, 1, undefined, 0.2)}><boxGeometry args={[w, 6.4, 0.3]} /></mesh><Bits at={range(-w / 2 + 0.9, w / 2 - 0.8, 1.35).map((a) => ({ p: [a, 0, 0.3], s: [0.66, 6.4, 0.5] }))} m={skin(0xcdbf9f, 0.95)} /></group>;
@@ -122,6 +123,7 @@ function Ground() {
   const g = useMemo(() => { const p = new THREE.PlaneGeometry(420, 62); const uv = p.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 3.2); return p; }, []);
   return <mesh geometry={g} material={show && q !== 'low' ? undefined : m} rotation-x={-Math.PI / 2} position={[0, STREET.y - 0.02, -66]} receiveShadow>{show && q !== 'low' && <MeshReflectorMaterial map={t.map} normalMap={t.normal} normalScale={new THREE.Vector2(0.35, 0.35)} color={wet ? '#4a4744' : '#8a8175'} blur={[300, 120]} resolution={q === 'high' ? 1024 : 512} mixBlur={wet ? 0.9 : 1.4} mixStrength={wet ? 3.2 : 0.55} roughness={wet ? 0.5 : 0.95} metalness={0.1} depthScale={0} mirror={0} />}</mesh>;
 }
+const PICKLES: [string, string, string] = ['漬物', '#3f4a2e', '#efe0c4'], TOFU: [string, string, string] = ['豆腐', '#e7dcc4', '#8c2a1e'];
 const NOREN: readonly [string, string, string][] = [['白生地', '#e7dcc4', '#1f2a44'], ['京扇', '#7c2b24', '#f0dfbf'], ['松居', '#1f2a44', '#e6dcc6'], ['筆墨', '#3c3a2e', '#e6dcc6'], ['御菓子', '#4a2f45', '#efe0c4']];
 export function Street() {
   const day = useSel((s) => s.dayNo), night = useSel((s) => s.view === 'street'), title = useSel((s) => s.mode === 'title'), fest = hayashiOf(day) > 0.35, far = useMemo(() => { const t = skyTex(); t.wrapS = THREE.RepeatWrapping; t.repeat.x = 2; return new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.BackSide }); }, []), top = useMemo(() => new THREE.MeshBasicMaterial({ fog: false }), []), away = useSel((s) => { const k = s.game?.keeps.find((q) => q.story === 'byobu'); return !k || k.way === 'leave'; }), refused = useSel((s) => s.game?.keeps.find((q) => q.story === 'byobu')?.way === 'leave');
@@ -132,8 +134,8 @@ export function Street() {
       <Ground />
       {/* 溝石 */}
       <mesh material={skin(0x6f6a62)} position={[0, STREET.y + 0.2, -44.6]}><boxGeometry args={[420, 0.5, 1.4]} /></mesh><mesh material={skin(0x6f6a62)} position={[0, STREET.y + 0.2, STREET.far + 4.8]}><boxGeometry args={[420, 0.5, 1.4]} /></mesh>
-      <group position={[0, STREET.y, STREET.far]}>{/* 戸口や表紙から見えない家並は描かない */}{[-108, -54, 0, 54, 108].map((x, i) => <group key={x} visible={night || (!title && i === 2)}><House x={x} v={i} open={night && i === 2 && !refused} noren={NOREN[i]!} /></group>)}{night && fest && [-108, -54, 0, 54, 108].flatMap((x) => [-14, 14].map((a) => <Chochin key={x + a} p={[x + a, 17.4, 8.4]} text="御神燈" ink="#1d1712" />))}</group>
-      <Facade fest={fest} />{[-110, 110].map((x, i) => <group key={x} visible={night} position={[x > 0 ? x : x, STREET.y, ROOM.front - 0.6]} rotation-y={Math.PI}><House x={0} v={i + 1} open={false} noren={NOREN[i + 3]!} /></group>)}{[-55.2, 55.2].map((x, i) => <group key={x} visible={night || title} position={[x, STREET.y, ROOM.front - 0.6]} rotation-y={Math.PI}><House x={0} v={i + 2} open={false} noren={i ? ['漬物', '#3f4a2e', '#efe0c4'] : ['豆腐', '#e7dcc4', '#8c2a1e']} /></group>)}
+      <group position={[0, STREET.y, STREET.far]}>{/* 戸口や表紙から見えない家並は描かない */}{[-108, -54, 0, 54, 108].map((x, i) => <group key={x} visible={night || (!title && i === 2)}><Fuse when={`${night && i === 2 && !refused}`}><House x={x} v={i} open={night && i === 2 && !refused} noren={NOREN[i]!} /></Fuse></group>)}{night && fest && [-108, -54, 0, 54, 108].flatMap((x) => [-14, 14].map((a) => <Chochin key={x + a} p={[x + a, 17.4, 8.4]} text="御神燈" ink="#1d1712" />))}</group>
+      <Fuse><Facade fest={fest} /></Fuse>{[-110, 110].map((x, i) => <group key={x} visible={night} position={[x > 0 ? x : x, STREET.y, ROOM.front - 0.6]} rotation-y={Math.PI}><Fuse><House x={0} v={i + 1} open={false} noren={NOREN[i + 3]!} /></Fuse></group>)}{[-55.2, 55.2].map((x, i) => <group key={x} visible={night || title} position={[x, STREET.y, ROOM.front - 0.6]} rotation-y={Math.PI}><Fuse><House x={0} v={i + 2} open={false} noren={i ? PICKLES : TOFU} /></Fuse></group>)}
       <Block />{night && <><Parlour own={!away} /><Hoko p={[62, STREET.y, -70]} /></>}
     </group>
   );
@@ -147,7 +149,7 @@ function Parlour({ own }: { own: boolean }) {
     <group position={[0, STREET.y, STREET.far]}>
       <Slab s={[52, 0.6, 26]} p={[0, 3.6, -13.5]} m={mat('tatami')} per={18} cast={false} /><Slab s={[52, 3.4, 0.8]} p={[0, 1.7, -0.6]} m={wood} cast={false} /><Slab s={[52, 18, 0.6]} p={[0, 12, -26]} m={wall} cast={false} />{[-1, 1].map((k) => <Slab key={k} s={[0.6, 18, 26]} p={[k * 26, 12, -13]} m={wall} cast={false} />)}<Slab s={[52, 0.5, 26]} p={[0, 20.6, -13]} m={wood} cast={false} />
       <Slab s={[44, 0.16, 13]} p={[0, 3.98, -13]} m={mat('felt', { env: 0.4 })} per={4} cast={false} /><group position={[0, 4.1, -17]}><ItemView item={it} scale={5.4} /></group>
-      <ParlourTrim own={own} />
+      <Layer n={UNMIRRORED}><ParlourTrim own={own} /></Layer>
       <pointLight position={[-7, 17, -4]} color={0xffb469} intensity={560} distance={46} decay={2} /><pointLight position={[15, 15, -6]} color={0xffb469} intensity={620} distance={46} decay={2} />{[-22.6, 22.6].map((x) => <Chochin key={x} p={[x, 19, 1.6]} text="松居" s={1.2} ink="#1d1712" />)}
     </group>
   );
@@ -183,13 +185,13 @@ export function Garden() {
   const seen = useSel((s) => s.mode !== 'title' && s.view !== 'street' && s.view !== 'letter');
   return (
     <><group visible={seen}>
-      <Yard /><mesh material={glowM} position={LAMP as [number, number, number]}><cylinderGeometry args={[1.12, 1.12, 1.8, 6]} /></mesh>
+      <Yard /><Fuse when={`${summer}/${close}`}><mesh material={glowM} position={LAMP as [number, number, number]}><cylinderGeometry args={[1.12, 1.12, 1.8, 6]} /></mesh>
       <mesh material={wall} position={[62, 7, -3]}><boxGeometry args={[1, 20, 42]} /></mesh>{[-23, 17].map((z) => <mesh key={z} material={wall} position={[45, 7, z]}><boxGeometry args={[36, 20, 1]} /></mesh>)}<group position={[61, 17, -3]} rotation-y={-Math.PI / 2}><Roof w={42} y={0} z={-2} deep={4} slope={0.4} /></group>
       {/* 濡れ縁 */}
       <Slab s={[5, 0.5, 21]} p={[30.2, -0.6, -2.5]} m={mat('floor', { env: 0.3, tint: 0xb98f6c })} per={12} cast={false} />
       {/* 夏の建具：葦の簀戸と、軒の簾 */}
       {summer && !close && <><mesh material={reed} position={[28.6, 12.6, -2.5]} rotation-y={-Math.PI / 2}><planeGeometry args={[20.6, 4.4]} /></mesh>{[5.1].map((z) => <group key={z} position={[ROOM.x - 0.2, 8.4, z]} rotation-y={-Math.PI / 2}><mesh material={reed}><planeGeometry args={[5.4, 12.6]} /></mesh><Many size={[0.4, 12.8, 0.4]} at={[[-2.7, 0, 0.1], [2.7, 0, 0.1]]} m={frame} cast={false} /><Many size={[5.6, 0.4, 0.4]} at={[[0, -6.2, 0.1], [0, 0, 0.1], [0, 6.2, 0.1]]} m={frame} cast={false} /></group>)}</>}
-    </group>{/* 灯りの数が変わると描き方を作り直すので、灯りだけは消さない */}<pointLight ref={light} position={[36.2, 6.3, -14.6]} color={0xffa657} distance={30} decay={2} intensity={0} /><pointLight position={[44, 24, -4]} color={0xdfeccf} intensity={0} distance={60} decay={2} ref={(l) => { if (l) daylit.add(l); }} /></>
+    </Fuse></group>{/* 灯りの数が変わると描き方を作り直すので、灯りだけは消さない */}<pointLight ref={light} position={[36.2, 6.3, -14.6]} color={0xffa657} distance={30} decay={2} intensity={0} /><pointLight position={[44, 24, -4]} color={0xdfeccf} intensity={0} distance={60} decay={2} ref={(l) => { if (l) daylit.add(l); }} /></>
   );
 }
 const daylit = new Set<THREE.PointLight>();
@@ -202,12 +204,12 @@ export function Kitchen() {
   const pot = useMemo(() => lathe([[0, 0], [1.5, 0.2], [2.1, 1.2], [2.2, 2], [2.9, 2.1], [2.9, 2.35], [2.1, 2.4], [1.9, 3.2], [2, 3.3]], 30), []), hotei = useMemo(() => lathe([[0, 0], [0.62, 0], [0.7, 0.35], [0.56, 0.8], [0.3, 1.02], [0.36, 1.3], [0.24, 1.54], [0, 1.6]], 18), []), beamLight = useRef<THREE.Mesh>(null), bm = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float k; varying vec2 vU; void main(){ float a=smoothstep(0.,.35,vU.x)*smoothstep(1.,.65,vU.x)*pow(vU.y,1.3); gl_FragColor=vec4(vec3(1.,.95,.84),a*.13*k); }' }), []);
   useFrame(() => { bm.uniforms.k!.value = Math.max(0, mixHour((h) => h.street[1]) - 0.15) * (1 - 0.4 * air.rain) * 0.7; });
   return (
-    <group>
+    <Layer n={INDOOR}><Fuse>
       <group position={[-22.6, -4, -23.4]}><mesh material={clay} position-y={2.2} castShadow receiveShadow><boxGeometry args={[7, 4.4, 14]} /></mesh>{[-4.4, 0, 4.4].map((z, i) => <group key={z} position={[0.4, 4.1, z]}><mesh geometry={pot} material={iron} scale={i === 1 ? 1 : 0.76} castShadow /><mesh material={wood} position-y={i === 1 ? 3.6 : 2.8} castShadow><cylinderGeometry args={[(i === 1 ? 2.1 : 1.6), (i === 1 ? 2.1 : 1.6), 0.5, 28]} /></mesh><mesh material={wood} position-y={i === 1 ? 4.05 : 3.2}><boxGeometry args={[2.4, 0.45, 0.5]} /></mesh><mesh material={skin(0x090706, 1, undefined, 0)} position={[3.16, -2.6, 0]} rotation-y={Math.PI / 2}><circleGeometry args={[1.15, 24]} /></mesh></group>)}<Bits at={range(-1, 1, 0.5).map((i) => ({ p: [5 + i, 0.4 + Math.abs(i) * 0.3, 5.6], s: [0.5, 0.5, 4.4] }))} m={skin(0x7a5638)} shadow /></group>
       {/* 荒神棚。布袋さんが、小さい順に七つ */}
       <group position={[-25.4, 9.4, -23.4]}><Slab s={[2.6, 0.3, 10]} p={[0, 0, 0]} m={beam} />{range(0, 6, 1).map((i) => <mesh key={i} geometry={hotei} material={skin(0xa9754c, 0.7)} position={[0.2, 0.15, -3.9 + i * 1.3]} scale={0.6 + i * 0.12} castShadow />)}</group><mesh material={charm} position={[-26.3, 6.2, -30]} rotation-y={Math.PI / 2}><planeGeometry args={[1.5, 5]} /></mesh>
       <mesh ref={beamLight} material={bm} position={[-19.6, 9.6, -24]} rotation-z={0.14}><planeGeometry args={[9, 28]} /></mesh>
-    </group>
+    </Fuse></Layer>
   );
 }
 /** 店の中の、昭和三十九年。柱時計と真空管ラジオ */
@@ -215,10 +217,10 @@ export function Era() {
   const pen = useRef<THREE.Group>(null), hands = useRef<THREE.Group>(null), dial = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(board(256, 256, (g) => { g.fillStyle = '#efe6d0'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#1b1613'; g.font = '700 30px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((n, i) => { const a = (i / 12) * 6.283 - 1.571; g.fillText(n, 128 + Math.cos(a) * 96, 128 + Math.sin(a) * 96); }); })) }), []), cloth = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('silk').map, color: 0xb59a68, roughness: 0.95 }), []), box = mat('bench', { tint: 0x7a4a30, env: 0.6 }), brass = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xc79a4c, metalness: 1, roughness: 0.3 }), []);
   const phase = useSel((s) => s.phase); useFrame(({ clock }) => { pen.current!.rotation.z = settings().motion ? 0.16 * Math.sin(clock.elapsedTime * 3.14) : 0; const h = { morning: 7.6, noon: 12.3, evening: 18.4, night: 21.7 }[phase]; hands.current!.children[0]!.rotation.z = -(h / 12) * 6.283; hands.current!.children[1]!.rotation.z = -(h % 1) * 6.283; });
   return (
-    <group>
-      <group position={[-9.6, 9.4, ROOM.front + 2.4]}><mesh material={box} castShadow><boxGeometry args={[2.6, 5.6, 1]} /></mesh><mesh material={dial} position={[0, 1.3, 0.52]}><circleGeometry args={[1.05, 32]} /></mesh><mesh material={brass} position={[0, 1.3, 0.52]}><torusGeometry args={[1.08, 0.09, 8, 36]} /></mesh><group ref={hands} position={[0, 1.3, 0.58]}><group><mesh position-y={0.26} material={skin(0x15100e)}><boxGeometry args={[0.09, 0.56, 0.03]} /></mesh></group><group><mesh position-y={0.38} material={skin(0x15100e)}><boxGeometry args={[0.06, 0.8, 0.03]} /></mesh></group></group><mesh material={skin(0x0d0a09, 0.4)} position={[0, -1.3, 0.51]}><planeGeometry args={[1.6, 2.2]} /></mesh><group ref={pen} position={[0, -0.3, 0.6]}><mesh material={brass} position-y={-0.8}><boxGeometry args={[0.05, 1.5, 0.03]} /></mesh><mesh material={brass} position-y={-1.6} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.32, 0.32, 0.06, 24]} /></mesh></group></group>
+    <Layer n={INDOOR}><Fuse>
+      <group position={[-9.6, 9.4, ROOM.front + 2.4]}><mesh material={box} castShadow><boxGeometry args={[2.6, 5.6, 1]} /></mesh><mesh material={dial} position={[0, 1.3, 0.52]}><circleGeometry args={[1.05, 32]} /></mesh><mesh material={brass} position={[0, 1.3, 0.52]}><torusGeometry args={[1.08, 0.09, 8, 36]} /></mesh><group userData={LIVE} ref={hands} position={[0, 1.3, 0.58]}><group><mesh position-y={0.26} material={skin(0x15100e)}><boxGeometry args={[0.09, 0.56, 0.03]} /></mesh></group><group><mesh position-y={0.38} material={skin(0x15100e)}><boxGeometry args={[0.06, 0.8, 0.03]} /></mesh></group></group><mesh material={skin(0x0d0a09, 0.4)} position={[0, -1.3, 0.51]}><planeGeometry args={[1.6, 2.2]} /></mesh><group userData={LIVE} ref={pen} position={[0, -0.3, 0.6]}><mesh material={brass} position-y={-0.8}><boxGeometry args={[0.05, 1.5, 0.03]} /></mesh><mesh material={brass} position-y={-1.6} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.32, 0.32, 0.06, 24]} /></mesh></group></group>
       <group position={[24.6, 5.8, 13.8]} rotation-y={-Math.PI / 2}><mesh material={box} castShadow><boxGeometry args={[3, 1.9, 1.5]} /></mesh><mesh material={cloth} position={[-0.6, 0.1, 0.76]}><planeGeometry args={[1.5, 1.4]} /></mesh><mesh material={dial} position={[0.85, 0.4, 0.77]}><planeGeometry args={[0.9, 0.5]} /></mesh>{[0.55, 1.15].map((x) => <mesh key={x} material={brass} position={[x, -0.45, 0.8]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.17, 0.17, 0.14, 18]} /></mesh>)}</group>
-    </group>
+    </Fuse></Layer>
   );
 }
 export const dotTex = softDot;

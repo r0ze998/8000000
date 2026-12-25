@@ -39,6 +39,7 @@ export function Lights() {
   useEffect(() => { if (sky.to !== phase) { sky.from = sky.to; sky.to = phase; sky.k = 0; } }, [phase]);
   useEffect(() => () => { envs.forEach((t) => t.dispose()); envs.clear(); }, [envs]);
   const size = high === 'high' ? 2048 : 1024, tint = useMemo(() => [new THREE.Color(), new THREE.Color()] as const, []);
+  const tick = useRef({ sun: 9, hand: 9, n: 0, sunAt: -9, handAt: -9 });
   useFrame((_, dt) => {
     if (sky.k < 1) sky.k = Math.min(1, sky.k + dt / 2.4);
     const w = store.today.weather, goal = { rain: w === 'rain' ? 1 : 0, sun: w === 'rain' ? 0.1 : w === 'cloud' ? 0.5 : 1 }, ease = Math.min(1, dt * 1.6); air.rain += (goal.rain - air.rain) * ease; air.sun += (goal.sun - air.sun) * ease; air.glow = Math.min(1, Math.max(0, mixHour((h) => h.lamp) * 0.9 - 0.2) + air.rain * 0.22);
@@ -51,6 +52,9 @@ export function Lights() {
     s.position.set(target.position.x - (d[0] / l) * 60, target.position.y - (d[1] / l) * 60, target.position.z - (d[2] / l) * 60);
     s.color.copy(tint[0].set(HOURS[sky.from].sunColor)).lerp(tint[1].set(HOURS[sky.to].sunColor), sky.k); s.intensity = photo || store.view === 'letter' ? 0 : mixHour((h) => h.sunPower) * air.sun;
     hemi.current!.color.copy(tint[0].set(HOURS[sky.from].sky)).lerp(tint[1].set(HOURS[sky.to].sky), sky.k).lerp(tint[1].set(0x6b86b4), air.rain * 0.7); hemi.current!.intensity = photo ? 0 : mixHour((h) => h.skyPower) * 2.2 * (1 + 0.25 * air.rain);
+    // 影は、要る時にだけ描き直す。手元は作業中だけ毎回、日の影は多くて一秒に八度、遅い機械では五枚に一度。二つが同じ回に重ならないよう、ずらす
+    const w8 = tick.current, busy = store.view === 'bench' || store.view === 'photo' || store.view === 'market'; w8.n++; w8.sun += dt; w8.hand += dt; s.shadow.autoUpdate = hand.current!.shadow.autoUpdate = false;
+    if (s.intensity > 0.001 && w8.sun > 0.125 && w8.n - w8.sunAt > 4) { s.shadow.needsUpdate = true; w8.sun = 0; w8.sunAt = w8.n; } else if (busy || (w8.hand > 0.25 && w8.n - w8.handAt > 4)) { hand.current!.shadow.needsUpdate = true; w8.hand = 0; w8.handAt = w8.n; }
     const near = store.view === 'bench'; hand.current!.intensity += ((photo ? 0 : near ? 210 : 90) - hand.current!.intensity) * Math.min(1, dt * 3);
     // 市の品と、逆光になる客の顔に、手前から灯りを足す
     const at = store.view === 'counter'; fill.current!.position.set(at ? GUEST[0] + 3 : MARKET[0] - 2, at ? GUEST[1] + 12 : MARKET[1] + 7, at ? GUEST[2] + 11 : MARKET[2] + 8);

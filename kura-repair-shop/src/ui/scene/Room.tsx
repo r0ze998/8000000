@@ -6,6 +6,7 @@ import { summerRoom } from '../../engine';
 import { settings } from '../settings';
 import { useSel } from '../store';
 import { DESK, HOURS, MARKET, ROOM, SLOTS, air, mixHour, sky, type P3 } from './places';
+import { Fuse, INDOOR, LIVE, Layer } from './Fuse';
 import { Goods } from './Goods';
 import { bambooTex, norenTex, paperTag, softDot, tile } from './textures';
 import type { TileId } from '../../craft/paint';
@@ -91,7 +92,7 @@ function Front({ paper }: { paper: THREE.Material }) {
       <mesh position={[-4.4, 4.6, z - 0.5]} material={wood} castShadow><boxGeometry args={[0.3, 16.8, 0.3]} /></mesh>
       {/* 暖簾 */}
       <mesh position={[0, 12.1, z + 1.5]} rotation-z={Math.PI / 2} material={mat('kiri')} castShadow><cylinderGeometry args={[0.17, 0.17, 18, 12]} /></mesh>
-      {cloth.map((g, k) => <mesh key={k} geometry={g} material={noren[k]} position={[-6.3 + k * 4.2, 8.95, z + 1.5]} castShadow receiveShadow />)}
+      <group userData={LIVE}>{cloth.map((g, k) => <mesh key={k} geometry={g} material={noren[k]} position={[-6.3 + k * 4.2, 8.95, z + 1.5]} castShadow receiveShadow />)}</group>
     </group>
   );
 }
@@ -193,12 +194,12 @@ function Shafts() {
 }
 
 export function Room() {
-  const summer = useSel((s) => summerRoom(s.dayNo)), andon = useSel((s) => s.has('andon')), furin = useSel((s) => s.has('furin')), wood = mat('beam', { env: 0.6 }), paper = usePaper(), earth = mat('earth'), pl = mat('plaster');
+  const summer = useSel((s) => summerRoom(s.dayNo)), big = useSel((s) => s.has('shelf')), andon = useSel((s) => s.has('andon')), furin = useSel((s) => s.has('furin')), wood = mat('beam', { env: 0.6 }), paper = usePaper(), earth = mat('earth'), pl = mat('plaster');
   useFrame(({ clock }) => { paper.uniforms.time!.value = clock.elapsedTime; paper.uniforms.sway!.value = settings().motion ? 1 : 0; const w = air.rain, d = 1 - 0.5 * w, k = air.glow * 0.7; paper.uniforms.tint!.value.set(mixHour((h) => h.paper[0]) * (1 - 0.56 * w) + k, mixHour((h) => h.paper[1]) * d + k * 0.5, mixHour((h) => h.paper[2]) * (1 - 0.34 * w) + k * 0.17); });
   const jar = useMemo(() => LATHE([[0, 0], [1.6, 0], [1.9, 0.4], [3.1, 3], [3.2, 4.6], [2.2, 6.4], [1.6, 6.9], [1.75, 7.3], [1.5, 7.3], [1.4, 6.8]]), []), jarM = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('earth').map, normalMap: tile('earth').normal, color: 0xc07a52, roughness: 0.7 }), []);
   const { x, front, step, back, top } = ROOM;
   return (
-    <group>
+    <group><Fuse when={`${summer}/${big}/${andon}`}>
       {/* 床：土間・板の間・畳 */}
       <Slab s={[54, 1, 20.4]} p={[0, -4.5, -24.2]} m={earth} per={18} cast={false} />
       <Slab s={[54, 0.5, 8.1]} p={[0, -0.18, -10]} m={mat('floor', { env: 0.3, tint: 0xffcfa4 })} per={12} />
@@ -217,13 +218,14 @@ export function Room() {
       {[-1, 1].map((k) => <Slab key={k} s={[0.6, 1, 56]} p={[k * (x - 0.2), 15.4, -5]} m={wood} cast={false} />)}
       {[-26, -13.6, -1, 11].map((z) => <Slab key={z} s={[55, 2.3, 2]} p={[0, 20.4, z]} m={wood} per={14} cast={false} />)}<Slab s={[2.4, 2.6, 58]} p={[3, 22.4, -5]} m={wood} per={14} cast={false} />
       <Slab s={[56, 0.5, 60]} p={[0, top + 0.2, -5]} m={mat('floor', { tint: 0x9a8a80 })} per={20} cast={false} />
-      <Tansu /><Desk /><Shelves /><Goods />
+      <Tansu /><Desk /><Shelves />
       <mesh geometry={jar} material={jarM} position={[-15.4, -4, -30.6]} castShadow receiveShadow />
       <mesh geometry={jar} material={jarM} position={[-12.4, -4, -31.4]} scale={0.62} castShadow receiveShadow />
       {/* 朝市の荷を広げる縁台 */}
       <group position={MARKET as [number, number, number]}><Slab s={[17, 0.4, 5.6]} p={[0, -0.35, 0]} m={mat('bench', { tint: 0xa07858 })} /><Slab s={[15.6, 0.12, 6]} p={[0, -0.08, 0]} m={mat('felt', { env: 0.4 })} per={3.5} /><Slab s={[15.6, 1.4, 0.1]} p={[0, -0.76, 3]} m={mat('felt', { env: 0.4 })} per={3.5} />{[-7.6, 7.6].map((k) => <Slab key={k} s={[0.6, 3, 4.6]} p={[k, -2, 0]} m={wood} />)}</group>
       <Lamp p={[15.6, 0.1, 2.4]} /><Lamp p={[-19.4, 0.1, -9.4]} power={0.8} /><Lamp p={[6, 12.6, -25]} kind="chochin" power={0.9} /><Lamp p={[-12.6, 12.6, -25]} kind="chochin" power={0.9} light={false} />
       {andon && <><Lamp p={[0.6, 0.1, 0.2]} power={0.8} light={false} /><Lamp p={[-20.4, 0.1, 18]} power={0.9} /></>}
+      </Fuse><Layer n={INDOOR}><Goods /></Layer>
       {furin && <Furin />}
       <Shafts />
     </group>

@@ -11,7 +11,11 @@ export const HEAD_R = 2.3, HEAD_Y = 9.05, TALL = 7.4;
 const gauss = (d2: number, s: number) => Math.exp(-d2 / (2 * s * s));
 
 /* ---- 形 ---- */
+let fine = 1;
+/** 遠くにしか立たない人形を、粗い目で組む */
+export const coarse = <T,>(k: number, f: () => T): T => { fine = k; try { return f(); } finally { fine = 1; } };
 export function grid(nu: number, nv: number, f: (u: number, v: number, o: THREE.Vector3) => void, uv: (u: number, v: number) => P = (u, v) => [u, v]): THREE.BufferGeometry {
+  nu = Math.max(3, Math.round(nu * fine)); nv = Math.max(3, Math.round(nv * fine));
   const pos: number[] = [], tex: number[] = [], idx: number[] = [], o = new THREE.Vector3();
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { f(i / nu, j / nv, o); pos.push(o.x, o.y, o.z); tex.push(...uv(i / nu, j / nv)); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, b, d, a, d, c); }

@@ -27,7 +27,7 @@ export const roll = (seed: number) => { let s = (seed * 2654435761) >>> 0; retur
 
 /** 無地の素材は、手触りの近いものどうしで一つにまとめ、色は頂点へ移す */
 const pools = new Map<string, THREE.MeshPhysicalMaterial>();
-function pool(m: THREE.Material): THREE.Material | null {
+export function pool(m: THREE.Material): THREE.Material | null {
   if (m instanceof THREE.MeshStandardMaterial && m.map && m.normalMap) return tinted(m);
   if (!(m instanceof THREE.MeshStandardMaterial) || m.map || m.transparent || m.vertexColors) return null; const rough = Math.max(0.05, Math.round(m.roughness * 5) / 5);
   if (m.userData.k !== undefined) return dyed(rough, m.userData.k > 1.1 ? 1.3 : 1); if (m.emissive.getHex() || !(m instanceof THREE.MeshPhysicalMaterial)) return null;
@@ -40,10 +40,10 @@ export class Kit {
   at(p: P3, r: P3, s: number | P3, f: () => void) { const was = this.now.clone(), k: P3 = typeof s === 'number' ? [s, s, s] : s; this.now.multiply(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...k))); f(); this.now.copy(was); }
   add(g: THREE.BufferGeometry, m: THREE.Material, p: P3 = O, r: P3 = O, s: P3 | number = 1) { const k: P3 = typeof s === 'number' ? [s, s, s] : s, c = g.clone(); for (const n of Object.keys(c.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') c.deleteAttribute(n); c.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...k)).premultiply(this.now)); const l = this.bag.get(m); if (l) l.push(c); else this.bag.set(m, [c]); return this; }
   box(m: THREE.Material, s: P3, p: P3 = O, r: P3 = O, per = 9) { return this.add(slab(s[0], s[1], s[2], per), m, p, r); }
-  rod(m: THREE.Material, r0: number, r1: number, h: number, p: P3 = O, r: P3 = O, n = 14) { return this.add(new THREE.CylinderGeometry(r1, r0, h, n), m, p, r); }
-  ball(m: THREE.Material, r: number, p: P3 = O, s: P3 | number = 1, rot: P3 = O, n = 16) { return this.add(new THREE.SphereGeometry(r, n, Math.round(n * 0.7)), m, p, rot, s); }
+  rod(m: THREE.Material, r0: number, r1: number, h: number, p: P3 = O, r: P3 = O, n = Math.max(r0, r1) < 0.2 ? 7 : 14) { return this.add(new THREE.CylinderGeometry(r1, r0, h, n), m, p, r); }
+  ball(m: THREE.Material, r: number, p: P3 = O, s: P3 | number = 1, rot: P3 = O, n = r < 0.2 ? 8 : r < 0.5 ? 12 : 16) { return this.add(new THREE.SphereGeometry(r, n, Math.round(n * 0.7)), m, p, rot, s); }
   turn(m: THREE.Material, pts: readonly P2[], p: P3 = O, r: P3 = O, s: P3 | number = 1, n = 28) { return this.add(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n), m, p, r, s); }
-  ring(m: THREE.Material, r: number, t: number, p: P3 = O, rot: P3 = O, arc = Math.PI * 2, n = 28) { return this.add(new THREE.TorusGeometry(r, t, 8, n, arc), m, p, rot); }
+  ring(m: THREE.Material, r: number, t: number, p: P3 = O, rot: P3 = O, arc = Math.PI * 2, n = r < 0.7 ? 18 : 28) { return this.add(new THREE.TorusGeometry(r, t, t < 0.1 ? 4 : t < 0.2 ? 6 : 8, n, arc), m, p, rot); }
   face(m: THREE.Material, w: number, h: number, p: P3 = O, r: P3 = O) { return this.add(new THREE.PlaneGeometry(w, h), m, p, r); }
   /** 点をつなぐ管。縄・針金・枝 */
   line(m: THREE.Material, pts: readonly P3[], r: number, n = pts.length * 6, sides = 6) { return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), n, r, sides), m); }

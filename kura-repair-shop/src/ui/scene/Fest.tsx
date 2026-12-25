@@ -7,6 +7,7 @@ import { Kit, build, discard, tate } from './kit';
 import type { P3 } from './places';
 import { skin } from './Town';
 import { board, canvasTex } from './textures';
+import { coarse } from './doll';
 import { makeFolk } from './folk';
 
 export const GOLD = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.85, roughness: 0.36, emissive: 0x5a3608, emissiveIntensity: 0.35 }), FLAME = new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffa040, emissiveIntensity: 4 });
@@ -37,7 +38,7 @@ const fusumaTex = () => (fus ??= canvasTex(board(512, 800, (g) => { g.fillStyle 
 const makuTex = () => (mak ??= canvasTex(board(2048, 160, (g) => { g.fillStyle = '#4b2350'; g.fillRect(0, 0, 2048, 160); g.fillStyle = 'rgba(255,255,255,.08)'; for (let y = 0; y < 160; y += 4) g.fillRect(0, y, 2048, 1); for (let i = 0; i < 4; i++) { const x = 256 + i * 512; g.fillStyle = '#efe6d2'; g.beginPath(); g.arc(x, 78, 54, 0, 7); g.fill(); g.fillStyle = '#4b2350'; g.beginPath(); g.arc(x, 78, 46, 0, 7); g.fill(); tate(g, '松', x, 80, 66, '#efe6d2', 800); } })));
 /** 屏風の脇で客を迎える、徳次郎とふさ */
 function Hosts() {
-  const pair = useMemo(() => [makeFolk('tokujiro'), makeFolk('fusa')], []); useEffect(() => () => pair.forEach((d) => d.dispose()), [pair]); useEffect(() => { pair.forEach((d) => { d.mood('glad'); d.root.traverse((o) => { o.castShadow = false; }); }); }, [pair]);
+  const pair = useMemo(() => coarse(0.5, () => [makeFolk('tokujiro'), makeFolk('fusa')]), []); useEffect(() => () => pair.forEach((d) => d.dispose()), [pair]); useEffect(() => { pair.forEach((d) => { d.mood('glad'); d.root.traverse((o) => { o.castShadow = false; }); }); }, [pair]);
   useFrame(({ clock }) => { const t = settings().motion ? clock.elapsedTime : 0; pair.forEach((d, i) => { const b = i ? 0.02 * Math.sin(t * 0.9) : 0.34 * Math.max(0, Math.sin(t * 0.55)) ** 6; d.root.rotation.x = b; d.head.rotation.x = b * 0.8; d.head.rotation.y = 0.1 * Math.sin(t * 0.3 + i); }); });
   return <group>{pair.map((d, i) => <group key={i} position={[i ? -16.2 : -21.4, 3.95, i ? -8.4 : -6.6]} rotation-y={i ? 0.24 : 0.42} scale={0.8}><primitive object={d.root} /></group>)}</group>;
 }

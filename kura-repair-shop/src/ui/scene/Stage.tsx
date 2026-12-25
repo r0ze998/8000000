@@ -22,6 +22,7 @@ import { Motes, emit } from './Motes';
 import { People } from './People';
 import { BENCH, DESK, GUEST, MARKET, SLOTS, STAGE, type P3 } from './places';
 import { Rig, reel } from './Rig';
+import './shade';
 import { Room, Slab, mat } from './Room';
 import { Daylight, Era, Garden, GardenSun, Glow, Kitchen, Rain, Street } from './Town';
 import { Letter } from './Letter';
