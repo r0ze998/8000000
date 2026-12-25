@@ -31,6 +31,8 @@ const step = async (name, run) => {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
+  // 模擬端末のホーム画面などが固まると、その警告が操作を奪う。自分のアプリの分は最後に記録で確かめる
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   adb('install', '-r', '-g', apk);
   adb('shell', 'pm', 'revoke', PKG, 'android.permission.POST_NOTIFICATIONS');
 
@@ -153,6 +155,7 @@ const step = async (name, run) => {
 
   const crashes = adb('logcat', '-d', '-b', 'crash');
   check('落ちた記録がない', !crashes.includes(PKG), crashes.split('\n').find(line => line.includes(PKG)) || '');
+  check('固まった記録がない', !adb('logcat', '-d', '-b', 'system', '-s', 'ActivityManager:E').includes(`ANR in ${PKG}`));
   await device.close();
   console.log(failures ? `${failures}件の失敗` : 'すべて通りました');
   process.exit(failures ? 1 : 0);

@@ -26,6 +26,10 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [35, 36]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -44,7 +48,7 @@ jobs:
         working-directory: android
       - uses: actions/upload-artifact@v5
         with:
-          name: android
+          name: android-${{ matrix.api-level }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: 模擬端末を速く動かせるようにする
         run: |
@@ -54,7 +58,7 @@ jobs:
       - run: npm install --no-save playwright-core
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
@@ -64,7 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: android-shots
+          name: android-${{ matrix.api-level }}-shots
           path: shots
 
   ios:
@@ -107,8 +111,8 @@ jobs:
           xcrun simctl terminate "$ID" "$APP" || true
           rm -rf "$(xcrun simctl get_app_container "$ID" "$APP" data)/Library/WebKit"
           maestro --device "$ID" test ../.maestro/restored.yaml
-      - name: 失敗したときの画面を集める
-        if: failure()
+      - name: 画面の写真を集める
+        if: always()
         run: cp -R ~/.maestro/tests shots/maestro || true
       - uses: actions/upload-artifact@v5
         if: always()
