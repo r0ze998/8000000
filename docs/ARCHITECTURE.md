@@ -54,6 +54,7 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 ## スマホアプリ
 
 - 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`geoUtils.ts`（位置）、`backup.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分け、ウェブ版の動きは変えない
+- Android の `targetSdkVersion` は 36 に留めている。37 にすると、Google の位置ボタンへの置き換えか、使わない理由の申告が要る（[Google の説明](https://support.google.com/googleplay/android-developer/answer/17033915)）
 - 版の番号は、Android は `package.json` から取る。画面の `APP_VERSION` と iOS の `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION` は手で合わせる
 - 画面のファイルはアプリの中に入っているので、直したらストアへ出し直す
 
