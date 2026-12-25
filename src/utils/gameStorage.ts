@@ -3,10 +3,12 @@
 import { STORAGE_KEYS } from '../constants';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import { getGreatShrine } from '../constants/greatShrines';
+import { isGuestId } from '../constants/guests';
 import { LAND_STAGES, OMIKUJI, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
 import {
   ActivePrayer,
   GameState,
+  GuestRecord,
   PartId,
   PlacedPart,
   PrayerRecord,
@@ -57,6 +59,9 @@ const isActivePrayer = (value: unknown): value is ActivePrayer =>
   isTime(value.endsAt) &&
   isOptionalText(value.shrineName);
 
+const isGuestRecord = (value: unknown): value is GuestRecord =>
+  isObject(value) && isTime(value.first) && isTime(value.last) && Number.isInteger(value.days) && value.days > 0;
+
 const isShrine = (value: unknown): value is Shrine =>
   isObject(value) &&
   isText(value.id) &&
@@ -89,6 +94,9 @@ export const parseGameState = (value: unknown): GameState | null => {
       }),
     visits: list(value.visits).filter(isVisit),
     prayers: list(value.prayers).filter(isPrayer),
+    guests: Object.fromEntries(
+      Object.entries(isObject(value.guests) ? value.guests : {}).filter(([id, record]) => isGuestId(id) && isGuestRecord(record))
+    ),
     omikuji:
       isObject(omikuji) &&
       OMIKUJI.some(item => item.rank === omikuji.rank) &&

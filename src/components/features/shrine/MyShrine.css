@@ -61,6 +61,61 @@
   line-height: 1.2;
 }
 
+/* いま来ている生きものと、来客帳の入り口 */
+.my-shrine-guests {
+  position: absolute;
+  top: calc(104px + env(safe-area-inset-top));
+  left: 16px;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--surface-ink);
+}
+
+.my-shrine-guests button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.my-shrine-guests button[aria-pressed='true'] {
+  background: var(--gold);
+}
+
+.my-shrine-guests .my-shrine-book {
+  display: block;
+  width: auto;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.my-shrine-guests small {
+  margin-left: 6px;
+  color: var(--surface-sub);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* はじめて会った印 */
+.my-shrine-guests .new::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .my-shrine-panel {
   position: absolute;
   right: 0;
@@ -99,6 +154,16 @@
 .my-shrine-guide b {
   display: block;
   font-size: 15px;
+}
+
+.my-shrine-guide em {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--gold);
+  color: #2b1d08;
+  font-size: 11px;
+  font-style: normal;
 }
 
 .my-shrine-tray-title {
@@ -192,6 +257,11 @@
 
   .my-shrine-stage {
     font-size: 32px;
+  }
+
+  .my-shrine-guests {
+    top: 136px;
+    left: calc(var(--nav-width) + 28px);
   }
 
   .my-shrine-panel {

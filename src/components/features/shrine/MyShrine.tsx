@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
-import { getPart, PARTS } from '../../../constants/shrineParts';
+import { getGuest, GUESTS } from '../../../constants/guests';
+import { getPart, GREAT_TREE_COST, GREAT_TREES, PARTS } from '../../../constants/shrineParts';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
-import { PartId, Season, Sky } from '../../../types';
+import { GuestId, PartId, Season, Sky } from '../../../types';
 import { formatDate } from '../../../utils/formatUtils';
+import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import {
@@ -20,6 +22,7 @@ import {
 } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import GuestBook from './GuestBook';
 import './MyShrine.css';
 
 interface MyShrineProps {
@@ -27,11 +30,14 @@ interface MyShrineProps {
   shrineName: string;
   sky: Sky;
   season: Season;
+  now: Date;
   selectedPart: PartId | null;
   onSelectPart: (id: PartId | null) => void;
   onRename: () => void;
   onPray: () => void;
   onExplore: () => void;
+  /** 地図でその神社を開く */
+  onOpenShrine: (id: string) => void;
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -46,14 +52,18 @@ const MyShrine: React.FC<MyShrineProps> = ({
   shrineName,
   sky,
   season,
+  now,
   selectedPart,
   onSelectPart,
   onRename,
   onPray,
-  onExplore
+  onExplore,
+  onOpenShrine
 }) => {
   const { state } = game;
   const [focusCell, setFocusCell] = useState<Cell | null>(null);
+  const [focusGuest, setFocusGuest] = useState<GuestId | null>(null);
+  const [isBookOpen, setIsBookOpen] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
 
   const stage = getLandStage(state.culturalCapital);
@@ -67,6 +77,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
   useEffect(() => {
     if (selectedPart && !activePart) onSelectPart(null);
   }, [selectedPart, activePart, onSelectPart]);
+
+  // 来客。境内を開いて姿を見たら、会ったことになる
+  const time = now.getTime();
+  const { placed, prayers } = state;
+  // 会った記録で state が変わっても、顔ぶれは数え直さない
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const guests = useMemo(() => getPresentGuests(state, time), [placed, prayers, time]);
+  const { meetGuests } = game;
+  useEffect(() => {
+    if (!document.hidden) meetGuests(guests.map(guest => guest.id));
+  }, [guests, meetGuests]);
+  const isNew = (id: GuestId) => isFirstMeeting(state.guests[id], time);
+  const shownGuest = focusGuest && guests.some(guest => guest.id === focusGuest) ? getGuest(focusGuest) : null;
 
   const openCells = useMemo(() => {
     if (!activePart) return [];
@@ -91,9 +114,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
     [activePart, game]
   );
 
-  const handleCellTap = (cell: Cell, partCell: Cell | null) => {
+  const handleCellTap = (cell: Cell, partCell: Cell | null, guest: GuestId | null) => {
     if (activePart) {
       placeAt(cell);
+      return;
+    }
+    setFocusGuest(guest);
+    if (guest) {
+      setFocusCell(null);
       return;
     }
     const target = partCell ?? (getPlacedAt(state, cell.x, cell.y) ? cell : null);
@@ -108,13 +136,16 @@ const MyShrine: React.FC<MyShrineProps> = ({
     inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: 262, left: 0, right: 0 },
     openCells,
     focusCell,
-    onCellTap: handleCellTap
+    onCellTap: handleCellTap,
+    guests,
+    focusGuest: shownGuest?.id ?? null
   });
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const arrow = ARROWS[event.key];
     if (arrow) {
       event.preventDefault();
+      setFocusGuest(null);
       const limit = (n: number) => Math.max(-stage.radius, Math.min(stage.radius, n));
       setFocusCell(cell => ({
         x: limit((cell?.x ?? 0) + arrow[0]),
@@ -126,11 +157,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
     } else if (event.key === 'Escape') {
       onSelectPart(null);
       setFocusCell(null);
+      setFocusGuest(null);
     }
   };
 
   const selectPart = (id: PartId) => {
     setFocusCell(null);
+    setFocusGuest(null);
     onSelectPart(id === activePart ? null : id);
   };
 
@@ -147,6 +180,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
     if (focused) return getPart(focused.partId).name;
     if (activePart) return canPlaceAt(state, focusCell.x, focusCell.y) ? '置けます' : 'ここには置けません';
     return '空いています';
+  };
+
+  const greatTree = activePart ? GREAT_TREES[activePart] : undefined;
+  const canJoin = activePart && greatTree && (state.inventory[activePart] ?? 0) >= GREAT_TREE_COST;
+  const handleJoin = () => {
+    const joined = activePart && game.joinTrees(activePart);
+    if (!joined) return;
+    tapLightly();
+    onSelectPart(joined);
   };
 
   const progress = nextStage
@@ -191,15 +233,58 @@ const MyShrine: React.FC<MyShrineProps> = ({
         </p>
       </div>
 
+      <div className="my-shrine-guests" role="group" aria-label="来客">
+        {guests.map(({ id }) => (
+          <button
+            key={id}
+            type="button"
+            className={isNew(id) ? 'new' : ''}
+            aria-label={`${getGuest(id).name}に近づく`}
+            aria-pressed={shownGuest?.id === id}
+            onClick={() => {
+              onSelectPart(null);
+              setFocusCell(null);
+              setFocusGuest(shownGuest?.id === id ? null : id);
+            }}
+          >
+            <PartThumb id={id} size={38} />
+          </button>
+        ))}
+        <button type="button" className="my-shrine-book" onClick={() => setIsBookOpen(true)}>
+          来客帳
+          <small>{Object.keys(state.guests).length} / {GUESTS.length}</small>
+        </button>
+      </div>
+
       <section className="my-shrine-panel">
         {activePart ? (
           <div className="my-shrine-guide">
             <p>
               <b>{getPart(activePart).name}</b>
-              光っているマスを押すと置けます
+              {canJoin ? '光るマスに置けます' : '光っているマスを押すと置けます'}
             </p>
+            {canJoin && (
+              <button type="button" className="button button-small" onClick={handleJoin}>
+                {GREAT_TREE_COST}つで{getPart(greatTree).name}に
+              </button>
+            )}
             <button type="button" className="button button-small" onClick={() => onSelectPart(null)}>
               やめる
+            </button>
+          </div>
+        ) : shownGuest ? (
+          <div className="my-shrine-guide">
+            <PartThumb id={shownGuest.id} size={52} />
+            <p>
+              <b>
+                {shownGuest.name}
+                {isNew(shownGuest.id) && <em>はじめて</em>}
+                {isFamiliar(state.guests[shownGuest.id]) && <em>なじみ</em>}
+              </b>
+              {shownGuest.note}
+            </p>
+            <button type="button" className="button button-small" onClick={() => setIsBookOpen(true)}>
+              来客帳
             </button>
           </div>
         ) : focused && focusCell ? (
@@ -273,6 +358,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
           </button>
         )}
       </section>
+
+      {isBookOpen && (
+        <GuestBook
+          game={game}
+          present={guests.map(({ id }) => id)}
+          onOpenShrine={onOpenShrine}
+          onClose={() => setIsBookOpen(false)}
+        />
+      )}
     </div>
   );
 };

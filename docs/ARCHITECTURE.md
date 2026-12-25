@@ -64,5 +64,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、来客、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する

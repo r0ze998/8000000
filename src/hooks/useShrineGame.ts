@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { GameSettings, GameState, PartId, Shrine } from '../types';
+import { GREAT_TREES } from '../constants/shrineParts';
+import { GameSettings, GameState, GuestId, PartId, Shrine } from '../types';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
+import { meetGuests } from '../utils/guests';
 import * as rules from '../utils/shrineGame';
 
 /** 境内と記録の状態。変わるたびに端末へ保存する。App で1度だけ使い、props で配る */
@@ -50,6 +52,13 @@ export function useShrineGame() {
       },
       rotatePart: (x: number, y: number) => commit(rules.rotatePart(current(), x, y)),
       storePart: (x: number, y: number) => commit(rules.storePart(current(), x, y)),
+      /** できあがった大木の番号。足りなければ null */
+      joinTrees: (id: PartId): PartId | null => {
+        const before = current();
+        commit(rules.joinTrees(before, id));
+        return current() === before ? null : GREAT_TREES[id] ?? null;
+      },
+      meetGuests: (ids: GuestId[]) => commit(meetGuests(current(), ids, Date.now())),
       startPrayer: (prayerType: string, duration: number, shrineName?: string) =>
         commit(rules.startPrayer(current(), prayerType, duration, Date.now(), shrineName)),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),

@@ -3,6 +3,8 @@
 // =============================================================================
 
 import {
+  GREAT_TREE_COST,
+  GREAT_TREES,
   LAND_STAGES,
   OMIKUJI,
   ORNAMENT_POOL,
@@ -46,6 +48,7 @@ export const createInitialState = (): GameState => ({
   placed: [],
   visits: [],
   prayers: [],
+  guests: {},
   omikuji: null,
   customShrines: [],
   activePrayer: null,
@@ -106,6 +109,17 @@ export const storePart = (state: GameState, x: number, y: number): GameState => 
     ...state,
     inventory: addParts(state.inventory, [target.partId]),
     placed: state.placed.filter(item => item !== target)
+  };
+};
+
+/** 手もとの同じ木を寄せて、大木を1本にする。足りなければ何もしない */
+export const joinTrees = (state: GameState, id: PartId): GameState => {
+  const great = GREAT_TREES[id];
+  const owned = state.inventory[id] ?? 0;
+  if (!great || owned < GREAT_TREE_COST) return state;
+  return {
+    ...state,
+    inventory: addParts({ ...state.inventory, [id]: owned - GREAT_TREE_COST }, [great])
   };
 };
 

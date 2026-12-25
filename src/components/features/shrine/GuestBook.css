@@ -1,0 +1,93 @@
+.guest-book h2 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.guest-book > p {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.guest-book h3 {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 24px;
+  font-size: 15px;
+}
+
+.guest-book ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  list-style: none;
+}
+
+.guest-book li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--field);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.guest-book li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.guest-book small {
+  color: var(--surface-sub);
+  font-size: 12px;
+}
+
+.guest-book li b {
+  font-size: 15px;
+}
+
+.guest-book li:not(.met) b {
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+/* まだ会っていない相手は、影絵で見せる */
+.guest-book li:not(.met) .part-thumb {
+  filter: brightness(0);
+  opacity: 0.28;
+}
+
+.guest-book em {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--gold);
+  color: #2b1d08;
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.guest-book-shrines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.guest-book-shrines button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.app[data-sky='night'] .guest-book li:not(.met) .part-thumb {
+  filter: brightness(0) invert(1);
+  opacity: 0.3;
+}

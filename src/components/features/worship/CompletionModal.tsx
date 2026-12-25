@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { getGreatShrine } from '../../../constants/greatShrines';
+import { getGuest } from '../../../constants/guests';
 import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { OmikujiResult, PartId, Reward, VisitRecord } from '../../../types';
+import { getPresentGuests } from '../../../utils/guests';
 import { canDrawOmikuji } from '../../../utils/shrineGame';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
@@ -32,6 +34,8 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   // 慰霊の神社では何も授からない
   const firstPart: PartId | undefined = reward.parts[0];
   const yashiro = firstPart && getGreatShrine(firstPart);
+  // 祈ると来客が増える。慰霊の参拝も含め、参拝のときは触れない
+  const guests = visit ? [] : getPresentGuests(game.state, Date.now());
   const canDraw = canDrawOmikuji(game.state, Date.now());
 
   // 振っている間に閉じたら引かなかったことにして、あとで引けるようにする
@@ -84,6 +88,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           </p>
           {reward.grownTo && <p className="completion-grown">境内が「{reward.grownTo.name}」に広がりました</p>}
           <PartList parts={yashiro ? reward.parts.slice(1) : reward.parts} />
+          {guests.length > 0 && <p className="completion-guests">境内に、{guests.map(({ id }) => getGuest(id).name).join('、')}が来ています</p>}
           {visit && <BackupPrompt state={game.state} shrineName={shrineName} />}
         </div>
       )}

@@ -72,6 +72,10 @@ const createGlowTexture = () => {
 type Frame = (elapsed: number, delta: number) => void;
 
 /** 光・空気・カメラ・描画の繰り返しをまとめた舞台。中身は使う側が root に入れる */
+/** はじめの視点の向き */
+const VIEW = new THREE.Vector3(9, 9.4, 13);
+const VIEW_ABOVE = new THREE.Vector3(9, 14, 13);
+
 export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(24, 1, 0.5, 200);
@@ -103,6 +107,9 @@ export class Stage {
   private inset: Inset = { top: 0, bottom: 0, left: 0, right: 0 };
   private fitRadius = 3;
   private userMoved = false;
+  private fitDistance = 20;
+  /** 寄っていく先。着くか、触られるまで近づける */
+  private goal: { target: THREE.Vector3; position: THREE.Vector3 } | null = null;
 
   constructor(private readonly container: HTMLElement, interactive: boolean) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -117,7 +124,7 @@ export class Stage {
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.root, this.hemi, this.sun, this.sun.target, this.clouds, this.islets);
 
-    this.camera.position.set(9, 9.4, 13);
+    this.camera.position.copy(VIEW);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.enabled = interactive;
@@ -125,6 +132,7 @@ export class Stage {
     this.controls.maxPolarAngle = 1.35;
     this.controls.addEventListener('start', () => {
       this.userMoved = true;
+      this.goal = null;
       this.controls.autoRotate = false;
     });
     this.controls.addEventListener('change', () => {
@@ -184,6 +192,25 @@ export class Stage {
     Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 60 });
     camera.updateProjectionMatrix();
     this.resize();
+  }
+
+  /** その場所へ寄る。null なら島全体に戻る */
+  focus(point: THREE.Vector3 | null) {
+    const target = point ? point.clone().setY(Math.min(point.y, 0.5)) : new THREE.Vector3();
+    // 寄るときは、手前の物に隠れないよう高めから見る
+    const direction = point ? VIEW_ABOVE : VIEW;
+    const distance = point ? Math.max(this.controls.minDistance, this.fitDistance * 0.42) : this.fitDistance;
+    this.goal = { target, position: target.clone().addScaledVector(direction.clone().normalize(), distance) };
+    this.userMoved = point !== null;
+    if (this.calm) this.approach(1);
+  }
+
+  private approach(rate: number) {
+    if (!this.goal) return;
+    const { target, position } = this.goal;
+    this.controls.target.lerp(target, rate);
+    this.camera.position.lerp(position, rate);
+    if (this.camera.position.distanceTo(position) < 0.02) this.goal = null;
   }
 
   /** 形を登録して、影と灯りつきの物として返す */
@@ -333,8 +360,9 @@ export class Stage {
     const distance = Math.max((needWidth * height) / (freeWidth * half), (needHeight * height) / (freeHeight * half));
     this.controls.minDistance = Math.min(distance * 0.35, 9);
     this.controls.maxDistance = distance * 1.3;
+    this.fitDistance = distance;
     this.camera.far = distance * 3;
-    if (!this.userMoved) {
+    if (!this.userMoved && !this.goal) {
       const direction = this.camera.position.clone().sub(this.controls.target).normalize();
       this.controls.target.set(0, 0, 0);
       this.camera.position.copy(direction.multiplyScalar(distance));
@@ -370,6 +398,7 @@ export class Stage {
     }
     this.updateDrift();
     this.frames.forEach(frame => frame(this.elapsed, delta));
+    this.approach(1 - Math.exp(-delta * 4.5));
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { PartId } from '../types';
+import { isGuestId } from '../constants/guests';
+import { GuestId, PartId } from '../types';
+import { buildGuest } from './guests';
 import { buildPart } from './models';
 import { disposeObject, Stage } from './stage';
 
@@ -56,7 +58,7 @@ const closeStudio = () => {
 };
 
 /** 境内と同じ立体から、一覧に並べる小さな絵を作る */
-export const renderThumbnail = (id: PartId): string => {
+export const renderThumbnail = (id: PartId | GuestId): string => {
   clearTimeout(idleTimer);
   if (!studio || studio.stage.renderer.getContext().isContextLost()) {
     closeStudio();
@@ -65,7 +67,7 @@ export const renderThumbnail = (id: PartId): string => {
   idleTimer = setTimeout(closeStudio, IDLE_MS);
 
   const { stage, camera } = studio;
-  const object = stage.createObject(buildPart(id, 'summer'), true, false);
+  const object = stage.createObject(isGuestId(id) ? buildGuest(id) : buildPart(id, 'summer'), true, false);
   stage.root.add(object);
   try {
     const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());

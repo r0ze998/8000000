@@ -81,8 +81,15 @@ const App: React.FC = () => {
 
   // 時刻に合わせて空を変える
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(timer);
+    const update = () => {
+      if (!document.hidden) setNow(new Date());
+    };
+    const timer = setInterval(update, 60000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
   }, []);
 
   useEffect(() => {
@@ -103,6 +110,14 @@ const App: React.FC = () => {
     setFocusShrineId(null);
     setActiveTab(tab);
   }, []);
+
+  const openShrine = useCallback(
+    (id: string) => {
+      openTab('explore');
+      setFocusShrineId(id);
+    },
+    [openTab]
+  );
 
   // 部品を置いている間は、終わるまで待つ
   const today = dayKey(now.getTime());
@@ -225,11 +240,13 @@ const App: React.FC = () => {
             shrineName={shrineName}
             sky={sky}
             season={season}
+            now={now}
             selectedPart={selectedPart}
             onSelectPart={setSelectedPart}
             onRename={() => setIsRenaming(true)}
             onPray={() => openTab('worship')}
             onExplore={() => openTab('explore')}
+            onOpenShrine={openShrine}
           />
         )}
         {activeTab === 'worship' && (
@@ -258,10 +275,7 @@ const App: React.FC = () => {
             onRename={() => setIsRenaming(true)}
             onRestoreName={updateShrineName}
             onExplore={() => openTab('explore')}
-            onOpenShrine={id => {
-              openTab('explore');
-              setFocusShrineId(id);
-            }}
+            onOpenShrine={openShrine}
           />
         )}
       </main>

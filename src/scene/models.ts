@@ -166,6 +166,24 @@ const bamboo = (b: ModelBuilder) => {
   );
 };
 
+/** 幹に巻いた太い縄 */
+const trunkRope = (b: ModelBuilder, radius: number, y: number, x = 0) => {
+  const beads = 26;
+  for (let i = 0; i < beads; i += 1) {
+    const a = (i / beads) * TAU;
+    b.ball(0.042, i % 2 ? C.rope : C.ropeDark, { at: [x + Math.sin(a) * radius, y, Math.cos(a) * radius], size: [0.8, 1, 1], turn: [0, a, 0.5] }, 7);
+  }
+};
+
+/** 若木を2本、向きを変えて重ねた大木。葉の隙間が埋まり、樹冠が広がる */
+const greatTree = (b: ModelBuilder, scale: number, draw: (tree: ModelBuilder, isInner: boolean) => void) => {
+  [false, true].forEach(isInner => {
+    const tree = b.fresh();
+    draw(tree, isInner);
+    b.graft(tree, isInner ? { turn: 2.3, scale: scale * 0.86, at: [0, scale * 0.16, 0] } : { scale });
+  });
+};
+
 // =============================================================================
 // 屋根としめ縄
 // =============================================================================
@@ -635,6 +653,30 @@ const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
   'pine-1': pine,
   'cedar-1': b => cedar(b),
   'bamboo-1': bamboo,
+  'sakura-2': b => {
+    greatTree(b, 1.5, (tree, isInner) => roundTree(tree, LEAVES.sakura, isInner ? 22 : 21, [0.055, 0.062]));
+    trunkRope(b, 0.17, 0.36, 0.02);
+  },
+  'maple-2': b => {
+    greatTree(b, 1.5, (tree, isInner) => roundTree(tree, LEAVES.maple, isInner ? 35 : 34, [0.055, 0.074]));
+    trunkRope(b, 0.17, 0.36, 0.02);
+  },
+  'pine-2': b => {
+    greatTree(b, 1.42, pine);
+    trunkRope(b, 0.21, 0.32, -0.04);
+  },
+  'cedar-2': b => {
+    greatTree(b, 1.45, tree => cedar(tree));
+    trunkRope(b, 0.15, 0.38);
+  },
+  'bamboo-2': b => {
+    greatTree(b, 1.28, bamboo);
+    // 四つ目垣
+    [-1, 1].forEach(z => {
+      [-0.4, -0.2, 0, 0.2, 0.4].forEach(x => b.cylinder(0.016, 0.018, 0.34, '#c9b06a', { at: [x, 0.17, z * 0.44] }));
+      [0.12, 0.26].forEach(y => b.cylinder(0.013, 0.013, 0.92, '#b89c56', { at: [0, y, z * 0.44], turn: [0, 0, Math.PI / 2] }));
+    });
+  },
   'lantern-stone': stoneLantern,
   'lantern-1': paperLantern,
   'flag-1': b => {
@@ -751,11 +793,7 @@ const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
       const a = (i / 9) * TAU;
       b.limb([Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17], [Math.cos(a) * 0.14, 0.68, Math.sin(a) * 0.14], 0.028, 0.02, C.barkDark);
     }
-    const beads = 26;
-    for (let i = 0; i < beads; i += 1) {
-      const a = (i / beads) * TAU;
-      b.ball(0.042, i % 2 ? C.rope : C.ropeDark, { at: [Math.sin(a) * 0.195, 0.47, Math.cos(a) * 0.195], size: [0.8, 1, 1], turn: [0, a, 0.5] }, 7);
-    }
+    trunkRope(b, 0.195, 0.47);
     for (let i = 0; i < 6; i += 1) {
       const a = (i / 6) * TAU + 0.2;
       shide(b, Math.sin(a) * 0.232, 0.45, Math.cos(a) * 0.232, 1.15, a);

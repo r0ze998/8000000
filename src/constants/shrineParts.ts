@@ -1,6 +1,6 @@
 // 境内に置く部品と、授かる条件
 
-import { LandStage, OmikujiRank, Part, PartId } from '../types';
+import { BasicPartId, LandStage, OmikujiRank, Part, PartId } from '../types';
 import { describeShrine, getGreatShrine } from './greatShrines';
 
 export const PARTS: Part[] = [
@@ -14,6 +14,13 @@ export const PARTS: Part[] = [
   { id: 'pine-1', name: '松', group: 'tree', description: '今に集中する祈りで育つ' },
   { id: 'cedar-1', name: '杉', group: 'tree', description: '平和の祈りで育つ' },
   { id: 'bamboo-1', name: '竹', group: 'tree', description: '癒しの祈りで育つ' },
+
+  // 同じ木を寄せて育てる大木
+  { id: 'sakura-2', name: '桜の大木', group: 'tree', description: '桜を寄せて育てた、花の天蓋' },
+  { id: 'maple-2', name: '楓の大木', group: 'tree', description: '楓を寄せて育てた、燃える紅' },
+  { id: 'pine-2', name: '松の大木', group: 'tree', description: '松を寄せて育てた、幾重もの枝' },
+  { id: 'cedar-2', name: '杉の大木', group: 'tree', description: '杉を寄せて育てた、森の柱' },
+  { id: 'bamboo-2', name: '竹林', group: 'tree', description: '竹を寄せて育てた、深い竹やぶ' },
 
   // おみくじと参拝で授かる小物
   { id: 'lantern-stone', name: '石灯籠', group: 'ornament', description: '夜になると灯りがともる' },
@@ -41,6 +48,16 @@ export const getPart = (id: PartId): Part => {
   return PARTS.find(part => part.id === id) as Part;
 };
 
+/** 寄せると大木になる木 */
+export const GREAT_TREES: Partial<Record<PartId, BasicPartId>> = {
+  'sakura-1': 'sakura-2',
+  'maple-1': 'maple-2',
+  'pine-1': 'pine-2',
+  'cedar-1': 'cedar-2',
+  'bamboo-1': 'bamboo-2'
+};
+export const GREAT_TREE_COST = 5;
+
 /** はじめに持っている部品 */
 export const STARTER_PARTS: PartId[] = ['torii-1', 'path-1', 'path-1', 'path-1'];
 
@@ -61,7 +78,8 @@ export const ORNAMENT_POOL: PartId[] = [
   'flag-1',
   'rock-1',
   'flower-1',
-  'ema-1'
+  'ema-1',
+  'water-1'
 ];
 
 /** 文化資本で広がる境内 */

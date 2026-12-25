@@ -168,7 +168,7 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     const title = { 'resource-id': `${PKG}:id/widget_title` };
     const { text } = await findOnScreen(title);
     shot('11-widget');
-    check('ウィジェットに今日の言葉が出る', text === '今日も手を合わせました', text);
+    check('ウィジェットに今日の言葉が出る', text === '手を合わせました', text);
 
     // 長く押すと出る枠の右端を引いて、横長にする
     const { x, y, right, left } = await findOnScreen({ 'resource-id': 'android:id/background', package: PKG });

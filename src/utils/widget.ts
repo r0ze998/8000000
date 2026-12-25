@@ -57,9 +57,9 @@ export const getWidgetLines = (state: GameState, now: number): WidgetLine[] => {
     if (days > 1) return `${days}日つづいています`;
     return visited > 0 ? `参拝した神社 ${visited}社` : '祈ると、木が育ちます';
   };
-  const invite = '今日も、手を合わせる';
+  const invite = '手を合わせる';
   const lines: WidgetLine[] = [];
-  if (isDone) lines.push({ until: midnightAfter(now, 1), title: '今日も手を合わせました', note: note(streak) });
+  if (isDone) lines.push({ until: midnightAfter(now, 1), title: '手を合わせました', note: note(streak) });
   lines.push({ until: midnightAfter(now, isDone ? 2 : 1), title: invite, note: note(streak) });
   lines.push({ title: invite, note: note(0) });
   return lines;

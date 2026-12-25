@@ -53,7 +53,7 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, distantShrine, onC
   return (
     <div className="worship page">
       <h1 className="page-title">祈る</h1>
-      <p className="page-lead">祈りの長さだけ、選んだ木が育ちます。</p>
+      <p className="page-lead">選んだ木が育ち、境内に来客が増えます。1日に合わせて10分祈ると、もう1組。</p>
 
       {distantShrine && (
         <p className="worship-distant">

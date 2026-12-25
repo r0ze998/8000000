@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { PartId } from '../types';
+import { GuestId, PartId } from '../types';
+
+type PictureId = PartId | GuestId;
 
 type Listener = (image: string) => void;
 
-const cache = new Map<PartId, string>();
-const waiting = new Map<PartId, Set<Listener>>();
+const cache = new Map<PictureId, string>();
+const waiting = new Map<PictureId, Set<Listener>>();
 let isRunning = false;
 
 /** 1枚ずつ、画面の動きを止めない間隔で描く */
@@ -14,7 +16,7 @@ const run = async () => {
   try {
     const { renderThumbnail } = await import('../scene/thumbnails');
     while (waiting.size) {
-      const [id, listeners] = waiting.entries().next().value as [PartId, Set<Listener>];
+      const [id, listeners] = waiting.entries().next().value as [PictureId, Set<Listener>];
       waiting.delete(id);
       const image = renderThumbnail(id);
       cache.set(id, image);
@@ -30,8 +32,8 @@ const run = async () => {
 };
 
 /** 部品の小さな絵。見える所に来てから描き、使い回す */
-export function usePartThumbnail(id: PartId, isVisible = true): string | undefined {
-  const [image, setImage] = useState<{ id: PartId; src: string } | null>(null);
+export function usePartThumbnail(id: PictureId, isVisible = true): string | undefined {
+  const [image, setImage] = useState<{ id: PictureId; src: string } | null>(null);
   const known = cache.get(id);
 
   useEffect(() => {

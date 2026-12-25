@@ -13,6 +13,11 @@ export type BasicPartId =
   | 'pine-1'
   | 'cedar-1'
   | 'bamboo-1'
+  | 'sakura-2'
+  | 'maple-2'
+  | 'pine-2'
+  | 'cedar-2'
+  | 'bamboo-2'
   | 'lantern-stone'
   | 'lantern-1'
   | 'flag-1'
@@ -32,6 +37,32 @@ export type BasicPartId =
 /** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
 export type YashiroId = `yashiro-${string}`;
 export type PartId = BasicPartId | YashiroId;
+
+/** 境内を訪れる生きもの */
+export type GuestId =
+  | 'guest-sparrow'
+  | 'guest-cat'
+  | 'guest-tanuki'
+  | 'guest-owl'
+  | 'guest-mejiro'
+  | 'guest-butterfly'
+  | 'guest-frog'
+  | 'guest-firefly'
+  | 'guest-dragonfly'
+  | 'guest-squirrel'
+  | 'guest-duck'
+  | 'guest-turtle'
+  | 'guest-crane'
+  | 'guest-fox'
+  | 'guest-deer'
+  | 'guest-crow'
+  | 'guest-rabbit'
+  | 'guest-monkey'
+  | 'guest-cock'
+  | 'guest-dove'
+  | 'guest-boar'
+  | 'guest-snake'
+  | 'guest-horse';
 
 export type PartGroup = 'ground' | 'tree' | 'ornament' | 'building' | 'yashiro';
 
@@ -128,6 +159,13 @@ export interface ActivePrayer {
   shrineName?: string;
 }
 
+export interface GuestRecord {
+  first: number;
+  last: number;
+  /** 会った日の数 */
+  days: number;
+}
+
 export type OmikujiRank = '大吉' | '中吉' | '吉' | '小吉' | '末吉' | '凶';
 
 export interface OmikujiResult {
@@ -152,6 +190,7 @@ export interface GameState {
   placed: PlacedPart[];
   visits: VisitRecord[];
   prayers: PrayerRecord[];
+  guests: Partial<Record<GuestId, GuestRecord>>;
   omikuji: OmikujiResult | null;
   customShrines: Shrine[];
   activePrayer: ActivePrayer | null;

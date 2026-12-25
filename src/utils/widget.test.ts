@@ -36,9 +36,9 @@ beforeEach(() => {
 
 test('祈った日は労い、日が変わると誘い、1日あくと続いた日数を消す', () => {
   const state = withPrayers(23, 24, 25);
-  expect(shownAt(state, at(25, 20), at(25, 23))).toMatchObject({ title: '今日も手を合わせました', note: '3日つづいています' });
-  expect(shownAt(state, at(25, 20), at(26, 0))).toMatchObject({ title: '今日も、手を合わせる', note: '3日つづいています' });
-  expect(shownAt(state, at(25, 20), at(27, 0))).toMatchObject({ title: '今日も、手を合わせる', note: '祈ると、木が育ちます' });
+  expect(shownAt(state, at(25, 20), at(25, 23))).toMatchObject({ title: '手を合わせました', note: '3日つづいています' });
+  expect(shownAt(state, at(25, 20), at(26, 0))).toMatchObject({ title: '手を合わせる', note: '3日つづいています' });
+  expect(shownAt(state, at(25, 20), at(27, 0))).toMatchObject({ title: '手を合わせる', note: '祈ると、木が育ちます' });
 });
 
 test('昨日まで続いていて今日まだなら、今日のうちだけ日数を出す', () => {
