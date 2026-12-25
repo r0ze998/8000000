@@ -57,6 +57,7 @@
 | 神社の位置 | Overpass API、Wikidata | Wikidata から作った静的ファイル。公開の Overpass をアプリの裏側として使わずに済む |
 | 社殿の屋根 | procedural-temple | 高さの式から面を張る方法。四方へ流れて隅が反り上がる屋根に使う。切妻は断面を押し出す |
 | スマホアプリ | Voyager、Super Productivity（Capacitor）、Bubblewrap | Capacitor。Bubblewrap は Android だけで、サイトをそのまま開くため、iPhone の審査で求められる独自の機能を足せない |
+| ウィジェット | capacitor-widget-bridge、capacitor-widget-image-store、@capgo/capacitor-widget-kit | 自作。前の2つは文字だけか画像だけを渡し、見た目はどれを使っても自分で作る。文字と絵をまとめて渡したいので、置き場所と更新の知らせ方だけ参考にした |
 | 多数の印 | Leaflet.markercluster、PruneCluster、supercluster | supercluster |
 
 ## 絵のつくり

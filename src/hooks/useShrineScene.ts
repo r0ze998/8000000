@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { buildHonden, buildPart } from '../scene/models';
+import { createLand, createPlaced } from '../scene/precinct';
 import { disposeObject, Inset, Stage } from '../scene/stage';
-import { buildLand } from '../scene/terrain';
 import { PartId, PlacedPart, Season, Sky } from '../types';
 
 export interface Cell {
@@ -170,11 +169,7 @@ export function useShrineScene({
       stage.root.remove(landRef.current);
       disposeObject(landRef.current);
     }
-    const land = stage.createObject(
-      buildLand(radius, season, new Map(JSON.parse(groundKey) as Array<[string, PartId]>)),
-      false
-    );
-    land.add(stage.createObject(buildHonden(radius, season)));
+    const land = createLand(stage, radius, season, new Map(JSON.parse(groundKey) as Array<[string, PartId]>));
     landRef.current = land;
     stage.root.add(land);
   }, [radius, season, groundKey]);
@@ -195,13 +190,12 @@ export function useShrineScene({
     });
     next.forEach((item, key) => {
       const known = parts.get(key);
-      const object = known?.object ?? stage.createObject(buildPart(item.partId, season));
-      object.rotation.y = -item.rotation * (Math.PI / 2);
       if (known) {
+        known.object.rotation.y = -item.rotation * (Math.PI / 2);
         known.item = item;
         return;
       }
-      object.position.set(item.x, 0, item.y);
+      const object = createPlaced(stage, item, season);
       object.userData.season = season;
       object.userData.age = isFirst && placed.length > 1 ? 1 : 0;
       stage.root.add(object);

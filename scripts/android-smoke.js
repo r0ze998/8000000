@@ -52,8 +52,8 @@ const step = async (name, run) => {
 
   const [device] = await _android.devices();
   device.setDefaultTimeout(60000);
-  const open = async () => {
-    adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+  const open = async (...intent) => {
+    adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`, ...intent);
     const view = await device.webView({ pkg: PKG });
     const page = await view.page();
     page.setDefaultTimeout(30000);
@@ -132,6 +132,48 @@ const step = async (name, run) => {
     check('控えの共有画面が開く', /ChooserActivity|ResolverActivity|intentresolver/.test(adb('shell', 'dumpsys', 'activity', 'activities')));
     adb('shell', 'input', 'keyevent', 'BACK');
     await sleep(1500);
+  });
+
+  await step('ホーム画面の境内', async () => {
+    const files = adb('shell', 'run-as', PKG, 'ls', 'files/widget');
+    check('朝昼夕夜の絵を端末に置く', ['dawn', 'day', 'dusk', 'night'].every(sky => files.includes(`${sky}.png`)), files.trim().split(/\s+/).join(' '));
+    await page.locator('.profile-row', { hasText: 'ホーム画面の境内' }).getByRole('button').click();
+    await sleep(3000);
+    shot('10-widget-add');
+    await device.tap({ text: /^Add( to home screen)?$/i }, { timeout: 20000 });
+    await sleep(2000);
+    adb('shell', 'input', 'keyevent', 'HOME');
+    const title = { res: `${PKG}:id/widget_title` };
+    await device.wait(title, { timeout: 20000 });
+    await sleep(1500);
+    shot('11-widget');
+    const { text } = await device.info(title);
+    check('ウィジェットに今日の言葉が出る', text === '今日も手を合わせました', text);
+
+    // 長く押すと出る枠の右端を引いて、横長にする
+    const { bounds } = await device.info({ res: 'android:id/background', pkg: PKG });
+    const x = Math.round(bounds.x + bounds.width / 2);
+    const y = Math.round(bounds.y + bounds.height / 2);
+    const swipe = (...points) => adb('shell', 'input', 'swipe', ...points.map(value => String(Math.round(value))));
+    swipe(x, y, x, y, 1200);
+    await sleep(1500);
+    shot('12-widget-resizing');
+    swipe(bounds.x + bounds.width, y, 1060, y, 1500);
+    await sleep(2000);
+    adb('shell', 'input', 'keyevent', 'HOME');
+    await sleep(1500);
+    shot('13-widget-wide');
+
+    await device.tap(title);
+    await page.getByRole('button', { name: '祈りを捧げる' }).waitFor({ timeout: 15000 });
+    check('ウィジェットを押すと、祈るが開く', true);
+  });
+
+  await step('ウィジェットからの起動', async () => {
+    adb('shell', 'am', 'force-stop', PKG);
+    page = await open('-a', 'android.intent.action.VIEW', '-d', 'yaoyorozu://pray');
+    await page.getByRole('button', { name: '祈りを捧げる' }).waitFor({ timeout: 30000 });
+    check('閉じているときも、祈るが開く', true);
   });
 
   await step('記録の復元', async () => {

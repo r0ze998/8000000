@@ -53,9 +53,11 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 ## スマホアプリ
 
-- 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`geoUtils.ts`（位置）、`backup.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分け、ウェブ版の動きは変えない
+- 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`widget.ts`（ホーム画面のウィジェット）、`geoUtils.ts`（位置）、`backup.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分け、ウェブ版の動きは変えない
 - Android の `targetSdkVersion` は 36 に留めている。37 にすると、Google の位置ボタンへの置き換えか、使わない理由の申告が要る（[Google の説明](https://support.google.com/googleplay/android-developer/answer/17033915)）
-- 版の番号は、Android は `package.json` から取る。画面の `APP_VERSION` と iOS の `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION` は手で合わせる
+- ウィジェットに出す絵と言葉は、`widget.ts` と `scene/widgetArt.ts` が決めて端末に置く。端末側（Android は `ShrineWidget.java`、iPhone は `ios/App/ShrineWidget/`）は、時刻に合うものを選んで並べるだけ。絵は、境内か季節か空の設定が変わったときだけ描き直す
+- アプリの識別名を変えるときは、`capacitor.config.json` と `android/app/` のほか、iPhone の `PRODUCT_BUNDLE_IDENTIFIER`（アプリとウィジェット）と、共有の置き場所 `group.…`（`WidgetStore.swift` と2つの `.entitlements`）も直す
+- 版の番号は、Android は `package.json` から取る。画面の `APP_VERSION` と、iOS の `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION`（アプリとウィジェットの両方）は手で合わせる
 - 画面のファイルはアプリの中に入っているので、直したらストアへ出し直す
 
 ## 開発

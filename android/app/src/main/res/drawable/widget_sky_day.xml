@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 空の色は src/App.css と同じ -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="#8FCFE8" android:centerColor="#C6E8EE" android:endColor="#EEF7EA" />
+    <corners android:radius="@dimen/widget_corner" />
+</shape>

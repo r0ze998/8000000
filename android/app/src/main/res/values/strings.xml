@@ -4,4 +4,7 @@
     <string name="title_activity_main">8000000</string>
     <string name="package_name">app.yaoyorozu.shrine</string>
     <string name="custom_url_scheme">app.yaoyorozu.shrine</string>
+    <string name="widget_description">自分の境内と、今日の祈り</string>
+    <string name="widget_empty_title">あなたの境内がここに</string>
+    <string name="widget_empty_note">アプリを開くと映ります</string>
 </resources>

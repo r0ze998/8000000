@@ -35,6 +35,8 @@ import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward } from '
 import { notifyPrayerEnd, syncReminder } from './utils/reminders';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell } from './utils/soundUtils';
+import { dayKey } from './utils/shrineGame';
+import { listenWidget, syncWidget } from './utils/widget';
 
 const Explore = React.lazy(() => import('./components/features/explore/Explore'));
 
@@ -101,6 +103,15 @@ const App: React.FC = () => {
     setFocusShrineId(null);
     setActiveTab(tab);
   }, []);
+
+  // 部品を置いている間は、終わるまで待つ
+  const today = dayKey(now.getTime());
+  const isWidgetReady = !needsOnboarding && !isLoading && !selectedPart && !state.activePrayer;
+  useEffect(
+    () => (isWidgetReady ? syncWidget(state, shrineName, season) : undefined),
+    [isWidgetReady, state, shrineName, season, today]
+  );
+  useEffect(() => listenWidget(() => openTab('worship')), [openTab]);
 
   // 祈っている間と境内では、戻る操作でアプリを離れる
   const canGoHome = !needsOnboarding && !state.activePrayer && activeTab !== 'myshrine';

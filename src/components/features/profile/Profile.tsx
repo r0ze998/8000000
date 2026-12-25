@@ -8,6 +8,7 @@ import { formatDate } from '../../../utils/formatUtils';
 import { isNative } from '../../../utils/native';
 import { loadReminderHour, REMINDER_HOURS, setReminderHour } from '../../../utils/reminders';
 import { calculateStreak, countVisitedShrines } from '../../../utils/shrineGame';
+import { pinWidget } from '../../../utils/widget';
 import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
 import GreatShrineBook from './GreatShrineBook';
@@ -38,6 +39,7 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
   const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
   const [reminderHour, setHour] = useState(loadReminderHour);
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  const [widgetMessage, setWidgetMessage] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -59,6 +61,11 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
     } catch {
       setReminderMessage('お知らせを設定できませんでした');
     }
+  };
+
+  const handleWidget = async () => {
+    const isSupported = await pinWidget().catch(() => false);
+    setWidgetMessage(isSupported ? null : 'ホーム画面の何もない所を長く押し、「ウィジェット」から8000000を選んでください');
   };
 
   const handleExport = async () => {
@@ -170,6 +177,16 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
           </label>
         )}
         {reminderMessage && <p className="profile-message" role="status">{reminderMessage}</p>}
+        {isNative() && (
+          <div className="profile-row">
+            <span>
+              ホーム画面の境内
+              <small>自分の境内を、ウィジェットとしてホーム画面に置けます</small>
+            </span>
+            <button type="button" className="button button-small" onClick={handleWidget}>置く</button>
+          </div>
+        )}
+        {widgetMessage && <p className="profile-message" role="status">{widgetMessage}</p>}
         <div className="profile-row profile-backup">
           <span>
             記録の控え
