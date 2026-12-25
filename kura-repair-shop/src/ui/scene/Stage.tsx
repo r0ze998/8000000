@@ -21,13 +21,16 @@ import { People } from './People';
 import { BENCH, DESK, GUEST, MARKET, SLOTS, STAGE, type P3 } from './places';
 import { Rig, reel } from './Rig';
 import { Room, Slab, mat } from './Room';
-import { paperTag, setAniso } from './textures';
+import { paperTag, setAniso, softDot } from './textures';
 import { REST, Tool, Wares } from './Tools';
 
 const slim = (i: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'>): Shown => ({ form: i.form, seed: i.seed, step: i.step, mask: i.mask, finish: i.finish });
 /** 掛け軸は大きいので、台や棚では縮めて飾る */
 const scaleOf = (f: FormId, k: number) => (kindOf(f) === 'scroll' ? k * 0.62 : f === 'imari' ? k * 0.8 : k);
 
+const ndc = new THREE.Vector3();
+/** 札は画面の外へ出さない。縦長の画面でも、どの場所へも移れるように */
+const inFrame = (o: THREE.Object3D, c: THREE.Camera, s: { width: number; height: number }) => { ndc.setFromMatrixPosition(o.matrixWorld); const back = ndc.clone().applyMatrix4(c.matrixWorldInverse).z > 0; ndc.project(c); const m = 78, x = (back ? -ndc.x : ndc.x) * 0.5 + 0.5; return [Math.min(s.width - m, Math.max(m, x * s.width)), Math.min(s.height - 170, Math.max(96, (0.5 - ndc.y * 0.5) * s.height))]; };
 /** 店の見取り。触れると、その場所へ移る */
 function Spot({ to, at, size, name, tip, on }: { to: View; at: P3; size: P3; name: Key; tip: P3; on: boolean }) {
   const [hot, set] = useState(false), go = () => { if (to === 'bench') store.toBench(); else store.go(to); };
@@ -36,7 +39,7 @@ function Spot({ to, at, size, name, tip, on }: { to: View; at: P3; size: P3; nam
   return (
     <>
       <mesh position={at as [number, number, number]} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); go(); }} onPointerOver={(e) => { e.stopPropagation(); set(true); sfx.hover(); }} onPointerOut={() => set(false)}><boxGeometry args={size as [number, number, number]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
-      <Html position={tip as [number, number, number]} center zIndexRange={[5, 0]}><button type="button" className={`spot${hot ? ' is-hot' : ''}`} data-spot={to} onClick={go} onPointerEnter={() => set(true)} onPointerLeave={() => set(false)}><i />{t(name)}</button></Html>
+      <Html position={tip as [number, number, number]} center zIndexRange={[5, 0]} calculatePosition={inFrame}><button type="button" className={`spot${hot ? ' is-hot' : ''}`} data-spot={to} onClick={go} onPointerEnter={() => set(true)} onPointerLeave={() => set(false)}><i />{t(name)}</button></Html>
     </>
   );
 }
@@ -101,16 +104,18 @@ function Shelf() {
 
 /** 撮影台。店を消して、品だけを照らす */
 function Studio() {
-  const ph = useSel((s) => s.photo), rich = useSel((s) => s.has('gold')), q = useSettings().quality, shot = useSel((s) => s.shot), root = useRef<THREE.Group>(null), shown = useMemo(() => (ph ? slim(ph) : null), [ph]), parts = useParts(shown, false, rich);
+  const ph = useSel((s) => s.photo), rich = useSel((s) => s.has('gold')), q = useSettings().quality, shot = useSel((s) => s.shot), root = useRef<THREE.Group>(null), shade = useMemo(softDot, []), shown = useMemo(() => (ph ? slim(ph) : null), [ph]), parts = useParts(shown, false, rich);
   const form = ph?.form ?? 'raku', sh = shapeOf(form), flat = kindOf(form) === 'scroll', k = flat ? 0.5 : 1 / Math.max(sh.radius * 1.15, sh.height * 0.8), tall = flat ? SHEET.h * k : sh.height * k, gap = shown ? pieceGap(shown) : false;
   useEffect(() => { hand.pivot.set(0, 0.42 + tall / 2, 0); hand.reach = flat ? 1.5 : Math.max(sh.radius * k, tall / 2) * 1.35; }, [tall, sh, k, flat]);
-  useEffect(() => { const g = root.current; if (!parts || !g) return; g.add(parts.body); parts.pieces.forEach((m, i) => { if (flat) m.position.set((i ? 1 : -1) * (SHEET.w / 2 + 0.13), -0.06, 0); if (!gap) g.add(m); }); return () => { g.clear(); }; }, [parts, flat, gap]);
+  useEffect(() => { const g = root.current; if (!parts || !g) return; g.rotation.y = flat ? 0 : parts.front - 0.35; g.add(parts.body); parts.pieces.forEach((m, i) => { if (flat) m.position.set((i ? 1 : -1) * (SHEET.w / 2 + 0.13), -0.06, 0); if (!gap) g.add(m); }); return () => { g.clear(); }; }, [parts, flat, gap]);
   useFrame(({ clock }, dt) => { if (!root.current) return; const s = shot === 'turn' ? 0.5 : shot === 'drift' ? 0.16 : 0.1; if (flat) root.current.rotation.y = Math.sin(reel.t * 0.35) * (shot === 'turn' ? 0.85 : 0.35); else root.current.rotation.y += dt * s; if (parts) parts.material.u.uTime.value = clock.elapsedTime; if (Math.random() < dt * 5) emit('gold', new THREE.Vector3((Math.random() - 0.5) * 5, STAGE[1] + 2.4 + Math.random() * 1.2, (Math.random() - 0.5) * 4), null, 1, 0.1); });
   return (
     <group position={STAGE as [number, number, number]}>
-      <mesh rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[16, 64]} />{q === 'low' ? <meshStandardMaterial color={0x0b0908} roughness={0.35} metalness={0.4} /> : <MeshReflectorMaterial blur={[260, 90]} resolution={q === 'high' ? 1024 : 512} mixBlur={1} mixStrength={9} roughness={0.75} depthScale={0.7} minDepthThreshold={0.3} maxDepthThreshold={1.3} color="#0c0a09" metalness={0.5} mirror={0} />}</mesh>
-      <mesh position-y={0.2} castShadow receiveShadow><cylinderGeometry args={[1.42, 1.5, 0.4, 96]} /><meshPhysicalMaterial color={0x0c0a0a} roughness={0.3} clearcoat={1} clearcoatRoughness={0.06} /></mesh>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[16, 64]} />{q === 'low' ? <meshStandardMaterial color={0x0a0807} roughness={0.9} /> : <MeshReflectorMaterial blur={[260, 90]} resolution={q === 'high' ? 1024 : 512} mixBlur={1} mixStrength={9} roughness={0.75} depthScale={0.7} minDepthThreshold={0.3} maxDepthThreshold={1.3} color="#0c0a09" metalness={0.5} mirror={0} />}</mesh>
+      <mesh position-y={0.2} castShadow receiveShadow><cylinderGeometry args={[1.42, 1.5, 0.4, 96]} /><meshStandardMaterial color={0x0b0909} roughness={0.55} /></mesh>
       <mesh position-y={0.4} rotation-x={Math.PI / 2}><torusGeometry args={[1.41, 0.012, 10, 128]} /><meshStandardMaterial color={0xd8a24a} metalness={1} roughness={0.3} /></mesh>
+      {/* 高台の下の、柔らかな影 */}
+      <mesh rotation-x={-Math.PI / 2} position-y={0.404} scale={flat ? [1.5, 0.5, 1] : [Math.max(0.35, sh.radius * k) * 1.9, Math.max(0.35, sh.radius * k) * 1.9, 1]}><planeGeometry args={[1, 1]} /><meshBasicMaterial map={shade} color={0x000000} transparent opacity={0.9} depthWrite={false} toneMapped={false} /></mesh>
       <mesh position-y={4} scale={[1, 0.8, 1]}><sphereGeometry args={[17, 40, 24]} /><meshBasicMaterial color={0x090706} side={THREE.BackSide} /></mesh>
       <group position-y={0.41 + (flat ? 0.04 : 0)} scale={k}><group ref={root} /></group>
     </group>

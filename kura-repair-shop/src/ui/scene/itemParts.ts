@@ -18,7 +18,7 @@ export function markUv(form: FormId): [number, number, number, number] {
   p.pos(s, t, a); p.pos(s + e, t, b); const w = len() / (e * (p.rect[2] - p.rect[0])); p.pos(s, t + e, b); const h = len() / (e * (p.rect[3] - p.rect[1]));
   return [uv[0], uv[1], w / (size * 1.5), h / (size * 1.5)];
 }
-export interface Parts { form: FormId; body: THREE.Mesh; pieces: THREE.Mesh[]; material: ItemMaterial; mask: THREE.DataTexture; dispose: () => void }
+export interface Parts { form: FormId; body: THREE.Mesh; pieces: THREE.Mesh[]; material: ItemMaterial; mask: THREE.DataTexture; /** 外側をいちばん高く走る継ぎ目が、正面に来る向き */ front: number; dispose: () => void }
 
 const KNOB: Partial<Record<FinishId, [number, number, number]>> = { bone: [0xe9dfc6, 0.35, 0.4], ebony: [0x14100f, 0.25, 0.7], vermilion: [0x96190f, 0.16, 1] };
 /** 軸先の色 */
@@ -26,6 +26,7 @@ export function knobMaterial(f: FinishId | null): THREE.MeshPhysicalMaterial { c
 const knob = (side: number) => { const g = new THREE.LatheGeometry([[0, 0], [0.085, 0], [0.085, 0.05], [0.1, 0.1], [0.125, 0.22], [0.13, 0.25], [0.115, 0.27], [0, 0.275]].map(([x, y]) => new THREE.Vector2(x, y! - 0.13)), 28); g.rotateZ(-side * Math.PI / 2); return g; };
 
 /** raw は worker が用意した中身。bvh を作ると、面を指す計算が速くなる */
+const rise = (l: readonly (readonly number[])[]) => Math.max(...l.map((q) => q[1]!)) - Math.min(...l.map((q) => q[1]!));
 export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Array, map: Uint8Array, finish: FinishId | null, bvh = false): Parts {
   const mt = byteTex(mask), m2 = byteTex(map), material = new ItemMaterial(form, mt, m2, markUv(form));
   const extra: { dispose: () => void }[] = [];
@@ -39,5 +40,6 @@ export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Ar
     rod(SHEET.h + 0.03, 0.045, SHEET.w + 0.04); rod(-0.06, 0.085, SHEET.w + 0.02);
     const cg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.5, SHEET.h + 0.07, 0), new THREE.Vector3(0, SHEET.h + 0.42, 0), new THREE.Vector3(0.5, SHEET.h + 0.07, 0)]), cm = new THREE.LineBasicMaterial({ color: 0x5a4a34 }); extra.push(cg, cm); const cord = new THREE.Line(cg, cm); cord.raycast = () => undefined; body.add(cord);
   }
-  return { form, body, pieces, material, mask: mt, dispose: () => { extra.forEach((e) => e.dispose()); material.dispose(); mt.dispose(); m2.dispose(); } };
+  const seam = broken.paths.filter((p) => p.patch === 0).sort((a, b) => rise(b.line) - rise(a.line))[0], o: [number, number, number] = [0, 0, 1]; if (seam && kindOf(form) !== 'scroll') { const m = seam.line[seam.line.length >> 1]!; shapeOf(form).patches[0]!.pos(m[0], m[1], o); }
+  return { form, body, pieces, material, mask: mt, front: Math.hypot(o[0], o[2]) < 0.05 ? 0 : -Math.atan2(o[0], o[2]), dispose: () => { extra.forEach((e) => e.dispose()); material.dispose(); mt.dispose(); m2.dispose(); } };
 }

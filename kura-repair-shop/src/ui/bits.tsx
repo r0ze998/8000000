@@ -19,9 +19,9 @@ export function Bar({ label, v, note }: { label: string; v: number; note?: strin
 /** 紙の窓。Esc か、外を押すと閉じる */
 export function Sheet({ title, sub, close, children, wide, tone }: { title: string; sub?: string; close?: () => void; children: ReactNode; wide?: boolean; tone?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); d.focus({ preventScroll: true }); return () => d.close(); }, []);
   return (
-    <dialog ref={ref} className={`sheet${wide ? ' is-wide' : ''}${tone ? ` ${tone}` : ''}`} aria-label={title} onCancel={(e) => { e.preventDefault(); close?.(); }} onPointerDown={(e) => { if (e.target === ref.current) close?.(); }}>
+    <dialog ref={ref} tabIndex={-1} className={`sheet${wide ? ' is-wide' : ''}${tone ? ` ${tone}` : ''}`} aria-label={title} onCancel={(e) => { e.preventDefault(); close?.(); }} onPointerDown={(e) => { if (e.target === ref.current) close?.(); }}>
       <div className="sheet-in"><header><h2>{title}</h2>{sub && <p>{sub}</p>}{close && <button type="button" className="shut" aria-label={t('close')} onClick={() => { sfx.tap(); close(); }}><Icon n="close" /></button>}</header>{children}</div>
     </dialog>
   );

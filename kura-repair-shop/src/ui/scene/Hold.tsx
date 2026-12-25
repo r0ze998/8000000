@@ -47,7 +47,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
   // 工程が変わったら、直す所が正面に来るように回す
   const front = useMemo(() => { if (!session || kind === 'scroll') return 0; const s = session.broken.paths; let x = 0, z = 0; const o: V3 = [0, 0, 0]; for (const p of s) for (const [a, b] of p.line) { session.shape.patches[p.patch]!.pos(a, b, o); x += o[0]; z += o[2]; } return Math.hypot(x, z) < 1 ? 0 : -Math.atan2(x, z); }, [session, kind]);
   const base = flat ? -0.62 : sh.height > 1.2 ? 0.1 : sh.height < 0.4 ? 0.7 : 0.34;
-  useEffect(() => { const now = session?.now, p = now && POSE[now]; hand.pivot.set(...place); hand.reach = (flat ? 2.15 : Math.max(sh.radius * 1.16, sh.height * 0.62) * 1.5) * scale; if (p) hand.turn.face(base + p[0], p[1] + front); else hand.turn.face(base, front, !session || session.step === 0); }, [session, step, front, base, place, sh, flat, scale, item?.seed]);
+  useEffect(() => { const now = session?.now, p = now && POSE[now]; hand.pivot.set(...place); hand.reach = (flat ? 2.4 : Math.max(sh.radius * 1.16, sh.height * 0.62) * 1.5) * scale; if (p) hand.turn.face(base + p[0], p[1] + front); else hand.turn.face(base, front, !session || session.step === 0); }, [session, step, front, base, place, sh, flat, scale, item?.seed]);
   useEffect(() => { hand.zoom = 1.25; hand.want = 1; }, [session, item?.seed, item?.form]);
   useEffect(() => { if (burst && spin.current) for (let i = 0; i < 70; i++) { const a = Math.random() * 7, r = sh.radius * scale; emit('spark', V().set(place[0] + Math.cos(a) * r, place[1] + (Math.random() - 0.5) * r * 1.2, place[2] + Math.sin(a) * r), UP, 1, 0.1); } }, [burst]);
 

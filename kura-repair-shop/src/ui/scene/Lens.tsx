@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { settings } from '../settings';
-import { store, useSel } from '../store';
+import { useSel } from '../store';
 import { hand } from './hand';
 import { lensMark } from './Hold';
 
@@ -29,7 +29,6 @@ export function Lens() {
     // カメラのすぐ前に、指した位置へ合わせて置く
     const d = 1, h = Math.tan((c.fov * Math.PI) / 360) * d, sx = (x / size.width) * 2 - 1, sy = 1 - (yy / size.height) * 2; g.position.set(sx * h * c.aspect, sy * h, -d).applyMatrix4(c.matrixWorld); g.quaternion.copy(c.quaternion); g.scale.setScalar((px / size.height) * 2 * h); g.visible = true;
   });
-  void store;
   return (
     <group ref={root} visible={false}>
       <mesh material={glass} renderOrder={20}><circleGeometry args={[1, 72]} /></mesh>

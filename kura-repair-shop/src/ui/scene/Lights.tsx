@@ -25,11 +25,11 @@ const HOUR_ENV: Record<Phase, (gl: THREE.WebGLRenderer) => THREE.Texture> = {
   night: (gl) => bake(gl, 0x1c1713, 0x1a130c, [[2, 3.2, 7, 1, 3, 0xff9a48, 26], [2, 3.2, -8, 1, -3, 0xff9a48, 18], [3, 3, 0, 7, -7, 0xffa65a, 9], ...shoji(0x4060a0, 0.7, 0, -9.4, 'x')]),
 };
 const GLOW_ENV: Record<Glow, (gl: THREE.WebGLRenderer) => THREE.Texture> = {
-  warm: (gl) => bake(gl, 0x100b08, 0x080605, [[2.2, 5, 7.5, 2.4, 3, 0xffb066, 26], [1.4, 5, -8, 2.5, 1, 0xff8c42, 12], [7, 1.2, 0, 8, -2, 0xfff0d8, 9], [5, 3, 0, 3, -9.4, 0x7a3c18, 3]]),
+  warm: (gl) => bake(gl, 0x100b08, 0x080605, [[2.2, 5, 7.5, 2.4, 3, 0xffd2a0, 22], [1.4, 5, -8, 2.5, 1, 0xffb070, 12], [7, 1.6, 0, 8, 2, 0xfff4e4, 9], [4, 2.4, -3, 4, 9, 0xffdcb4, 3]]),
   cool: (gl) => bake(gl, 0x070a10, 0x05070b, [[3, 6, -7.5, 3, 3, 0xbcd4ff, 18], [1, 6, 8, 2, -1, 0x6d92e6, 12], [6, 1.2, 0, 8, -2, 0xe4eeff, 8], [2, 2, 6, 0.5, 6, 0xffb878, 5]]),
   rim: (gl) => bake(gl, 0x040404, 0x030303, [[1, 7, 8, 2.5, -5, 0xfff2dd, 40], [1, 7, -8, 2.5, -5, 0xfff2dd, 40], [5, 0.9, 0, 8, 0, 0xffe3ba, 11], [1.4, 1.4, 1, 3, 9, 0xffd9a6, 3]]),
 };
-const lamps: Record<Glow, [key: number, keyPower: number, rim: number, rimPower: number]> = { warm: [0xffc78e, 120, 0xffe9cf, 90], cool: [0xcfe0ff, 110, 0x88aaff, 130], rim: [0xffe6c8, 26, 0xfff4e2, 260] };
+const lamps: Record<Glow, [key: number, keyPower: number, rim: number, rimPower: number]> = { warm: [0xffe2c2, 130, 0xffecd6, 100], cool: [0xcfe0ff, 110, 0x88aaff, 130], rim: [0xffe6c8, 26, 0xfff4e2, 260] };
 
 export function Lights() {
   const { gl, scene } = useThree(), photo = useSel((s) => s.view === 'photo'), glow = useSel((s) => s.glow), phase = useSel((s) => s.phase), high = useSettings().quality;

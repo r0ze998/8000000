@@ -37,7 +37,7 @@ export function Rig() {
       if (near) {
         // 縦長の画面では、横幅に収まるまで下がる
         const fov = 30, fit = Math.max(1, 0.98 / tall), d = (hand.reach / Math.tan((fov * Math.PI) / 360)) * 1.06 * hand.zoom * fit, up = view === 'bench' ? 0.5 : 0.22; to.at.copy(hand.pivot); to.eye.set(hand.pivot.x, hand.pivot.y + Math.sin(up) * d, hand.pivot.z + Math.cos(up) * d); to.fov = fov;
-        const shift = tall > 1.2 && view === 'market' ? hand.reach * 0.62 * hand.zoom : 0; to.eye.x += shift; to.at.x += shift; to.at.y -= view === 'bench' ? hand.reach * 0.07 : 0;
+        const shift = tall > 1.2 && view === 'market' ? hand.reach * 0.62 * hand.zoom : 0; to.eye.x += shift; to.at.x += shift; to.at.y -= view === 'bench' ? hand.reach * 0.17 * hand.zoom : 0;
       } else {
         const v = VIEWS[view as Exclude<typeof view, 'bench'>], w = title ? 0.35 : 1; to.eye.set(...(v.eye as P3)); to.at.set(...(v.at as P3)); to.fov = v.fov * (tall < 1 ? 1.32 : tall < 1.4 ? 1.12 : 1);
         if (title) { to.eye.x += Math.sin(t * 0.06) * 2.2 * (moving ? 1 : 0); to.eye.z -= 2 + Math.cos(t * 0.05) * 1.4 * (moving ? 1 : 0); to.eye.y -= 1.2; }

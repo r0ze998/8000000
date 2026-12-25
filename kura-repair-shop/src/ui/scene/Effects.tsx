@@ -11,7 +11,7 @@ import { STAGE } from './places';
 
 export function Effects() {
   const q = useSettings().quality, near = useSel((s) => s.view === 'bench' || s.view === 'photo' || s.offer !== null), photo = useSel((s) => s.view === 'photo'), dof = useRef<DepthOfFieldEffect>(null), at = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ camera }) => { const d = dof.current; if (!d) return; at.copy(hand.pivot); if (photo) at.y += STAGE[1]; const focus = camera.position.distanceTo(at); d.cocMaterial.focusDistance = focus; d.cocMaterial.focusRange = Math.max(2.2, hand.reach * (photo ? 1.5 : 2.4)); });
+  useFrame(({ camera }) => { const d = dof.current; if (!d) return; at.copy(hand.pivot); if (photo) at.y += STAGE[1]; const focus = camera.position.distanceTo(at); d.cocMaterial.focusDistance = focus; d.cocMaterial.focusRange = Math.max(4.5, hand.reach * 5); });
   if (q === 'low') return null;
   return (
     <EffectComposer key={`${q}${near && q === 'high'}`} multisampling={0} enableNormalPass={false}>

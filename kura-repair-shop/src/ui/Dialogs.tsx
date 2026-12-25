@@ -1,6 +1,6 @@
 /** 紙の窓。依頼・鑑定書・夕方の客・大福帳・稽古場・設定 */
 import { useState } from 'react';
-import { CLIENTS, FINISH_NAME, FORMS, FORM_IDS, GOAL_REP, KIND_NAME, STEPS, UPGRADES, UPGRADE_IDS, kindOf, onShelf, orderOf, shelfSize, titleOf, workable, type Kind } from '../engine';
+import { CLIENTS, FINISH_NAME, FORMS, FORM_IDS, GOAL_REP, KIND_NAME, STEPS, UPGRADES, UPGRADE_IDS, feeOf, kindOf, onShelf, orderOf, shelfSize, titleOf, workable, type Kind } from '../engine';
 import { Bar, Icon, Seal, Sheet } from './bits';
 import { LangButton } from './Hud';
 import { say, t, yen } from './i18n';
@@ -42,7 +42,7 @@ function Pick() {
   return (
     <Sheet title={t('benchHead')} close={shut}>
       {!list.length && !done.length && <p className="lead">{t('benchNone')}</p>}
-      <ul className="picks">{list.map((i) => { const o = orderOf(g!, i.order), n = STEPS[kindOf(i.form)].length; return <li key={i.id}><button type="button" data-pick={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small>{o ? `${t('order')}・${say(CLIENTS[o.client].name)}・${say(FINISH_NAME[o.want])}・${o.due}${t('due')}` : t('own')}</small></span><span className="dots">{Array.from({ length: n }, (_, k) => <i key={k} className={k < i.step ? 'on' : ''} />)}</span><em>{t(i.step || i.mask ? 'continueIt' : 'bench2')}</em></button></li>; })}</ul>
+      <ul className="picks">{list.map((i) => { const o = orderOf(g!, i.order), n = STEPS[kindOf(i.form)].length; return <li key={i.id}><button type="button" data-pick={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small>{o ? `${t('order')}・${say(CLIENTS[o.client].name)}・${say(FINISH_NAME[o.want])}・${t('due').replace('{n}', String(o.due))}` : t('own')}</small></span><span className="dots">{Array.from({ length: n }, (_, k) => <i key={k} className={k < i.step ? 'on' : ''} />)}</span><em>{t(i.step || i.mask ? 'continueIt' : 'bench2')}</em></button></li>; })}</ul>
       {done.length > 0 && <><h3>{t('ready2')}</h3><ul className="picks">{done.map((i) => <li key={i.id}><button type="button" onClick={() => { st.item = i; st.session = null; if (i.order === null) st.toShelf(); else st.open('cert'); }}><Seal g={i.result!.grade} /><span><b>{say(titleOf(i))}</b><small>{say(FINISH_NAME[i.result!.finish])}</small></span><em>{t(i.order === null ? 'toShelf' : 'deliver')}</em></button></li>)}</ul></>}
     </Sheet>
   );
@@ -55,7 +55,7 @@ function Cert() {
       <Seal g={r.grade} big /><h3 className="name">{say(titleOf(i))}</h3><p className="lead">{say(FINISH_NAME[r.finish])}{i.found && <>　{t('found')}：{say(FORMS[i.form].mark)}</>}</p>
       <div className="axes"><Bar label={t('clean')} v={r.clean} /><Bar label={t('precise')} v={r.precise} /><Bar label={t('patina')} v={r.patina} /><Bar label={t('taste')} v={r.taste} note={o ? say(CLIENTS[o.client].name) : undefined} /></div>
       {o && <blockquote>{say(r.grade === 'S' || r.grade === 'A' ? CLIENTS[o.client].thanks : CLIENTS[o.client].meh)}<cite>{say(CLIENTS[o.client].name)}</cite></blockquote>}
-      <p className="total"><small>{t(o ? 'fee' : 'worth')}</small><b>{yen(o ? Math.round((o.fee * (r.grade === 'S' ? 1.4 : r.grade === 'A' ? 1.1 : r.grade === 'B' ? 0.85 : 0.5)) / 100) * 100 : r.value)}</b></p>
+      <p className="total"><small>{t(o ? 'fee' : 'worth')}</small><b>{yen(o ? feeOf(o, r.grade) : r.value)}</b></p>
       <footer><button type="button" className="plain" onClick={() => st.shoot(i)}><Icon n="camera" />{t('shootIt')}</button>{st.mode === 'sandbox' ? <><button type="button" className="plain" onClick={() => st.try(i.form)}>{t('again')}</button><button type="button" className="go" onClick={() => st.putDown()}>{t('another')}</button></> : o ? <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-deliver onClick={() => st.deliver()}>{t('deliver')}</button></> : <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-shelve disabled={!!shelf} onClick={() => { st.chosen = i.id; const id = i.id; st.toShelf(); st.chosen = id; st.poke(); }}>{t('toShelf')}</button></>}</footer>
     </Sheet>
   );
@@ -67,7 +67,7 @@ function Guest() {
   return (
     <Sheet title={say(c.name)} sub={say(c.role)} close={() => st.go('shop')} tone="talk">
       <blockquote>{say(c.ask)}</blockquote>
-      <dl className="facts"><div><dt>{t('order')}</dt><dd>{say(titleOf(i))}</dd></div><div><dt>{t('wantsFinish')}</dt><dd><i className={`swatch sw-${o.want}`} />{say(FINISH_NAME[o.want])}</dd></div><div><dt>{t('valuesMost')}</dt><dd>{t(c.weigh)}</dd></div><div><dt>{t('fee')}</dt><dd>{yen(o.fee)}</dd></div><div><dt>{t('until')}</dt><dd>{o.due}{t('due')}</dd></div></dl>
+      <dl className="facts"><div><dt>{t('order')}</dt><dd>{say(titleOf(i))}</dd></div><div><dt>{t('wantsFinish')}</dt><dd><i className={`swatch sw-${o.want}`} />{say(FINISH_NAME[o.want])}</dd></div><div><dt>{t('valuesMost')}</dt><dd>{t(c.weigh)}</dd></div><div><dt>{t('fee')}</dt><dd>{yen(o.fee)}</dd></div><div><dt>{t('until')}</dt><dd>{t('due').replace('{n}', String(o.due))}</dd></div></dl>
       <footer><button type="button" className="plain" onClick={() => say2(false)}>{t('decline')}</button><button type="button" className="go" data-accept onClick={() => say2(true)}>{t('accept')}</button></footer>
     </Sheet>
   );

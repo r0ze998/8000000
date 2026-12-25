@@ -9,8 +9,8 @@ import { GUEST } from './places';
 import { LOOKS, faceTex, kimonoTex, type Look } from './textures';
 
 const lathe = (p: [number, number][], n = 48) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n);
-/** 回転体の布目は u=0.5 が正面（+z の裏）に来るので、u=0.75 が +z を向くように回す */
-const TURN = Math.PI / 2;
+/** 布も顔も u=0.75 を正面に描いてある。回転体と球では u の始まる向きが違うので、それぞれ +z へ回す */
+const BODY = Math.PI / 2, FACE = Math.PI;
 function Hair({ l }: { l: Look }) {
   const m = useMemo(() => new THREE.MeshPhysicalMaterial({ color: l.hairColor, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 }), [l]);
   const cap = (deg: number, tilt: number, r = 2.12) => <mesh material={m} rotation-x={tilt} castShadow><sphereGeometry args={[r, 40, 24, 0, Math.PI * 2, 0, deg]} /></mesh>, ball = (p: [number, number, number], s: number, k = 1) => <mesh material={m} position={p} scale={[1, k, 1]} castShadow><sphereGeometry args={[s, 28, 18]} /></mesh>, pin = <mesh position={[0.9, 2.3, -0.4]} rotation-z={-0.9}><cylinderGeometry args={[0.05, 0.05, 2.6, 8]} /><meshStandardMaterial color={0xc9974a} metalness={0.8} roughness={0.3} /></mesh>;
@@ -35,8 +35,8 @@ function Person({ id, leaving, gone }: { id: ClientId; leaving: boolean; gone: (
   });
   return (
     <group ref={root} scale={tall}>
-      <mesh geometry={body} material={cloth} rotation-y={TURN * 2} castShadow receiveShadow />
-      <group ref={head} position-y={10.6}><mesh material={skin} castShadow><sphereGeometry args={[2.05, 48, 32]} /></mesh><Hair l={l} /></group>
+      <mesh geometry={body} material={cloth} rotation-y={BODY} castShadow receiveShadow />
+      <group ref={head} position-y={10.6}><mesh material={skin} rotation-y={FACE} castShadow><sphereGeometry args={[2.05, 48, 32]} /></mesh><Hair l={l} /></group>
     </group>
   );
 }

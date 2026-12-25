@@ -1,8 +1,8 @@
 /** エンジンの入口。UI も自動プレイもここだけを使う */
-import { CLIENTS, CLIENT_IDS, FINISHES, FINISH_STEP, FORMS, FORM_IDS, GOAL_DAY, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
+import { CLIENTS, CLIENT_IDS, FINISHES, FINISH_STEP, FORMS, FORM_IDS, GOAL_DAY, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
 import { chance, int, pick, shuffle, weighted } from './rng';
 import { appraise } from './score';
-import type { ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Item, L, Offer, Order, Outcome, Tier } from './types';
+import type { ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Tier } from './types';
 
 export const STATE_VERSION = 1;
 class UserError extends Error { constructor(readonly text: L) { super(text.ja); } }
@@ -24,6 +24,8 @@ export const titleOf = (i: { form: FormId; name: number }): L => {
 };
 /** 名札に書く値段 */
 export const priceOf = (i: Item, tier: Tier) => round((i.result?.value ?? 0) * TIERS[tier].rate);
+/** 出来ばえで増減した修理代 */
+export const feeOf = (o: Order, g: Grade) => round(o.fee * GRADE_FEE[g]);
 /** その値札で、立ち寄った客1人が買う見込み */
 export function saleOdds(s: GameState, i: Item, tier: Tier): number {
   if (!i.result) return 0;
@@ -188,7 +190,7 @@ function dispatch(x: Ctx, cmd: Command) {
       const i = need(itemOf(s, o.item));
       if (!i.result) return fail('まだ直っていない。', 'It is not finished yet.');
       const g = i.result.grade;
-      const fee = round(o.fee * (g === 'S' ? 1.4 : g === 'A' ? 1.1 : g === 'B' ? 0.85 : 0.5));
+      const fee = feeOf(o, g);
       o.state = 'done'; s.items = s.items.filter((k) => k.id !== i.id);
       const rep = GRADE_REP[g];
       s.rep = clamp(s.rep + rep, 0, 100); s.stats.delivered++;

@@ -10,15 +10,15 @@ export const MARKET: P3 = [15, -0.6, -22];
 export const DESK: P3 = [-12, 0, -8.5];
 export const GUEST: P3 = [-3.5, -4, -19];
 /** 棚の置き場所。下の段から埋める */
-export const SLOTS: readonly P3[] = [...[0, 6, 12].map((z) => [-24.4, 5.05, z] as const), ...[0, 6, 12].map((z) => [-24.4, 10.45, z] as const)];
+export const SLOTS: readonly P3[] = [5.05, 10.45].flatMap((y) => [6, 12, 0].map((z) => [-24.4, y, z] as const));
 export const STAGE: P3 = [0, 80, 0];
 
 /** 立ち位置。目・見る先・画角・見回せる幅 */
 export const VIEWS: Record<Exclude<View, 'bench' | 'photo'>, { eye: P3; at: P3; fov: number; turn: number }> = {
   shop: { eye: [3.5, 12.4, 22.4], at: [-1.6, 4.6, -14], fov: 54, turn: 0.72 },
   market: { eye: [14.6, 5.4, -12.2], at: [14.9, 0.1, -22], fov: 40, turn: 0.16 },
-  shelf: { eye: [-9.6, 9, 6], at: [-26, 7.7, 6], fov: 47, turn: 0.18 },
-  counter: { eye: [-6.2, 8.6, -1.4], at: [-4.4, 4.1, -19], fov: 45, turn: 0.22 },
+  shelf: { eye: [-8.6, 9, 2.2], at: [-26, 7.2, 2.6], fov: 47, turn: 0.18 },
+  counter: { eye: [-3.4, 8.4, -1.6], at: [-0.2, 3.6, -19], fov: 45, turn: 0.22 },
 };
 /** 店の外から射す日の向き。戸口の格子を抜けて、畳の手前まで届く */
 export const HOURS: Record<Phase, { sun: P3; sunColor: number; sunPower: number; sky: number; skyPower: number; paper: P3; street: P3; env: number; lamp: number; shaft: number; exposure: number }> = {

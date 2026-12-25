@@ -84,6 +84,8 @@ export const TIERS: Record<Tier, { label: L; rate: number; draw: number; note: L
 };
 export const GRADE_AT: readonly [Grade, number][] = [['S', 90], ['A', 77], ['B', 60], ['C', 0]];
 export const GRADE_VALUE: Record<Grade, number> = { S: 1.25, A: 1, B: 0.72, C: 0.45 };
+/** 修理代に掛ける率 */
+export const GRADE_FEE: Record<Grade, number> = { S: 1.4, A: 1.1, B: 0.85, C: 0.5 };
 export const GRADE_REP: Record<Grade, number> = { S: 8, A: 5, B: 2, C: -5 };
 
 export const UPGRADES: Record<UpgradeId, { name: L; note: L; price: number }> = {

@@ -58,9 +58,12 @@ const PAINT: Record<FormId, Brush> = {
       }
       if (t < 0.7) { // 見込みに波と千鳥
         for (let j = 0; j < 7; j++) { const w = 0.1 + j * 0.062, cz = w + 0.03 * Math.sin(x * 9 + j * 1.3) + 0.015 * Math.sin(x * 23 + j); if (r < 0.62) blue(line(z - cz, 0.011) * (0.95 - j * 0.09)); }
-        for (const [px, pz, k] of [[-0.28, -0.24, 1], [0.05, -0.37, 0.85], [0.3, -0.17, 1.1], [-0.02, -0.12, 0.7]] as const) {
-          const u = (x - px) / (0.12 * k), v = (z - pz) / (0.12 * k); if (Math.abs(u) > 1.4 || Math.abs(v) > 1.4) continue;
-          const body = smooth(1.05, 0.9, Math.hypot(u * 1.5, (v - 0.1) * 2.6)), wing = smooth(0.24, 0.12, Math.abs(v + 0.5 - 0.9 * Math.abs(u - 0.05) ** 1.4 * (u < 0 ? 0.8 : 1.1))) * smooth(0.95, 0.75, Math.abs(u)); blue(Math.max(body, wing) * 0.92);
+        // 千鳥：丸い胴に小さな頭、二枚の翼を掲げて波の上を渡る
+        for (const [px, pz, k, turn] of [[-0.36, -0.17, 1, 0.1], [-0.1, -0.4, 0.85, -0.15], [0.17, -0.22, 1.12, 0.05], [0.4, -0.36, 0.72, -0.25], [-0.42, -0.42, 0.62, 0]] as const) {
+          const q = 0.105 * k, dx = (x - px) / q, dy = (z - pz) / q, u = dx * Math.cos(turn) - dy * Math.sin(turn), v = dx * Math.sin(turn) + dy * Math.cos(turn); if (Math.abs(u) > 1.5 || Math.abs(v) > 1.5) continue;
+          const cone = (ax: number, ay: number, bx: number, by: number, ra: number, rb: number) => { const ex = bx - ax, ey = by - ay, g = clamp01(((u - ax) * ex + (v - ay) * ey) / (ex * ex + ey * ey)); return smooth(0.05, -0.03, Math.hypot(u - ax - ex * g, v - ay - ey * g) - (ra + (rb - ra) * g)); };
+          const shape = Math.max(cone(-0.28, 0.06, 0.3, -0.06, 0.24, 0.28), cone(0.62, -0.26, 0.62, -0.27, 0.23, 0.23), cone(0.78, -0.26, 1.1, -0.18, 0.09, 0.02), cone(-0.08, -0.14, -0.62, -1.02, 0.25, 0.05), cone(0.12, -0.18, 0.14, -1.08, 0.2, 0.04), cone(-0.5, 0.1, -1.05, 0.16, 0.13, 0.17));
+          blue(shape * (0.95 - 0.35 * smooth(0.1, 0.32, v)) * (1 - smooth(0.085, 0.045, Math.hypot(u - 0.67, v + 0.3))));
         }
       }
     } else { blue(line(t - 0.55, 0.005)); blue(line(t - 0.565, 0.0025)); const v = Math.sin(s * 50 + Math.sin(s * 25) * 2) * 0.045 + 0.75; if (t > 0.6) blue(line(t - v, 0.009) * 0.9); if (Math.abs(t - 0.445) < 0.012) clay(o, x, y, z, 1, 0.55, 0.42, 0.3); }

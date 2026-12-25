@@ -1,5 +1,5 @@
 /** 遊んでいる間の表示。3Dの邪魔をしないよう、四隅だけを使う */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { CLIENTS, FINISH_NAME, FINISH_NOTE, FORMS, GOAL_DAY, GOAL_REP, STEPS, STEP_NAME, TIERS, kindOf, onShelf, priceOf, saleOdds, shelfSize, titleOf, workable, type Item, type StepId, type Tier } from '../engine';
 import { TOOLS } from '../craft/session';
 import { Icon, Seal } from './bits';
@@ -97,4 +97,3 @@ function Good({ i, on }: { i: Item; on: boolean }) { const st = useStore(); retu
 export function LangButton() { const { lang } = useSettings(); return <button type="button" className="lang" aria-label="Language" onClick={() => { setSettings({ lang: lang === 'ja' ? 'en' : 'ja' }); sfx.tap(); }}><span className={lang === 'ja' ? 'on' : ''}>日本語</span><span className={lang === 'en' ? 'on' : ''}>English</span></button>; }
 export function Toasts() { const st = useStore(); return <div className="toasts" role="status">{st.toasts.map((x) => <p key={x.id} className={`is-${x.tone}`}>{x.text}</p>)}</div>; }
 /** 開いている窓の大きさが変わっても、文字の大きさだけは守る */
-export function useWide() { const [w, set] = useState(innerWidth >= 760); useEffect(() => { const f = () => set(innerWidth >= 760); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []); return w; }
