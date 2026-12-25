@@ -66,12 +66,31 @@ void main(){
   o+=(j-.5)/255.*1.6;gl_FragColor=vec4(o,1.);
 }`;
 
+const STALL = 30_000;
+/** 届いている間は待ち続け、途切れたら届くまで取り直す。無い絵（4xx）と、取り直しても変わらない file:// では諦める */
+async function fetchUntilDone(url: string): Promise<Blob> {
+  for (let n = 0; ; n++) {
+    const stop = new AbortController();
+    let timer = setTimeout(() => stop.abort(), STALL), hopeless = location.protocol === 'file:';
+    try {
+      const r = await fetch(url, { signal: stop.signal });
+      if (!r.ok) { hopeless ||= r.status < 500 && r.status !== 429; throw new Error(`${r.status} ${url}`); }
+      const parts: BlobPart[] = [], body = r.body!.getReader();
+      for (;;) {
+        const { done, value } = await body.read();
+        if (done) return new Blob(parts, { type: r.headers.get('content-type') ?? '' });
+        parts.push(value); clearTimeout(timer); timer = setTimeout(() => stop.abort(), STALL);
+      }
+    } catch (e) { if (hopeless) throw e; } finally { clearTimeout(timer); }
+    await new Promise((go) => setTimeout(go, Math.min(8000, 500 * 2 ** n)));
+  }
+}
+
 const bitmaps = new Map<string, Promise<ImageBitmap>>();
 const load = (url: string): Promise<ImageBitmap> => {
   let p = bitmaps.get(url);
   if (!p) {
-    const get = (ms: number) => fetch(url, { signal: AbortSignal.timeout(ms) }).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.blob(); });
-    p = get(20_000).catch(() => get(90_000)) // 途中で固まったら、一度だけ取り直す
+    p = fetchUntilDone(url)
       .then((b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
     p.catch(() => bitmaps.delete(url));
     bitmaps.set(url, p);
