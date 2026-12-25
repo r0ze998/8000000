@@ -2,6 +2,8 @@
 // Format Utilities
 // =============================================================================
 
+import { getSky } from './skyUtils';
+
 // Format date
 export const formatDate = (date: Date | number): string =>
   new Date(date).toLocaleDateString('ja-JP');
@@ -17,4 +19,12 @@ export const formatTime = (seconds: number): string => {
 export const formatDistance = (meters: number): string => {
   if (meters < 1000) return `${Math.round(meters / 10) * 10}m`;
   return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)}km`;
+};
+
+const HOURS = { dawn: '朝', day: '昼', dusk: '夕方', night: '夜' } as const;
+
+/** 「2026年12月25日の夜」。来歴に使う */
+export const formatMoment = (timestamp: number): string => {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日の${HOURS[getSky('auto', date)]}`;
 };

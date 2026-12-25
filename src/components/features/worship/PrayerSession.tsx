@@ -1,31 +1,32 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { PRAYER_TYPES } from '../../../constants/prayerTypes';
 import { getPart } from '../../../constants/shrineParts';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BreathPhase, usePrayerClock } from '../../../hooks/usePrayerClock';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
-import { ActivePrayer, Season, Sky } from '../../../types';
+import { ActivePrayer, GameState, Season, Sky } from '../../../types';
 import { formatTime } from '../../../utils/formatUtils';
+import { getQuietTree } from '../../../utils/shrineGame';
 import './PrayerSession.css';
 
-const BREATH_TEXT: Record<BreathPhase, string> = {
-  inhale: '息を吸って',
-  hold: '息を止めて',
-  exhale: '息を吐いて'
-};
+const BREATH_TEXT: Record<BreathPhase, string> = { inhale: '息を吸って', exhale: '息を吐いて' };
 
 interface PrayerSessionProps {
   prayer: ActivePrayer;
+  state: GameState;
   sky: Sky;
   season: Season;
   onFinish: () => void;
   onCancel: () => void;
 }
 
-const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFinish, onCancel }) => {
+const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, season, onFinish, onCancel }) => {
   const type = PRAYER_TYPES.find(item => item.id === prayer.prayerType) as typeof PRAYER_TYPES[number];
   const { remaining, progress, phase, breath } = usePrayerClock(prayer);
+  // 祈りの間に境内は変わらないので、始めに一度だけ決める
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const treeId = useMemo(() => getQuietTree(state, prayer), [prayer]);
   const isWide = useMediaQuery('(min-width: 900px)');
   useWakeLock();
 
@@ -34,7 +35,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFi
   }, [remaining, onFinish]);
 
   const { containerRef } = usePrayerScene({
-    partId: type.partId,
+    partId: treeId,
     progress,
     breath,
     sky,
@@ -46,7 +47,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFi
     <div className="prayer-session">
       <div ref={containerRef} className="prayer-session-scene" />
       <div className="prayer-session-head">
-        <h1>{prayer.shrineName ? `${prayer.shrineName}へ遥拝` : type.title}</h1>
+        <h1>{type.title}</h1>
         <p>{type.message}</p>
       </div>
       <div className="prayer-session-foot">
@@ -55,7 +56,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFi
           {formatTime(remaining)}
         </p>
         <button type="button" className="button button-small" onClick={onCancel}>
-          {getPart(type.partId).name}を育てずにやめる
+          {getPart(treeId ?? type.partId).name}を育てずにやめる
         </button>
       </div>
     </div>

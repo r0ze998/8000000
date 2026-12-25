@@ -22,7 +22,7 @@ src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
 ├── components/
 │   ├── common/            どの画面でも使う部品
-│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）
+│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、provenance（木の来歴とご縁）
 ├── constants/             部品、報酬、祈りの種類などの数値と文
 ├── contracts/             Cairo の試作。アプリからは使っていない
 ├── data/                  大きな神社の様式と特徴
@@ -48,6 +48,7 @@ src/
 - 文字の CSS は、最初の画面を出してから読み込む
 - 部品の一覧の絵は、境内と同じ形から、画面に近づいたときに1枚ずつ描き、使い回す
 - 画面が裏にあるあいだは、立体の描画を止める
+- 手水鉢の波は、短い辺を96マスに区切って手もとで計算する。GPU の追加機能に頼らないので、端末を選ばない
 
 Service Worker は使わない。過去に登録されたものは `index.tsx` で解除する。ウェブ版はオフラインでは動かない。
 
@@ -64,5 +65,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、来客、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、木の来歴とご縁、来客、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する

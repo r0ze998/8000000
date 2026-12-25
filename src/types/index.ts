@@ -36,7 +36,40 @@ export type BasicPartId =
 
 /** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
 export type YashiroId = `yashiro-${string}`;
-export type PartId = BasicPartId | YashiroId;
+
+/** 祈りで育つ木の種類 */
+export type TreeSpecies = 'sakura' | 'maple' | 'pine' | 'cedar' | 'bamboo';
+/** 祈りから育った1本の木。姿はすべて番号の中にあり、同じものは2つとない。読み方は constants/trees.ts */
+export type TreeId = `tree-${string}`;
+
+/** 同じ神さまを祀る社どうしの縁 */
+export type GoenId =
+  | 'local'
+  | 'hachiman'
+  | 'inari'
+  | 'itsukushima'
+  | 'tenjin'
+  | 'shinmei'
+  | 'hakusan'
+  | 'kumano'
+  | 'suwa'
+  | 'hikawa'
+  | 'kasuga'
+  | 'kashima'
+  | 'gion'
+  | 'hie'
+  | 'sengen'
+  | 'sumiyoshi'
+  | 'konpira'
+  | 'ebisu'
+  | 'izumo'
+  | 'hibuse'
+  | 'mishima';
+export type GoenLevel = 1 | 2 | 3;
+/** ご縁の社。参拝した社の数で、祠、社、宮と育つ。読み方は constants/goen.ts */
+export type GoenPartId = `goen-${string}`;
+
+export type PartId = BasicPartId | YashiroId | TreeId | GoenPartId;
 
 /** 境内を訪れる生きもの */
 export type GuestId =
@@ -139,6 +172,15 @@ export interface VisitRecord {
   shrineName: string;
   address: string;
   timestamp: number;
+  /** 心に留めた時刻。留めていた社に参拝したときだけ */
+  wishedAt?: number;
+}
+
+/** 次に行く社として、心に留めた神社 */
+export interface Bookmark {
+  shrineId: string;
+  shrineName: string;
+  timestamp: number;
 }
 
 export interface PrayerRecord {
@@ -147,16 +189,33 @@ export interface PrayerRecord {
   /** 秒 */
   duration: number;
   timestamp: number;
-  /** 遥拝した神社の名前 */
+  /** そのときの問い */
+  question?: string;
+  /** 問いに答えて書いた、ひとこと */
+  word?: string;
+  /** この祈りで育った木。大木になったあとは、その大木 */
+  treeId?: TreeId;
+  /** 前の版の「遠くから祈る」で選んだ神社。いまは書き込まない */
   shrineName?: string;
 }
 
-/** 終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
+/** 静かな祈り。終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
 export interface ActivePrayer {
   prayerType: string;
   duration: number;
   endsAt: number;
-  shrineName?: string;
+}
+
+/** 所作の祈りで決まったこと */
+export interface Ritual {
+  prayerType: string;
+  /** 問いに答えた時刻。木の姿は、これと言葉で決まる */
+  startedAt: number;
+  /** 秒 */
+  duration: number;
+  breaths: number;
+  question: string;
+  word: string;
 }
 
 export interface GuestRecord {
@@ -190,6 +249,9 @@ export interface GameState {
   placed: PlacedPart[];
   visits: VisitRecord[];
   prayers: PrayerRecord[];
+  /** 木に付けた名前 */
+  treeNames: Record<TreeId, string>;
+  bookmarks: Bookmark[];
   guests: Partial<Record<GuestId, GuestRecord>>;
   omikuji: OmikujiResult | null;
   customShrines: Shrine[];
@@ -203,6 +265,17 @@ export interface Reward {
   parts: PartId[];
   /** 境内が広がったとき、新しい段階 */
   grownTo: LandStage | null;
+  /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
+  goen?: GoenProgress;
+}
+
+export interface GoenProgress {
+  id: GoenId;
+  /** この縁で参拝した社の数 */
+  shrines: number;
+  level: GoenLevel;
+  /** この参拝で、社ができたか育った */
+  isGrown: boolean;
 }
 
 export interface LandStage {

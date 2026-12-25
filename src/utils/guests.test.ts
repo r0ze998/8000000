@@ -1,11 +1,10 @@
 import { FAMILIAR_DAYS, getGuestShrines, GUESTS } from '../constants/guests';
 import { toYashiroId } from '../constants/greatShrines';
-import { GREAT_TREE_COST } from '../constants/shrineParts';
 import { isKnownFeature } from '../scene/shrineFeatures';
 import { GameState, GuestId, PartId, PlacedPart } from '../types';
 import { parseGameState } from './gameStorage';
 import { getGuestCapacity, getPresentGuests, isFamiliar, isFirstMeeting, meetGuests } from './guests';
-import { createInitialState, joinTrees } from './shrineGame';
+import { createInitialState } from './shrineGame';
 
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).getTime();
 const put = (...items: Array<[number, number, PartId]>): PlacedPart[] =>
@@ -89,14 +88,6 @@ describe('来客', () => {
       expect(getGuestShrines(guest.id).length).toBeGreaterThan(0);
     });
   });
-});
-
-test('同じ木を寄せると大木になり、足りなければ変わらない', () => {
-  const state = { ...createInitialState(), inventory: { 'sakura-1': GREAT_TREE_COST + 1 } };
-  const joined = joinTrees(state, 'sakura-1');
-  expect(joined.inventory).toEqual({ 'sakura-1': 1, 'sakura-2': 1 });
-  expect(joinTrees(joined, 'sakura-1')).toBe(joined);
-  expect(joinTrees({ ...state, inventory: { 'path-1': 9 } }, 'path-1').inventory).toEqual({ 'path-1': 9 });
 });
 
 test('来客帳のない前の記録も読め、壊れた行だけを落とす', () => {

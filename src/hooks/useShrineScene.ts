@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { isTreeId } from '../constants/trees';
 import { buildGuest, moveGuest, placeGuest } from '../scene/guests';
 import { createLand, createPlaced } from '../scene/precinct';
 import { disposeObject, Inset, Stage } from '../scene/stage';
@@ -31,7 +32,8 @@ interface ShrineSceneOptions {
 
 type SceneStatus = 'ready' | 'error';
 
-const SWAYING = new Set(['sakura-1', 'maple-1', 'pine-1', 'cedar-1', 'bamboo-1', 'sakura-2', 'maple-2', 'pine-2', 'cedar-2', 'bamboo-2', 'flag-1', 'goshinboku-1']);
+/** 風に揺れるもの */
+const isSwaying = (id: PartId) => isTreeId(id) || id === 'flag-1' || id === 'goshinboku-1';
 const NO_CELLS: Cell[] = [];
 const NO_GUESTS: PresentGuest[] = [];
 const cellKey = ({ x, y }: Cell) => `${x},${y}`;
@@ -107,7 +109,7 @@ export function useShrineScene({
         const age = (object.userData.age = (object.userData.age as number) + delta);
         const pop = stage.calm || age > 0.5 ? 1 : 1 + Math.sin(Math.min(1, age / 0.5) * Math.PI * 2.5) * 0.16 * (1 - age / 0.5);
         object.scale.set(2 - pop, pop, 2 - pop);
-        if (!stage.calm && SWAYING.has(item.partId)) {
+        if (!stage.calm && isSwaying(item.partId)) {
           object.rotation.z = Math.sin(elapsed * 1.1 + item.x * 1.7 + item.y) * 0.018;
         }
       });

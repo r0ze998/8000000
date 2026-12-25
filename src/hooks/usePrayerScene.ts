@@ -1,98 +1,219 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { parseTree } from '../constants/trees';
 import { buildPart } from '../scene/models';
-import { Inset, Stage } from '../scene/stage';
+import { createRandom } from '../scene/noise';
+import { disposeObject, Inset, Stage } from '../scene/stage';
 import { buildIslet } from '../scene/terrain';
 import { PartId, Season, Sky } from '../types';
 
 interface PrayerSceneOptions {
-  partId: PartId;
+  /** 育てる木。まだ決まっていなければ null で、光る種だけが見える */
+  partId: PartId | null;
   /** 祈りの進み具合 (0〜1) */
   progress: number;
   /** 息の深さ (0〜1)。根元の光の輪が広がる */
   breath: number;
+  /** 木の背の高さを、組み立てたときの何倍にするか */
+  stretch?: number;
+  /** 変わるたびに、根元から光の輪が走り、花びらが舞う */
+  pulse?: number;
   sky: Sky;
   season: Season;
   inset: Inset;
+  /** 画面に収める広さ。小さいほど木に寄る */
+  radius?: number;
 }
 
+interface TreeChunk {
+  mesh: THREE.Mesh;
+  birth: number;
+}
+
+const WAVES = 3;
+const SPARKS = 46;
+const SPARK_SECONDS = 2.6;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
-/** 祈っているあいだ、選んだ木が芽から育っていく立体 */
-export function usePrayerScene({ partId, progress, breath, sky, season, inset }: PrayerSceneOptions) {
+/** 舞い上がるひとひらの色 */
+const SPARK_COLORS: Record<string, string> = { sakura: '#ffd9e3', maple: '#f6a25a', pine: '#a8d08a', cedar: '#a8d08a', bamboo: '#d3ec94' };
+
+/** 祈っているあいだ、小島に木が育っていく立体 */
+export function usePrayerScene({ partId, progress, breath, stretch = 1, pulse = 0, sky, season, inset, radius = 1.5 }: PrayerSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<Stage | null>(null);
-  const progressRef = useRef(progress);
-  const breathRef = useRef(breath);
+  const [stage, setStage] = useState<Stage | null>(null);
   const [status, setStatus] = useState<'ready' | 'error'>('ready');
+  const targetRef = useRef({ progress, breath, stretch });
+  targetRef.current = { progress, breath, stretch };
+  const treeRef = useRef<{ group: THREE.Group; chunks: TreeChunk[]; shown: number } | null>(null);
+  const pulseRef = useRef<() => void>(() => undefined);
 
-  progressRef.current = progress;
-  breathRef.current = breath;
-
+  // 舞台と、光の輪と種
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
 
-    let stage: Stage;
+    let next: Stage;
     try {
-      stage = new Stage(container, false);
+      next = new Stage(container, false);
     } catch (error) {
       console.error('立体表示を始められませんでした:', error);
       setStatus('error');
       return undefined;
     }
-    stageRef.current = stage;
-    stage.camera.position.set(3, 3.4, 9);
-    stage.root.add(stage.createObject(buildIslet(season), false));
+    next.camera.position.set(3, 3.4, 9);
 
-    const tree = new THREE.Group();
+    const glow = (opacity: number, color = '#ffd873') =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity });
+    const ringMaterial = glow(0.4);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.91, 1, 64), ringMaterial);
+    const diskMaterial = glow(0);
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(0.93, 48), diskMaterial);
+    ring.rotation.x = disk.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    disk.position.y = 0.025;
+
+    const waves = Array.from({ length: WAVES }, () => {
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), glow(0));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 0.05;
+      mesh.userData.age = 9;
+      return mesh;
+    });
+
+    const seedMaterial = glow(1, '#ffc23d');
+    const seed = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), seedMaterial);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 14), glow(0.34));
+    seed.add(halo);
+
+    const random = createRandom(4);
+    const sparkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
+    const sparks = new THREE.InstancedMesh(new THREE.CircleGeometry(0.034, 6).scale(0.7, 1, 1), sparkMaterial, SPARKS);
+    sparks.frustumCulled = false;
+    sparks.visible = false;
+    const paths = Array.from({ length: SPARKS }, () => ({ angle: random() * 6.28, reach: 0.4 + random() * 1.2, from: 0.7 + random() * 0.8, spin: random() * 6 }));
+    let sparkAge = SPARK_SECONDS;
+
+    next.root.add(ring, disk, seed, sparks, ...waves);
+    pulseRef.current = () => {
+      const wave = waves.reduce((oldest, item) => (item.userData.age > oldest.userData.age ? item : oldest));
+      wave.userData.age = 0;
+      const species = parseTree(String(treeRef.current?.group.userData.partId ?? ''))?.species;
+      sparkMaterial.color.set(SPARK_COLORS[species ?? ''] ?? '#fff0c2');
+      sparkAge = 0;
+    };
+
+    const matrix = new THREE.Matrix4();
+    const turn = new THREE.Euler();
+    let breathing = 0;
+    const stopFrame = next.onFrame((elapsed, delta) => {
+      const target = targetRef.current;
+      const tree = treeRef.current;
+      if (tree) {
+        tree.shown += (target.progress - tree.shown) * Math.min(1, delta * 2);
+        const { shown, group } = tree;
+        const size = 0.35 + easeOut(shown) * 1.15;
+        const tall = THREE.MathUtils.lerp(group.scale.y / (group.scale.x || 1), target.stretch, Math.min(1, delta * 2));
+        group.scale.set(size, size * tall, size);
+        group.visible = shown > 0.004;
+        if (!next.calm) group.rotation.z = Math.sin(elapsed * 0.9) * 0.015 + Math.sin(sparkAge * 16) * 0.02 * Math.exp(-sparkAge * 5);
+        tree.chunks.forEach(({ mesh, birth }) => {
+          const grown = THREE.MathUtils.clamp((shown - birth * 0.92) / 0.16 + (birth === 0 ? 0.3 : 0), 0.001, 1);
+          mesh.scale.setScalar(easeOut(grown));
+        });
+      }
+      const sprouted = tree?.shown ?? 0;
+      seed.visible = sprouted < 0.12;
+      seedMaterial.opacity = 1 - sprouted * 8;
+      seed.position.y = 0.16 + (next.calm ? 0 : Math.sin(elapsed * 1.6) * 0.03) - sprouted;
+      halo.scale.setScalar(1 + breathing * 0.7 + Math.sin(elapsed * 2.2) * 0.06);
+
+      breathing += (target.breath - breathing) * Math.min(1, delta * 6);
+      ring.scale.setScalar(0.42 + breathing * 0.8);
+      disk.scale.copy(ring.scale);
+      ringMaterial.opacity = 0.5 + breathing * 0.45;
+      diskMaterial.opacity = breathing * 0.32;
+
+      waves.forEach(wave => {
+        const age = (wave.userData.age += delta);
+        wave.visible = age < 1.3;
+        wave.scale.setScalar(0.3 + easeOut(Math.min(1, age / 1.3)) * 1.7);
+        (wave.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.85 * (1 - age / 1.3));
+      });
+
+      sparkAge = Math.min(SPARK_SECONDS, sparkAge + delta);
+      sparks.visible = sparkAge < SPARK_SECONDS && !next.calm;
+      if (!sparks.visible) return;
+      const t = sparkAge / SPARK_SECONDS;
+      sparkMaterial.opacity = 1 - t * t;
+      paths.forEach(({ angle, reach, from, spin }, i) => {
+        const out = easeOut(t) * reach;
+        turn.set(spin + sparkAge * 3, spin * 2 + sparkAge * 2, 0);
+        matrix.makeRotationFromEuler(turn);
+        matrix.setPosition(Math.cos(angle + t * 0.8) * (0.2 + out), from + Math.sin(t * Math.PI * 0.9) * 0.7 - t * t * 0.9, Math.sin(angle + t * 0.8) * (0.2 + out));
+        sparks.setMatrixAt(i, matrix);
+      });
+      sparks.instanceMatrix.needsUpdate = true;
+    });
+
+    setStage(next);
+    return () => {
+      stopFrame();
+      pulseRef.current = () => undefined;
+      [ring, disk, seed, halo, sparks, ...waves].forEach(mesh => (mesh.material as THREE.Material).dispose());
+      sparks.dispose();
+      next.dispose();
+      setStage(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!stage) return undefined;
+    const islet = stage.createObject(buildIslet(season), false);
+    stage.root.add(islet);
+    return () => {
+      stage.root.remove(islet);
+      disposeObject(islet);
+    };
+  }, [stage, season]);
+
+  // 木。選び直すと、少し若い姿から育ち直す
+  useEffect(() => {
+    if (!stage || !partId) return undefined;
+    const group = new THREE.Group();
+    group.userData.partId = partId;
     const chunks = buildPart(partId, season).chunks.map(chunk => {
       const mesh = new THREE.Mesh(chunk.geometry, chunk.glow ? stage.glow : stage.solid);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.position.set(...chunk.at);
-      tree.add(mesh);
+      mesh.scale.setScalar(0.001);
+      group.add(mesh);
       return { mesh, birth: chunk.birth };
     });
-    stage.root.add(tree);
-
-    const ringMaterial = new THREE.MeshBasicMaterial({ color: '#fff0c2', transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64), ringMaterial);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.03;
-    stage.root.add(ring);
-
-    let shown = progressRef.current;
-    let breathing = 0;
-    const stopFrame = stage.onFrame((elapsed, delta) => {
-      shown += (progressRef.current - shown) * Math.min(1, delta * 2);
-      tree.scale.setScalar(0.35 + easeOut(shown) * 1.15);
-      if (!stage.calm) tree.rotation.z = Math.sin(elapsed * 0.9) * 0.015;
-      chunks.forEach(({ mesh, birth }) => {
-        const grown = THREE.MathUtils.clamp((shown - birth * 0.92) / 0.16 + (birth === 0 ? 0.3 : 0), 0.001, 1);
-        mesh.scale.setScalar(easeOut(grown));
-      });
-      breathing += (breathRef.current - breathing) * Math.min(1, delta * 6);
-      ring.scale.setScalar(0.5 + breathing * 0.72);
-      ringMaterial.opacity = 0.35 + breathing * 0.5;
-    });
-
+    group.visible = false;
+    const { progress: goal } = targetRef.current;
+    treeRef.current = { group, chunks, shown: stage.calm ? goal : goal * 0.45 };
+    stage.root.add(group);
     return () => {
-      stopFrame();
-      ringMaterial.dispose();
-      stage.dispose();
-      stageRef.current = null;
+      stage.root.remove(group);
+      disposeObject(group);
+      treeRef.current = null;
     };
-  }, [partId, season]);
+  }, [stage, partId, season]);
 
   useEffect(() => {
-    stageRef.current?.setAtmosphere(sky, season);
-  }, [sky, season, partId]);
+    if (pulse > 0) pulseRef.current();
+  }, [pulse]);
+
+  useEffect(() => {
+    stage?.setAtmosphere(sky, season);
+  }, [stage, sky, season]);
 
   const { top, bottom, left, right } = inset;
   useEffect(() => {
-    stageRef.current?.fit(1.5, { top, bottom, left, right });
-  }, [top, bottom, left, right, partId, season]);
+    stage?.fit(radius, { top, bottom, left, right });
+  }, [stage, radius, top, bottom, left, right]);
 
   return { containerRef, status };
 }

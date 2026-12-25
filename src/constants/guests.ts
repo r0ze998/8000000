@@ -16,7 +16,7 @@ export interface Guest {
   beside?: PartId[];
   seasons?: Season[];
   hours?: Sky[];
-  /** 神使。この名前を features に持つ社の写しのそばに来る */
+  /** 神使。この名前を features に持つ、社の写しかご縁の社のそばに来る */
   feature?: string;
 }
 
@@ -38,15 +38,15 @@ export const GUESTS: Guest[] = [
   { id: 'guest-crane', name: '鶴', hint: '松の大木を水辺の隣に置くと。冬の朝と昼', note: '松に鶴。めでたい景色がそろった', at: ['pine-2'], beside: ['water-1'], seasons: ['winter'], hours: ['dawn', 'day'] },
   { id: 'guest-fox', name: '白狐', hint: '稲荷狐を鳥居の隣に置くと。夕方と夜', note: '朱の鳥居をくぐって、そっと現れた', at: ['fox-1'], beside: ['torii-1', 'senbon-1'], hours: ['dusk', 'night'] },
 
-  { id: 'guest-deer', name: '鹿', feature: 'deer', hint: '鹿にゆかりの社の写しに。朝から夕方', note: '神さまを背に乗せてきたと伝わる', at: [], hours: DAYTIME },
-  { id: 'guest-crow', name: '八咫烏', feature: 'crow', hint: '烏にゆかりの社の写しに。朝と昼', note: '道をひらく、三本足の案内役', at: [], hours: ['dawn', 'day'] },
-  { id: 'guest-rabbit', name: '白兎', feature: 'rabbit', hint: '兎にゆかりの社の写しに', note: '跳ねる姿は、飛躍のしるし', at: [] },
-  { id: 'guest-monkey', name: '神猿', feature: 'monkey', hint: '猿にゆかりの社の写しに。朝から夕方', note: '魔が去る、の「まさる」', at: [], hours: DAYTIME },
-  { id: 'guest-cock', name: '神鶏', feature: 'cock', hint: '鶏にゆかりの社の写しに。朝と昼', note: '声をあげて、夜明けを告げる', at: [], hours: ['dawn', 'day'] },
-  { id: 'guest-dove', name: '白鳩', feature: 'dove', hint: '鳩にゆかりの社の写しに。朝から夕方', note: '八幡さまの使い', at: [], hours: DAYTIME },
-  { id: 'guest-boar', name: '猪', feature: 'boar', hint: '猪にゆかりの社の写しに。夕方と夜', note: '足腰の守りとして慕われる', at: [], hours: ['dusk', 'night'] },
-  { id: 'guest-snake', name: '白蛇', feature: 'snake', hint: '蛇にゆかりの社の写しに', note: '水と実りをつかさどる使い', at: [] },
-  { id: 'guest-horse', name: '神馬', feature: 'horse', hint: '馬にゆかりの社の写しに。朝から夕方', note: '絵馬は、もとは本物の馬だった', at: [], hours: DAYTIME }
+  { id: 'guest-deer', name: '鹿', feature: 'deer', hint: '鹿にゆかりの社に。朝から夕方', note: '神さまを背に乗せてきたと伝わる', at: [], hours: DAYTIME },
+  { id: 'guest-crow', name: '八咫烏', feature: 'crow', hint: '烏にゆかりの社に。朝と昼', note: '道をひらく、三本足の案内役', at: [], hours: ['dawn', 'day'] },
+  { id: 'guest-rabbit', name: '白兎', feature: 'rabbit', hint: '兎にゆかりの社に', note: '跳ねる姿は、飛躍のしるし', at: [] },
+  { id: 'guest-monkey', name: '神猿', feature: 'monkey', hint: '猿にゆかりの社に。朝から夕方', note: '魔が去る、の「まさる」', at: [], hours: DAYTIME },
+  { id: 'guest-cock', name: '神鶏', feature: 'cock', hint: '鶏にゆかりの社に。朝と昼', note: '声をあげて、夜明けを告げる', at: [], hours: ['dawn', 'day'] },
+  { id: 'guest-dove', name: '白鳩', feature: 'dove', hint: '鳩にゆかりの社に。朝から夕方', note: '八幡さまの使い', at: [], hours: DAYTIME },
+  { id: 'guest-boar', name: '猪', feature: 'boar', hint: '猪にゆかりの社に。夕方と夜', note: '足腰の守りとして慕われる', at: [], hours: ['dusk', 'night'] },
+  { id: 'guest-snake', name: '白蛇', feature: 'snake', hint: '蛇にゆかりの社に', note: '水と実りをつかさどる使い', at: [] },
+  { id: 'guest-horse', name: '神馬', feature: 'horse', hint: '馬にゆかりの社に。朝から夕方', note: '絵馬は、もとは本物の馬だった', at: [], hours: DAYTIME }
 ];
 
 const byId = new Map(GUESTS.map(guest => [guest.id, guest]));

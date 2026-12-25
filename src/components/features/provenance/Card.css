@@ -1,0 +1,130 @@
+.card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.card h2 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.card > .button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.card-note,
+.card-small {
+  color: var(--surface-sub);
+}
+
+.card-small {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.card-prayers,
+.card-visits {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  list-style: none;
+}
+
+.card-prayers > li {
+  display: grid;
+  justify-items: center;
+  padding: 14px 16px 4px;
+  border-radius: 16px;
+  background: var(--field);
+  font-size: 13px;
+}
+
+.card-prayers .text-form {
+  padding: 8px 0 10px;
+}
+
+.card-prayers .text-input {
+  background: var(--surface);
+}
+
+.card-question {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.card-word {
+  margin: 4px 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.card-levels {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0;
+  list-style: none;
+}
+
+.card-levels li {
+  display: grid;
+  width: 72px;
+  padding: 6px 0 8px;
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--surface-sub);
+  font-size: 12px;
+}
+
+.card-levels b {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.card-levels .done {
+  background: var(--gold);
+  color: #2b1d08;
+}
+
+.card-visits {
+  gap: 4px;
+}
+
+.card-visits button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 13px;
+  text-align: left;
+}
+
+.card-visits span {
+  flex: none;
+  color: var(--surface-sub);
+}

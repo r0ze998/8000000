@@ -1,14 +1,16 @@
 // 境内に置く部品と、授かる条件
 
-import { BasicPartId, LandStage, OmikujiRank, Part, PartId } from '../types';
+import { LandStage, OmikujiRank, Part, PartId } from '../types';
+import { getGoenPartName, parseGoenPart } from './goen';
 import { describeShrine, getGreatShrine } from './greatShrines';
+import { getTreeName, getVariety, parseTree } from './trees';
 
 export const PARTS: Part[] = [
   // 地面
   { id: 'path-1', name: '敷石', group: 'ground', description: '参道をつくる石畳。並べるとつながる' },
   { id: 'water-1', name: '水辺', group: 'ground', description: '澄んだ池。並べると広がる' },
 
-  // 祈りで育つ木
+  // 祈りで育つ木。手もとに来るのは1本ごとに違う木 (constants/trees.ts) で、ここは種類の説明
   { id: 'sakura-1', name: '桜', group: 'tree', description: '感謝の祈りで育つ' },
   { id: 'maple-1', name: '楓', group: 'tree', description: '願いの祈りで育つ' },
   { id: 'pine-1', name: '松', group: 'tree', description: '今に集中する祈りで育つ' },
@@ -45,17 +47,14 @@ export const PARTS: Part[] = [
 export const getPart = (id: PartId): Part => {
   const shrine = getGreatShrine(id);
   if (shrine) return { id, name: shrine.name, group: 'yashiro', description: describeShrine(shrine) };
+  const tree = parseTree(id);
+  if (tree) return { id, name: getTreeName(tree), group: 'tree', description: getVariety(tree).note };
+  const goen = parseGoenPart(id);
+  if (goen) return { id, name: getGoenPartName(goen.goen, goen.level), group: 'yashiro', description: goen.goen.note };
   return PARTS.find(part => part.id === id) as Part;
 };
 
-/** 寄せると大木になる木 */
-export const GREAT_TREES: Partial<Record<PartId, BasicPartId>> = {
-  'sakura-1': 'sakura-2',
-  'maple-1': 'maple-2',
-  'pine-1': 'pine-2',
-  'cedar-1': 'cedar-2',
-  'bamboo-1': 'bamboo-2'
-};
+/** 同じ種類の木をこの数だけ寄せると、大木になる */
 export const GREAT_TREE_COST = 5;
 
 /** はじめに持っている部品 */

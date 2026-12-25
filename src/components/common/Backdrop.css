@@ -87,7 +87,7 @@
 }
 
 /* 文字を読む画面では、文字に線が重ならないようにする */
-.app:has(.page, .welcome, .prayer-session) .backdrop-haze-line {
+.app:has(.page, .welcome, .prayer-session, .ritual) .backdrop-haze-line {
   display: none;
 }
 
@@ -107,10 +107,14 @@
   opacity: 0.16;
 }
 
-[data-sky='dusk']:has(.page) .backdrop-orb {
+[data-sky='night']:has(.ritual) .backdrop-moon {
+  opacity: 0.22;
+}
+
+[data-sky='dusk']:has(.page, .ritual) .backdrop-orb {
   opacity: 0.3;
 }
 
-[data-sky='dusk']:has(.page) .backdrop-snow {
+[data-sky='dusk']:has(.page, .ritual) .backdrop-snow {
   opacity: 0.2;
 }

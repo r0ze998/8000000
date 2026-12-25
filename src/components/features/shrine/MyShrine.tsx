@@ -1,20 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getGuest, GUESTS } from '../../../constants/guests';
-import { getPart, GREAT_TREE_COST, GREAT_TREES, PARTS } from '../../../constants/shrineParts';
+import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
+import { getPart, GREAT_TREE_COST, PARTS } from '../../../constants/shrineParts';
+import { getVariety, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
-import { GuestId, PartId, Season, Sky } from '../../../types';
-import { formatDate } from '../../../utils/formatUtils';
+import { GoenId, GuestId, PartId, Season, Sky, TreeId } from '../../../types';
+import { formatDate, formatMoment } from '../../../utils/formatUtils';
 import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import {
   canPlaceAt,
+  countGoen,
   countInventory,
   countRewardedShrines,
+  findMemory,
+  findTreePrayers,
   findYashiroVisit,
+  getJoinableTrees,
   getLandStage,
   getNextLandStage,
   getNextMilestone,
@@ -22,6 +28,8 @@ import {
 } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import GoenCard from '../provenance/GoenCard';
+import TreeCard from '../provenance/TreeCard';
 import GuestBook from './GuestBook';
 import './MyShrine.css';
 
@@ -32,13 +40,31 @@ interface MyShrineProps {
   season: Season;
   now: Date;
   selectedPart: PartId | null;
+  /** 開いたときに寄る、置いてある部品 */
+  foundPart: PartId | null;
   onSelectPart: (id: PartId | null) => void;
   onRename: () => void;
   onPray: () => void;
   onExplore: () => void;
   /** 地図でその神社を開く */
   onOpenShrine: (id: string) => void;
+  /** 参拝帳の社記を開く */
+  onOpenChronicle: () => void;
 }
+
+type Tray = 'tree' | 'building' | 'other';
+
+const TRAYS: Array<{ id: Tray; label: string }> = [
+  { id: 'tree', label: '木' },
+  { id: 'building', label: '社' },
+  { id: 'other', label: '道と飾り' }
+];
+/** この数を超えたら、手もとの部品を種類で分ける */
+const SINGLE_TRAY = 8;
+/** 一度に並べる木。それより前の木は社記から置く */
+const TREES_SHOWN = 12;
+
+const getTray = (id: PartId): Tray => (isTreeId(id) ? 'tree' : parseGoenPart(id) || getGreatShrine(id) ? 'building' : 'other');
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -54,26 +80,59 @@ const MyShrine: React.FC<MyShrineProps> = ({
   season,
   now,
   selectedPart,
+  foundPart,
   onSelectPart,
   onRename,
   onPray,
   onExplore,
-  onOpenShrine
+  onOpenShrine,
+  onOpenChronicle
 }) => {
   const { state } = game;
-  const [focusCell, setFocusCell] = useState<Cell | null>(null);
+  const findCell = (id: PartId | null): Cell | null => {
+    const item = id && state.placed.find(({ partId }) => partId === id);
+    return item ? { x: item.x, y: item.y } : null;
+  };
+  const [focusCell, setFocusCell] = useState(() => findCell(foundPart));
   const [focusGuest, setFocusGuest] = useState<GuestId | null>(null);
   const [isBookOpen, setIsBookOpen] = useState(false);
+  const [treeCard, setTreeCard] = useState<TreeId | null>(null);
+  const [goenCard, setGoenCard] = useState<GoenId | null>(null);
+  const [isMemorySeen, setIsMemorySeen] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
+  const isShort = useMediaQuery('(max-height: 640px)');
 
   const stage = getLandStage(state.culturalCapital);
   const nextStage = getNextLandStage(state.culturalCapital);
-  const milestone = getNextMilestone(state);
-  const owned = [...GREAT_SHRINES.map(toYashiroId).filter(id => state.inventory[id]).map(getPart), ...PARTS].filter(part => (state.inventory[part.id] ?? 0) > 0);
+  // 木は新しい順。ほかは決まった順に並べる
+  const trees = useMemo(() => {
+    const grownAt = new Map(state.prayers.map(prayer => [prayer.treeId, prayer.timestamp]));
+    return (Object.keys(state.inventory) as PartId[])
+      .filter(isTreeId)
+      .sort((a, b) => (grownAt.get(b) ?? 0) - (grownAt.get(a) ?? 0));
+  }, [state.inventory, state.prayers]);
+  const others = [
+    ...GREAT_SHRINES.map(toYashiroId),
+    ...GOEN.flatMap(({ id }) => ([3, 2, 1] as const).map(level => toGoenPart(id, level))),
+    ...PARTS.map(part => part.id)
+  ].filter(id => (state.inventory[id] ?? 0) > 0);
   const focused = focusCell ? getPlacedAt(state, focusCell.x, focusCell.y) : undefined;
 
   // 使い切った部品は選択から外す
   const activePart = selectedPart && (state.inventory[selectedPart] ?? 0) > 0 ? selectedPart : null;
+  const isSplit = trees.length + others.length > SINGLE_TRAY;
+  const [trayChoice, setTrayChoice] = useState<Tray>(() => (selectedPart ? getTray(selectedPart) : 'tree'));
+  const countTray = (tray: Tray) =>
+    tray === 'tree' ? trees.length : others.filter(id => getTray(id) === tray).reduce((sum, id) => sum + (state.inventory[id] ?? 0), 0);
+  // 使い切った種類は開いたままにせず、残りのある種類へ移る
+  const tray = countTray(trayChoice) > 0 ? trayChoice : TRAYS.find(({ id }) => countTray(id) > 0)?.id;
+  const shownTrees = trees.filter((id, i) => i < TREES_SHOWN || id === activePart);
+  const hiddenTrees = trees.length - shownTrees.length;
+  const isTreesShown = !isSplit || tray === 'tree';
+  const shownParts: PartId[] = isSplit
+    ? tray === 'tree' ? shownTrees : others.filter(id => getTray(id) === tray)
+    : [...shownTrees, ...others];
+
   useEffect(() => {
     if (selectedPart && !activePart) onSelectPart(null);
   }, [selectedPart, activePart, onSelectPart]);
@@ -133,7 +192,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     placed: state.placed,
     sky,
     season,
-    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: 262, left: 0, right: 0 },
+    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
     openCells,
     focusCell,
     onCellTap: handleCellTap,
@@ -168,28 +227,99 @@ const MyShrine: React.FC<MyShrineProps> = ({
   };
 
   const describePart = (id: PartId) => {
-    const { description } = getPart(id);
+    const { name, description } = getPart(id);
+    if (isTreeId(id)) {
+      const grown = findTreePrayers(state, id);
+      const last = grown[grown.length - 1];
+      if (last) return last.word ? `「${last.word}」` : `${formatMoment(last.timestamp)}の祈りから`;
+      return state.treeNames[id] ? name : description;
+    }
     const shrine = getGreatShrine(id);
     const visit = shrine && findYashiroVisit(state, shrine);
     return visit ? `${description}。${formatDate(visit.timestamp)}に参拝` : description;
   };
 
+  const nameOf = (id: PartId) => (isTreeId(id) && state.treeNames[id]) || getPart(id).name;
+  /** 木の来歴か、ご縁を開く。どちらも無い部品では null */
+  const getCardOpener = (id: PartId) => {
+    if (isTreeId(id)) return () => setTreeCard(id);
+    const goen = parseGoenPart(id)?.goen;
+    return goen ? () => setGoenCard(goen.id) : null;
+  };
+  const placeFromCard = (id: PartId) => {
+    setTreeCard(null);
+    setGoenCard(null);
+    setFocusCell(null);
+    setTrayChoice(getTray(id));
+    onSelectPart(id);
+  };
+  const findFromCard = (id: PartId) => {
+    setTreeCard(null);
+    setGoenCard(null);
+    onSelectPart(null);
+    setFocusCell(findCell(id));
+  };
+
   const describeCell = () => {
     if (!focusCell) return '';
     if (focusCell.x === 0 && focusCell.y === 0) return '本殿';
-    if (focused) return getPart(focused.partId).name;
+    if (focused) return nameOf(focused.partId);
     if (activePart) return canPlaceAt(state, focusCell.x, focusCell.y) ? '置けます' : 'ここには置けません';
     return '空いています';
   };
 
-  const greatTree = activePart ? GREAT_TREES[activePart] : undefined;
-  const canJoin = activePart && greatTree && (state.inventory[activePart] ?? 0) >= GREAT_TREE_COST;
+  const activeTree = activePart && parseTree(activePart);
+  const canJoin = activeTree && activeTree.grade === 1 && getJoinableTrees(state, activeTree.species).length >= GREAT_TREE_COST;
   const handleJoin = () => {
-    const joined = activePart && game.joinTrees(activePart);
+    const joined = activeTree && game.joinTrees(activeTree.species);
     if (!joined) return;
     tapLightly();
     onSelectPart(joined);
   };
+
+  const activeOpener = activePart && getCardOpener(activePart);
+  const focusedOpener = focused && getCardOpener(focused.partId);
+
+  // 次にすること。ひとつだけ見せる
+  const findGoal = (): { picture: PartId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
+    const memory = isMemorySeen ? null : findMemory(state, time);
+    const treeId = memory?.prayer.treeId;
+    if (memory && treeId) {
+      return {
+        picture: treeId,
+        lead: `${memory.label}、残した言葉`,
+        title: memory.prayer.word ?? '',
+        // 背の低い画面でも、これだけは出す
+        isMemory: true,
+        onOpen: () => {
+          setIsMemorySeen(true);
+          setTreeCard(treeId);
+        }
+      };
+    }
+    const wish = state.bookmarks[state.bookmarks.length - 1];
+    if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
+    const milestone = getNextMilestone(state);
+    if (milestone) {
+      const part = milestone.parts[0] as PartId;
+      return { picture: part, lead: `あと${milestone.shrines - countRewardedShrines(state)}社の参拝で`, title: getPart(part).name, onOpen: onExplore };
+    }
+    const nearest = Array.from(countGoen(state.visits))
+      .flatMap(([id, shrines]) => {
+        const next = getNextGoenLevel(shrines);
+        return next ? [{ id, next, rest: next.shrines - shrines }] : [];
+      })
+      .sort((a, b) => a.rest - b.rest)[0];
+    return nearest
+      ? {
+          picture: toGoenPart(nearest.id, nearest.next.level),
+          lead: `あと${nearest.rest}社の参拝で「${nearest.next.suffix}」に`,
+          title: getGoen(nearest.id).name,
+          onOpen: () => setGoenCard(nearest.id)
+        }
+      : null;
+  };
+  const goal = findGoal();
 
   const progress = nextStage
     ? (state.culturalCapital - stage.requiredCapital) / (nextStage.requiredCapital - stage.requiredCapital)
@@ -260,12 +390,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
         {activePart ? (
           <div className="my-shrine-guide">
             <p>
-              <b>{getPart(activePart).name}</b>
-              {canJoin ? '光るマスに置けます' : '光っているマスを押すと置けます'}
+              <b>{nameOf(activePart)}</b>
+              <span className="my-shrine-note">
+                {canJoin ? '古い5本を寄せて1本に。名前のある木は残ります' : '光っているマスを押すと置けます'}
+              </span>
             </p>
             {canJoin && (
               <button type="button" className="button button-small" onClick={handleJoin}>
-                {GREAT_TREE_COST}つで{getPart(greatTree).name}に
+                {GREAT_TREE_COST}本で大木に
+              </button>
+            )}
+            {activeOpener && !canJoin && (
+              <button type="button" className="button button-small" onClick={activeOpener}>
+                {activeTree ? '来歴' : 'ご縁'}
               </button>
             )}
             <button type="button" className="button button-small" onClick={() => onSelectPart(null)}>
@@ -290,16 +427,21 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ) : focused && focusCell ? (
           <div className="my-shrine-guide">
             <p>
-              <b>{getPart(focused.partId).name}</b>
-              {describePart(focused.partId)}
+              <b>{nameOf(focused.partId)}</b>
+              <span className="my-shrine-note">{describePart(focused.partId)}</span>
             </p>
+            {focusedOpener && (
+              <button type="button" className="button button-small" onClick={focusedOpener}>
+                {isTreeId(focused.partId) ? '来歴' : 'ご縁'}
+              </button>
+            )}
             <button
               type="button"
               className="button button-small"
               onClick={() => game.rotatePart(focusCell.x, focusCell.y)}
             >
               <Icon name="rotate" size={18} />
-              回す
+              <span className={focusedOpener ? 'visually-hidden' : ''}>回す</span>
             </button>
             <button
               type="button"
@@ -310,7 +452,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
               }}
             >
               <Icon name="store" size={18} />
-              しまう
+              <span className={focusedOpener ? 'visually-hidden' : ''}>しまう</span>
             </button>
           </div>
         ) : (
@@ -327,32 +469,48 @@ const MyShrine: React.FC<MyShrineProps> = ({
         <h2 className="my-shrine-tray-title">
           手もとの部品 <span>{countInventory(state)}</span>
         </h2>
-        {owned.length > 0 ? (
-          <div className="my-shrine-tray">
-            {owned.map(part => (
-              <button
-                key={part.id}
-                type="button"
-                className={`my-shrine-part ${activePart === part.id ? 'active' : ''}`}
-                aria-pressed={activePart === part.id}
-                onClick={() => selectPart(part.id)}
-              >
-                <PartThumb id={part.id} size={60} />
-                <span>{part.name}</span>
-                <b>{state.inventory[part.id]}</b>
+        {isSplit && (
+          <div className="my-shrine-trays" role="group" aria-label="手もとの部品の種類">
+            {TRAYS.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={tray === id} disabled={!countTray(id)} onClick={() => setTrayChoice(id)}>
+                {label} <small>{countTray(id)}</small>
               </button>
             ))}
+          </div>
+        )}
+        {shownParts.length > 0 ? (
+          <div key={isSplit ? tray : ''} className="my-shrine-tray">
+            {shownParts.map(id => (
+              <button
+                key={id}
+                type="button"
+                className={`my-shrine-part ${activePart === id ? 'active' : ''}`}
+                aria-pressed={activePart === id}
+                onClick={() => selectPart(id)}
+              >
+                <PartThumb id={id} size={60} />
+                <span>{isTreeId(id) ? state.treeNames[id] ?? getVariety(parseTree(id) as TreeLook).name : nameOf(id)}</span>
+                {parseTree(id)?.grade === 2 && <b className="great">大木</b>}
+                {!isTreeId(id) && !parseGoenPart(id) && !getGreatShrine(id) && <b>{state.inventory[id]}</b>}
+              </button>
+            ))}
+            {isTreesShown && hiddenTrees > 0 && (
+              <button type="button" className="my-shrine-part my-shrine-more" onClick={onOpenChronicle}>
+                <Icon name="scroll" size={26} />
+                <span>ほか{hiddenTrees}本</span>
+              </button>
+            )}
           </div>
         ) : (
           <p className="my-shrine-empty">すべて置きました。祈ると木が、参拝すると建物が増えます。</p>
         )}
 
-        {milestone && (
-          <button type="button" className="my-shrine-goal" onClick={onExplore}>
-            <PartThumb id={milestone.parts[0] as PartId} size={52} />
+        {goal && (goal.isMemory || isWide || !isShort || !isSplit) && (
+          <button type="button" className="my-shrine-goal" onClick={goal.onOpen}>
+            <PartThumb id={goal.picture} size={52} />
             <span>
-              あと{milestone.shrines - countRewardedShrines(state)}社の参拝で
-              <b>{getPart(milestone.parts[0] as PartId).name}</b>
+              {goal.lead}
+              <b>{goal.title}</b>
             </span>
             <Icon name="chevron" size={20} />
           </button>
@@ -365,6 +523,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
           present={guests.map(({ id }) => id)}
           onOpenShrine={onOpenShrine}
           onClose={() => setIsBookOpen(false)}
+        />
+      )}
+      {treeCard && (
+        <TreeCard id={treeCard} game={game} onPlace={placeFromCard} onFind={findFromCard} onClose={() => setTreeCard(null)} />
+      )}
+      {goenCard && (
+        <GoenCard
+          id={goenCard}
+          game={game}
+          onPlace={placeFromCard}
+          onFind={findFromCard}
+          onOpenShrine={onOpenShrine}
+          onClose={() => setGoenCard(null)}
         />
       )}
     </div>

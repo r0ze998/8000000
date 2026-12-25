@@ -1,15 +1,25 @@
 # ホーム画面にウィジェットを置き、押すと「祈る」が開くことを確かめる
 appId: com.apple.springboard
 ---
-- pressKey: home
-- waitForAnimationToEnd:
-    timeout: 5000
-- longPressOn:
-    point: "50%,68%"
-- tapOn: "Edit|編集"
-- tapOn: "Add Widget|ウィジェットを追加"
-- waitForAnimationToEnd:
-    timeout: 8000
+# 長く押した場所がアプリの絵に当たると、別のアプリが開くことがある。ホームへ戻ってやり直す
+- retry:
+    maxRetries: 3
+    commands:
+      - pressKey: home
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - longPressOn:
+          point: "50%,68%"
+      - waitForAnimationToEnd:
+          timeout: 4000
+      - takeScreenshot: 08-edit
+      - tapOn: "Edit|編集"
+      - waitForAnimationToEnd:
+          timeout: 4000
+      - tapOn: "Add Widget|ウィジェットを追加"
+      - extendedWaitUntil:
+          visible: "Search Widgets|ウィジェットを検索"
+          timeout: 20000
 - takeScreenshot: 08-gallery
 - tapOn: "Search Widgets|ウィジェットを検索"
 - inputText: "8000000"

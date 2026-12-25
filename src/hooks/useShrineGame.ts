@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { GREAT_TREES } from '../constants/shrineParts';
-import { GameSettings, GameState, GuestId, PartId, Shrine } from '../types';
+import { GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, TreeSpecies } from '../types';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
 import { meetGuests } from '../utils/guests';
@@ -53,17 +52,17 @@ export function useShrineGame() {
       rotatePart: (x: number, y: number) => commit(rules.rotatePart(current(), x, y)),
       storePart: (x: number, y: number) => commit(rules.storePart(current(), x, y)),
       /** できあがった大木の番号。足りなければ null */
-      joinTrees: (id: PartId): PartId | null => {
-        const before = current();
-        commit(rules.joinTrees(before, id));
-        return current() === before ? null : GREAT_TREES[id] ?? null;
-      },
+      joinTrees: (species: TreeSpecies) => commitResult(rules.joinTrees(current(), species))?.treeId ?? null,
+      nameTree: (id: TreeId, name: string) => commit(rules.nameTree(current(), id, name)),
+      writeWord: (prayerId: string, word: string) => commit(rules.writeWord(current(), prayerId, word)),
       meetGuests: (ids: GuestId[]) => commit(meetGuests(current(), ids, Date.now())),
-      startPrayer: (prayerType: string, duration: number, shrineName?: string) =>
-        commit(rules.startPrayer(current(), prayerType, duration, Date.now(), shrineName)),
+      startPrayer: (prayerType: string, duration: number) =>
+        commit(rules.startPrayer(current(), prayerType, duration, Date.now())),
+      completeRitual: (ritual: Ritual) => commitResult(rules.completeRitual(current(), ritual)),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
       completePrayer: () => commitResult(rules.completePrayer(current(), Date.now())),
       recordVisit: (shrine: Shrine) => commitResult(rules.recordVisit(current(), shrine, Date.now())),
+      toggleBookmark: (shrine: Shrine) => commit(rules.toggleBookmark(current(), shrine, Date.now())),
       drawOmikuji: () => commitResult(rules.drawOmikuji(current(), Date.now())),
       addShrine: (shrine: Shrine) =>
         commit({ ...current(), customShrines: [...current().customShrines, shrine] }),

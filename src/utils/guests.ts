@@ -3,7 +3,10 @@
 
 import { FAMILIAR_DAYS, getGuestShrines, Guest, GUESTS, LONG_PRAYER } from '../constants/guests';
 import { toYashiroId } from '../constants/greatShrines';
+import { parseGoenPart } from '../constants/goen';
+import { getPartKind } from '../constants/trees';
 import { GameState, GuestId, GuestRecord, PartId, PlacedPart } from '../types';
+import { hash } from './hash';
 import { getSeason, getSky } from './skyUtils';
 import { dayKey } from './shrineGame';
 
@@ -14,30 +17,24 @@ export interface PresentGuest {
   y: number;
 }
 
-const hash = (text: string): number => {
-  let value = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    value = Math.imul(value ^ text.charCodeAt(i), 16777619);
-  }
-  // 1文字違いでも並びが大きく変わるようにかき混ぜる
-  value ^= value >>> 15;
-  value = Math.imul(value, 2246822507);
-  value ^= value >>> 13;
-  return value >>> 0;
-};
-
 /** その来客が立てる場所。置き方が合わなければ空 */
 const findSpots = (guest: Guest, placed: PlacedPart[]): PlacedPart[] => {
-  const homes: PartId[] = guest.feature ? getGuestShrines(guest.id).map(toYashiroId) : guest.at;
-  const { beside } = guest;
+  const { beside, feature } = guest;
+  const homes: PartId[] = feature ? getGuestShrines(guest.id).map(toYashiroId) : guest.at;
+  const isHome = (partId: PartId) => {
+    if (homes.includes(getPartKind(partId))) return true;
+    // ご縁の社にも、祠から社へ育つと使いが来る
+    const goen = feature ? parseGoenPart(partId) : null;
+    return goen !== null && goen.level > 1 && goen.goen.features.includes(feature as string);
+  };
   return placed.filter(
     item =>
-      homes.includes(item.partId) &&
+      isHome(item.partId) &&
       (!beside ||
         placed.some(
           other =>
             other !== item &&
-            beside.includes(other.partId) &&
+            beside.includes(getPartKind(other.partId)) &&
             Math.abs(other.x - item.x) <= 1 &&
             Math.abs(other.y - item.y) <= 1
         ))

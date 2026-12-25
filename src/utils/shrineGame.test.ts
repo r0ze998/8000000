@@ -74,7 +74,7 @@ describe('祈り', () => {
     const result = completePrayer(state, now + 600000);
     expect(result?.reward).toEqual({
       culturalCapital: 20,
-      parts: ['sakura-1', 'path-1', 'path-1', 'path-1'],
+      parts: [expect.stringMatching(/^tree-sakura1-07-/), 'path-1', 'path-1', 'path-1'],
       grownTo: null
     });
     expect(completePrayer(result!.state, now + 600001)).toBeNull();
@@ -98,7 +98,7 @@ describe('祈り', () => {
 describe('参拝', () => {
   test('同じ神社は1日1度。別の日の再訪は節目に数えない', () => {
     const first = visit(createInitialState(), 'a', at(6, 10));
-    expect(first.reward).toMatchObject({ culturalCapital: 100, parts: ['temizu-1', 'lantern-stone'] });
+    expect(first.reward).toMatchObject({ culturalCapital: 100, parts: ['goen-local-1', 'temizu-1', 'lantern-stone'] });
     expect(first.reward.grownTo?.name).toBe('村の社');
     expect(recordVisit(first.state, shrine('a'), at(6, 10, 20))).toBeNull();
 

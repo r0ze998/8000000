@@ -332,3 +332,76 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.my-shrine-note {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.my-shrine-goal span:not(.part-thumb) {
+  min-width: 0;
+}
+
+.my-shrine-goal b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-shrine-trays {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px;
+}
+
+.my-shrine-trays button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.my-shrine-trays button[aria-pressed='true'] {
+  background: var(--gold);
+  color: #2b1d08;
+}
+
+.my-shrine-trays button:disabled {
+  opacity: 0.5;
+}
+
+.my-shrine-trays small {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.my-shrine-part .great {
+  top: 4px;
+  right: 4px;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--gold);
+  color: #2b1d08;
+  font-size: 11px;
+}
+
+.my-shrine-more {
+  align-content: center;
+  gap: 6px;
+}
+
+@media (min-width: 900px) {
+  .my-shrine-trays {
+    padding: 0;
+  }
+
+  .my-shrine-trays button:not([aria-pressed='true']) {
+    background: var(--field);
+  }
+}

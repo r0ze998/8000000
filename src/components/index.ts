@@ -7,6 +7,7 @@ export { default as Welcome } from './common/Welcome';
 // Feature components
 // Explore は地図の部品が大きいので、App で開くときに読み込む
 export { default as Worship } from './features/worship/Worship';
+export { default as Ritual } from './features/worship/Ritual';
 export { default as PrayerSession } from './features/worship/PrayerSession';
 export { default as CompletionModal } from './features/worship/CompletionModal';
 export { default as Profile } from './features/profile/Profile';

@@ -3,41 +3,36 @@
   flex-direction: column;
 }
 
-.worship-distant {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 16px;
-  padding: 4px 4px 4px 16px;
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--surface-ink);
+.worship-question {
+  min-height: 116px;
+  text-align: center;
+}
+
+.worship-question p {
   font-size: 14px;
+  font-weight: 700;
 }
 
-.worship-distant b {
-  font-size: 16px;
-}
-
-.worship-distant button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+.worship-question h1 {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: min(29px, 7.2vw);
+  font-weight: 400;
+  line-height: 1.45;
 }
 
 .worship-tree {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 320px;
+  min-height: 250px;
   text-align: center;
 }
 
 .worship-tree-scene {
   position: relative;
   flex: 1;
-  min-height: 220px;
+  min-height: 200px;
   margin: 0 -20px;
   mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent), linear-gradient(#000 82%, transparent);
   mask-composite: intersect;
@@ -52,15 +47,8 @@
   margin: 0 auto;
 }
 
-.worship-tree h2 {
-  margin-top: 4px;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 400;
-}
-
 .worship-tree p {
-  min-height: 3.3em;
+  margin: 2px 0 12px;
   font-size: 14px;
 }
 
@@ -98,9 +86,9 @@
   margin-top: 12px;
 }
 
-.worship-durations {
+.worship-choices {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: 16px;
@@ -108,7 +96,7 @@
   color: var(--surface-ink);
 }
 
-.worship-durations span {
+.worship-choices span {
   display: grid;
   place-items: center;
   height: 44px;
@@ -118,31 +106,76 @@
   cursor: pointer;
 }
 
-.worship-durations input:checked + span {
+.worship-choices input:checked + span {
   background: var(--surface-ink);
   color: var(--surface);
 }
 
-.worship-durations input:focus-visible + span {
+.worship-choices input:focus-visible + span {
   outline: 3px solid var(--focus);
+}
+
+.worship-choices.worship-durations {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+/* 長さの欄と同じ高さにして、切り替えても動かないようにする */
+.worship-about {
+  display: grid;
+  place-content: center;
+  min-height: 52px;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 背の低い画面でも、始めるボタンまで一度に見せる */
+@media (max-height: 640px) and (max-width: 899px) {
+  .worship-question {
+    min-height: 0;
+  }
+
+  .worship-question h1 {
+    margin-top: 0;
+    font-size: 22px;
+  }
+
+  .worship-tree,
+  .worship-tree-scene {
+    min-height: 110px;
+  }
+
+  .worship-tree p {
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+
+  .worship-start {
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .worship-about {
+    min-height: 0;
+    font-size: 12px;
+  }
 }
 
 @media (min-width: 900px) {
   .worship {
     display: grid;
     grid-template-columns: minmax(300px, 1fr) minmax(360px, 440px);
-    grid-template-rows: auto auto auto 1fr auto auto 1fr;
+    grid-template-rows: 1fr auto auto auto auto auto 1fr;
     column-gap: 48px;
   }
 
-  .worship > .page-title,
-  .worship > .page-lead,
-  .worship > .worship-distant {
-    grid-column: 1 / -1;
+  .worship-question {
+    grid-row: 4;
+    grid-column: 2;
   }
 
   .worship-tree {
-    grid-row: 4 / -1;
+    grid-row: 1 / -1;
+    grid-column: 1;
   }
 
   .worship-tree-scene {
@@ -150,6 +183,7 @@
   }
 
   .worship-types {
+    margin-top: 12px;
     grid-row: 5;
     grid-column: 2;
   }

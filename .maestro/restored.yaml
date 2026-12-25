@@ -9,9 +9,10 @@ appId: app.yaoyorozu.shrine
 - assertNotVisible: "神社をひらく"
 - tapOn: "参拝帳"
 - extendedWaitUntil:
-    visible: "明治神宮"
+    visible: ".*明治神宮.*"
     timeout: 15000
 - takeScreenshot: 06-restored
+- tapOn: "設定"
 - scrollUntilVisible:
     element: "毎日のお知らせ.*"
     direction: DOWN

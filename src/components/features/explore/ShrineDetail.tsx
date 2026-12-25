@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { findGoen, getGoenLevel, getNextGoenLevel, Goen, toGoenPart } from '../../../constants/goen';
 import { describeShrine, findGreatShrine, toYashiroId } from '../../../constants/greatShrines';
 import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { getPart } from '../../../constants/shrineParts';
@@ -7,7 +8,7 @@ import { Shrine } from '../../../types';
 import { formatDate, formatDistance } from '../../../utils/formatUtils';
 import { isNative } from '../../../utils/native';
 import { checkArrival, getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
-import { countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
+import { countGoen, countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import './ShrineDetail.css';
@@ -18,7 +19,6 @@ interface ShrineDetailProps {
   userLocation: UserLocation | null;
   onClose: () => void;
   onVisited: (shrine: Shrine) => void;
-  onPrayFromAfar: (shrine: Shrine) => void;
 }
 
 const ShrineDetail: React.FC<ShrineDetailProps> = ({
@@ -26,8 +26,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   game,
   userLocation,
   onClose,
-  onVisited,
-  onPrayFromAfar
+  onVisited
 }) => {
   const [isChecking, setIsChecking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -38,6 +37,8 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const great = findGreatShrine(shrine.id);
   const isMemorial = isMemorialShrine(shrine.name);
   const milestone = getNextMilestone(game.state);
+  const goen = findGoen(shrine.name);
+  const isMarked = game.state.bookmarks.some(item => item.shrineId === shrine.id);
 
   const handleVisit = async () => {
     setIsChecking(true);
@@ -88,15 +89,17 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         </div>
       )}
 
-      {(lastVisit || !great) && (
+      {goen && <GoenNote goen={goen} shrines={countGoen(game.state.visits).get(goen.id) ?? 0} isVisited={visits.length > 0} isShort={Boolean(great)} />}
+
+      {(lastVisit || (!great && (isMemorial || milestone))) && (
         <p className="shrine-detail-gift">
           {lastVisit
             ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）`
             : isMemorial
             ? '参拝帳に記録できます。戦没者を慰霊する神社のため、部品や文化資本は授かりません'
             : milestone && milestone.shrines === countRewardedShrines(game.state) + 1
-            ? `はじめての参拝で「${milestone.parts.map(id => getPart(id).name)[0]}」を授かります`
-            : 'はじめての参拝で「鳥居」を授かります'}
+            ? `はじめての参拝で「${milestone.parts.map(id => getPart(id).name)[0]}」も授かります`
+            : 'はじめての参拝で「鳥居」も授かります'}
         </p>
       )}
 
@@ -111,12 +114,10 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         {isDoneToday ? '今日は参拝しました' : isChecking ? '位置を確かめています…' : '着いたので参拝する'}
       </button>
       <div className="shrine-detail-sub">
-        {!isMemorial && (
-          <button type="button" className="button" onClick={() => onPrayFromAfar(shrine)}>
-            <Icon name="pray" size={20} />
-            遠くから祈る
-          </button>
-        )}
+        <button type="button" className="button" aria-pressed={isMarked} onClick={() => game.toggleBookmark(shrine)}>
+          <Icon name={isMarked ? 'check' : 'mark'} size={20} />
+          {isMarked ? '留めました' : '心に留める'}
+        </button>
         <a
           className="button"
           href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`}
@@ -129,7 +130,35 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       </div>
       <p className="shrine-detail-note">
         位置は参拝の確認にだけ使い、保存しません。神前では画面を閉じて、ゆっくりお参りください。
-        非公式のアプリで、神社との提携はありません。{great && '写しはアプリの中の絵で、神社の授与品ではありません。'}
+        非公式のアプリで、神社との提携はありません。{goen && 'ご縁は神社の名前から見分けています。'}{great && '写しはアプリの中の絵で、神社の授与品ではありません。'}
+      </p>
+    </div>
+  );
+};
+
+interface GoenNoteProps {
+  goen: Goen;
+  /** この縁で参拝した社の数 */
+  shrines: number;
+  isVisited: boolean;
+  /** 写しの説明と並ぶときは、手短にする */
+  isShort: boolean;
+}
+
+/** その社に参拝すると、境内のご縁の社がどうなるか */
+const GoenNote: React.FC<GoenNoteProps> = ({ goen, shrines, isVisited, isShort }) => {
+  const next = getNextGoenLevel(shrines);
+  const rest = next ? next.shrines - shrines : 0;
+  let effect = `${goen.name}の社は、${shrines}社とご縁を結びました`;
+  if (next && !isVisited && rest === 1) effect = `参拝すると、境内に${goen.name}の「${next.suffix}」が${shrines ? '育ちます' : '建ちます'}`;
+  else if (next) effect = `境内の社が「${next.suffix}」に育つまで、あと${rest}社`;
+  return (
+    <div className="shrine-detail-goen">
+      <PartThumb id={toGoenPart(goen.id, getGoenLevel(shrines + (isVisited ? 0 : 1)) || 1)} size={isShort ? 52 : 72} />
+      <p>
+        <b>{goen.name}</b>
+        {!isShort && goen.note}
+        <small>{effect}</small>
       </p>
     </div>
   );

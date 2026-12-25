@@ -386,6 +386,7 @@ const foxStatue: Draw = b => {
 };
 ANIMALS.fox = foxStatue;
 
+export const isAnimal = (name: string): boolean => name in ANIMALS;
 /** 境内を訪れる神使にも、写しと同じ姿を使う */
 export const drawAnimal = (name: string): Draw => ANIMALS[name] as Draw;
 
@@ -972,7 +973,7 @@ export interface ShrineScenery {
 }
 
 /** 神社の景色を1マスに添える。大きな物から順に、空いた場所へ置く */
-export const drawFeatures = (b: ModelBuilder, names: string[], look: { paint: ShrinePaint; roof: ShrineRoofing }, seed = 0): ShrineScenery => {
+export const drawFeatures = (b: ModelBuilder, names: string[], look: { paint: ShrinePaint; roof: ShrineRoofing }, seed = 0, isBare = false): ShrineScenery => {
   let raise = 0;
   let hasFront = false;
   const animals: Array<[number, number, number]> = [[0.34, 0.33, -0.35], [-0.34, 0.33, 0.35]];
@@ -1017,6 +1018,8 @@ export const drawFeatures = (b: ModelBuilder, names: string[], look: { paint: Sh
       if (place) plant(name, place);
     });
   });
+
+  if (isBare) return { raise, hasFront };
 
   // 空いた所には、鎮守の森の木と石灯籠を置く
   const has = (list: string[]) => names.some(name => list.includes(name));

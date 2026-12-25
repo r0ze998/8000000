@@ -162,10 +162,18 @@
   font-size: 14px;
 }
 
-.explore-great-only {
-  align-self: flex-start;
+.explore-filters {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 0 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.explore-filters button {
+  flex: none;
   min-height: 36px;
-  margin: 0 16px 8px;
   padding: 0 14px;
   border: 2px solid var(--gold);
   border-radius: 18px;
@@ -173,7 +181,7 @@
   font-weight: 700;
 }
 
-.explore-great-only[aria-pressed='true'] {
+.explore-filters button[aria-pressed='true'] {
   background: var(--gold);
   color: #2b1d08;
 }

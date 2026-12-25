@@ -131,7 +131,8 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
   });
 
   await step('毎日のお知らせ', async () => {
-    await page.getByRole('button', { name: '参拝帳' }).click();
+    await page.getByRole('button', { name: '参拝帳', exact: true }).click();
+    await page.getByRole('tab', { name: '設定' }).click();
     const select = page.locator('.profile-row', { hasText: '毎日のお知らせ' }).locator('select');
     await select.waitFor();
     check('通知の許可は、使うまで求めない', !adb('shell', 'dumpsys', 'activity', 'top').includes('GrantPermissionsActivity'));
@@ -219,6 +220,7 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.getByRole('button', { name: '祈る', exact: true }).click();
     await sleep(2500);
     shot('08-pray');
+    await page.getByText('静かに祈る').click();
     await page.getByRole('button', { name: '祈りを捧げる' }).click();
     await page.locator('.prayer-session').waitFor();
     await sleep(4000);
@@ -227,6 +229,44 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     adb('shell', 'input', 'keyevent', 'BACK');
     await sleep(1500);
     check('祈りの途中で戻ると、アプリを離れる', !adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0].includes(PKG));
+  });
+
+  await step('所作の祈り', async () => {
+    page = await open();
+    if (await page.locator('.prayer-session').isVisible().catch(() => false)) await page.locator('.prayer-session button').click();
+    await page.getByRole('button', { name: '祈る', exact: true }).click();
+    await page.getByRole('button', { name: '祈りを捧げる' }).click();
+    await sleep(3000);
+    shot('14-wash');
+    // 指でなでる代わりのボタンを、花びらが寄りきるまで押す
+    const bless = page.getByRole('button', { name: 'ひとすくいで清める' });
+    const words = page.locator('.ritual-words button').first();
+    for (let i = 0; i < 12 && !(await words.isVisible()); i += 1) {
+      if ((await bless.isVisible()) && (await bless.isEnabled())) await bless.click({ timeout: 5000 }).catch(() => undefined);
+      await sleep(2000);
+    }
+    await words.click();
+    shot('15-ask');
+    await page.getByRole('button', { name: '種に込める' }).click();
+    await page.getByText('押さえて、息を吸う').waitFor();
+    const { width, height } = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    const scale = Number(/(\d+)x\d+/.exec(adb('shell', 'wm', 'size'))[1]) / width;
+    const at = [(width / 2) * scale, height * 0.6 * scale];
+    for (let i = 0; i < 4; i += 1) {
+      swipe(...at, ...at, 2500);
+      await sleep(800);
+    }
+    shot('16-breath');
+    await page.getByRole('button', { name: /納める/ }).click();
+    await sleep(1500);
+    for (let i = 0; i < 5; i += 1) {
+      tap({ x: at[0], y: at[1] });
+      await sleep(2200);
+    }
+    await page.locator('.completion').waitFor();
+    await sleep(2500);
+    shot('17-tree');
+    check('所作の祈りで木が育つ', (await page.locator('.completion h2').innerText()).includes('が育ちました'));
   });
 
   const crashes = adb('logcat', '-d', '-b', 'crash');

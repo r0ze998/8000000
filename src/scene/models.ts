@@ -1,8 +1,12 @@
 import * as THREE from 'three';
+import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
-import { BasicPartId, PartId, Season } from '../types';
+import { parseTree, TreeLook } from '../constants/trees';
+import { BasicPartId, PartId, Season, TreeSpecies } from '../types';
+import { drawGoen } from './goen';
 import { ModelBuilder } from './modelBuilder';
 import { createRandom } from './noise';
+import { drawCedar, drawTree, trunkRope } from './trees';
 import { drawYashiro } from './yashiro';
 
 type Vec3 = [number, number, number];
@@ -35,154 +39,9 @@ const C = {
 
 type LeafColors = [string, string, string];
 
-const LEAVES: Record<'sakura' | 'maple' | 'pine' | 'cedar' | 'bamboo' | 'shrub', LeafColors> = {
-  sakura: ['#dd7f9c', '#f8bccb', '#fff0f3'],
-  maple: ['#a5281a', '#e2562b', '#f8a544'],
-  pine: ['#1f5540', '#3c8258', '#79b06c'],
-  cedar: ['#1e4d3b', '#38744f', '#6ba362'],
-  bamboo: ['#4f8a35', '#86ba4d', '#c3df7c'],
-  shrub: ['#2f6b42', '#4d9150', '#86bd62'],
-};
+const SHRUB: LeafColors = ['#2f6b42', '#4d9150', '#86bd62'];
 
 const TAU = Math.PI * 2;
-
-// =============================================================================
-// 木
-// =============================================================================
-
-/** 枝分かれした幹に、葉の茂みを段違いに重ねる */
-const roundTree = (b: ModelBuilder, colors: LeafColors, seed: number, leaf: [number, number]) => {
-  const random = createRandom(seed);
-  b.limb([0, 0, 0], [0.03, 0.34, 0.01], 0.105, 0.07, C.bark);
-  [0, 1, 2, 3].forEach(i => {
-    const a = (i / 4) * TAU + 0.5;
-    b.limb([0, 0.09, 0], [Math.cos(a) * 0.17, -0.01, Math.sin(a) * 0.17], 0.05, 0.02, C.barkDark);
-  });
-  b.limb([0.03, 0.32, 0.01], [0.24, 0.72, 0.06], 0.062, 0.03, C.bark, { birth: 0.1 });
-  b.limb([0.03, 0.33, 0.01], [-0.25, 0.7, 0.05], 0.058, 0.026, C.bark, { birth: 0.14 });
-  b.limb([0.03, 0.34, 0.01], [0.02, 0.86, -0.12], 0.06, 0.026, C.bark, { birth: 0.12 });
-
-  const canopies: Array<[Vec3, Vec3, number]> = [
-    [[0, 0.94, -0.02], [0.34, 0.27, 0.33], 210],
-    [[0.29, 0.78, 0.1], [0.25, 0.19, 0.24], 120],
-    [[-0.3, 0.77, 0.07], [0.26, 0.2, 0.25], 125],
-    [[0.09, 0.78, -0.3], [0.25, 0.18, 0.22], 105],
-    [[-0.07, 0.72, 0.29], [0.24, 0.17, 0.2], 105],
-    [[0.13, 1.14, 0.03], [0.21, 0.16, 0.2], 90],
-    [[-0.15, 1.08, -0.06], [0.2, 0.15, 0.2], 85]
-  ];
-  canopies.forEach(([at, radii, count], i) =>
-    b.leaves(at, radii, { count, leaf, colors, random, birth: 0.2 + i * 0.1 })
-  );
-  // 根元に落ちた花びらと葉
-  for (let i = 0; i < 16; i += 1) {
-    const a = random() * TAU;
-    const r = 0.16 + random() * 0.3;
-    b.add(new THREE.CircleGeometry(0.018 + random() * 0.012, 4), colors[1 + (i % 2)] as string, {
-      at: [Math.cos(a) * r, 0.012, Math.sin(a) * r],
-      turn: [-Math.PI / 2, 0, a],
-      ground: true,
-      birth: 0.8,
-    });
-  }
-};
-
-const pine = (b: ModelBuilder) => {
-  const random = createRandom(11);
-  b.limb([0.02, 0, 0], [-0.13, 0.32, 0.02], 0.1, 0.075, C.bark);
-  b.limb([-0.13, 0.3, 0.02], [0.06, 0.62, -0.02], 0.075, 0.055, C.bark, { birth: 0.1 });
-  b.limb([0.06, 0.6, -0.02], [-0.02, 0.96, 0.01], 0.055, 0.03, C.bark, { birth: 0.2 });
-  b.limb([-0.13, 0.32, 0.02], [-0.34, 0.5, 0.1], 0.045, 0.02, C.bark, { birth: 0.18 });
-  b.limb([0.03, 0.56, 0], [0.32, 0.64, 0.04], 0.042, 0.02, C.bark, { birth: 0.24 });
-  [0, 1, 2].forEach(i => {
-    const a = (i / 3) * TAU;
-    b.limb([0.02, 0.07, 0], [Math.cos(a) * 0.16, -0.01, Math.sin(a) * 0.16], 0.045, 0.018, C.barkDark);
-  });
-  const pads: Array<[Vec3, Vec3, number]> = [
-    [[-0.34, 0.56, 0.1], [0.25, 0.09, 0.22], 110],
-    [[0.33, 0.7, 0.05], [0.24, 0.09, 0.22], 110],
-    [[-0.12, 0.78, 0.16], [0.24, 0.09, 0.19], 100],
-    [[0.08, 0.76, -0.24], [0.22, 0.08, 0.18], 90],
-    [[-0.02, 1.02, 0], [0.27, 0.12, 0.25], 135]
-  ];
-  pads.forEach(([at, radii, count], i) =>
-    b.leaves(at, radii, { count, leaf: [0.032, 0.13], colors: LEAVES.pine, random, birth: 0.28 + i * 0.12, core: 0.88 })
-  );
-};
-
-const cedar = (b: ModelBuilder, scale = 1) => {
-  const random = createRandom(scale > 1 ? 63 : 41);
-  const s = (n: number) => n * scale;
-  b.limb([0, 0, 0], [0, s(1.5), 0], s(0.095), s(0.02), C.bark);
-  [0, 1, 2, 3, 4].forEach(i => {
-    const a = (i / 5) * TAU;
-    b.limb([0, s(0.09), 0], [Math.cos(a) * s(0.16), -0.01, Math.sin(a) * s(0.16)], s(0.045), s(0.018), C.barkDark);
-  });
-  const tiers = 7;
-  for (let i = 0; i < tiers; i += 1) {
-    const t = i / (tiers - 1);
-    const r = s(0.4 * Math.pow(1 - t * 0.86, 0.9));
-    b.leaves([0, s(0.5 + t * 1.08), 0], [r, s(0.17 - t * 0.04), r], {
-      count: Math.round(135 - t * 80),
-      leaf: [s(0.05), s(0.13)],
-      colors: LEAVES.cedar,
-      random,
-      birth: 0.12 + i * 0.11,
-      snow: 0.6,
-    });
-  }
-};
-
-const bamboo = (b: ModelBuilder) => {
-  const random = createRandom(5);
-  const stalks: Vec3[] = [
-    [-0.22, 1.42, 0.1],
-    [0.03, 1.62, -0.2],
-    [0.24, 1.28, 0.13],
-    [-0.05, 1.12, 0.26],
-    [0.29, 1.02, -0.2],
-    [-0.28, 1.0, -0.2]
-  ];
-  stalks.forEach(([x, h, z], i) => {
-    const birth = i * 0.11;
-    const lean: [number, number] = [(random() - 0.5) * 0.18, (random() - 0.5) * 0.18];
-    const joint = (t: number): Vec3 => [x + lean[0] * t * t, h * t, z + lean[1] * t * t];
-    const joints = 6;
-    for (let k = 0; k < joints; k += 1) {
-      const green = (i + k) % 2 ? '#8cb65a' : '#7cab4f';
-      b.limb(joint(k / joints), joint((k + 1) / joints), 0.034 - k * 0.003, 0.032 - k * 0.003, green, { birth: birth + k * 0.03 });
-      if (k > 0) b.cylinder(0.04 - k * 0.003, 0.04 - k * 0.003, 0.014, '#d7e3a5', { at: joint(k / joints), birth: birth + k * 0.03 });
-    }
-    [0.98, 0.8, 0.62].forEach((t, k) => {
-      const at = joint(t);
-      const a = random() * TAU;
-      b.leaves([at[0] + Math.cos(a) * 0.06 * k, at[1], at[2] + Math.sin(a) * 0.06 * k], [0.17, 0.11, 0.17], {
-        count: 34, leaf: [0.034, 0.17], colors: LEAVES.bamboo, random, birth: Math.min(0.88, birth + 0.2 + k * 0.05), core: 0, snow: 0.4,
-      });
-    });
-  });
-  [[0.12, 0.05], [-0.14, -0.06]].forEach(([x, z]) =>
-    b.add(new THREE.ConeGeometry(0.035, 0.15, 7), '#a98556', { at: [x as number, 0.07, z as number], smooth: true })
-  );
-};
-
-/** 幹に巻いた太い縄 */
-const trunkRope = (b: ModelBuilder, radius: number, y: number, x = 0) => {
-  const beads = 26;
-  for (let i = 0; i < beads; i += 1) {
-    const a = (i / beads) * TAU;
-    b.ball(0.042, i % 2 ? C.rope : C.ropeDark, { at: [x + Math.sin(a) * radius, y, Math.cos(a) * radius], size: [0.8, 1, 1], turn: [0, a, 0.5] }, 7);
-  }
-};
-
-/** 若木を2本、向きを変えて重ねた大木。葉の隙間が埋まり、樹冠が広がる */
-const greatTree = (b: ModelBuilder, scale: number, draw: (tree: ModelBuilder, isInner: boolean) => void) => {
-  [false, true].forEach(isInner => {
-    const tree = b.fresh();
-    draw(tree, isInner);
-    b.graft(tree, isInner ? { turn: 2.3, scale: scale * 0.86, at: [0, scale * 0.16, 0] } : { scale });
-  });
-};
 
 // =============================================================================
 // 屋根としめ縄
@@ -327,7 +186,7 @@ const stoneLantern = (b: ModelBuilder) => {
   b.cylinder(0.05, 0.03, 0.03, C.stoneDark, { at: [0, 0.785, 0] }, 10);
   b.ball(0.042, C.stoneLight, { at: [0, 0.83, 0], snow: true }, 10);
   b.add(new THREE.ConeGeometry(0.022, 0.05, 8), C.stoneLight, { at: [0, 0.875, 0], smooth: true });
-  b.leaves([0.15, 0.03, 0.12], [0.08, 0.05, 0.07], { count: 24, leaf: [0.04, 0.06], colors: LEAVES.shrub, random: createRandom(2) });
+  b.leaves([0.15, 0.03, 0.12], [0.08, 0.05, 0.07], { count: 24, leaf: [0.04, 0.06], colors: SHRUB, random: createRandom(2) });
   b.light(0, 0.58, 0);
 };
 
@@ -602,7 +461,11 @@ const offeringBox = (b: ModelBuilder, z: number) => {
   b.ball(0.02, C.gold, { at: [0, 0.12, z + 0.053], size: [1, 1, 0.3] }, 8);
 };
 
-const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
+type TreeKind = `${TreeSpecies}-${1 | 2}`;
+/** 木の種類を代表する1本。遠くの島や、種類の見本に使う */
+const SAMPLE_SEEDS: Record<TreeSpecies, number> = { sakura: 21, maple: 34, pine: 11, cedar: 41, bamboo: 5 };
+
+const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void> = {
   'path-1': b => {
     const random = createRandom(3);
     const tones = ['#cfcabb', '#beb9a9', '#d9d4c6', '#c7c2b1', '#d2ccbb'];
@@ -648,35 +511,6 @@ const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
       b.add(new THREE.ConeGeometry(0.03, 0.06, 4), spot as string, { at: put(-0.09), size: [1, 1, 0.3], turn: [Math.PI / 2, 0, -a], ground: true });
     });
   },
-  'sakura-1': b => roundTree(b, LEAVES.sakura, 21, [0.075, 0.085]),
-  'maple-1': b => roundTree(b, LEAVES.maple, 34, [0.075, 0.1]),
-  'pine-1': pine,
-  'cedar-1': b => cedar(b),
-  'bamboo-1': bamboo,
-  'sakura-2': b => {
-    greatTree(b, 1.5, (tree, isInner) => roundTree(tree, LEAVES.sakura, isInner ? 22 : 21, [0.055, 0.062]));
-    trunkRope(b, 0.17, 0.36, 0.02);
-  },
-  'maple-2': b => {
-    greatTree(b, 1.5, (tree, isInner) => roundTree(tree, LEAVES.maple, isInner ? 35 : 34, [0.055, 0.074]));
-    trunkRope(b, 0.17, 0.36, 0.02);
-  },
-  'pine-2': b => {
-    greatTree(b, 1.42, pine);
-    trunkRope(b, 0.21, 0.32, -0.04);
-  },
-  'cedar-2': b => {
-    greatTree(b, 1.45, tree => cedar(tree));
-    trunkRope(b, 0.15, 0.38);
-  },
-  'bamboo-2': b => {
-    greatTree(b, 1.28, bamboo);
-    // 四つ目垣
-    [-1, 1].forEach(z => {
-      [-0.4, -0.2, 0, 0.2, 0.4].forEach(x => b.cylinder(0.016, 0.018, 0.34, '#c9b06a', { at: [x, 0.17, z * 0.44] }));
-      [0.12, 0.26].forEach(y => b.cylinder(0.013, 0.013, 0.92, '#b89c56', { at: [0, y, z * 0.44], turn: [0, 0, Math.PI / 2] }));
-    });
-  },
   'lantern-stone': stoneLantern,
   'lantern-1': paperLantern,
   'flag-1': b => {
@@ -709,11 +543,11 @@ const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
     const moss: LeafColors = ['#55783a', '#7d9f4d', '#a9c46c'];
     b.leaves([-0.1, 0.36, -0.02], [0.19, 0.07, 0.16], { count: 90, leaf: [0.035, 0.045], colors: moss, random });
     b.leaves([0.22, 0.17, 0.1], [0.11, 0.05, 0.1], { count: 45, leaf: [0.03, 0.04], colors: moss, random });
-    b.leaves([-0.3, 0.05, 0.2], [0.1, 0.07, 0.09], { count: 40, leaf: [0.05, 0.08], colors: LEAVES.shrub, random });
+    b.leaves([-0.3, 0.05, 0.2], [0.1, 0.07, 0.09], { count: 40, leaf: [0.05, 0.08], colors: SHRUB, random });
   },
   'flower-1': b => {
     const random = createRandom(17);
-    b.leaves([0, 0.16, 0], [0.34, 0.2, 0.31], { count: 150, leaf: [0.09, 0.13], colors: LEAVES.shrub, random });
+    b.leaves([0, 0.16, 0], [0.34, 0.2, 0.31], { count: 150, leaf: [0.09, 0.13], colors: SHRUB, random });
     const tones: LeafColors[] = [
       ['#5b6cc4', '#8f9fe4', '#cdd6fb'],
       ['#8469c0', '#b096dd', '#e2d3f6'],
@@ -787,7 +621,7 @@ const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
   },
   'senbon-1': b => [-0.4, -0.2, 0, 0.2, 0.4].forEach(z => torii(b, 0.86, z, false)),
   'goshinboku-1': b => {
-    cedar(b, 1.55);
+    drawCedar(b, 1.55, 63);
     b.cylinder(0.15, 0.2, 0.7, C.bark, { at: [0, 0.35, 0] }, 14);
     for (let i = 0; i < 9; i += 1) {
       const a = (i / 9) * TAU;
@@ -801,11 +635,21 @@ const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
   },
 };
 
+const getSample = (id: PartId): TreeLook | null => {
+  const [species, grade] = id.split('-') as [TreeSpecies, string];
+  const seed = SAMPLE_SEEDS[species];
+  return seed ? { species, grade: grade === '2' ? 2 : 1, variety: 0, height: 4, seed } : null;
+};
+
 export const buildPart = (id: PartId, season: Season): ModelBuilder => {
   const builder = new ModelBuilder(season === 'winter');
   const shrine = getGreatShrine(id);
+  const goen = parseGoenPart(id);
+  const tree = parseTree(id) ?? getSample(id);
   if (shrine) drawYashiro(builder, shrine);
-  else BUILDERS[id as BasicPartId](builder);
+  else if (goen) drawGoen(builder, goen.goen, goen.level);
+  else if (tree) drawTree(builder, tree);
+  else BUILDERS[id as keyof typeof BUILDERS](builder);
   return builder;
 };
 
@@ -823,7 +667,7 @@ export const buildHonden = (radius: number, season: Season): ModelBuilder => {
       b.box(0.034, 0.38, 0.034, C.hinokiDark, { at: [x * 0.18, 0.42, 0.11] });
       // 榊と白い瓶子
       b.cylinder(0.018, 0.024, 0.06, C.white, { at: [x * 0.24, 0.23, 0.2] }, 10);
-      b.leaves([x * 0.24, 0.31, 0.2], [0.05, 0.065, 0.05], { count: 26, leaf: [0.03, 0.06], colors: LEAVES.shrub, random: createRandom(6) });
+      b.leaves([x * 0.24, 0.31, 0.2], [0.05, 0.065, 0.05], { count: 26, leaf: [0.03, 0.06], colors: SHRUB, random: createRandom(6) });
     });
     b.box(0.22, 0.27, 0.012, C.lamp, { at: [0, 0.4, 0.116], glow: true });
     [-0.11, 0, 0.11].forEach(x => b.box(0.014, 0.28, 0.02, C.timber, { at: [x, 0.4, 0.124] }));

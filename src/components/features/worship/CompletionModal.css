@@ -177,3 +177,19 @@
 .completion-guests {
   font-size: 14px;
 }
+
+.completion-word {
+  padding: 4px 8px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.completion-write {
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 700;
+}

@@ -3,8 +3,8 @@ import { buildHondenStyle } from './honden';
 import { ModelBuilder } from './modelBuilder';
 import { drawFeatures, drawTorii } from './shrineFeatures';
 
-/** 実在の神社の写し。本殿の様式、葺き方、塗り、鳥居、土地の景色を1マスにまとめる */
-export const drawYashiro = (b: ModelBuilder, shrine: GreatShrine) => {
+/** 実在の神社の写し。本殿の様式、葺き方、塗り、鳥居、土地の景色を1マスにまとめる。size で本殿だけを小さくする */
+export const drawYashiro = (b: ModelBuilder, shrine: GreatShrine, size = 1) => {
   const { features } = shrine;
   const onWater = features.some(name => ['sea', 'lake', 'pond', 'cliff', 'meoto', 'torii-rock'].includes(name));
   if (!onWater) {
@@ -31,7 +31,7 @@ export const drawYashiro = (b: ModelBuilder, shrine: GreatShrine) => {
   const hasFall = features.includes('fall');
   const isNarrow = hasFall || features.includes('castle');
   const crowded = features.includes('pagoda2') || features.includes('pagoda') || features.includes('pagoda13');
-  const scale = Math.min((isNarrow ? 0.62 : crowded ? 0.68 : 0.86) / width, 0.66 / depth, (hasPeak ? 0.6 : 0.78) / box.max.y, 0.66);
+  const scale = Math.min((isNarrow ? 0.62 : crowded ? 0.68 : 0.86) / width, 0.66 / depth, (hasPeak ? 0.6 : 0.78) / box.max.y, 0.66) * size;
   const middle = (box.max.z + box.min.z) / 2;
   b.graft(honden, { at: [isNarrow ? 0.12 : crowded ? -0.09 : 0, base, (hasPeak ? -0.08 : -0.13) - middle * scale], scale });
 
