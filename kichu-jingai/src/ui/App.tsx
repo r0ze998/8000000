@@ -12,6 +12,8 @@ import { cleared, isMain, MAIN_SEED, markCleared } from './main';
 import * as main from './main/script';
 import { Play, Prologue } from './Prologue';
 import { joined, SINS, type Beat } from './story';
+import { preloadLayers } from './Relit';
+import { roomLayers } from './rooms';
 import { Notebook, SettingsPanel, type Marks } from './Panels';
 
 const fixedSeed = (): number | null => {
@@ -35,7 +37,9 @@ export function App() {
   const [marks, setMarks] = useState<Marks>({});
 
   const begin = (seed: number, skipStory = false) => {
-    setG(newGame(seed)); setMarks({}); setRun((r) => r + 1); setBook(false); setTold(skipStory ? (seed === MAIN_SEED ? 3 : 4) : 0); setNotes([]);
+    const fresh = newGame(seed);
+    preloadLayers(roomLayers(fresh.case.acts[0]!.rooms[0]!)); // 序章のうちに、最初の部屋を取り寄せておく
+    setG(fresh); setMarks({}); setRun((r) => r + 1); setBook(false); setTold(skipStory ? (seed === MAIN_SEED ? 3 : 4) : 0); setNotes([]);
     setSaid((s) => ({ sin: s.sin, pact: s.pact, pain: s.pain, kin: seed === MAIN_SEED ? undefined : s.kin }));
     setScreen(skipStory ? 'game' : 'story');
   };

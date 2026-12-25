@@ -18,7 +18,12 @@ export function cel(id: Who, x: Expr, kind: 'talk' | 'blink'): Cel | null {
 
 const kept: HTMLImageElement[] = [];
 /** 表情の切り替えで一瞬消えないよう、先に展開して持っておく */
-export async function preload(urls: string[]): Promise<void> {
-  await Promise.all(urls.map((u) => { const i = new Image(); i.src = u; kept.push(i); return i.decode().catch(() => undefined); }));
+export async function preload(urls: string[], priority: 'high' | 'low' = 'high'): Promise<void> {
+  await Promise.all(urls.map((u) => { const i = new Image(); i.fetchPriority = priority; i.src = u; kept.push(i); return i.decode().catch(() => undefined); }));
+}
+/** 遊んでいる裏で少しずつ読む。一度に頼むと、遅い回線でいま要る絵まで詰まる */
+export async function trickle(urls: string[], lanes = 4): Promise<void> {
+  const rest = [...urls];
+  await Promise.all(Array.from({ length: lanes }, async () => { for (let u; (u = rest.shift());) await preload([u], 'low'); }));
 }
 export const allPortraits = (): string[] => Object.values(ART);

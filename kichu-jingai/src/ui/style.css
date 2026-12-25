@@ -230,6 +230,9 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 /* 揺れと点滅を抑える */
 .calm .shake,.calm .shakebig,.calm .talkbox.cy p{animation:none}.calm .world{transition-duration:.25s}.calm .cut .rays{animation:app 0s .3s both}.calm .gone .gl,.calm .title .key,.calm .title .slit,.calm .lost .key{animation:none}.calm .g3 .gl{animation-duration:2.6s}.calm .g2 .gl{animation-duration:3.4s}.calm .candle i,.calm .tv .bar,.calm .tv:after,.calm .banner .stripes,.calm .spot i{animation:none}
 
+/* 回線が遅いときだけ見える。すぐ描ければ出さない */
+.fetching{position:absolute;inset:0;margin:0;display:grid;place-items:center;pointer-events:none;color:#f3eee3;font-family:var(--mincho);font-weight:800;font-size:28px;opacity:0;animation:fetching .5s 1s forwards}
+@keyframes fetching{to{opacity:1}}
 .boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--k);font-family:var(--mincho);font-weight:800;font-size:28px}
 .inv.talking .people,.inv.talking .map,.inv.talking .spot{visibility:hidden}.inv.talking .roomview{filter:brightness(.62)}
 .end section{position:relative;display:flex;flex-direction:column}

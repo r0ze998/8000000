@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { L } from './lang';
 import { useSettings } from './settings';
 import type { Layers } from './rooms';
 
@@ -69,7 +70,9 @@ const bitmaps = new Map<string, Promise<ImageBitmap>>();
 const load = (url: string): Promise<ImageBitmap> => {
   let p = bitmaps.get(url);
   if (!p) {
-    p = fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+    const get = (ms: number) => fetch(url, { signal: AbortSignal.timeout(ms) }).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.blob(); });
+    p = get(20_000).catch(() => get(90_000)) // 途中で固まったら、一度だけ取り直す
+      .then((b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
     p.catch(() => bitmaps.delete(url));
     bitmaps.set(url, p);
     // 使い終えた絵を溜め込まない。部屋5つと物証数点ぶんを残す
@@ -95,6 +98,7 @@ export function Relit({ layers, optics: o, width, height, aim, onFrame, onReady,
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { calm } = useSettings();
+  const [waiting, setWaiting] = useState(true);
   const cb = useRef({ onFrame, onReady }); cb.current = { onFrame, onReady };
   const still = useRef(calm); still.current = calm;
   useEffect(() => {
@@ -166,9 +170,9 @@ export function Relit({ layers, optics: o, width, height, aim, onFrame, onReady,
         gl.uniform3f(gl.getUniformLocation(prog, 'lens'), o.tan, o.near, o.far);
         set('crop', o.crop); set('power', o.power); set('amb', o.ambient); set('tone', o.tone); set('gloss', o.gloss); set('asp', asp);
       } else cv.style.background = `url("${layers.c}") center/cover`;
-      last = performance.now(); cv.dataset.ready = '1'; cb.current.onReady?.(); id = requestAnimationFrame(frame);
-    }).catch(() => { if (!dead) { cv.style.background = `url("${layers.c}") center/cover`; cb.current.onReady?.(); id = requestAnimationFrame(frame); } });
+      last = performance.now(); cv.dataset.ready = '1'; setWaiting(false); cb.current.onReady?.(); id = requestAnimationFrame(frame);
+    }).catch(() => { if (!dead) { cv.style.background = `url("${layers.c}") center/cover`; setWaiting(false); cb.current.onReady?.(); id = requestAnimationFrame(frame); } });
     return () => { dead = true; cancelAnimationFrame(id); tex.forEach((t) => gl?.deleteTexture(t)); gl?.getExtension('WEBGL_lose_context')?.loseContext(); };
   }, [layers.c]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <canvas ref={ref} className={`relit ${className}`} width={width} height={height} aria-hidden />;
+  return <><canvas ref={ref} className={`relit ${className}`} width={width} height={height} aria-hidden />{waiting && <p className="fetching" role="status">{L('灯りを入れています', 'Lighting the lamps')}</p>}</>;
 }

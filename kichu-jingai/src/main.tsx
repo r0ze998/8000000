@@ -10,7 +10,7 @@ import './ui/debate.css';
 import { createRoot } from 'react-dom/client';
 import { L } from './ui/lang';
 import { App } from './ui/App';
-import { allPortraits, preload } from './ui/portraits';
+import { allPortraits, preload, trickle } from './ui/portraits';
 import { allStages, stageUrl } from './ui/rooms';
 
 const root = createRoot(document.getElementById('root')!);
@@ -22,5 +22,5 @@ void Promise.all([
 ]).then(() => {
   root.render(<App />);
   // 残りの表情と背景は、題字を見ている間に読み込む
-  void preload([...allPortraits(), ...allStages()]);
+  void trickle([...allPortraits(), ...allStages()]);
 });
