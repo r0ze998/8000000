@@ -29,9 +29,9 @@ export function Rig() {
   useFrame(({ clock }, dt0) => {
     const dt = Math.min(0.05, dt0), t = clock.elapsedTime, c = camera as THREE.PerspectiveCamera, moving = settings().motion, tall = size.width / size.height;
     if (view === 'photo') {
-      reel.t += dt; const g = reel.t, r = hand.reach * (tall < 1 ? 1 / Math.max(0.55, tall) : 1); lower.current += ((store.hud && !store.recording ? 0.42 : 0.04) - lower.current) * Math.min(1, dt * 4);
-      if (shot === 'turn') { now.eye.set(STAGE[0] + Math.sin(g * 0.11) * 0.35 * r, STAGE[1] + hand.pivot.y + r * (0.55 + 0.1 * Math.sin(g * 0.16)), STAGE[2] + r * 3.7); now.at.set(STAGE[0], STAGE[1] + hand.pivot.y - lower.current * r, STAGE[2]); now.fov = 31; }
-      else if (shot === 'drift') { const f = 0.5 - 0.5 * Math.cos((g / 30) * Math.PI * 2), a = -0.55 + 1.1 * f; now.eye.set(STAGE[0] + Math.sin(a) * r * (3.9 - 1.5 * f), STAGE[1] + hand.pivot.y + r * (1.05 - 0.55 * f), STAGE[2] + Math.cos(a) * r * (3.9 - 1.5 * f)); now.at.set(STAGE[0], STAGE[1] + hand.pivot.y - lower.current * r * (1 - f * 0.4), STAGE[2]); now.fov = 30; }
+      reel.t += dt; const g = reel.t, r = hand.reach * (tall < 1 ? 1 / Math.max(0.55, tall) : 1); lower.current += ((store.hud && !store.recording ? (tall < 1 ? 0.42 : 0.24) : 0.04) - lower.current) * Math.min(1, dt * 4);
+      if (shot === 'turn') { now.eye.set(STAGE[0] + Math.sin(g * 0.11) * 0.35 * r, STAGE[1] + hand.pivot.y + r * (0.55 + 0.1 * Math.sin(g * 0.16)), STAGE[2] + r * 4.8); now.at.set(STAGE[0], STAGE[1] + hand.pivot.y - lower.current * r, STAGE[2]); now.fov = 31; }
+      else if (shot === 'drift') { const f = 0.5 - 0.5 * Math.cos((g / 30) * Math.PI * 2), a = -0.55 + 1.1 * f; now.eye.set(STAGE[0] + Math.sin(a) * r * (5.2 - 0.9 * f), STAGE[1] + hand.pivot.y + r * (1.05 - 0.55 * f), STAGE[2] + Math.cos(a) * r * (5.2 - 0.9 * f)); now.at.set(STAGE[0], STAGE[1] + hand.pivot.y - lower.current * r * (1 - f * 0.4), STAGE[2]); now.fov = 30; }
       else { const a = Math.sin(g * 0.16) * 0.5, h = Math.sin(g * 0.23) * 0.3; now.eye.set(STAGE[0] + Math.sin(a) * r * 1.42, STAGE[1] + hand.pivot.y + r * (0.36 + h * 0.5), STAGE[2] + Math.cos(a) * r * 1.42); now.at.set(STAGE[0] + a * 0.2 * r, STAGE[1] + hand.pivot.y + r * (0.06 + h * 0.45), STAGE[2] + 0.2 * r); now.fov = 26; }
     } else {
       if (near) {
