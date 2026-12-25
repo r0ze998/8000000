@@ -1,0 +1,49 @@
+/** 手を動かす代わりの自動の職人。テストと、釣り合いの確認だけに使う */
+import type { FormId, StepId, ToolId } from '../engine';
+import { FINISHES, STEPS, kindOf } from '../engine/data';
+import { appraise } from '../engine/score';
+import type { Result } from '../engine/types';
+import { Session, radiusOf } from './session';
+import { normalAt, uvOf, type V3 } from './surface';
+
+const gear = { brush: false, fude: false };
+export function workStep(s: Session, how: 'careful' | 'rough') {
+  const step = s.now!, o: V3 = [0, 0, 0], n: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
+  let at = 0;
+  const line = (tool: ToolId, wobble: number) => {
+    for (const p of s.broken.paths) {
+      s.lift(); const pa = s.shape.patches[p.patch]!;
+      p.line.forEach(([a, t], i) => { const w = wobble * Math.sin(i * 0.9); pa.pos(a, t, o); pa.pos(a + 0.01, t, q); const l = Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) / 0.01; a += (w * 0.7) / l; t = Math.min(1, t + (w * 0.7) / 1.2); pa.pos(a, t, o); normalAt(pa, a, t, n); s.touch(tool, o, n, uvOf(pa, a, t), gear, (at += 0.05), s.kind === 'scroll'); });
+    }
+  };
+  /** 面をくまなく撫でる。over なら、きれいになった所もこすり続ける */
+  const sweep = (tool: ToolId, rounds: number, stop: number, over: boolean) => {
+    const r = radiusOf(step, tool, gear);
+    for (let k = 0; k < rounds && s.progress() < stop; k++) for (const pa of s.shape.patches) {
+      if (!pa.scored) continue;
+      const nt = Math.ceil(1.9 / r) + 2, ns = Math.ceil(3.9 / r) + 2;
+      for (let j = 0; j <= nt; j++) { s.lift(); for (let i = 0; i <= ns; i++) {
+        const a = i / ns, t = (j + (k % 2) * 0.5) / nt; if (t > 1) continue;
+        pa.pos(a, t, o); normalAt(pa, a, t, n);
+        const uv = uvOf(pa, a, t);
+        if (!over && step !== 'press' && step !== 'coat' && step !== 'tea') { const x = Math.min(767, Math.floor(uv[0] * 768)), y = Math.min(767, Math.floor(uv[1] * 768)); if (s.mask[(y * 768 + x) * 4]! < 14) { s.lift(); continue; } }
+        s.touch(tool, o, n, uv, gear, (at += 0.2));
+      } }
+    }
+  };
+  const care = how === 'careful';
+  const act: Record<StepId, () => void> = {
+    dust: () => { sweep('brush', care ? 8 : 2, 0.93, false); if (care) sweep('cloth', 30, 0.985, false); }, stain: () => sweep('cloth', care ? 40 : 14, care ? 0.985 : 2, !care), polish: () => sweep('stone', care ? 40 : 16, care ? 0.985 : 2, !care),
+    rust: () => { if (care) { sweep('stone', 3, 0.7, false); sweep('brush', 60, 0.985, false); } else sweep('stone', 14, 2, true); },
+    fit: () => s.shards.forEach((_, i) => s.drop(i, care ? 0.15 : 0.9)), jiku: () => s.shards.forEach((_, i) => s.drop(i, care ? 0.15 : 0.9)),
+    urushi: () => line('fude', care ? 0 : 0.045), makie: () => line('fude', care ? 0 : 0.045), lining: () => line('fude', care ? 0 : 0.12),
+    togi: () => { for (let k = 0; k < (care ? 4 : 1); k++) line('stone', 0); }, maki: () => { for (let k = 0; k < (care ? 8 : 1); k++) line('powder', 0); },
+    press: () => sweep('brush', care ? 12 : 1, 0.99, true), coat: () => sweep('fude', care ? 12 : 1, 0.99, true), tea: () => sweep('cloth', care ? 12 : 1, 0.99, true),
+  };
+  act[step]();
+}
+export function workAll(form: FormId, seed: number, how: 'careful' | 'rough'): Result {
+  const s = new Session(form, seed), marks: Parameters<typeof appraise>[0]['marks'] = {};
+  for (const st of STEPS[kindOf(form)]) { workStep(s, how); marks[st] = s.judge(); s.close(); }
+  return appraise({ form, marks, found: false }, FINISHES[kindOf(form)][0]!, { want: null, weigh: null, richGold: false });
+}

@@ -1,0 +1,47 @@
+/** 棚・縁台・撮影台に置く品物。準備は worker に任せ、できたら現れる */
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo, useState } from 'react';
+import * as THREE from 'three';
+import { STEPS, kindOf, type FinishId, type FormId } from '../../engine';
+import type { Raw } from '../../craft/session';
+import { build, type Parts } from './itemParts';
+import { prepare } from './textures';
+
+type Slim = Pick<Raw, 'broken' | 'mask' | 'map'>;
+const cache = new Map<string, Promise<Slim>>();
+/** 同じ品を何度も組み立て直さない。覚えるのは直近の16点 */
+function fetchItem(form: FormId, seed: number, step: number, mask: string | null): Promise<Slim> {
+  const key = `${form}/${seed}/${step}/${mask?.length ?? 0}/${mask?.slice(-24) ?? ''}`; let p = cache.get(key);
+  if (!p) { p = prepare(form, seed, step, mask).then(({ broken, mask: m, map }) => ({ broken, mask: m, map })); cache.set(key, p); if (cache.size > 16) cache.delete(cache.keys().next().value!); }
+  return p;
+}
+export interface Shown { form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null }
+export function useParts(it: Shown | null, bvh = false, richGold = false): Parts | null {
+  const [parts, set] = useState<Parts | null>(null), { form, seed, step, mask, finish } = it ?? { form: null, seed: 0, step: 0, mask: null, finish: null };
+  useEffect(() => { if (!form) { set(null); return; } let on = true, made: Parts | null = null; void fetchItem(form, seed, step, mask).then((r) => { if (!on) return; made = build(form, r.broken, r.mask, r.map, finish, bvh); set(made); }); return () => { on = false; set(null); made?.dispose(); }; }, [form, seed, step, mask, finish, bvh]);
+  useEffect(() => { if (parts && form) parts.material.dress(step, finish, true, richGold); }, [parts, form, step, finish, richGold]);
+  return parts;
+}
+/** 品物を置いたときの、破片の散らし方 */
+export function scatter(k: number, n: number, radius: number): { p: THREE.Vector3; q: THREE.Quaternion } {
+  const a = Math.PI * (0.5 + (k - (n - 1) / 2) * 0.42), d = radius * 1.12 + 0.62; // 手前に扇形に並べる
+  return { p: new THREE.Vector3(Math.cos(a) * d * 1.18, 0.16, Math.sin(a) * d), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.25, 0.5 - k * 0.6, 0.25 * k)) };
+}
+export const pieceGap = (it: { form: FormId; step: number }) => { const at = STEPS[kindOf(it.form)].findIndex((s) => s === 'fit' || s === 'jiku'); return at >= 0 && it.step <= at; };
+
+export function ItemView({ item, scale = 1, onClick, name, hover, richGold, base }: { item: Shown; scale?: number; onClick?: () => void; name?: string; hover?: (on: boolean) => void; richGold?: boolean; base?: boolean }) {
+  const parts = useParts(item, false, richGold), gap = pieceGap(item);
+  const root = useMemo(() => new THREE.Group(), []);
+  useEffect(() => {
+    if (!parts) return; root.add(parts.body);
+    parts.pieces.forEach((m, k) => { if (gap && kindOf(item.form) === 'ceramic') { const s = scatter(k, parts.pieces.length, parts.body.geometry.boundingSphere!.radius * 0.8), c = new THREE.Vector3(); m.geometry.computeBoundingBox(); m.geometry.boundingBox!.getCenter(c); m.quaternion.copy(s.q); m.position.copy(s.p).sub(c.applyQuaternion(s.q)); } else if (kindOf(item.form) === 'scroll') m.position.set((k ? 1 : -1) * 1.28, -0.06, 0); if (!(gap && kindOf(item.form) === 'scroll')) root.add(m); });
+    return () => { root.clear(); };
+  }, [parts, root, gap, item.form]);
+  useFrame(({ clock }) => { if (parts) parts.material.u.uTime.value = clock.elapsedTime; });
+  const press = onClick && { onClick: (e: ThreeEvent<MouseEvent>) => { if (e.delta > 6) return; e.stopPropagation(); onClick(); }, onPointerOver: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; hover?.(true); }, onPointerOut: () => { document.body.style.cursor = ''; hover?.(false); } };
+  const flat = kindOf(item.form) === 'scroll';
+  return <group scale={scale} name={name} {...press}>
+    <primitive object={root} position={flat ? [0, 0.16, 0] : [0, 0, 0]} rotation={flat ? [-0.12, 0, 0] : [0, 0, 0]} />
+    {base && flat && <mesh position={[0, 2.1, -0.5]} rotation-x={-0.12}><boxGeometry args={[0.12, 4.4, 0.12]} /><meshStandardMaterial color={0x2a1a10} roughness={0.6} /></mesh>}
+  </group>;
+}

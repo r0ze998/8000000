@@ -1,0 +1,11 @@
+import { describe, expect, it } from 'vitest';
+import { workAll } from '../src/craft/robot';
+
+/** 1品を最後まで直すので遅い。並列に走るよう、種類ごとにファイルを分けている */
+describe('採点：lacquer', () => {
+  it.each(['natsume', 'wan'] as const)('%s：丁寧な手なら S に届き、雑な手なら明らかに低い', (f) => {
+    const good = workAll(f, 42, 'careful'), bad = workAll(f, 42, 'rough');
+    expect(good.total, JSON.stringify(good)).toBeGreaterThanOrEqual(88);
+    expect(bad.total, JSON.stringify(bad)).toBeLessThan(good.total - 12);
+  }, 60000);
+});

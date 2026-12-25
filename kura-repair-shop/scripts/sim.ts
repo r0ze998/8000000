@@ -1,0 +1,10 @@
+/** 釣り合いの確認。例: npm run sim -- 300 */
+import { GOAL_REP, UPGRADES } from '../src/engine';
+import { playRun, type Hand } from '../src/engine/bot';
+
+const n = Number(process.argv.slice(2).find((a) => /^\d+$/.test(a)) ?? 200);
+for (const how of ['careful', 'plain', 'rough', 'idle'] as Hand[]) {
+  const runs = Array.from({ length: n }, (_, i) => playRun(i + 1, how).state), avg = (f: (s: (typeof runs)[number]) => number) => runs.reduce((a, s) => a + f(s), 0) / n;
+  const worth = avg((s) => s.yen + s.upgrades.reduce((a, u) => a + UPGRADES[u].price, 0));
+  console.log(how.padEnd(8), `手持ち ¥${Math.round(avg((s) => s.yen)).toLocaleString()}`, `設備込み ¥${Math.round(worth).toLocaleString()}`, `評判 ${avg((s) => s.rep).toFixed(1)}`, `蔵開き成功 ${Math.round(avg((s) => (s.rep >= GOAL_REP ? 100 : 0)))}%`, `納品 ${avg((s) => s.stats.delivered).toFixed(1)}`, `売上 ${avg((s) => s.stats.sold).toFixed(1)}点`, `設備 ${avg((s) => s.upgrades.length).toFixed(1)}`);
+}
