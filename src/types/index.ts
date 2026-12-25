@@ -39,7 +39,7 @@ export type YashiroId = `yashiro-${string}`;
 
 /** 祈りで育つ木の種類 */
 export type TreeSpecies = 'sakura' | 'maple' | 'pine' | 'cedar' | 'bamboo';
-/** 祈りから育った1本の木。姿はすべて番号の中にあり、同じものは2つとない。読み方は constants/trees.ts */
+/** 祈りから育った1本の木。姿はすべて番号の中にあり、同じものは2つとない。育つと番号が変わる。読み方は constants/trees.ts */
 export type TreeId = `tree-${string}`;
 
 /** 同じ神さまを祀る社どうしの縁 */
@@ -193,7 +193,7 @@ export interface PrayerRecord {
   question?: string;
   /** 問いに答えて書いた、ひとこと */
   word?: string;
-  /** この祈りで育った木。大木になったあとは、その大木 */
+  /** この祈りで植えたか、育てた木。いつも、いまの姿の番号を持つ */
   treeId?: TreeId;
   /** 前の版の「遠くから祈る」で選んだ神社。いまは書き込まない */
   shrineName?: string;
@@ -204,12 +204,16 @@ export interface ActivePrayer {
   prayerType: string;
   duration: number;
   endsAt: number;
+  /** 育てる木。無ければ、新しく植える */
+  treeId?: TreeId;
 }
 
 /** 所作の祈りで決まったこと */
 export interface Ritual {
   prayerType: string;
-  /** 問いに答えた時刻。木の姿は、これと言葉で決まる */
+  /** 育てる木。無ければ、新しく植える */
+  treeId?: TreeId;
+  /** 問いに答えた時刻。植える木の姿は、これと言葉で決まる */
   startedAt: number;
   /** 秒 */
   duration: number;
@@ -233,6 +237,13 @@ export interface OmikujiResult {
   timestamp: number;
 }
 
+/** 残した言葉を見せた日。続けて何度も見せないために覚えておく */
+export interface ShownMemory {
+  at: number;
+  /** 開いて読んだ */
+  isOpened: boolean;
+}
+
 export type SkySetting = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
 export type Sky = Exclude<SkySetting, 'auto'>;
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -254,6 +265,7 @@ export interface GameState {
   bookmarks: Bookmark[];
   guests: Partial<Record<GuestId, GuestRecord>>;
   omikuji: OmikujiResult | null;
+  memory: ShownMemory | null;
   customShrines: Shrine[];
   activePrayer: ActivePrayer | null;
   settings: GameSettings;
@@ -265,8 +277,20 @@ export interface Reward {
   parts: PartId[];
   /** 境内が広がったとき、新しい段階 */
   grownTo: LandStage | null;
+  /** 祈りで植えたか、育てた木 */
+  tree?: TreeReward;
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
+}
+
+export interface TreeReward {
+  id: TreeId;
+  /** 植えたばかりの木 */
+  isNew: boolean;
+  /** 同じ日の2度目からは、祈りは残るが木は育たない */
+  isGrown: boolean;
+  /** 若木から成木へ、成木から大木へなど、段階が進んだ */
+  isPromoted: boolean;
 }
 
 export interface GoenProgress {

@@ -47,9 +47,27 @@
   margin: 0 auto;
 }
 
-.worship-tree p {
+.worship-tree-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 44px;
   margin: 2px 0 12px;
-  font-size: 14px;
+  text-align: left;
+}
+
+.worship-tree-name b,
+.worship-tree-name small {
+  display: block;
+}
+
+.worship-tree-name b {
+  font-size: 16px;
+}
+
+.worship-tree-name small {
+  font-size: 13px;
 }
 
 .worship-types {
@@ -61,6 +79,8 @@
 .worship-type {
   display: grid;
   justify-items: center;
+  align-items: center;
+  min-height: 48px;
   padding: 8px 2px;
   border: 2px solid transparent;
   border-radius: 16px;
@@ -144,9 +164,8 @@
     min-height: 110px;
   }
 
-  .worship-tree p {
+  .worship-tree-name {
     margin-bottom: 6px;
-    font-size: 13px;
   }
 
   .worship-start {

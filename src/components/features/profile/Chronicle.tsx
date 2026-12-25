@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { getGuest } from '../../../constants/guests';
 import { parseGoenPart } from '../../../constants/goen';
 import { getPart } from '../../../constants/shrineParts';
-import { parseTree } from '../../../constants/trees';
+import { getStageLabel, getVariety, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenId, TreeId } from '../../../types';
 import { ChronicleEntry, getChronicle } from '../../../utils/chronicle';
@@ -15,7 +15,8 @@ type Filter = 'all' | 'prayer' | 'visit';
 interface ChronicleProps {
   game: ShrineGame;
   shrineName: string;
-  onOpenTree: (id: TreeId) => void;
+  /** prayerId の祈りを開いて見せる */
+  onOpenTree: (id: TreeId, prayerId?: string) => void;
   onOpenGoen: (id: GoenId) => void;
   onOpenShrine: (id: string) => void;
 }
@@ -29,7 +30,7 @@ const PAGE = 40;
 const DAY_MS = 86400000;
 
 const isShown = (filter: Filter, { kind }: ChronicleEntry) =>
-  filter === 'all' || (filter === 'prayer' ? kind === 'prayer' : kind === 'visit' || kind === 'goen');
+  filter === 'all' || (filter === 'prayer' ? kind === 'prayer' || kind === 'growth' : kind === 'visit' || kind === 'goen');
 
 const getMonth = (timestamp: number) => {
   const date = new Date(timestamp);
@@ -46,23 +47,31 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
   const shown = matched.slice(0, length);
   const months = Array.from(new Set(shown.map(entry => getMonth(entry.timestamp))));
 
+  const nameOf = (id: TreeId) => {
+    const name = state.treeNames[id];
+    const look = parseTree(id);
+    return name ? `「${name}」` : look ? getVariety(look).name : '木';
+  };
+
   const describe = (entry: ChronicleEntry): { picture: React.ReactNode; title: string; note?: string; word?: string; onOpen?: () => void } => {
     switch (entry.kind) {
       case 'prayer': {
         const { treeId, word, question, shrineName: distant } = entry.prayer;
-        const tree = treeId && getPart(treeId);
-        const name = treeId && state.treeNames[treeId];
-        const describeTree = () => {
-          if (!treeId || !tree) return '祈りを捧げる';
-          const label = name ? `「${name}」` : tree.name;
-          return parseTree(treeId)?.grade === 2 ? `祈りの木が、いまは${label}に` : `${label}が育つ`;
-        };
         return {
           picture: treeId && <PartThumb id={treeId} size={64} />,
-          title: distant ? `${distant}へ遥拝` : describeTree(),
+          title: distant ? `${distant}へ遥拝` : treeId ? `${nameOf(treeId)}${entry.isNew ? 'を植える' : 'に祈る'}` : '祈りを捧げる',
           note: word ? question : undefined,
           word,
-          onOpen: treeId && (() => onOpenTree(treeId))
+          onOpen: treeId && (() => onOpenTree(treeId, entry.prayer.id))
+        };
+      }
+      case 'growth': {
+        const { treeId, stage } = entry;
+        const look = parseTree(treeId);
+        return {
+          picture: <PartThumb id={treeId} size={64} />,
+          title: `${nameOf(treeId)}が${look ? getStageLabel(stage, look.species) : stage.label}になる`,
+          onOpen: () => onOpenTree(treeId)
         };
       }
       case 'visit': {

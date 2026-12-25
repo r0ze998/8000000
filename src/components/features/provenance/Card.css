@@ -39,7 +39,6 @@
   font-weight: 700;
 }
 
-.card-prayers,
 .card-visits {
   display: grid;
   gap: 8px;
@@ -47,8 +46,9 @@
   list-style: none;
 }
 
-.card-prayers > li {
+.card-prayer {
   display: grid;
+  width: 100%;
   justify-items: center;
   padding: 14px 16px 4px;
   border-radius: 16px;
@@ -56,12 +56,60 @@
   font-size: 13px;
 }
 
-.card-prayers .text-form {
+.card-prayer .text-form {
   padding: 8px 0 10px;
 }
 
-.card-prayers .text-input {
+.card-prayer .text-input {
   background: var(--surface);
+}
+
+.card-stage {
+  color: var(--surface-sub);
+}
+
+.card-stage b {
+  margin-right: 8px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #2b1d08;
+  font-size: 13px;
+}
+
+.card-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.card-turn button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--field);
+}
+
+.card-turn button:first-child svg {
+  transform: scaleX(-1);
+}
+
+.card-turn button:disabled {
+  opacity: 0.35;
+}
+
+.card-turn p {
+  font-weight: 700;
+}
+
+.card-turn small {
+  display: block;
+  color: var(--surface-sub);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .card-question {

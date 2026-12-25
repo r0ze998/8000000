@@ -248,7 +248,7 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     }
     await words.click();
     shot('15-ask');
-    await page.getByRole('button', { name: '種に込める' }).click();
+    await page.getByRole('button', { name: /種に込める|木に託す/ }).click();
     await page.getByText('押さえて、息を吸う').waitFor();
     const { width, height } = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     const scale = Number(/(\d+)x\d+/.exec(adb('shell', 'wm', 'size'))[1]) / width;
@@ -267,7 +267,7 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.locator('.completion').waitFor();
     await sleep(2500);
     shot('17-tree');
-    check('所作の祈りで木が育つ', (await page.locator('.completion h2').innerText()).includes('が育ちました'));
+    check('所作の祈りで木を植えるか育てる', /(を植え|が育ち|になり)ました$/.test(await page.locator('.completion h2').innerText()));
   });
 
   const crashes = adb('logcat', '-d', '-b', 'crash');

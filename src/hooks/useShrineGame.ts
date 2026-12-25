@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, TreeSpecies } from '../types';
+import { GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId } from '../types';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
 import { meetGuests } from '../utils/guests';
@@ -51,13 +51,12 @@ export function useShrineGame() {
       },
       rotatePart: (x: number, y: number) => commit(rules.rotatePart(current(), x, y)),
       storePart: (x: number, y: number) => commit(rules.storePart(current(), x, y)),
-      /** できあがった大木の番号。足りなければ null */
-      joinTrees: (species: TreeSpecies) => commitResult(rules.joinTrees(current(), species))?.treeId ?? null,
       nameTree: (id: TreeId, name: string) => commit(rules.nameTree(current(), id, name)),
       writeWord: (prayerId: string, word: string) => commit(rules.writeWord(current(), prayerId, word)),
       meetGuests: (ids: GuestId[]) => commit(meetGuests(current(), ids, Date.now())),
-      startPrayer: (prayerType: string, duration: number) =>
-        commit(rules.startPrayer(current(), prayerType, duration, Date.now())),
+      noteMemory: (isOpened: boolean) => commit(rules.noteMemory(current(), Date.now(), isOpened)),
+      startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
+        commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),
       completeRitual: (ritual: Ritual) => commitResult(rules.completeRitual(current(), ritual)),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
       completePrayer: () => commitResult(rules.completePrayer(current(), Date.now())),

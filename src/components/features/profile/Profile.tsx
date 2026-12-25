@@ -22,6 +22,8 @@ interface ProfileProps {
   /** 地図でその神社を開く */
   onOpenShrine: (id: string) => void;
   /** 境内で、その部品を置き始める */
+  /** その木に祈りにいく */
+  onPray: (id: TreeId) => void;
   onPlace: (id: PartId) => void;
   /** 境内で、置いてある部品に寄る */
   onFind: (id: PartId) => void;
@@ -42,11 +44,12 @@ const Profile: React.FC<ProfileProps> = ({
   onRename,
   onRestoreName,
   onOpenShrine,
+  onPray,
   onPlace,
   onFind
 }) => {
   const { state } = game;
-  const [tree, setTree] = useState<TreeId | null>(null);
+  const [tree, setTree] = useState<{ id: TreeId; prayerId?: string } | null>(null);
   const [goen, setGoen] = useState<GoenId | null>(null);
 
   const stats = [
@@ -83,7 +86,7 @@ const Profile: React.FC<ProfileProps> = ({
           <Chronicle
             game={game}
             shrineName={shrineName}
-            onOpenTree={setTree}
+            onOpenTree={(id, prayerId) => setTree({ id, prayerId })}
             onOpenGoen={setGoen}
             onOpenShrine={onOpenShrine}
           />
@@ -96,7 +99,9 @@ const Profile: React.FC<ProfileProps> = ({
         <Settings game={game} shrineName={shrineName} onRename={onRename} onRestoreName={onRestoreName} />
       )}
 
-      {tree && <TreeCard id={tree} game={game} onPlace={onPlace} onFind={onFind} onClose={() => setTree(null)} />}
+      {tree && (
+        <TreeCard {...tree} game={game} onPray={onPray} onPlace={onPlace} onFind={onFind} onClose={() => setTree(null)} />
+      )}
       {goen && (
         <GoenCard id={goen} game={game} onPlace={onPlace} onFind={onFind} onOpenShrine={onOpenShrine} onClose={() => setGoen(null)} />
       )}

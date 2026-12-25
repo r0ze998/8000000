@@ -17,12 +17,12 @@ export const PARTS: Part[] = [
   { id: 'cedar-1', name: '杉', group: 'tree', description: '平和の祈りで育つ' },
   { id: 'bamboo-1', name: '竹', group: 'tree', description: '癒しの祈りで育つ' },
 
-  // 同じ木を寄せて育てる大木
-  { id: 'sakura-2', name: '桜の大木', group: 'tree', description: '桜を寄せて育てた、花の天蓋' },
-  { id: 'maple-2', name: '楓の大木', group: 'tree', description: '楓を寄せて育てた、燃える紅' },
-  { id: 'pine-2', name: '松の大木', group: 'tree', description: '松を寄せて育てた、幾重もの枝' },
-  { id: 'cedar-2', name: '杉の大木', group: 'tree', description: '杉を寄せて育てた、森の柱' },
-  { id: 'bamboo-2', name: '竹林', group: 'tree', description: '竹を寄せて育てた、深い竹やぶ' },
+  // 同じ木に祈りつづけると、大木になる
+  { id: 'sakura-2', name: '桜の大木', group: 'tree', description: '祈りを重ねて広がった、花の天蓋' },
+  { id: 'maple-2', name: '楓の大木', group: 'tree', description: '祈りを重ねて広がった、燃える紅' },
+  { id: 'pine-2', name: '松の大木', group: 'tree', description: '祈りを重ねて伸びた、幾重もの枝' },
+  { id: 'cedar-2', name: '杉の大木', group: 'tree', description: '祈りを重ねて伸びた、森の柱' },
+  { id: 'bamboo-2', name: '竹林', group: 'tree', description: '祈りを重ねて広がった、深い竹やぶ' },
 
   // おみくじと参拝で授かる小物
   { id: 'lantern-stone', name: '石灯籠', group: 'ornament', description: '夜になると灯りがともる' },
@@ -54,9 +54,6 @@ export const getPart = (id: PartId): Part => {
   return PARTS.find(part => part.id === id) as Part;
 };
 
-/** 同じ種類の木をこの数だけ寄せると、大木になる */
-export const GREAT_TREE_COST = 5;
-
 /** はじめに持っている部品 */
 export const STARTER_PARTS: PartId[] = ['torii-1', 'path-1', 'path-1', 'path-1'];
 
@@ -80,6 +77,17 @@ export const ORNAMENT_POOL: PartId[] = [
   'ema-1',
   'water-1'
 ];
+
+/** くり返し授かる部品は、この数まで。置ききれないほど配ると、置く楽しみが薄れる */
+export const STOCK_LIMITS: Partial<Record<PartId, number>> = {
+  'path-1': 40,
+  'torii-1': 12,
+  'musubi-1': 3,
+  ...Object.fromEntries(ORNAMENT_POOL.map(id => [id, 6]))
+};
+
+/** 小物が添えられるおみくじ */
+export const LUCKY_RANKS: OmikujiRank[] = ['大吉', '中吉'];
 
 /** 文化資本で広がる境内 */
 export const LAND_STAGES: [LandStage, ...LandStage[]] = [

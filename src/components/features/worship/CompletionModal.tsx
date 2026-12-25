@@ -4,14 +4,16 @@ import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../..
 import { getGuest } from '../../../constants/guests';
 import { WORD_LENGTH } from '../../../constants/questions';
 import { getPart } from '../../../constants/shrineParts';
+import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord } from '../../../types';
 import { getPresentGuests } from '../../../utils/guests';
-import { canDrawOmikuji } from '../../../utils/shrineGame';
+import { canDrawOmikuji, findTreePrayers, getNextLandStage } from '../../../utils/shrineGame';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
 import TextForm from '../../common/TextForm';
 import BackupPrompt from '../../common/BackupPrompt';
+import { RingDisc } from '../provenance/TreeRings';
 import VisitSeal from '../profile/VisitSeal';
 import './CompletionModal.css';
 
@@ -28,10 +30,12 @@ interface CompletionModalProps {
   game: ShrineGame;
   shrineName: string;
   onPlace: (id: PartId) => void;
+  /** 境内に置いてある木を見にいく */
+  onFind: (id: PartId) => void;
   onClose: () => void;
 }
 
-const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onClose }) => {
+const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onClose }) => {
   const { title, reward, visit } = completion;
   // 言葉を書き足せるので、いまの記録を読む
   const prayer = completion.prayer && game.state.prayers.find(item => item.id === completion.prayer?.id);
@@ -39,7 +43,11 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   const [omikuji, setOmikuji] = useState<{ result: OmikujiResult; parts: PartId[] } | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   // 慰霊の神社では何も授からない
-  const firstPart: PartId | undefined = reward.parts[0];
+  const { tree } = reward;
+  const look = tree && parseTree(tree.id);
+  const rings = tree ? findTreePrayers(game.state, tree.id) : [];
+  const nextStage = look && getNextTreeStage(look.growth);
+  const firstPart: PartId | undefined = tree?.id ?? reward.parts[0];
   const yashiro = firstPart && getGreatShrine(firstPart);
   const goenPart = reward.goen?.isGrown ? toGoenPart(reward.goen.id, reward.goen.level) : undefined;
   const placeable = [yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
@@ -72,8 +80,12 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             <p className="omikuji-rank">{omikuji.result.rank}</p>
             <p className="omikuji-message">{omikuji.result.message}</p>
           </div>
-          <p className="completion-lead">おみくじと一緒に授かりました</p>
-          <PartList parts={omikuji.parts} />
+          {omikuji.parts.length > 0 && (
+            <>
+              <p className="completion-lead">おみくじと一緒に授かりました</p>
+              <PartList parts={omikuji.parts} />
+            </>
+          )}
         </div>
       ) : (
         <div className="completion">
@@ -87,12 +99,20 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             ) : (
               firstPart && <PartThumb id={firstPart} size={190} />
             )}
+            {tree && !tree.isNew && <RingDisc id={tree.id} prayers={rings} selected={rings.length - 1} />}
           </div>
           <h2>{title}</h2>
           {firstPart && yashiro && (
             <p className="completion-yashiro">
               <b>{yashiro.name}</b>の写しを授かりました
               <small>{getPart(firstPart).description}</small>
+            </p>
+          )}
+          {tree && look && (
+            <p className="completion-lead">
+              {tree.isNew ? '祈った日ごとに、この木が育ちます' : `${rings.length}回目の祈りが、年輪になりました`}
+              {!tree.isNew && nextStage && <small>あと{nextStage.growth - look.growth}日祈ると、{getStageLabel(nextStage, look.species)}に</small>}
+              {!tree.isGrown && <small>同じ木が育つのは、1日に1度です</small>}
             </p>
           )}
           {prayer?.word && <p className="completion-word">{prayer.word}</p>}
@@ -114,11 +134,12 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           )}
           {waited > 0 && <p className="completion-lead">心に留めてから{waited}日目の参拝です</p>}
           {reward.goen && <GoenNote goen={reward.goen} />}
-          <p className="completion-lead">
-            {firstPart ? `文化資本 +${reward.culturalCapital}` : '参拝帳に記録しました'}
-          </p>
+          {!firstPart && <p className="completion-lead">参拝帳に記録しました</p>}
+          {firstPart && getNextLandStage(game.state.culturalCapital) && (
+            <p className="completion-lead">文化資本 +{reward.culturalCapital}</p>
+          )}
           {reward.grownTo && <p className="completion-grown">境内が「{reward.grownTo.name}」に広がりました</p>}
-          <PartList parts={reward.parts.filter(id => !(yashiro && id === firstPart) && id !== goenPart && !(prayer && id === firstPart))} />
+          <PartList parts={reward.parts.filter(id => !(yashiro && id === firstPart) && id !== goenPart && id !== tree?.id)} />
           {guests.length > 0 && <p className="completion-guests">境内に、{guests.map(({ id }) => getGuest(id).name).join('、')}が来ています</p>}
           {visit && <BackupPrompt state={game.state} shrineName={shrineName} />}
         </div>
@@ -132,10 +153,16 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             </span>
           </button>
         ) : (
-          placeable && (
+          placeable ? (
             <button type="button" className="button button-primary" onClick={() => onPlace(placeable)}>
               {placeable === firstPart && yashiro ? 'この社' : getPart(placeable).name}を境内に置く
             </button>
+          ) : (
+            tree && (
+              <button type="button" className="button button-primary" onClick={() => onFind(tree.id)}>
+                境内で見る
+              </button>
+            )
           )
         )}
         <button type="button" className="button button-plain" onClick={onClose}>

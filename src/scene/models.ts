@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
-import { parseTree, TreeLook } from '../constants/trees';
+import { parseTree, TREE_STAGES, TreeLook } from '../constants/trees';
 import { BasicPartId, PartId, Season, TreeSpecies } from '../types';
 import { drawGoen } from './goen';
 import { ModelBuilder } from './modelBuilder';
 import { createRandom } from './noise';
-import { drawCedar, drawTree, trunkRope } from './trees';
+import { drawCedar, drawTree, shide, trunkRope } from './trees';
 import { drawYashiro } from './yashiro';
 
 type Vec3 = [number, number, number];
@@ -104,18 +104,6 @@ const shrineRoof = (b: ModelBuilder, o: ShrineRoof) => {
       [-1, 1].forEach(side => b.cylinder(0.037, 0.037, 0.018, C.gold, { at: [x, ridge + 0.09, z + side * 0.108], turn: [Math.PI / 2, 0, 0] }, 10));
     }
   }
-};
-
-/** 稲妻の形に折った紙 */
-const shide = (b: ModelBuilder, x: number, y: number, z: number, scale = 1, turn = 0) => {
-  [0, 1, 2].forEach(i => {
-    const shift = (i % 2 ? 0.014 : -0.014) * scale;
-    b.box(0.042 * scale, 0.046 * scale, 0.006, C.white, {
-      at: [x + Math.cos(turn) * shift, y - (0.03 + i * 0.038) * scale, z - Math.sin(turn) * shift],
-      turn: [0, turn, 0.18],
-      ground: true,
-    });
-  });
 };
 
 /** 中ほどの太い、縒ったしめ縄 */
@@ -638,7 +626,7 @@ const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void
 const getSample = (id: PartId): TreeLook | null => {
   const [species, grade] = id.split('-') as [TreeSpecies, string];
   const seed = SAMPLE_SEEDS[species];
-  return seed ? { species, grade: grade === '2' ? 2 : 1, variety: 0, height: 4, seed } : null;
+  return seed ? { species, variety: 0, height: 4, seed, growth: TREE_STAGES[grade === '2' ? 2 : 1].growth } : null;
 };
 
 export const buildPart = (id: PartId, season: Season): ModelBuilder => {

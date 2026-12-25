@@ -8,9 +8,11 @@ import { buildIslet } from '../scene/terrain';
 import { PartId, Season, Sky } from '../types';
 
 interface PrayerSceneOptions {
-  /** 育てる木。まだ決まっていなければ null で、光る種だけが見える */
+  /** 見せる木。まだ決まっていなければ null で、光る種だけが見える */
   partId: PartId | null;
-  /** 祈りの進み具合 (0〜1) */
+  /** もう育っている木。種からではなく、立っている姿から始める */
+  isStanding?: boolean;
+  /** 祈りの進み具合 (0〜1)。立っている木では、わずかにふくらむ */
   progress: number;
   /** 息の深さ (0〜1)。根元の光の輪が広がる */
   breath: number;
@@ -33,19 +35,32 @@ interface TreeChunk {
 const WAVES = 3;
 const SPARKS = 46;
 const SPARK_SECONDS = 2.6;
+/** 小島に収まる木の高さと幅。育った木は、これに合わせて縮める */
+const ROOM = { height: 2.7, width: 2.35 };
+const FULL_SIZE = 1.5;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /** 舞い上がるひとひらの色 */
 const SPARK_COLORS: Record<string, string> = { sakura: '#ffd9e3', maple: '#f6a25a', pine: '#a8d08a', cedar: '#a8d08a', bamboo: '#d3ec94' };
 
 /** 祈っているあいだ、小島に木が育っていく立体 */
-export function usePrayerScene({ partId, progress, breath, stretch = 1, pulse = 0, sky, season, inset, radius = 1.5 }: PrayerSceneOptions) {
+export function usePrayerScene({ partId, isStanding = false, progress, breath, stretch = 1, pulse = 0, sky, season, inset, radius = 1.5 }: PrayerSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [status, setStatus] = useState<'ready' | 'error'>('ready');
-  const targetRef = useRef({ progress, breath, stretch });
-  targetRef.current = { progress, breath, stretch };
-  const treeRef = useRef<{ group: THREE.Group; chunks: TreeChunk[]; shown: number } | null>(null);
+  const targetRef = useRef({ progress, breath, stretch, isStanding });
+  targetRef.current = { progress, breath, stretch, isStanding };
+  const treeRef = useRef<{
+    group: THREE.Group;
+    chunks: TreeChunk[];
+    shown: number;
+    /** 小島に合わせた大きさ */
+    size: number;
+    /** 立っている木のふくらみ。育つ前の大きさから始まり、1 に落ち着く */
+    swell: number;
+  } | null>(null);
+  /** 同じ木が育って入れ替わるとき、前の大きさから続ける */
+  const lastRef = useRef<{ seed: string; size: number; height: number } | null>(null);
   const pulseRef = useRef<() => void>(() => undefined);
 
   // 舞台と、光の輪と種
@@ -110,10 +125,12 @@ export function usePrayerScene({ partId, progress, breath, stretch = 1, pulse = 
       const target = targetRef.current;
       const tree = treeRef.current;
       if (tree) {
-        tree.shown += (target.progress - tree.shown) * Math.min(1, delta * 2);
+        const speed = Math.min(1, delta * 2);
+        tree.shown += ((target.isStanding ? 1 : target.progress) - tree.shown) * speed;
+        tree.swell += ((target.isStanding ? 1 + target.progress * 0.05 : 1) - tree.swell) * speed;
         const { shown, group } = tree;
-        const size = 0.35 + easeOut(shown) * 1.15;
-        const tall = THREE.MathUtils.lerp(group.scale.y / (group.scale.x || 1), target.stretch, Math.min(1, delta * 2));
+        const size = (0.23 + easeOut(shown) * 0.77) * tree.size * tree.swell;
+        const tall = THREE.MathUtils.lerp(group.scale.y / (group.scale.x || 1), target.stretch, speed);
         group.scale.set(size, size * tall, size);
         group.visible = shown > 0.004;
         if (!next.calm) group.rotation.z = Math.sin(elapsed * 0.9) * 0.015 + Math.sin(sparkAge * 16) * 0.02 * Math.exp(-sparkAge * 5);
@@ -177,12 +194,24 @@ export function usePrayerScene({ partId, progress, breath, stretch = 1, pulse = 
     };
   }, [stage, season]);
 
-  // 木。選び直すと、少し若い姿から育ち直す
+  // 木。選び直すと、少し若い姿から育ち直す。同じ木が育ったときは、いまの大きさから伸びる
   useEffect(() => {
     if (!stage || !partId) return undefined;
     const group = new THREE.Group();
     group.userData.partId = partId;
-    const chunks = buildPart(partId, season).chunks.map(chunk => {
+    const model = buildPart(partId, season);
+    const { min, max } = model.bounds();
+    const look = parseTree(partId);
+    const seed = look ? `${look.species}/${look.seed}` : partId;
+    const last = lastRef.current?.seed === seed ? lastRef.current : null;
+    const room = last ? 1.12 : 1;
+    const size = Math.min(
+      last?.size ?? FULL_SIZE,
+      (ROOM.height * room) / max.y,
+      (ROOM.width * room) / Math.max(max.x - min.x, max.z - min.z)
+    );
+    const isGrown = last !== null && last.height !== max.y && !stage.calm;
+    const chunks = model.chunks.map(chunk => {
       const mesh = new THREE.Mesh(chunk.geometry, chunk.glow ? stage.glow : stage.solid);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -192,8 +221,15 @@ export function usePrayerScene({ partId, progress, breath, stretch = 1, pulse = 
       return { mesh, birth: chunk.birth };
     });
     group.visible = false;
-    const { progress: goal } = targetRef.current;
-    treeRef.current = { group, chunks, shown: stage.calm ? goal : goal * 0.45 };
+    const goal = targetRef.current.isStanding ? 1 : targetRef.current.progress;
+    treeRef.current = {
+      group,
+      chunks,
+      shown: stage.calm || isGrown ? goal : goal * 0.45,
+      size,
+      swell: last && isGrown ? (last.height * last.size) / (max.y * size) : 1
+    };
+    lastRef.current = { seed, size, height: max.y };
     stage.root.add(group);
     return () => {
       stage.root.remove(group);

@@ -17,6 +17,7 @@ import {
   PlacedPart,
   PrayerRecord,
   Shrine,
+  ShownMemory,
   SkySetting,
   VisitRecord
 } from '../types';
@@ -74,6 +75,14 @@ const isActivePrayer = (value: unknown): value is ActivePrayer =>
   value.duration > 0 &&
   isTime(value.endsAt);
 
+const cleanActivePrayer = ({ treeId, ...prayer }: ActivePrayer): ActivePrayer => ({
+  ...prayer,
+  ...(isText(treeId) && isTreeId(treeId) && { treeId })
+});
+
+const isMemory = (value: unknown): value is ShownMemory =>
+  isObject(value) && isTime(value.at) && typeof value.isOpened === 'boolean';
+
 const isGuestRecord = (value: unknown): value is GuestRecord =>
   isObject(value) && isTime(value.first) && isTime(value.last) && Number.isInteger(value.days) && value.days > 0;
 
@@ -126,7 +135,8 @@ export const parseGameState = (value: unknown): GameState | null => {
         ? { rank: omikuji.rank, message: omikuji.message, timestamp: omikuji.timestamp }
         : null,
     customShrines: list(value.customShrines).filter(isShrine),
-    activePrayer: isActivePrayer(value.activePrayer) ? value.activePrayer : null,
+    memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
+    activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,
       sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto'

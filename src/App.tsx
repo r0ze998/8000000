@@ -20,14 +20,14 @@ import { ProfileView } from './components/features/profile/Profile';
 
 // Constants
 import { Question } from './constants/questions';
-import { getPart } from './constants/shrineParts';
+import { getStageLabel, getTreeStage, getVariety, parseTree } from './constants/trees';
 
 // Hooks
 import { STORAGE_KEYS } from './constants';
 import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 
 // Types
-import { GameState, PartId, Reward, Ritual as RitualResult, Shrine } from './types';
+import { GameState, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward } from './types';
 
 // Utils
 import { loadFromLocalStorage, saveToLocalStorage } from './utils';
@@ -37,7 +37,7 @@ import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward } from '
 import { notifyPrayerEnd, syncReminder } from './utils/reminders';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell } from './utils/soundUtils';
-import { dayKey, getQuietTree } from './utils/shrineGame';
+import { dayKey, getQuietTree, getTreeLabel } from './utils/shrineGame';
 import { listenWidget, syncWidget } from './utils/widget';
 
 const Explore = React.lazy(() => import('./components/features/explore/Explore'));
@@ -58,6 +58,16 @@ const TABS: Array<{ id: TabType; icon: IconName; label: string }> = [
 // 空の上端の色。スマートフォンの画面上部の帯に使う
 const THEME_COLORS = { dawn: '#bfd0ee', day: '#8fcfe8', dusk: '#54568f', night: '#0c1533' };
 
+/** 祈りを終えたときの見出し */
+const describeTree = (state: GameState, { id, isNew, isGrown, isPromoted }: TreeReward): string => {
+  const look = parseTree(id);
+  if (!look) return '祈りを終えました';
+  const name = state.treeNames[id] ?? getVariety(look).name;
+  if (isNew) return `${name}を植えました`;
+  if (isPromoted) return `${name}が${getStageLabel(getTreeStage(look.growth), look.species)}になりました`;
+  return isGrown ? `${name}が育ちました` : `${name}に祈りました`;
+};
+
 // =============================================================================
 // Main Component
 // =============================================================================
@@ -66,9 +76,10 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('myshrine');
   const [selectedPart, setSelectedPart] = useState<PartId | null>(null);
   const [foundPart, setFoundPart] = useState<PartId | null>(null);
+  const [prayTree, setPrayTree] = useState<TreeId | null>(null);
   const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
   const [profileView, setProfileView] = useState<ProfileView>('chronicle');
-  const [ritual, setRitual] = useState<{ prayerType: string; question: Question } | null>(null);
+  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId } | null>(null);
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isAlertClosed, setIsAlertClosed] = useState(false);
@@ -113,6 +124,7 @@ const App: React.FC = () => {
     setSelectedPart(null);
     setFoundPart(null);
     setFocusShrineId(null);
+    setPrayTree(null);
     setActiveTab(tab);
   }, []);
 
@@ -120,6 +132,22 @@ const App: React.FC = () => {
     (view: ProfileView) => {
       openTab('profile');
       setProfileView(view);
+    },
+    [openTab]
+  );
+
+  const pray = useCallback(
+    (id?: TreeId) => {
+      openTab('worship');
+      setPrayTree(id ?? null);
+    },
+    [openTab]
+  );
+
+  const findPart = useCallback(
+    (id: PartId) => {
+      openTab('myshrine');
+      setFoundPart(id);
     },
     [openTab]
   );
@@ -162,18 +190,19 @@ const App: React.FC = () => {
 
   const prayerEndsAt = state.activePrayer?.endsAt;
   const prayerTree = state.activePrayer && getQuietTree(state, state.activePrayer);
+  const prayerTreeName = prayerTree && getTreeLabel(state, state.activePrayer?.treeId ?? prayerTree);
   useEffect(
-    () => (prayerEndsAt && prayerTree ? notifyPrayerEnd(prayerEndsAt, getPart(prayerTree).name) : undefined),
-    [prayerEndsAt, prayerTree]
+    () => (prayerEndsAt && prayerTreeName ? notifyPrayerEnd(prayerEndsAt, prayerTreeName) : undefined),
+    [prayerEndsAt, prayerTreeName]
   );
 
   const celebrate = useCallback((result: { state: GameState; reward: Reward } | null) => {
-    const tree = result?.reward.parts[0];
+    const tree = result?.reward.tree;
     if (!result || !tree) return;
     const { prayers, settings } = result.state;
     if (settings.sound) playBell();
     tapForReward();
-    setCompletion({ title: `${getPart(tree).name}が育ちました`, reward: result.reward, prayer: prayers[prayers.length - 1] });
+    setCompletion({ title: describeTree(result.state, tree), reward: result.reward, prayer: prayers[prayers.length - 1] });
   }, []);
 
   const handlePrayerFinish = useCallback(() => {
@@ -261,6 +290,7 @@ const App: React.FC = () => {
         <Backdrop />
         <Ritual
           prayerType={ritual.prayerType}
+          treeId={ritual.treeId}
           question={ritual.question}
           state={state}
           sky={sky}
@@ -287,7 +317,7 @@ const App: React.FC = () => {
             foundPart={foundPart}
             onSelectPart={setSelectedPart}
             onRename={() => setIsRenaming(true)}
-            onPray={() => openTab('worship')}
+            onPray={pray}
             onExplore={() => openTab('explore')}
             onOpenShrine={openShrine}
             onOpenChronicle={() => openProfile('chronicle')}
@@ -299,7 +329,8 @@ const App: React.FC = () => {
             sky={sky}
             season={season}
             now={now}
-            onRitual={(prayerType, question) => setRitual({ prayerType, question })}
+            initialTree={prayTree}
+            onRitual={(prayerType, question, treeId) => setRitual({ prayerType, question, treeId })}
           />
         )}
         {activeTab === 'explore' && (
@@ -321,10 +352,8 @@ const App: React.FC = () => {
             onChangeView={setProfileView}
             onOpenShrine={openShrine}
             onPlace={placePart}
-            onFind={id => {
-              openTab('myshrine');
-              setFoundPart(id);
-            }}
+            onFind={findPart}
+            onPray={pray}
           />
         )}
       </main>
@@ -373,6 +402,10 @@ const App: React.FC = () => {
           onPlace={id => {
             setCompletion(null);
             placePart(id);
+          }}
+          onFind={id => {
+            setCompletion(null);
+            findPart(id);
           }}
           onClose={() => setCompletion(null)}
         />

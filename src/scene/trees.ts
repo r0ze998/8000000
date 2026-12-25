@@ -2,7 +2,7 @@
 // 種と少数の値で木を決める考え方は ez-tree にならい、枝の組み方は木ごとに書き分けている
 
 import * as THREE from 'three';
-import { TreeLook } from '../constants/trees';
+import { isGreatTree, TREE_STAGES, TreeLook } from '../constants/trees';
 import { TreeSpecies } from '../types';
 import { ModelBuilder } from './modelBuilder';
 import { createRandom } from './noise';
@@ -377,21 +377,125 @@ const fence = (b: ModelBuilder) =>
     [0.12, 0.26].forEach(y => b.cylinder(0.013, 0.013, 0.92, '#b89c56', { at: [0, y, z * 0.44], turn: [0, 0, Math.PI / 2] }));
   });
 
-export const drawTree = (b: ModelBuilder, { species, grade, variety, height, seed }: TreeLook) => {
+/** 稲妻の形に折った紙 */
+export const shide = (b: ModelBuilder, x: number, y: number, z: number, scale = 1, turn = 0) => {
+  [0, 1, 2].forEach(i => {
+    const shift = (i % 2 ? 0.014 : -0.014) * scale;
+    b.box(0.042 * scale, 0.046 * scale, 0.006, '#ffffff', {
+      at: [x + Math.cos(turn) * shift, y - (0.03 + i * 0.038) * scale, z - Math.sin(turn) * shift],
+      turn: [0, turn, 0.18],
+      ground: true
+    });
+  });
+};
+
+const MOSS = ['#5f8a3c', '#7da24a', '#92b558'] as const;
+
+/** 古い木の足もと。太く張り出した根と、苔と、根じめの石 */
+const agedFoot = (b: ModelBuilder, random: () => number, radius: number, isBamboo: boolean) => {
+  const turn = random() * TAU;
+  if (!isBamboo) {
+    for (let i = 0; i < 7; i += 1) {
+      const angle = turn + ((i + between(random, -0.25, 0.25)) / 7) * TAU;
+      const reach = radius + between(random, 0.17, 0.27);
+      b.limb(polar(angle, radius * 0.7, radius * 1.5), polar(angle, reach, 0), radius * 0.42, 0.018, BARK_DARK);
+    }
+  }
+  for (let i = 0; i < 9; i += 1) {
+    const size = between(random, 0.05, 0.095);
+    b.blob(size, MOSS[i % 3] as string, random, {
+      at: polar(turn + i * 2.4, isBamboo ? between(random, 0.1, 0.4) : radius + between(random, 0.04, 0.22), 0.005),
+      size: [1.2, 0.42, 1.1],
+      smooth: true
+    });
+  }
+  [0.4, 2.7, 4.3].forEach((a, i) =>
+    b.blob(0.075 - i * 0.012, i % 2 ? '#a7a79c' : '#8f938c', random, { at: polar(turn + a, 0.43, 0.02), size: [1.15, 0.75, 1] })
+  );
+};
+
+/** 広がった枝を受ける、頬杖の柱 */
+const props = (b: ModelBuilder, random: () => number, reach: number, height: number) => {
+  const turn = between(random, 0.35, 0.75);
+  [turn, turn + 2.3, turn + 4.1].forEach(angle => {
+    const foot = polar(angle, 0.47, 0);
+    const top = polar(angle, reach, height);
+    b.limb(foot, top, 0.022, 0.02, '#b08a5a');
+    const [dx, dz] = [-Math.sin(angle) * 0.09, Math.cos(angle) * 0.09];
+    b.limb([top[0] - dx, height, top[2] - dz], [top[0] + dx, height, top[2] + dz], 0.021, 0.021, '#8d6b43');
+  });
+};
+
+/** 神木の足もとを囲む、低い石の玉垣。夜は四隅に灯りがともる */
+const sacredFence = (b: ModelBuilder) => {
+  const reach = 0.46;
+  [0, 1, 2, 3].forEach(side => {
+    const turn = side * (Math.PI / 2);
+    const place = (along: number, y: number): Vec3 => [
+      Math.cos(turn) * reach - Math.sin(turn) * along,
+      y,
+      Math.sin(turn) * reach + Math.cos(turn) * along
+    ];
+    // 正面は、手を合わせに寄れるように開けておく
+    const posts = side === 1 ? [-0.3, 0.3] : [-0.3, -0.15, 0, 0.15, 0.3];
+    posts.forEach(along => b.box(0.05, 0.17, 0.05, '#c9c5b8', { at: place(along, 0.085), snow: true }));
+    if (side !== 1) b.box(0.035, 0.035, 0.9, '#b7b3a6', { at: place(0, 0.12), turn: [0, -turn, 0] });
+    const corner = place(reach, 0);
+    b.box(0.08, 0.24, 0.08, '#d6d2c5', { at: [corner[0], 0.12, corner[2]], snow: true });
+    b.ball(0.03, '#ffe3a3', { at: [corner[0], 0.275, corner[2]], glow: true }, 8);
+    b.light(corner[0], 0.3, corner[2]);
+  });
+};
+
+/** 段階の間も、祈った日ごとに少しずつ大きくなる */
+const getSize = (growth: number): number => {
+  const [young, full, great, old, sacred] = TREE_STAGES.map(stage => stage.growth) as [number, number, number, number, number];
+  const ease = (from: number, to: number, a: number, b: number) => a + (b - a) * Math.min(1, (growth - from) / (to - from));
+  if (growth < full) return ease(young, full, 0.66, 1);
+  if (growth < great) return ease(full, great, 1, 1.22);
+  if (growth < old) return ease(great, old, 1, 1.1);
+  return ease(old, sacred * 2, 1.1, 1.2);
+};
+
+export const drawTree = (b: ModelBuilder, look: TreeLook) => {
+  const { species, variety, height, seed, growth } = look;
   const draw = DRAWS[species];
   const tall = 0.86 + height * 0.034;
-  if (grade === 1) {
-    draw(b, { random: createRandom(seed), tall, variety, isJoined: false });
+  const size = getSize(growth);
+  if (!isGreatTree(look)) {
+    const young = size === 1 ? b : b.fresh();
+    draw(young, { random: createRandom(seed), tall, variety, isJoined: false });
+    if (young !== b) b.graft(young, { scale: size });
     return;
   }
   // 若木を2本、向きを変えて重ねる。葉の隙間が埋まり、樹冠が広がる
-  const { scale, rope } = GREAT[species];
+  const { rope } = GREAT[species];
+  const scale = GREAT[species].scale * size;
   const outer = b.fresh();
   const trunk = draw(outer, { random: createRandom(seed), tall: Math.min(tall, 1.04), variety, isJoined: true });
   b.graft(outer, { scale });
   const inner = b.fresh();
   draw(inner, { random: createRandom(seed + 1), tall: Math.min(tall, 1.04), variety, isJoined: true });
   b.graft(inner, { turn: 2.3, scale: scale * 0.86, at: [0, species === 'bamboo' ? 0 : scale * 0.12, 0] });
-  if (species === 'bamboo') fence(b);
-  else trunkRope(b, trunk.radius * scale + 0.028, rope, trunk.x * scale, trunk.z * scale);
+
+  const isBamboo = species === 'bamboo';
+  const [, , , old, sacred] = TREE_STAGES;
+  const isSacred = growth >= sacred.growth;
+  if (growth >= old.growth) {
+    const random = createRandom(seed + 2);
+    agedFoot(b, random, Math.max(0.1, trunk.radius * scale), isBamboo);
+    if (species === 'sakura' || species === 'maple') props(b, random, 0.56, 0.62 * scale);
+    if (species === 'pine') props(b, random, 0.5, 0.5 * scale);
+  }
+  if (isSacred) sacredFence(b);
+  else if (isBamboo) fence(b);
+  if (isBamboo) return;
+  const at = { x: trunk.x * scale, z: trunk.z * scale };
+  const radius = trunk.radius * scale + 0.028;
+  trunkRope(b, radius, rope * size, at.x, at.z);
+  if (!isSacred) return;
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * TAU + 0.2;
+    shide(b, at.x + Math.sin(a) * (radius + 0.036), rope * size - 0.02, at.z + Math.cos(a) * (radius + 0.036), 1.15, a);
+  }
 };

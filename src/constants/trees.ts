@@ -1,18 +1,18 @@
-// 祈りで育つ木。1本ごとに違う姿を、部品の番号の中に書き込む。
-// 絵を描く側は番号だけを見ればよく、記録が無くなっても木の姿は変わらない
+// 祈りで育つ木。1本ごとに違う姿と育ち具合を、部品の番号の中に書き込む。
+// 絵を描く側は番号だけを見ればよく、記録が無くなっても木の姿は変わらない。育つと番号も変わる
 
 import { BasicPartId, PartId, Sky, TreeId, TreeSpecies } from '../types';
 
 export interface TreeLook {
   species: TreeSpecies;
-  /** 1 はふつうの木、2 は5本を寄せた大木 */
-  grade: 1 | 2;
   /** TREE_VARIETIES の順番 */
   variety: number;
   /** 0〜9。大きいほど背が高い */
   height: number;
-  /** 枝ぶりを決める種 */
+  /** 枝ぶりを決める種。育っても変わらない */
   seed: number;
+  /** 育ち具合。植えた日が1で、祈った日ごとに1つ増える */
+  growth: number;
 }
 
 interface Variety {
@@ -62,35 +62,76 @@ export const VARIETY_HOURS = ['昼', '朝', '夕方', '夜'] as const;
 
 export const TREE_SPECIES = Object.keys(TREE_VARIETIES) as TreeSpecies[];
 
-const PATTERN = /^tree-(sakura|maple|pine|cedar|bamboo)([12])-([0-3])([0-9])-([0-9a-z]{1,7})$/;
+/** 木の段階。祈った日の数で進む */
+export const TREE_STAGES = [
+  { growth: 1, label: '若木', tree: '', bamboo: '' },
+  { growth: 5, label: '成木', tree: '', bamboo: '' },
+  { growth: 15, label: '大木', tree: 'の大木', bamboo: 'の竹林' },
+  { growth: 40, label: '古木', tree: 'の古木', bamboo: 'の大竹林' },
+  { growth: 100, label: '神木', tree: 'の神木', bamboo: 'の神の竹林' }
+] as const;
+type TreeStage = typeof TREE_STAGES[number];
 
-export const toTreeId = ({ species, grade, variety, height, seed }: TreeLook): TreeId =>
-  `tree-${species}${grade}-${variety}${height}-${(seed >>> 0).toString(36)}`;
+const [, FULL, GREAT] = TREE_STAGES;
+const MAX_GROWTH = 9999;
 
-export const parseTree = (id: string): TreeLook | null => {
-  const [, species, grade, variety, height, seed] = PATTERN.exec(id) ?? [];
-  if (!species) return null;
-  return {
-    species: species as TreeSpecies,
-    grade: Number(grade) as TreeLook['grade'],
-    variety: Number(variety),
-    height: Number(height),
-    seed: parseInt(seed as string, 36) >>> 0
-  };
+export const getTreeStage = (growth: number): TreeStage =>
+  TREE_STAGES.reduce<TreeStage>((current, stage) => (growth >= stage.growth ? stage : current), TREE_STAGES[0]);
+
+export const getNextTreeStage = (growth: number): TreeStage | null => TREE_STAGES.find(stage => stage.growth > growth) ?? null;
+
+/** 竹は1本の大木にならず、竹林に広がる */
+export const getStageLabel = (stage: TreeStage, species: TreeSpecies): string => {
+  if (species !== 'bamboo') return stage.label;
+  return stage.bamboo ? stage.bamboo.slice(1) : stage.label.replace('木', '竹');
 };
 
-export const isTreeId = (id: string): id is TreeId => PATTERN.test(id);
+const PATTERN = /^tree-(sakura|maple|pine|cedar|bamboo)([12])-([0-3])([0-9])-([0-9a-z]{1,7})(?:-([1-9][0-9]{0,3}))?$/;
+
+/** 種類のあとの数字は、大木なら2 */
+const getGrade = (growth: number) => (growth >= GREAT.growth ? 2 : 1);
+
+/**
+ * 育ち具合は最後に書く。ただし育ちきった木と、なったばかりの大木では省く。
+ * 育ち具合を持たなかった版 (3.5.0 まで) の番号が、そのまま同じ姿の木として読める
+ */
+export const toTreeId = ({ species, variety, height, seed, growth }: TreeLook): TreeId => {
+  const suffix = growth === FULL.growth || growth === GREAT.growth ? '' : `-${growth}`;
+  return `tree-${species}${getGrade(growth)}-${variety}${height}-${(seed >>> 0).toString(36)}${suffix}`;
+};
+
+export const parseTree = (id: string): TreeLook | null => {
+  const [, species, grade, variety, height, seed, growth] = PATTERN.exec(id) ?? [];
+  if (!species) return null;
+  const look: TreeLook = {
+    species: species as TreeSpecies,
+    variety: Number(variety),
+    height: Number(height),
+    seed: parseInt(seed as string, 36) >>> 0,
+    growth: growth ? Number(growth) : grade === '2' ? GREAT.growth : FULL.growth
+  };
+  // 同じ木に2通りの番号を認めない
+  return toTreeId(look) === id ? look : null;
+};
+
+export const isTreeId = (id: string): id is TreeId => parseTree(id) !== null;
+
+export const isGreatTree = ({ growth }: TreeLook): boolean => growth >= GREAT.growth;
+
+/** 祈った日の木。背は lift だけ高くなり、枝ぶりは変わらない */
+export const growLook = (look: TreeLook, lift: number): TreeLook => ({
+  ...look,
+  height: Math.min(9, look.height + lift),
+  growth: Math.min(MAX_GROWTH, look.growth + 1)
+});
 
 export const getVariety = ({ species, variety }: TreeLook): Variety => TREE_VARIETIES[species][variety] as Variety;
 
-export const getTreeName = (look: TreeLook): string => {
-  const { name } = getVariety(look);
-  if (look.grade === 1) return name;
-  return look.species === 'bamboo' ? `${name}の竹林` : `${name}の大木`;
-};
+export const getTreeName = (look: TreeLook): string =>
+  getVariety(look).name + getTreeStage(look.growth)[look.species === 'bamboo' ? 'bamboo' : 'tree'];
 
-/** 部品としての種類。どの桜も 'sakura-1'、どの桜の大木も 'sakura-2' として扱う */
+/** 部品としての種類。どの桜も 'sakura-1'、大木になった桜は 'sakura-2' として扱う */
 export const getPartKind = (id: PartId): PartId => {
   const look = parseTree(id);
-  return look ? (`${look.species}-${look.grade}` as BasicPartId) : id;
+  return look ? (`${look.species}-${getGrade(look.growth)}` as BasicPartId) : id;
 };

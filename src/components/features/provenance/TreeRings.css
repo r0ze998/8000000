@@ -1,0 +1,122 @@
+.tree-rings {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.tree-rings .ring-disc {
+  width: 196px;
+  height: 196px;
+  cursor: pointer;
+  /* 縦になぞったときは、窓を送れるようにする */
+  touch-action: pan-y;
+}
+
+.ring-disc .bark {
+  fill: #6d4a35;
+}
+
+.ring-disc .bark.bamboo {
+  fill: #5f8a35;
+}
+
+.ring-disc .ring {
+  stroke: rgba(109, 62, 24, 0.45);
+  stroke-width: 0.7;
+}
+
+.ring-disc .ring.bamboo {
+  stroke: rgba(56, 92, 28, 0.45);
+}
+
+.ring-disc .pith {
+  fill: #a8743e;
+}
+
+.ring-disc .pith.bamboo {
+  fill: var(--surface);
+}
+
+.ring-disc [data-hour='dawn'],
+.tree-rings li [data-hour='dawn'] {
+  fill: #f6dfbd;
+  background: #f6dfbd;
+}
+
+.ring-disc [data-hour='day'],
+.tree-rings li [data-hour='day'] {
+  fill: #ecc78c;
+  background: #ecc78c;
+}
+
+.ring-disc [data-hour='dusk'],
+.tree-rings li [data-hour='dusk'] {
+  fill: #dc9a63;
+  background: #dc9a63;
+}
+
+.ring-disc [data-hour='night'],
+.tree-rings li [data-hour='night'] {
+  fill: #a47c70;
+  background: #a47c70;
+}
+
+.ring-disc .bamboo[data-hour='dawn'],
+.tree-rings li .bamboo[data-hour='dawn'] {
+  fill: #e4f0bf;
+  background: #e4f0bf;
+}
+
+.ring-disc .bamboo[data-hour='day'],
+.tree-rings li .bamboo[data-hour='day'] {
+  fill: #c0dc88;
+  background: #c0dc88;
+}
+
+.ring-disc .bamboo[data-hour='dusk'],
+.tree-rings li .bamboo[data-hour='dusk'] {
+  fill: #d9cb7c;
+  background: #d9cb7c;
+}
+
+.ring-disc .bamboo[data-hour='night'],
+.tree-rings li .bamboo[data-hour='night'] {
+  fill: #83a57c;
+  background: #83a57c;
+}
+
+.ring-disc circle.knot {
+  fill: #a02c17;
+}
+
+.ring-disc .chosen {
+  fill: none;
+  stroke: var(--accent);
+  opacity: 0.85;
+}
+
+.tree-rings ul {
+  display: flex;
+  gap: 12px;
+  color: var(--surface-sub);
+  font-size: 12px;
+  list-style: none;
+}
+
+.tree-rings li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-rings li i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.tree-rings li i.knot {
+  width: 7px;
+  height: 7px;
+  background: #a02c17;
+}

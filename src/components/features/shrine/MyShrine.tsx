@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getGuest, GUESTS } from '../../../constants/guests';
 import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
-import { getPart, GREAT_TREE_COST, PARTS } from '../../../constants/shrineParts';
-import { getVariety, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
+import { getPart, PARTS } from '../../../constants/shrineParts';
+import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
@@ -20,11 +20,13 @@ import {
   findMemory,
   findTreePrayers,
   findYashiroVisit,
-  getJoinableTrees,
   getLandStage,
   getNextLandStage,
   getNextMilestone,
-  getPlacedAt
+  getPlacedAt,
+  getTreeLabel,
+  hasGrownOn,
+  listTrees
 } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
@@ -44,7 +46,8 @@ interface MyShrineProps {
   foundPart: PartId | null;
   onSelectPart: (id: PartId | null) => void;
   onRename: () => void;
-  onPray: () => void;
+  /** 木を選んでいれば、その木に祈る */
+  onPray: (id?: TreeId) => void;
   onExplore: () => void;
   /** 地図でその神社を開く */
   onOpenShrine: (id: string) => void;
@@ -98,19 +101,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [isBookOpen, setIsBookOpen] = useState(false);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
-  const [isMemorySeen, setIsMemorySeen] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
   const isShort = useMediaQuery('(max-height: 640px)');
 
   const stage = getLandStage(state.culturalCapital);
   const nextStage = getNextLandStage(state.culturalCapital);
-  // 木は新しい順。ほかは決まった順に並べる
-  const trees = useMemo(() => {
-    const grownAt = new Map(state.prayers.map(prayer => [prayer.treeId, prayer.timestamp]));
-    return (Object.keys(state.inventory) as PartId[])
-      .filter(isTreeId)
-      .sort((a, b) => (grownAt.get(b) ?? 0) - (grownAt.get(a) ?? 0));
-  }, [state.inventory, state.prayers]);
+  // 木は、最後に祈った順。ほかは決まった順に並べる
+  const ownTrees = useMemo(() => listTrees(state), [state]);
+  const trees = ownTrees.filter(id => (state.inventory[id] ?? 0) > 0);
   const others = [
     ...GREAT_SHRINES.map(toYashiroId),
     ...GOEN.flatMap(({ id }) => ([3, 2, 1] as const).map(level => toGoenPart(id, level))),
@@ -269,20 +267,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
   };
 
   const activeTree = activePart && parseTree(activePart);
-  const canJoin = activeTree && activeTree.grade === 1 && getJoinableTrees(state, activeTree.species).length >= GREAT_TREE_COST;
-  const handleJoin = () => {
-    const joined = activeTree && game.joinTrees(activeTree.species);
-    if (!joined) return;
-    tapLightly();
-    onSelectPart(joined);
-  };
 
   const activeOpener = activePart && getCardOpener(activePart);
   const focusedOpener = focused && getCardOpener(focused.partId);
 
   // 次にすること。ひとつだけ見せる
   const findGoal = (): { picture: PartId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
-    const memory = isMemorySeen ? null : findMemory(state, time);
+    const memory = findMemory(state, time);
     const treeId = memory?.prayer.treeId;
     if (memory && treeId) {
       return {
@@ -292,9 +283,21 @@ const MyShrine: React.FC<MyShrineProps> = ({
         // 背の低い画面でも、これだけは出す
         isMemory: true,
         onOpen: () => {
-          setIsMemorySeen(true);
+          game.noteMemory(true);
           setTreeCard(treeId);
         }
+      };
+    }
+    // もうすぐ姿が変わる木
+    const tending = ownTrees[0];
+    const look = tending && parseTree(tending);
+    const next = look && getNextTreeStage(look.growth);
+    if (next && next.growth - look.growth <= 3 && !hasGrownOn(state, tending, time)) {
+      return {
+        picture: tending,
+        lead: `あと${next.growth - look.growth}日祈ると、${getStageLabel(next, look.species)}に`,
+        title: getTreeLabel(state, tending),
+        onOpen: () => onPray(tending)
       };
     }
     const wish = state.bookmarks[state.bookmarks.length - 1];
@@ -320,10 +323,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
       : null;
   };
   const goal = findGoal();
+  const isGoalShown = goal && (goal.isMemory || isWide || !isShort || !isSplit);
 
-  const progress = nextStage
-    ? (state.culturalCapital - stage.requiredCapital) / (nextStage.requiredCapital - stage.requiredCapital)
-    : 1;
+  // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
+  const isMemoryShown = Boolean(goal?.isMemory);
+  const { noteMemory } = game;
+  useEffect(() => {
+    if (isMemoryShown) noteMemory(false);
+  }, [isMemoryShown, noteMemory]);
+
 
   return (
     <div className="my-shrine">
@@ -353,14 +361,18 @@ const MyShrine: React.FC<MyShrineProps> = ({
 
       <div className="my-shrine-growth">
         <p className="my-shrine-stage">{stage.name}</p>
-        <div className="progress" aria-hidden="true">
-          <span style={{ transform: `scaleX(${progress})` }} />
-        </div>
-        <p>
-          {nextStage
-            ? `文化資本 あと${nextStage.requiredCapital - state.culturalCapital}で広がる`
-            : `文化資本 ${state.culturalCapital}`}
-        </p>
+        {nextStage && (
+          <>
+            <div className="progress" aria-hidden="true">
+              <span
+                style={{
+                  transform: `scaleX(${(state.culturalCapital - stage.requiredCapital) / (nextStage.requiredCapital - stage.requiredCapital)})`
+                }}
+              />
+            </div>
+            <p>文化資本 あと{nextStage.requiredCapital - state.culturalCapital}で広がる</p>
+          </>
+        )}
       </div>
 
       <div className="my-shrine-guests" role="group" aria-label="来客">
@@ -392,15 +404,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
             <p>
               <b>{nameOf(activePart)}</b>
               <span className="my-shrine-note">
-                {canJoin ? '古い5本を寄せて1本に。名前のある木は残ります' : '光っているマスを押すと置けます'}
+                光っているマスを押すと置けます
               </span>
             </p>
-            {canJoin && (
-              <button type="button" className="button button-small" onClick={handleJoin}>
-                {GREAT_TREE_COST}本で大木に
-              </button>
-            )}
-            {activeOpener && !canJoin && (
+            {activeOpener && (
               <button type="button" className="button button-small" onClick={activeOpener}>
                 {activeTree ? '来歴' : 'ご縁'}
               </button>
@@ -457,7 +464,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           </div>
         ) : (
           <div className="my-shrine-actions">
-            <button type="button" className="button button-primary" onClick={onPray}>
+            <button type="button" className="button button-primary" onClick={() => onPray()}>
               祈って木を育てる
             </button>
             <button type="button" className="button" onClick={onExplore}>
@@ -490,7 +497,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
               >
                 <PartThumb id={id} size={60} />
                 <span>{isTreeId(id) ? state.treeNames[id] ?? getVariety(parseTree(id) as TreeLook).name : nameOf(id)}</span>
-                {parseTree(id)?.grade === 2 && <b className="great">大木</b>}
+                <GreatMark id={id} />
                 {!isTreeId(id) && !parseGoenPart(id) && !getGreatShrine(id) && <b>{state.inventory[id]}</b>}
               </button>
             ))}
@@ -505,7 +512,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           <p className="my-shrine-empty">すべて置きました。祈ると木が、参拝すると建物が増えます。</p>
         )}
 
-        {goal && (goal.isMemory || isWide || !isShort || !isSplit) && (
+        {isGoalShown && (
           <button type="button" className="my-shrine-goal" onClick={goal.onOpen}>
             <PartThumb id={goal.picture} size={52} />
             <span>
@@ -526,7 +533,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         />
       )}
       {treeCard && (
-        <TreeCard id={treeCard} game={game} onPlace={placeFromCard} onFind={findFromCard} onClose={() => setTreeCard(null)} />
+        <TreeCard id={treeCard} game={game} onPray={onPray} onPlace={placeFromCard} onFind={findFromCard} onClose={() => setTreeCard(null)} />
       )}
       {goenCard && (
         <GoenCard
@@ -540,6 +547,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
       )}
     </div>
   );
+};
+
+/** 大木まで育った木に添える、段階の名 */
+const GreatMark: React.FC<{ id: PartId }> = ({ id }) => {
+  const look = parseTree(id);
+  return look && isGreatTree(look) ? <b className="great">{getStageLabel(getTreeStage(look.growth), look.species)}</b> : null;
 };
 
 export default MyShrine;

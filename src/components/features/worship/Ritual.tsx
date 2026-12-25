@@ -1,18 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
+import { parseTree } from '../../../constants/trees';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
-import { GameState, Ritual as RitualResult, Season, Sky } from '../../../types';
+import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../../types';
 import { tapLightly } from '../../../utils/native';
-import { BREATHS, getRitualTree } from '../../../utils/shrineGame';
+import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
 import WashStep from './WashStep';
 import './Ritual.css';
 
 interface RitualProps {
   prayerType: string;
+  /** 育てる木。無ければ、新しく植える */
+  treeId?: TreeId;
   question: Question;
   state: GameState;
   sky: Sky;
@@ -33,7 +36,7 @@ const STEPS: Array<{ id: Step[]; label: string }> = [
 const FLY_MS = 1700;
 
 /** 所作で祈る。水で清め、問いに向き合い、息で木を育て、二拝二拍手一拝で納める */
-const Ritual: React.FC<RitualProps> = ({ prayerType, question, state, sky, season, onFinish, onCancel }) => {
+const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, state, sky, season, onFinish, onCancel }) => {
   const [step, setStep] = useState<Step>('wash');
   const [openedAt] = useState(() => Date.now());
   const { sound } = state.settings;
@@ -48,6 +51,7 @@ const Ritual: React.FC<RitualProps> = ({ prayerType, question, state, sky, seaso
           step={step}
           onStep={setStep}
           prayerType={prayerType}
+          treeId={treeId}
           question={question}
           state={state}
           sky={sky}
@@ -78,7 +82,7 @@ interface SanctuaryProps extends Omit<RitualProps, 'onFinish' | 'onCancel'> {
 }
 
 /** 小島の前。問いから納めるまで、同じ木の前で過ごす */
-const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, question, state, sky, season, onFinish }) => {
+const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId, question, state, sky, season, onFinish }) => {
   const { sound } = state.settings;
   const isWide = useMediaQuery('(min-width: 900px)');
   const isShort = useMediaQuery('(max-height: 640px)');
@@ -93,14 +97,26 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, questio
   const { count, depth } = breath;
 
   // 息が増えると背が伸びる。組み立て直さず、その場で縦に伸ばす
-  const partId = answer && getRitualTree(state, { prayerType, ...answer, breaths: BREATHS.usual });
-  const stretch = getTall(Math.max(count, BREATHS.least)) / getTall(BREATHS.usual);
+  const grown = answer && getRitualTree(state, { prayerType, treeId, ...answer, breaths: BREATHS.usual });
+  // 育てる木は、はじめから立っている。息がそろったところで、次の姿へ伸びる
+  const isReached = step === 'offer' || count >= BREATHS.usual;
+  const partId = treeId && !isReached ? treeId : grown;
+  const { height = 0 } = (partId && parseTree(partId)) || {};
+  const stretch = treeId
+    ? getTall(Math.min(9, height + getBreathLift(count))) / getTall(height)
+    : getTall(Math.max(count, BREATHS.least) - BREATHS.least) / getTall(BREATHS.usual - BREATHS.least);
   const isGrowing = breath.state === 'inhale' || breath.state === 'full';
   const progress = answer ? Math.min(1, (count + (isGrowing ? depth * 0.4 : 0)) / BREATHS.usual) : 0;
 
+  // 伸びた瞬間に、光の輪を走らせる
+  useEffect(() => {
+    if (treeId && isReached) setPulse(value => value + 1);
+  }, [treeId, isReached]);
+
   const { containerRef } = usePrayerScene({
     partId,
-    progress: step === 'offer' ? 1 : progress,
+    isStanding: treeId !== undefined,
+    progress: treeId && isReached ? 0 : step === 'offer' ? 1 : progress,
     breath: step === 'breathe' ? depth : 0.35,
     stretch,
     pulse,
@@ -131,7 +147,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, questio
   return (
     <div className="ritual-step ritual-sanctuary" style={{ '--bow': bow } as React.CSSProperties}>
       <div ref={containerRef} className="ritual-scene" />
-      {step === 'ask' && !answer && <Ask question={question} onAnswer={handleAnswer} />}
+      {step === 'ask' && !answer && <Ask question={question} isPlanting={!treeId} onAnswer={handleAnswer} />}
       {step === 'ask' && answer?.word && (
         <p className="ritual-fly" aria-hidden="true">
           {answer.word}
@@ -143,7 +159,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, questio
           sound={sound}
           onBow={setBow}
           onClap={() => setPulse(value => value + 1)}
-          onDone={() => onFinish({ prayerType, question: question.text, breaths: count, ...answer })}
+          onDone={() => onFinish({ prayerType, ...(treeId && { treeId }), question: question.text, breaths: count, ...answer })}
         />
       )}
     </div>
@@ -151,13 +167,13 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, questio
 };
 
 /** scene/trees.ts の背の高さと同じ式 */
-const getTall = (breaths: number) => 0.86 + Math.min(9, breaths - BREATHS.least) * 0.034;
+const getTall = (height: number) => 0.86 + Math.min(9, height) * 0.034;
 
 // =============================================================================
 // 問い
 // =============================================================================
 
-const Ask: React.FC<{ question: Question; onAnswer: (word: string) => void }> = ({ question, onAnswer }) => {
+const Ask: React.FC<{ question: Question; isPlanting: boolean; onAnswer: (word: string) => void }> = ({ question, isPlanting, onAnswer }) => {
   const [word, setWord] = useState('');
 
   return (
@@ -191,7 +207,7 @@ const Ask: React.FC<{ question: Question; onAnswer: (word: string) => void }> = 
           胸にしまう
         </button>
         <button type="submit" className="button button-small button-primary" disabled={!word.trim()}>
-          種に込める
+          {isPlanting ? '種に込める' : '木に託す'}
         </button>
       </div>
       <p className="ritual-note">言葉はこの端末にだけ残り、いつか木のそばで読み返せます</p>

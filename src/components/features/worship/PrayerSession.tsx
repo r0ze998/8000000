@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo } from 'react';
 import { PRAYER_TYPES } from '../../../constants/prayerTypes';
-import { getPart } from '../../../constants/shrineParts';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BreathPhase, usePrayerClock } from '../../../hooks/usePrayerClock';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { ActivePrayer, GameState, Season, Sky } from '../../../types';
 import { formatTime } from '../../../utils/formatUtils';
-import { getQuietTree } from '../../../utils/shrineGame';
+import { getQuietTree, getTreeLabel } from '../../../utils/shrineGame';
 import './PrayerSession.css';
 
 const BREATH_TEXT: Record<BreathPhase, string> = { inhale: '息を吸って', exhale: '息を吐いて' };
@@ -27,6 +26,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
   // 祈りの間に境内は変わらないので、始めに一度だけ決める
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const treeId = useMemo(() => getQuietTree(state, prayer), [prayer]);
+  const known = prayer.treeId;
   const isWide = useMediaQuery('(min-width: 900px)');
   useWakeLock();
 
@@ -35,8 +35,10 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
   }, [remaining, onFinish]);
 
   const { containerRef } = usePrayerScene({
-    partId: treeId,
-    progress,
+    // 育てる木は、祈りの終わりが近づくと、いまの姿から次の姿へ伸びる
+    partId: known && progress < 0.9 ? known : treeId,
+    isStanding: known !== undefined,
+    progress: known && progress >= 0.9 ? 0 : progress,
     breath,
     sky,
     season,
@@ -56,7 +58,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
           {formatTime(remaining)}
         </p>
         <button type="button" className="button button-small" onClick={onCancel}>
-          {getPart(treeId ?? type.partId).name}を育てずにやめる
+          {known ? '祈りをやめる' : `${treeId ? getTreeLabel(state, treeId) : '木'}を植えずにやめる`}
         </button>
       </div>
     </div>
