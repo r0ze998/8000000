@@ -3,7 +3,7 @@ import { Html, MeshReflectorMaterial, PerformanceMonitor } from '@react-three/dr
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { kindOf, onShelf, priceOf, summerRoom, type FormId, type Item, type ToolId } from '../../engine';
+import { STEPS, kindOf, onShelf, priceOf, summerRoom, type FormId, type Item, type ToolId } from '../../engine';
 import { TOOLS } from '../../craft/session';
 import { SHEET, shapeOf } from '../../craft/surface';
 import { t, yen, type Key } from '../i18n';
@@ -23,11 +23,12 @@ import { People } from './People';
 import { BENCH, DESK, GUEST, MARKET, SLOTS, STAGE, type P3 } from './places';
 import { Rig, reel } from './Rig';
 import './shade';
-import { Room, Slab, mat } from './Room';
+import { Room } from './Room';
 import { Daylight, Era, Garden, GardenSun, Glow, Kitchen, Rain, Street } from './Town';
 import { Letter } from './Letter';
 import { paperTag, setAniso, softDot } from './textures';
-import { REST, Tool, Wares } from './Tools';
+import { Tool, restOf } from './Tools';
+import { BenchTop } from './Bench';
 
 const slim = (i: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'>): Shown => ({ form: i.form, seed: i.seed, step: i.step, mask: i.mask, finish: i.finish });
 /** 掛け軸は大きいので、台や棚では縮めて飾る */
@@ -57,16 +58,14 @@ const PIVOT: P3 = [BENCH[0], BENCH[1] + 1.05, BENCH[2]];
 function Bench() {
   const st = useStore(), near = st.view === 'bench', ses = st.session, now = ses?.now, it = st.item, [hot, set] = useState<ToolId | null>(null), shown = useMemo(() => (it ? slim(it) : null), [it]);
   const place = useMemo<P3>(() => { if (!ses) return PIVOT; const sh = shapeOf(ses.form), k = scaleOf(ses.form, 1); return [BENCH[0], BENCH[1] + 0.34 + (kindOf(ses.form) === 'scroll' ? 0.98 : kindOf(ses.form) === 'screen' ? 0.95 : Math.max(0.42, (sh.height / 2) * k)), BENCH[2]]; }, [ses]);
-  const ids: ToolId[] = ['brush', 'cloth', 'fude', 'stone', 'powder', 'loupe'];
+  // その品に使う道具だけを出す
+  const kind = it ? kindOf(it.form) : 'ceramic', ids = (['brush', 'cloth', 'fude', 'stone', 'powder', 'loupe'] as const).filter((id) => id === 'loupe' || STEPS[kind].some((q) => TOOLS[q].includes(id)));
   return (
     <group>
       <group position={BENCH as [number, number, number]}>
-        <Slab s={[9, 0.42, 4.6]} p={[0, -0.21, 0]} m={mat('bench', { normal: 1.2, env: 0.55 })} per={5} /><Slab s={[8.4, 0.5, 0.3]} p={[0, -0.6, 1.9]} m={mat('bench')} /><Slab s={[8.4, 0.5, 0.3]} p={[0, -0.6, -1.9]} m={mat('bench')} />
-        {[-4, 4].flatMap((x) => [-1.9, 1.9].map((z) => <Slab key={`${x}${z}`} s={[0.5, 3, 0.5]} p={[x, -1.7, z]} m={mat('bench')} />))}
-        <Slab s={[3, 0.03, 2.4]} p={[0, 0.012, 0.1]} m={mat('silk', { tint: 0x515b6e })} per={2.5} /><Slab s={[3.02, 0.032, 0.09]} p={[0, 0.013, 1.12]} m={mat('silk', { tint: 0xb89b62 })} per={2.5} />
-        <Wares finish={st.finish} />
-        {ids.map((id) => { const using = near && !!now && st.tool === id && !st.loupe && TOOLS[now].length > 0, can = near && (id === 'loupe' || (!!now && TOOLS[now].includes(id))), lift = using || (near && hot === id && can), [p, r] = REST[id]; if ((id === 'loupe' && near && st.loupe)) return null;
-          return <Tooling key={id} p={p} r={r} up={lift ? 0.16 : 0} mine={using} glow={can && !using && !st.choosing} act={() => { if (near && ses) store.hold(id); }} hover={(v) => { if (near) set(v ? id : null); }}><Tool id={id} finish={st.finish ?? 'gold'} /></Tooling>; })}
+        <BenchTop kind={kind} finish={st.finish} />
+        {ids.map((id) => { const using = near && !!now && st.tool === id && !st.loupe && TOOLS[now].length > 0, can = near && (id === 'loupe' || (!!now && TOOLS[now].includes(id))), lift = using || (near && hot === id && can), [p, r] = restOf(id, now); if ((id === 'loupe' && near && st.loupe)) return null;
+          return <Tooling key={id} p={p} r={r} up={lift ? 0.16 : 0} mine={using} glow={can && !using && !st.choosing} act={() => { if (near && ses) store.hold(id); }} hover={(v) => { if (near) set(v ? id : null); }}><Tool id={id} step={now} finish={st.finish ?? 'gold'} fine={id === 'brush' ? st.gear.brush : id === 'fude' && st.gear.fude} /></Tooling>; })}
         {st.opening && <Html center position={[0, 1.2, 0]}><span className="wait">{t('loading')}…</span></Html>}
       </group>
       {ses && shown && (near ? <Hold key={it!.id} place={place} table={BENCH[1]} item={shown} session={ses} scale={scaleOf(ses.form, 1)} /> : null)}

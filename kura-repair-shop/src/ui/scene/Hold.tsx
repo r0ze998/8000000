@@ -22,7 +22,7 @@ interface Loose { mesh: THREE.Mesh; home: THREE.Vector3; mid: THREE.Vector3; p: 
 const STRAY: Partial<Record<StepId, number>> = { urushi: 0.6, makie: 0.6, lining: 0.6, togi: 0.9, maki: 0.96, haku: 0.6 };
 const BLACK = new THREE.Color(0x140604), HAIR = new THREE.Color(0x4a3a2c);
 const PIERCE = 0.38;
-const RAG = new THREE.Color(0x7f93b8), MUD = new THREE.Color(0x4a3a28), DUST = new THREE.Color(0xb39d80), SOOT = new THREE.Color(0x4d4238), mix = new THREE.Color();
+const RAG = new THREE.Color(0xdfe2e4), MUD = new THREE.Color(0x4a3a28), DUST = new THREE.Color(0xb39d80), SOOT = new THREE.Color(0x4d4238), mix = new THREE.Color();
 /** 工程ごとの、見やすい向き [倒し, 回し] */
 const POSE: Partial<Record<StepId, [number, number]>> = { lining: [0, Math.PI] };
 const isLoupe = () => store.loupe;
@@ -171,7 +171,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
     if (show) { const h = act.hit(hand.x, hand.y); if (h && !act.wall(h)) { hot = true; tmp.n.copy(h.face!.normal).transformDirection(h.object.matrixWorld); if (tmp.n.dot(tmp.p.copy(camera.position).sub(h.point)) < 0) tmp.n.negate(); c.position.copy(h.point); (u.uHand.value as THREE.Vector3).copy(act.local(h.point, h.object)); if (session && h.uv) u.uHandTone.value += (Math.min(1, session.soilAt([h.uv.x, h.uv.y]) * 5) - u.uHandTone.value) * (1 - Math.exp(-dt * 16)); if (act.mode === 'rub' && now === 'maki') act.work(hand.x, hand.y, performance.now() / 1000); } }
     else if (free && session && session.step === 0 && !store.taught.has('work') && !hand.inside) { // 初めての人には、道具がひとりでに手本を見せる
       tmp.sweep = t * 1.5; const g = gl.domElement.getBoundingClientRect(), h = act.hit(g.left + g.width * (0.5 + 0.07 * Math.sin(tmp.sweep)), g.top + g.height * (0.5 + 0.035 * Math.sin(tmp.sweep * 0.63))); if (h && !act.wall(h)) { hot = true; tmp.n.copy(h.face!.normal).transformDirection(inner.matrixWorld); c.position.copy(h.point); } }
-    c.visible = hand.using = hot; act.hover = hot;
+    c.visible = hand.using = hot; hand.press = hot && act.mode === 'rub'; act.hover = hot;
     if (hot) { const right = tmp.p.setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1), lean = store.tool === 'cloth' || store.tool === 'stone' ? 0 : store.tool === 'powder' ? 0 : 0.85, dir = store.tool === 'powder' ? V().copy(UP).addScaledVector(right, 0.35).normalize() : V().copy(tmp.n).addScaledVector(right, lean).addScaledVector(up, lean * 0.55).normalize(); if (act.mode === 'rub' && store.tool === 'brush') dir.addScaledVector(right, 0.16 * Math.sin(t * 26)).normalize(); tmp.q.setFromUnitVectors(UP, dir); c.quaternion.slerp(tmp.q, 1 - Math.exp(-dt * 20)); }
     const r = now && TOOLS[now].length ? radiusOf(now, tool, store.gear) : 0; u.uHandR.value = hot && hand.inside && act.mode !== 'rub' ? r : 0;
     u.uLeft.value = now && WASH.has(now) && store.meter.p > 0.85 ? Math.min(1, (store.meter.p - 0.85) * 12) : 0;
@@ -202,7 +202,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
     <group>
       <group ref={spin} position={place as [number, number, number]}><primitive object={inner} scale={scale} position={[-mid.x * scale, -mid.y * scale, 0]} /></group>
       <primitive object={bits} position={place as [number, number, number]} />
-      <group ref={cursor} visible={false} scale={(flat ? 0.8 : 0.72) * (tool === 'stone' ? 0.62 : tool === 'cloth' ? 0.78 : 1)}><Tool id={tool as ToolId} finish={finish ?? 'gold'} wet={step >= 0 && !!session && ['urushi', 'coat', 'makie'].includes(STEPS[kind][step] ?? '')} /></group>
+      <group ref={cursor} visible={false} scale={(flat ? 0.8 : 0.72) * (tool === 'stone' ? 0.62 : tool === 'cloth' ? 0.78 : 1)}><Tool id={tool as ToolId} step={STEPS[kind][step] ?? null} live fine={tool === 'brush' ? store.gear.brush : tool === 'fude' && store.gear.fude} finish={finish ?? 'gold'} wet={step >= 0 && !!session && ['urushi', 'coat', 'makie'].includes(STEPS[kind][step] ?? '')} /></group>
     </group>
   );
 }

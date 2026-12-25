@@ -2,11 +2,17 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings } from '../settings';
 import { useSel } from '../store';
 import { hand } from './hand';
 import { lensMark } from './Hold';
 
+// 台の上のルーペと同じ造り。刻みのある枠、首の締め輪、漆の柄
+const over = { depthTest: false, transparent: true } as const, brass = new THREE.MeshStandardMaterial({ color: 0xc79a4c, metalness: 1, roughness: 0.26, ...over }), dark = new THREE.MeshStandardMaterial({ color: 0x15110f, roughness: 0.5, ...over }), lacquered = new THREE.MeshPhysicalMaterial({ color: 0x2a100a, roughness: 0.3, clearcoat: 1, ...over });
+const spun = (p: readonly (readonly [number, number])[]) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 28);
+const grip = spun([[0.1, -0.72], [0.135, -0.6], [0.15, -0.25], [0.115, 0.25], [0.1, 0.45]]), collar = spun([[0.112, 0.4], [0.125, 0.42], [0.125, 0.47], [0.1, 0.5], [0.1, 0.56], [0.13, 0.58], [0.13, 0.65], [0.075, 0.68], [0.075, 0.76]]), cap = spun([[0, -0.86], [0.08, -0.84], [0.118, -0.78], [0.118, -0.7], [0.105, -0.68]]);
+const notch = mergeGeometries(Array.from({ length: 120 }, (_, i) => new THREE.BoxGeometry(0.014, 0.022, 0.05).translate(0, 1.074, 0).rotateZ((i / 120) * Math.PI * 2)));
 export function Lens() {
   const on = useSel((s) => s.loupe && (s.view === 'bench' || s.offer !== null)), fine = useSel((s) => s.has('loupe')), { gl, scene, camera, size } = useThree(), root = useRef<THREE.Group>(null);
   const rt = useMemo(() => new THREE.WebGLRenderTarget(640, 640, { samples: 4, type: THREE.HalfFloatType }), []), cam = useMemo(() => new THREE.PerspectiveCamera(), []);
@@ -32,8 +38,9 @@ export function Lens() {
   return (
     <group ref={root} visible={false}>
       <mesh material={glass} renderOrder={20}><circleGeometry args={[1, 72]} /></mesh>
-      <mesh renderOrder={21}><torusGeometry args={[1.02, 0.055, 18, 96]} /><meshStandardMaterial color={0xc79a4c} metalness={1} roughness={0.26} depthTest={false} transparent /></mesh>
-      <mesh renderOrder={19} position={[0.96, -1.5, 0]} rotation-z={0.57}><cylinderGeometry args={[0.1, 0.14, 1.5, 24]} /><meshPhysicalMaterial color={0x2a100a} roughness={0.3} clearcoat={1} depthTest={false} transparent /></mesh>
+      <mesh renderOrder={21}><torusGeometry args={[1.02, 0.055, 18, 96]} /><primitive object={brass} attach="material" /></mesh>
+      <mesh renderOrder={22} geometry={notch} material={brass} /><mesh renderOrder={23}><torusGeometry args={[0.972, 0.012, 8, 96]} /><primitive object={dark} attach="material" /></mesh>
+      <group position={[0.96, -1.5, 0]} rotation-z={0.57}><mesh renderOrder={18} geometry={grip} material={lacquered} /><mesh renderOrder={19} geometry={collar} material={brass} /><mesh renderOrder={19} geometry={cap} material={brass} /></group>
     </group>
   );
 }

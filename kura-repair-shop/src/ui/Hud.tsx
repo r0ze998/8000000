@@ -7,6 +7,7 @@ import { dateOf, say, t, yen, type Key } from './i18n';
 import { setSettings, useSettings } from './settings';
 import { sfx } from './sound';
 import { store, useStore, type Feel } from './store';
+import { toolKey } from './scene/look';
 
 const HOURS = ['morning', 'noon', 'evening', 'night'] as const;
 export function TopBar() {
@@ -67,7 +68,7 @@ export function BenchHud() {
         <div className="work">
           <p className="hint" key={now + (st.feel ?? '')} data-feel={st.feel ?? undefined}>{st.feel ? feelOf(st.feel, now) : (WASH.has(now) || now === 'press' || now === 'coat' || now === 'tea') && p >= 90 && p < 100 ? t('feelLeft') : hintOf(now)}</p>
           <div className="tray">
-            {TOOLS[now].map((id, i) => <button type="button" key={id} className={st.tool === id && !st.loupe ? 'on' : ''} aria-pressed={st.tool === id && !st.loupe} data-tool={id} onClick={() => st.hold(id)}><Icon n={id} /><span>{t(id)}</span><kbd>{i + 1}</kbd></button>)}
+            {TOOLS[now].map((id, i) => <button type="button" key={id} className={st.tool === id && !st.loupe ? 'on' : ''} aria-pressed={st.tool === id && !st.loupe} data-tool={id} onClick={() => st.hold(id)}><Icon n={id} /><span>{t(toolKey(id, now))}</span><kbd>{i + 1}</kbd></button>)}
             {TOOLS[now].length > 0 && <hr />}
             <button type="button" className={st.loupe ? 'on' : ''} aria-pressed={st.loupe} data-tool="loupe" onClick={() => st.toggleLoupe()}><Icon n="loupe" /><span>{t('loupe')}</span><kbd>L</kbd></button>
             <button type="button" data-tool="notes" onClick={() => st.open('notes')}><Icon n="ledger" /><span>{t('notes')}<small className="count">{it.seen.length}/3</small></span><kbd>N</kbd></button>
