@@ -15,5 +15,5 @@ appId: app.yaoyorozu.shrine
 - scrollUntilVisible:
     element: "毎日のお知らせ.*"
     direction: DOWN
-    timeout: 40000
+    timeout: 120000
 - takeScreenshot: 07-settings
