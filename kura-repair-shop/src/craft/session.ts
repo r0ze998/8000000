@@ -162,10 +162,10 @@ export class Session {
       const R = m[i * 4]! / 255, e = Math.min(1, w * 1.8);
       switch (step) {
         // 刷毛は乾いた埃だけ、布巾は固着した汚れまで。乾いた埃に濡れ布巾を当てると、泥になって落ちにくい
-        case 'dust': if (tool === 'brush') out.removed += cut(i, 0, 0.17 * e, 0.12 + 0.32 * (map[i * 4 + 1]! / 255)); else { out.removed += cut(i, 0, (R > 0.55 ? 0.05 : 0.13) * e); add(i, 2, 0.5 * e); } break;
+        case 'dust': if (tool === 'brush') out.removed += cut(i, 0, 0.27 * e, 0.12 + 0.32 * (map[i * 4 + 1]! / 255)); else { out.removed += cut(i, 0, (R > 0.55 ? 0.085 : 0.2) * e); add(i, 2, 0.5 * e); } break;
         case 'stain': if (tool === 'brush') out.removed += cut(i, 0, 0.08 * e, 0.5); else { out.removed += cut(i, 0, 0.095 * e); if (R < 0.05) wear(i, 0.008 * e); } break;
         case 'polish': if (tool === 'cloth') out.removed += cut(i, 0, 0.035 * e); else { out.removed += cut(i, 0, 0.13 * e); if (R < 0.05) wear(i, 0.01 * e); } break;
-        case 'rust': if (tool === 'brush') { out.removed += cut(i, 0, 0.04 * e); if (R < 0.05) wear(i, 0.0012 * e); } else { out.removed += cut(i, 0, 0.15 * e); if (R < 0.06) wear(i, 0.06 * e); } break;
+        case 'rust': if (tool === 'brush') { out.removed += cut(i, 0, 0.062 * e); if (R < 0.05) wear(i, 0.0012 * e); } else { out.removed += cut(i, 0, 0.15 * e); if (R < 0.06) wear(i, 0.06 * e); } break;
         case 'urushi': case 'makie': case 'lining': { const k = i * 4 + 1, v = 255 * Math.min(1, w * 1.7); if (v > m[k]!) { out.laid += (v - m[k]!) * area[i]!; m[k] = v; } break; }
         // 研ぎは線の上を均し、はみ出した漆を削る。釉に当て続けると肌が曇る
         case 'togi': { const on = near[i]! < 0.045; if (on) out.laid += add(i, 2, 0.2 * e); else { out.removed += cut(i, 1, 0.22 * e); wear(i, 0.007 * e); } break; }

@@ -45,7 +45,7 @@ export function MarketPanel() {
       <h2>{say(f.label)}</h2><p>{say(f.note)}</p>
       <dl><div><dt>{t('price')}</dt><dd>{yen(o.price)}</dd></div><div><dt>{t('est')}</dt><dd>{yen(Math.round((f.value * (o.found ? 1.55 : 1)) / 1000) * 1000)}</dd></div></dl>
       <p className={`mark${o.found ? ' on' : ''}`}>{o.found ? <><b>{t('found')}</b>{say(f.mark)}</> : <small>{t('marketNote')}</small>}</p>
-      <div className="row"><button type="button" className={`tool-wide${st.loupe ? ' on' : ''}`} aria-pressed={st.loupe} onClick={() => st.toggleLoupe()}><Icon n="loupe" />{t(st.loupe ? 'loupeOff' : 'loupeOn')}</button><button type="button" className="go" disabled={g.yen < o.price} onClick={() => { if (st.send({ c: 'buy', offer: o.id })) st.look(null); }}>{t('buy')}</button></div>
+      <div className="row"><button type="button" className={`tool-wide${st.loupe ? ' on' : ''}`} aria-pressed={st.loupe} onClick={() => st.toggleLoupe()}><Icon n="loupe" />{t(st.loupe ? 'loupeOff' : 'loupeOn')}<kbd>L</kbd></button><button type="button" className="go" disabled={g.yen < o.price} onClick={() => { if (st.send({ c: 'buy', offer: o.id })) st.look(null); }}>{t('buy')}</button></div>
     </aside>
   );
 }
@@ -54,7 +54,7 @@ export function MarketPanel() {
 const hintOf = (s: StepId) => t(`h_${s}` as Key);
 export function BenchHud() {
   const st = useStore(), it = st.item, ses = st.session, now = ses?.now ?? null; useSettings();
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (store.modal || !store.session?.now) return; const n = Number(e.key), ts = TOOLS[store.session.now]; if (n >= 1 && n <= ts.length) store.hold(ts[n - 1]!); if (e.key === 'l') store.toggleLoupe(); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && store.meter.p >= 0.9 && !store.choosing) store.advance(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (store.modal || !store.session?.now) return; const n = Number(e.key), ts = TOOLS[store.session.now]; if (n >= 1 && n <= ts.length) store.hold(ts[n - 1]!); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && store.meter.p >= 0.9 && !store.choosing) store.advance(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
   if (!it) return null; const steps = STEPS[kindOf(it.form)], p = Math.round(st.meter.p * 100), o = st.order;
   return (
     <>

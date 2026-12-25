@@ -57,7 +57,7 @@ export function App() {
   useEffect(() => { document.documentElement.lang = s.lang; document.documentElement.style.setProperty('--text', String(s.text)); document.title = s.lang === 'ja' ? '蔵の修理屋' : 'KURA REPAIR SHOP'; }, [s.lang, s.text]);
   useEffect(() => {
     const first = () => startAmbient();
-    const key = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest?.('input, select')) return; if (e.key.toLowerCase() === 'h' && !store.modal) store.toggleHud(); if (e.key === 'Escape' && !store.modal) { if (!store.hud) store.toggleHud(); else if (store.view === 'photo') store.endShoot(); else if (store.offer !== null) store.look(null); else if (store.mode !== 'title') { if (store.view === 'shop') store.open('settings'); else store.go('shop'); } } };
+    const key = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest?.('input, select')) return; if (e.key.toLowerCase() === 'h' && !store.modal) store.toggleHud(); if (e.key.toLowerCase() === 'l' && !store.modal && (store.session?.now || (store.view === 'market' && store.offer !== null))) store.toggleLoupe(); if (e.key === 'Escape' && !store.modal) { if (!store.hud) store.toggleHud(); else if (store.view === 'photo') store.endShoot(); else if (store.offer !== null) store.look(null); else if (store.mode !== 'title') { if (store.view === 'shop') store.open('settings'); else store.go('shop'); } } };
     // 途中の仕事は、画面を閉じるときにも取っておく
     const keep = () => { if (document.visibilityState === 'hidden') store.hide(); };
     addEventListener('pointerdown', first, { once: true }); addEventListener('keydown', first, { once: true }); addEventListener('keydown', key); document.addEventListener('visibilitychange', keep);
