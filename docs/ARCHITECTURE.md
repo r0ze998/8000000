@@ -1,98 +1,54 @@
-# 8000000 Architecture
+# 8000000 の構成
 
-## Overview
+サーバーを持たない、1つの React アプリ。静的なファイルとして配備し、記録は端末の `localStorage` に置く。遊びの規則と設計の理由は [DESIGN.md](DESIGN.md) に分けた。
 
-This project implements a clean, scalable architecture for the 8000000 shrine visit tracking application.
+## 使っている技術
 
-## Architecture Principles
+- React 18、TypeScript、Create React App（`react-scripts` 5）
+- three.js … 境内と祈りの画面の立体
+- Leaflet と supercluster … 地図と、まとめた印
+- CSS … 部品ごとに1ファイル。クラス名は部品の名前で始め、ほかとぶつからないようにする
 
-### 1. **Monorepo Structure**
-- `apps/` - Application implementations
-- `packages/` - Shared libraries and contracts
-- Clear separation of concerns
-
-### 2. **Feature-Driven Development**
-- Domain-based organization
-- Independent feature modules
-- Minimal inter-dependencies
-
-### 3. **Technology Stack**
-
-#### Frontend (`apps/web/`)
-- **Framework**: React 18 + TypeScript
-- **Build Tool**: Vite
-- **PWA**: Service Workers + Manifest
-- **State**: React Context API
-- **Routing**: React Router
-
-#### Mobile (`apps/mobile/`)
-- **Framework**: Capacitor
-- **Platforms**: iOS + Android
-- **Native APIs**: Geolocation, Camera, Notifications
-
-#### Smart Contracts (`packages/contracts/`)
-- **Blockchain**: Starknet
-- **Language**: Cairo
-- **Features**: NFT minting, visit tracking, cultural capital
-
-#### Shared (`packages/`)
-- **Types**: TypeScript definitions
-- **Utils**: Common utilities
-- **Config**: Environment management
-
-## Directory Structure
+## フォルダ
 
 ```
-8000000/
-├── apps/
-│   ├── web/          # React PWA
-│   └── mobile/       # Capacitor config
-├── packages/
-│   ├── contracts/    # Cairo smart contracts
-│   ├── shared/       # Shared utilities
-│   └── types/        # TypeScript types
-├── docs/             # Documentation
-└── scripts/          # Build/deploy scripts
+public/data/shrines.json   全国の神社（作り方は scripts/build-shrines.mjs）
+scripts/                   データを作るスクリプト
+src/
+├── App.tsx                画面の切り替えと、全体の状態を配る所
+├── components/
+│   ├── common/            どの画面でも使う部品
+│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）
+├── constants/             部品、報酬、祈りの種類などの数値と文
+├── contracts/             Cairo の試作。アプリからは使っていない
+├── hooks/                 状態、立体、地図、時計などの React フック
+├── scene/                 立体の形、光、カメラ。React に依存しない
+├── types/                 型
+└── utils/                 規則、保存、位置、空の計算。React に依存しない
 ```
 
-## Design Patterns
+`Library/`、`attached_assets/`、`zeppan-island/` は、このアプリの配備には使っていない。
 
-### 1. **Clean Architecture**
-- **Presentation**: React components
-- **Application**: Hooks and context
-- **Domain**: Business logic
-- **Infrastructure**: Services and APIs
+## 状態の流れ
 
-### 2. **Feature Modules**
-- **Shrine**: Temple/shrine management
-- **Visit**: Visit tracking and verification
-- **Reward**: Goshuin NFTs and rewards
-- **Community**: Village and social features
-- **Profile**: User profiles and rankings
+1. `useShrineGame` が、端末の記録を `gameStorage.ts` で読み、検証する
+2. 画面は `useShrineGame` の操作（置く、祈る、参拝するなど）を呼ぶ
+3. 操作は `shrineGame.ts` の関数で新しい状態を作り、すぐに保存する
 
-### 3. **State Management**
-- React Context for global state
-- Custom hooks for business logic
-- Local state for UI components
+`useShrineGame` は `App.tsx` で1度だけ使い、下の部品へは props で渡す。画面の切り替えは `useState` のタブで、URL は変わらない。
 
-## Development Workflow
+## 読み込みを軽くする工夫
 
-1. **Local Development**: `npm run dev`
-2. **Type Checking**: `npm run type-check`
-3. **Testing**: `npm run test`
-4. **Building**: `npm run build`
-5. **Deployment**: Automated via GitHub Actions
+- 地図の画面（Leaflet を含む）は、開いたときに `React.lazy` で読み込む
+- 文字の CSS は、最初の画面を出してから読み込む
+- 部品の一覧の絵は、境内と同じ形から、使うときに1度だけ描く
+- 画面が裏にあるあいだは、立体の描画を止める
 
-## Security Considerations
+Service Worker は使わない。過去に登録されたものは `index.tsx` で解除する。オフラインでは動かない。
 
-- Environment variable validation
-- Wallet connection security
-- Location data privacy
-- Smart contract auditing
+## 開発
 
-## Performance Optimizations
-
-- Code splitting by features
-- PWA caching strategies
-- Image optimization
-- Bundle size monitoring
+- 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
+- 型の確認だけなら `npx tsc --noEmit -p .`
+- テストは、規則、保存、位置の判定にある（`src/utils/*.test.ts`）
+- `main` に入れると Vercel が配備する

@@ -1,0 +1,111 @@
+.backdrop {
+  --orb: #fff4cf;
+  --fuji: #7fa9d2;
+  --ridge-1: #a5cbdf;
+  --ridge-2: #8fbccb;
+  --ridge-3: #82b3ac;
+  --mist: #e6f3ec;
+  --haze: #ffffff;
+  --haze-line: #d9b45c;
+
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+[data-sky='dawn'] .backdrop {
+  --orb: #ffd9b8;
+  --fuji: #a89cc8;
+  --ridge-1: #cfb9d6;
+  --ridge-2: #bba6c9;
+  --ridge-3: #a99bc0;
+  --mist: #fbe9dc;
+  --haze: #fff8f4;
+}
+
+[data-sky='dusk'] .backdrop {
+  --orb: #ffd08a;
+  --fuji: #5a4a80;
+  --ridge-1: #8d5b85;
+  --ridge-2: #714a78;
+  --ridge-3: #5b3f6c;
+  --mist: #a4566c;
+  --haze: #f6b796;
+  --haze-line: #ffe0a0;
+}
+
+[data-sky='night'] .backdrop {
+  --orb: #fff3cc;
+  --fuji: #33477f;
+  --ridge-1: #2a3d72;
+  --ridge-2: #213262;
+  --ridge-3: #1a2852;
+  --mist: #2b3d72;
+  --haze: #5167a3;
+  --haze-line: #e0c47c;
+}
+
+.backdrop-orb,
+.backdrop-moon {
+  fill: var(--orb);
+}
+
+.backdrop-snow {
+  fill: #fff;
+  opacity: 0.88;
+}
+
+.backdrop-stars,
+.backdrop-moon,
+[data-sky='night'] .backdrop-orb {
+  display: none;
+}
+
+.backdrop-stars {
+  fill: #fff6dc;
+  opacity: 0.85;
+}
+
+[data-sky='night'] .backdrop-stars,
+[data-sky='night'] .backdrop-moon {
+  display: block;
+}
+
+[data-sky='night'] .backdrop-snow {
+  opacity: 0.4;
+}
+
+.backdrop-haze {
+  fill: var(--haze);
+  opacity: 0.5;
+}
+
+/* 文字を読む画面では、文字に線が重ならないようにする */
+.app:has(.page, .welcome, .prayer-session) .backdrop-haze-line {
+  display: none;
+}
+
+[data-sky='night'] .backdrop-haze {
+  opacity: 0.28;
+}
+
+.backdrop-haze-line {
+  fill: none;
+  stroke: var(--haze-line);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* 白い文字の読める濃さに抑える */
+[data-sky='dusk'] .backdrop-haze {
+  opacity: 0.16;
+}
+
+[data-sky='dusk']:has(.page) .backdrop-orb {
+  opacity: 0.3;
+}
+
+[data-sky='dusk']:has(.page) .backdrop-snow {
+  opacity: 0.2;
+}
