@@ -6,6 +6,7 @@ import { summerRoom } from '../../engine';
 import { settings } from '../settings';
 import { useSel } from '../store';
 import { DESK, HOURS, MARKET, ROOM, SLOTS, air, mixHour, sky, type P3 } from './places';
+import { Goods } from './Goods';
 import { bambooTex, norenTex, paperTag, softDot, tile } from './textures';
 import type { TileId } from '../../craft/paint';
 
@@ -22,6 +23,10 @@ export function mat(t: TileId, o: { tint?: number; rough?: number; env?: number;
   const key = t + JSON.stringify(o); let m = mats.get(key);
   if (!m) { const s = tile(t); m = new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normal, roughnessMap: s.orm, roughness: o.rough ?? 1, metalness: 0, color: o.tint ?? 0xffffff }); if (o.env !== undefined) m.userData.env = o.env; m.normalScale.setScalar(o.normal ?? 1); mats.set(key, m); }
   return m;
+}
+/** 木目や布目が同じなら、色違いも一度に描く。色は頂点に持たせる */
+export function tinted(m: THREE.Material): THREE.MeshStandardMaterial | null {
+  for (const [key, v] of mats) if (v === m) { const cut = key.indexOf('{'), o = JSON.parse(key.slice(cut)) as { tint?: number; env?: number }; delete o.tint; const k = `*${key.slice(0, cut)}${JSON.stringify(o)}`; let q = mats.get(k); if (!q) { q = v.clone(); q.color.setHex(0xffffff); q.vertexColors = true; q.needsUpdate = true; mats.set(k, q); } return q; } return null;
 }
 /** three は、店全体の環境には素材ごとの強さを効かせない。映り込みを抑えたい素材にだけ、環境を直に持たせる */
 export function relight(env: THREE.Texture, power: number) { for (const m of mats.values()) if (m.userData.env !== undefined) { if (!m.envMap) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = power * (m.userData.env as number); } }
@@ -132,9 +137,6 @@ function Shelves() {
       {[4.7, ...(big ? [10.1] : [])].map((y) => <group key={y}><Slab s={[4.6, 0.34, 19]} p={[-24.5, y + 0.15, 6]} m={w} /><Slab s={[0.3, 0.6, 19]} p={[-22.3, y - 0.14, 6]} m={w} />{SLOTS.slice(0, 3).map((s) => <Slab key={s[2]} s={[3.1, 0.2, 3.3]} p={[-24.4, y + 0.42 - 0.02, s[2]]} m={mat('kiri', { tint: 0x5a4030 })} per={5} />)}</group>)}
       {[-3.3, 15.3].map((z) => <Slab key={z} s={[4.6, big ? 15.4 : 10, 0.42]} p={[-24.5, big ? 7.7 : 5, z]} m={w} />)}
       <Slab s={[4.6, 0.4, 19]} p={[-24.5, 0.5, 6]} m={w} /><Slab s={[4.8, 0.42, 19.4]} p={[-24.5, big ? 15.5 : 10.1, 6]} m={w} />
-      {/* 下の段には、箱と巻いた布 */}
-      {[[-0.6, 2.6, 3.2], [3.2, 2, 2.6], [11.8, 2.9, 3.4]].map(([z, h, d], i) => <group key={i} position={[-24.5, 0.7, z!]}><Slab s={[2.8, h!, d!]} p={[0, h! / 2, 0]} m={mat('kiri')} per={6} /><Slab s={[2.95, 0.24, d! + 0.15]} p={[0, h! + 0.1, 0]} m={mat('kiri')} per={6} /><Slab s={[2.86, 0.1, 0.18]} p={[0.02, h! * 0.55, 0.3]} m={mat('silk', { tint: 0xd06a50 })} per={2} /></group>)}
-      <mesh position={[-24.5, 1.5, 7.4]} rotation-x={Math.PI / 2} rotation-z={Math.PI / 2} material={mat('silk', { tint: 0xc9b08a })} castShadow><cylinderGeometry args={[0.8, 0.8, 3, 24]} /></mesh>
     </group>
   );
 }
@@ -215,7 +217,7 @@ export function Room() {
       {[-1, 1].map((k) => <Slab key={k} s={[0.6, 1, 56]} p={[k * (x - 0.2), 15.4, -5]} m={wood} cast={false} />)}
       {[-26, -13.6, -1, 11].map((z) => <Slab key={z} s={[55, 2.3, 2]} p={[0, 20.4, z]} m={wood} per={14} cast={false} />)}<Slab s={[2.4, 2.6, 58]} p={[3, 22.4, -5]} m={wood} per={14} cast={false} />
       <Slab s={[56, 0.5, 60]} p={[0, top + 0.2, -5]} m={mat('floor', { tint: 0x9a8a80 })} per={20} cast={false} />
-      <Tansu /><Desk /><Shelves />
+      <Tansu /><Desk /><Shelves /><Goods />
       <mesh geometry={jar} material={jarM} position={[-15.4, -4, -30.6]} castShadow receiveShadow />
       <mesh geometry={jar} material={jarM} position={[-12.4, -4, -31.4]} scale={0.62} castShadow receiveShadow />
       {/* 朝市の荷を広げる縁台 */}

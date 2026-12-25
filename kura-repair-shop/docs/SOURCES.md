@@ -22,6 +22,8 @@
 | 屏風の下張りに古文書が使われること | https://www.city.hamamatsu.shizuoka.jp/hamahaku/02tenji/syoutenji/shitabarimonnjo.html |
 | 夏に建具を替えること | https://serai.jp/kajin/1134661 |
 | 京都タワーの開業は1964年12月。七月の町には無い | https://www.city.kyoto.lg.jp/shimogyo/cmsfiles/contents/0000335/335757/Ded1.pdf |
+| 円筒形の郵便差出箱の生産が角型へ切り替わるのは1970年。1964年の町は丸ポスト | https://news.allabout.co.jp/articles/o/41229/ |
+| 屏風飾りの座敷は表の格子を外して見せ、檜扇を飾る | https://www.city.kyoto.lg.jp/tokei/cmsfiles/contents/0000355/355894/houdou.pdf |
 | 弘法市は21日、天神市は25日 | https://www.keihan.co.jp/navi/kyoto_tsu/tsu202301.html |
 
 ## まだ確かめていないこと（地元の人・職人の監修が要る）
@@ -31,5 +33,7 @@
 - 1864年の大火の、焼けた町の範囲と日付（下張りの「元治・七月・焼失」）。
 - 囃子の打ち方。実在の鉾の曲とは別物だと、作中でも断れるようにしたい。
 - 七月十二日の曳初め、宵々山の過ごし方など、当時の細かな日取り。
+- 鉾の縄がらみの巻き方、会所から渡す橋の形、水引や房の配置。形は簡略にしてある。
+- 1964年の新町通の舗装、電柱、店の看板の実際の姿。
 - 「弘法さんが晴れなら天神さんは雨」という言い回し。
 - 店も客も松居家も架空。似た名の家や店とは関わりがない。

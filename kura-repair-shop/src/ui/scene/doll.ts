@@ -25,10 +25,10 @@ function flesh(x: number, y: number, z: number, o: THREE.Vector3, old = 0): THRE
   return o.set(x * r * jaw * 1.02, y * r * 0.97, z * r * (z < 0 ? 0.96 : 1)).multiplyScalar(HEAD_R);
 }
 const ball = (a: number, th: number, o: THREE.Vector3, old = 0) => flesh(Math.sin(th) * Math.sin(a), Math.cos(th), Math.sin(th) * Math.cos(a), o, old);
-export const headGeo = (old: number) => grid(84, 60, (u, v, o) => { ball((u - 0.5) * Math.PI * 2, (1 - v) * Math.PI, o, old); });
+export const headGeo = (old: number, nu = 84, nv = 60) => grid(nu, nv, (u, v, o) => { ball((u - 0.5) * Math.PI * 2, (1 - v) * Math.PI, o, old); });
 /** 顔の絵を貼る面。頭の正面だけを覆う */
 const FA = 1.9, T0 = 0.95, T1 = 2.55;
-export const faceGeo = (old: number) => grid(64, 56, (u, v, o) => { ball((u - 0.5) * FA, T1 + (T0 - T1) * v, o, old).multiplyScalar(1.004); });
+export const faceGeo = (old: number, nu = 64, nv = 56) => grid(nu, nv, (u, v, o) => { ball((u - 0.5) * FA, T1 + (T0 - T1) * v, o, old).multiplyScalar(1.004); });
 
 /** 顔の上の一点。眼鏡や髭を置く */
 export const onFace = (a: number, th: number, lift = 0, old = 0) => { const o = new THREE.Vector3(), n = new THREE.Vector3(Math.sin(th) * Math.sin(a), Math.cos(th), Math.sin(th) * Math.cos(a)); return ball(a, th, o, old).addScaledVector(n, lift); };
@@ -39,7 +39,7 @@ export function around(pts: readonly P[]): (a: number) => number {
 }
 export const mirror = (pts: readonly P[]): P[] => [...pts.slice().reverse().map(([a, v]): P => [-a, v]).filter(([a]) => a !== 0), ...pts];
 /** 生え際 line まで、頭に沿って流れる髪。lift は頭からの厚み */
-export const hairGeo = (line: (a: number) => number, lift: (a: number, j: number) => number, from = 0.02) => grid(120, 34, (u, v, o) => {
+export const hairGeo = (line: (a: number) => number, lift: (a: number, j: number) => number, from = 0.02, nu = 120, nv = 34) => grid(nu, nv, (u, v, o) => {
   const a = (u - 0.5) * Math.PI * 2, j = 1 - v, th = from + (line(a) - from) * j, n = new THREE.Vector3(Math.sin(th) * Math.sin(a), Math.cos(th), Math.sin(th) * Math.cos(a)); ball(a, th, o).addScaledVector(n, lift(a, j) * HEAD_R);
 }, (u, v) => [u * 9, v]);
 /** 房。曲がった線に沿って太さの変わる束 */
@@ -74,8 +74,8 @@ export function sleeveGeo(s: number, wrist: THREE.Vector3, hang: number, fat = 0
 export type Mood = 'calm' | 'worry' | 'glad' | 'sad' | 'blink';
 export interface Face { /** 目の開き */ open: number; /** 目尻の上がり */ tilt: number; iris: string; brow: string; browW: number; browH: number; lip: string; lipW: number; blush: number; old: number; smile: number; /** もとから目を細めている */ slit?: boolean; mole?: P; stubble?: string; freckle?: boolean; smudge?: string; lash: number }
 /** 顔。角度と高さを、そのまま絵の位置へ写す */
-export function faceTex(f: Face, mood: Mood): THREE.CanvasTexture {
-  return canvasTex(board(1024, 1024, (g) => {
+export function faceTex(f: Face, mood: Mood, px = 1024): THREE.CanvasTexture {
+  return canvasTex(board(px, px, (g) => { g.scale(px / 1024, px / 1024);
     const X = 512, EY = 452, INK = '#21130f'; g.lineCap = g.lineJoin = 'round';
     const soft = (x: number, y: number, rx: number, ry: number, c: string, a: number) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const k = g.createRadialGradient(0, 0, 0, 0, 0, rx); k.addColorStop(0, c); k.addColorStop(1, `${c}00`); g.globalAlpha = a; g.fillStyle = k; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
     const curve = (w: number, a: number, c: string, ...p: number[]) => { g.lineWidth = w; g.globalAlpha = a; g.strokeStyle = c; g.beginPath(); g.moveTo(p[0]!, p[1]!); g.quadraticCurveTo(p[2]!, p[3]!, p[4]!, p[5]!); g.stroke(); g.globalAlpha = 1; };

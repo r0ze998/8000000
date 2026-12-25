@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { hayashiOf, summerRoom } from '../../engine';
 import { settings, useSettings } from '../settings';
 import { store, useSel } from '../store';
+import { Block } from './Block';
+import { HokoTrim, ParlourTrim } from './Fest';
 import { ItemView } from './ItemView';
 import { ROOM, STREET, air, mixHour, type P3 } from './places';
 import { Many, Slab, mat } from './Room';
@@ -16,6 +18,10 @@ const MINCHO = "'Shippori Mincho', 'Hiragino Mincho ProN', serif";
 const out = new Map<string, THREE.MeshStandardMaterial>();
 export function skin(color: number, rough = 0.85, map?: THREE.Texture, k = 1): THREE.MeshStandardMaterial {
   const key = `${color}/${rough}/${map?.uuid ?? ''}/${k}`; let m = out.get(key); if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: rough, map: map ?? null, emissive: color, emissiveMap: map ?? null, emissiveIntensity: 0 }); m.userData.k = k; out.set(key, m); } return m;
+}
+/** 色を頂点に持たせた、外の素材。無地の小物を何色でも一度に描ける */
+export function dyed(rough: number, k: number): THREE.MeshStandardMaterial {
+  const key = `dyed/${rough}/${k}`; let m = out.get(key); if (!m) { m = new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true, emissiveIntensity: 0 }); m.userData.k = k; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); }; m.customProgramCacheKey = () => 'dyed'; out.set(key, m); } return m;
 }
 /** 空の色を、外の素材ぜんぶへ配る */
 export function Daylight() {
@@ -39,7 +45,8 @@ function Roof({ w, y, z, deep, slope }: { w: number; y: number; z: number; deep:
   const l = deep / Math.cos(slope), c = { y: y + (deep / 2) * Math.tan(slope), z: z + deep / 2 }, grey = skin(0x3a3e44, 0.55), ridge = skin(0x2c3035, 0.5);
   const tubes = useMemo(() => range(-w / 2 + 0.7, w / 2 - 0.6, 1.9).map((x): Bit => ({ p: [x, c.y + 0.42, c.z], s: [0.95, l, 0.95], r: [Math.PI / 2 + slope, 0, 0] })), [w, c.y, c.z, l, slope]), ends = useMemo(() => range(-w / 2 + 0.7, w / 2 - 0.6, 1.9).map((x): Bit => ({ p: [x, y + 0.3, z + deep + 0.1], s: [1.25, 0.5, 1.25], r: [Math.PI / 2, 0, 0] })), [w, y, z, deep]);
   const steps = useMemo(() => range(0, l - 1, 2.1).map((d): Bit => ({ p: [0, y + 0.18 + (deep - d * Math.cos(slope)) * 0 + d * Math.sin(slope), z + deep - d * Math.cos(slope)], s: [w, 0.24, 0.5], r: [slope, 0, 0] })), [w, y, z, deep, l, slope]);
-  return <group><mesh material={ridge} position={[0, c.y, c.z]} rotation-x={slope}><boxGeometry args={[w, 0.5, l]} /></mesh><Bits at={tubes} m={grey} geo={pipe} /><Bits at={ends} m={ridge} geo={pipe} /><Bits at={steps} m={ridge} /><mesh material={skin(0x4a3527)} position={[0, y - 0.45, z + deep - 0.5]}><boxGeometry args={[w, 0.5, 0.8]} /></mesh></group>;
+  const rafters = useMemo(() => range(-w / 2 + 0.8, w / 2 - 0.6, 2.2).map((x): Bit => ({ p: [x, c.y - 0.55, c.z], s: [0.5, 0.6, l - 0.5], r: [slope, 0, 0] })), [w, c.y, c.z, l, slope]);
+  return <group><Bits at={rafters} m={skin(0x3d2a1e)} /><mesh material={ridge} position={[0, c.y, c.z]} rotation-x={slope}><boxGeometry args={[w, 0.5, l]} /></mesh><Bits at={tubes} m={grey} geo={pipe} /><Bits at={ends} m={ridge} geo={pipe} /><Bits at={steps} m={ridge} /><mesh material={skin(0x4a3527)} position={[0, y - 0.45, z + deep - 0.5]}><boxGeometry args={[w, 0.5, 0.8]} /></mesh></group>;
 }
 const slipTex = (text: string, bg: string, ink: string, w = 256, h = 512, size = 120) => canvasTex(board(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = i & 1 ? 'rgba(255,255,255,.03)' : 'rgba(0,0,0,.06)'; g.fillRect((i * 97) % w, (i * 61) % h, 1.5, 26); } g.fillStyle = ink; g.font = `800 ${size}px ${MINCHO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = [...text]; n.forEach((c, i) => g.fillText(c, w / 2, h / 2 + (i - (n.length - 1) / 2) * size * 1.12)); }));
 const texts = new Map<string, THREE.Texture>();
@@ -68,6 +75,8 @@ function House({ x, v, open, noren }: { x: number; v: number; open: boolean; nor
   const cloth = useMemo(() => skin(0xffffff, 0.95, slip(noren[0], noren[1], noren[2], 512, 256, 110)), [noren]);
   return (
     <group position-x={x}>
+      {/* 奥の闇。桟や柱の隙間から、空が抜けて見えないように */}
+      {!open && <mesh material={skin(0x0e0b0a, 1, undefined, 0.2)} position={[0, 10.4, -1.6]}><boxGeometry args={[55.2, 21, 0.3]} /></mesh>}{[-27.3, 27.3].map((a) => <mesh key={a} material={dark} position={[a, 19.6, -1.9]}><boxGeometry args={[0.9, 39.4, 0.6]} /></mesh>)}
       {open ? null : <><mesh material={win} position={[-9.6 * flip, 10.6, 0]}><planeGeometry args={[30.4, 15]} /></mesh><Bits at={bars} m={wood} /><Bits at={rails} m={wood} /><mesh material={wall} position={[-9.6 * flip, 1.4, 0.2]}><boxGeometry args={[31, 3, 0.6]} /></mesh><Bits at={door} m={wood} /><mesh material={win} position={[14.5 * flip, 8.8, -0.7]}><planeGeometry args={[12.8, 17]} /></mesh><mesh material={cloth} position={[14.5 * flip, 14.6, 1]}><planeGeometry args={[12.4, 5.4]} /></mesh><Yarai from={flip > 0 ? -25 : -5.6} to={flip > 0 ? 5.6 : 25} /></>}
       <Bits at={[-26.4, 7 * flip, 22 * flip, 26.4].map((a) => ({ p: [open && Math.abs(a) < 26 ? 26.4 * Math.sign(a) : a, 10.5, 0.2], s: [1.2, 21, 1.4] }))} m={dark} /><mesh material={dark} position={[0, 20, 0.2]}><boxGeometry args={[54, 1.6, 1.4]} /></mesh>
       <Roof w={54.6} y={18.6} z={-0.6} deep={9.6} slope={0.33} />
@@ -84,7 +93,7 @@ function Facade({ fest }: { fest: boolean }) {
     <group position={[0, STREET.y, ROOM.front - 0.6]} rotation-y={Math.PI}>
       <Bits at={bars} m={wood} /><Bits at={rails} m={wood} /><Yarai from={-25.6} to={-10.6} /><Yarai from={10.6} to={25.6} />
       <Bits at={[-26.8, -9.9, 9.9, 26.8].map((a) => ({ p: [a, 10.5, 0.6], s: [1.3, 21, 1.4] }))} m={dark} /><mesh material={dark} position={[0, 19.8, 0.6]}><boxGeometry args={[54.6, 1.8, 1.5]} /></mesh><mesh material={skin(0x77726a, 0.8)} position={[0, 0.3, 1.6]}><boxGeometry args={[20, 0.7, 4]} /></mesh>
-      <Roof w={56} y={18.8} z={-0.4} deep={10.4} slope={0.33} /><mesh material={wall} position={[0, 31, -1.6]}><boxGeometry args={[55, 19, 1]} /></mesh><Mushiko x={-14} y={31.6} z={-0.9} w={17} /><Mushiko x={14} y={31.6} z={-0.9} w={17} /><Bits at={[-26.8, 0, 26.8].map((a) => ({ p: [a, 31, -1], s: [1.1, 19, 0.7] }))} m={dark} />
+      <Roof w={56} y={18.8} z={-0.4} deep={10.4} slope={0.33} /><mesh material={wall} position={[0, 31, 0.45]}><boxGeometry args={[55, 19, 1]} /></mesh>{[-27.4, 27.4].map((x) => <mesh key={x} material={dark} position={[x, 19.6, -0.5]}><boxGeometry args={[0.9, 39.4, 0.6]} /></mesh>)}<Mushiko x={-14} y={31.6} z={1.05} w={17} /><Mushiko x={14} y={31.6} z={1.05} w={17} /><Bits at={[-26.8, 0, 26.8].map((a) => ({ p: [a, 31, 0.95], s: [1.1, 19, 0.7] }))} m={dark} />
       <Roof w={57} y={39} z={-20} deep={25} slope={0.42} /><Shoki p={[-7, 24, 5]} />
       {/* 看板と、折り畳みの床几 */}
       <group position={[-11.6, 11, 3]}><mesh material={sign}><boxGeometry args={[0.7, 12.6, 3.1]} /></mesh><mesh material={sign} position={[0, 0, 0.02]}><planeGeometry args={[0.1, 0.1]} /></mesh></group><mesh material={sign} position={[12.2, 10.6, 1.7]}><planeGeometry args={[3, 12]} /></mesh><mesh material={plate} position={[-8.7, 9.6, 1.6]}><planeGeometry args={[1.1, 11.6]} /></mesh>
@@ -111,13 +120,6 @@ function Ground() {
   const g = useMemo(() => { const p = new THREE.PlaneGeometry(420, 62); const uv = p.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 3.2); return p; }, []);
   return <mesh geometry={g} material={show && q !== 'low' ? undefined : m} rotation-x={-Math.PI / 2} position={[0, STREET.y - 0.02, -66]} receiveShadow>{show && q !== 'low' && <MeshReflectorMaterial map={t.map} normalMap={t.normal} normalScale={new THREE.Vector2(0.35, 0.35)} color={wet ? '#4a4744' : '#8a8175'} blur={[300, 120]} resolution={q === 'high' ? 1024 : 512} mixBlur={wet ? 0.9 : 1.4} mixStrength={wet ? 3.2 : 0.55} roughness={wet ? 0.5 : 0.95} metalness={0.1} depthScale={0} mirror={0} />}</mesh>;
 }
-/** 傘を差して行き交う人 */
-const WALK = [[-1, 0.05, 0x3b4f74, 0xa3392c, 0], [1, 0.42, 0x6b3f46, 0xd8c493, 1], [-1, 0.68, 0x4d5a48, 0x2d3a52, 0], [1, 0.9, 0x2f3038, 0x1c1c20, 1]] as const;
-function Passers() {
-  const root = useRef<THREE.Group>(null), body = useMemo(() => lathe([[0, 0], [1.5, 0], [1.7, 0.5], [1.6, 5], [1.45, 7.4], [1.2, 8.6], [0.5, 9.1], [0, 9.1]], 20), []), cone = useMemo(() => new THREE.ConeGeometry(4.6, 1.7, 22, 1, true), []);
-  useFrame(({ clock }) => { const t = settings().motion ? clock.elapsedTime : 20; root.current!.children.forEach((g, i) => { const [d, o] = WALK[i]!, k = (o + t * 0.011 * (0.8 + 0.2 * i)) % 1, x = (k * 2 - 1) * 130 * d; g.position.set(x, STREET.y + 0.18 * Math.abs(Math.sin(t * 3.1 + i)), -58 - i * 7); g.rotation.set(0, d > 0 ? Math.PI / 2 : -Math.PI / 2, 0.02 * Math.sin(t * 3.1 + i)); const u = g.children[2]!; u.visible = air.rain > 0.3; }); });
-  return <group ref={root}>{WALK.map(([, , robe, umb], i) => <group key={i}><mesh geometry={body} material={skin(robe, 0.8)} /><mesh position-y={10.7} material={skin(0xeadcc8, 0.7)}><sphereGeometry args={[1.45, 20, 14]} /></mesh><group position={[0.6, 13.2, 0.8]}><mesh geometry={cone} position-y={0.6}><meshStandardMaterial color={umb} side={THREE.DoubleSide} roughness={0.55} emissive={umb} emissiveIntensity={0.12} /></mesh><mesh position-y={-2.4} material={skin(0x6a4a2a)}><cylinderGeometry args={[0.1, 0.1, 7, 6]} /></mesh></group><mesh position={[0, 11.3, -0.25]} material={skin(0x15100f, 0.5)}><sphereGeometry args={[1.45, 20, 12, 0, 7, 0, 1.5]} /></mesh></group>)}</group>;
-}
 const NOREN: readonly [string, string, string][] = [['白生地', '#e7dcc4', '#1f2a44'], ['京扇', '#7c2b24', '#f0dfbf'], ['松居', '#1f2a44', '#e6dcc6'], ['筆墨', '#3c3a2e', '#e6dcc6'], ['御菓子', '#4a2f45', '#efe0c4']];
 export function Street() {
   const day = useSel((s) => s.dayNo), night = useSel((s) => s.view === 'street'), title = useSel((s) => s.mode === 'title'), fest = hayashiOf(day) > 0.35, far = useMemo(() => { const t = skyTex(); t.wrapS = THREE.RepeatWrapping; t.repeat.x = 2; return new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.BackSide }); }, []), top = useMemo(() => new THREE.MeshBasicMaterial({ fog: false }), []), away = useSel((s) => { const k = s.game?.keeps.find((q) => q.story === 'byobu'); return !k || k.way === 'leave'; }), refused = useSel((s) => s.game?.keeps.find((q) => q.story === 'byobu')?.way === 'leave');
@@ -130,7 +132,7 @@ export function Street() {
       <mesh material={skin(0x6f6a62)} position={[0, STREET.y + 0.2, -44.6]}><boxGeometry args={[420, 0.5, 1.4]} /></mesh><mesh material={skin(0x6f6a62)} position={[0, STREET.y + 0.2, STREET.far + 4.8]}><boxGeometry args={[420, 0.5, 1.4]} /></mesh>
       <group position={[0, STREET.y, STREET.far]}>{/* 戸口や表紙から見えない家並は描かない */}{[-108, -54, 0, 54, 108].map((x, i) => <group key={x} visible={night || (!title && i === 2)}><House x={x} v={i} open={night && i === 2 && !refused} noren={NOREN[i]!} /></group>)}{night && fest && [-108, -54, 0, 54, 108].flatMap((x) => [-14, 14].map((a) => <Chochin key={x + a} p={[x + a, 17.4, 8.4]} text="御神燈" ink="#1d1712" />))}</group>
       <Facade fest={fest} />{[-110, 110].map((x, i) => <group key={x} visible={night} position={[x > 0 ? x : x, STREET.y, ROOM.front - 0.6]} rotation-y={Math.PI}><House x={0} v={i + 1} open={false} noren={NOREN[i + 3]!} /></group>)}{[-55.2, 55.2].map((x, i) => <group key={x} visible={night || title} position={[x, STREET.y, ROOM.front - 0.6]} rotation-y={Math.PI}><House x={0} v={i + 2} open={false} noren={i ? ['漬物', '#3f4a2e', '#efe0c4'] : ['豆腐', '#e7dcc4', '#8c2a1e']} /></group>)}
-      <Passers />{night && <><Parlour own={!away} /><Hoko p={[62, STREET.y, -70]} /></>}
+      <Block />{night && <><Parlour own={!away} /><Hoko p={[62, STREET.y, -70]} /></>}
     </group>
   );
 }
@@ -143,8 +145,8 @@ function Parlour({ own }: { own: boolean }) {
     <group position={[0, STREET.y, STREET.far]}>
       <Slab s={[52, 0.6, 26]} p={[0, 3.6, -13.5]} m={mat('tatami')} per={18} cast={false} /><Slab s={[52, 3.4, 0.8]} p={[0, 1.7, -0.6]} m={wood} cast={false} /><Slab s={[52, 18, 0.6]} p={[0, 12, -26]} m={wall} cast={false} />{[-1, 1].map((k) => <Slab key={k} s={[0.6, 18, 26]} p={[k * 26, 12, -13]} m={wall} cast={false} />)}<Slab s={[52, 0.5, 26]} p={[0, 20.6, -13]} m={wood} cast={false} />
       <Slab s={[44, 0.16, 13]} p={[0, 3.98, -13]} m={mat('felt', { env: 0.4 })} per={4} cast={false} /><group position={[0, 4.1, -17]}><ItemView item={it} scale={5.4} /></group>
-      <group position={[20.6, 4.1, -14]}><mesh material={skin(0x2b3a34, 0.35)}><cylinderGeometry args={[1, 0.8, 4, 20]} /></mesh><Bits at={range(0, 30, 1).map((i) => ({ p: [Math.sin(i * 2.1) * (0.3 + (i % 6) * 0.3), 4.2 + (i % 6) * 0.72, Math.cos(i * 1.7) * (0.3 + (i % 5) * 0.24)], s: [i % 3 ? 1.5 : 0.1, i % 3 ? 0.03 : 2.4, i % 3 ? 0.34 : 0.1], r: [Math.sin(i) * 0.3, i * 1.3, Math.cos(i * 2) * 0.5] }))} m={skin(0x4f7a3f, 0.7)} /></group>
-      <pointLight position={[-15, 16, -6]} color={0xffb469} intensity={620} distance={46} decay={2} /><pointLight position={[15, 15, -6]} color={0xffb469} intensity={620} distance={46} decay={2} />{[-22.6, 22.6].map((x) => <Chochin key={x} p={[x, 19, 1.6]} text="松居" s={1.2} ink="#1d1712" />)}
+      <ParlourTrim own={own} />
+      <pointLight position={[-7, 17, -4]} color={0xffb469} intensity={560} distance={46} decay={2} /><pointLight position={[15, 15, -6]} color={0xffb469} intensity={620} distance={46} decay={2} />{[-22.6, 22.6].map((x) => <Chochin key={x} p={[x, 19, 1.6]} text="松居" s={1.2} ink="#1d1712" />)}
     </group>
   );
 }
@@ -156,13 +158,12 @@ function Hoko({ p }: { p: P3 }) {
   // 駒形提灯。下ほど幅が広い、将棋の駒の形
   const rows = useMemo(() => [3, 5, 6, 7, 7, 7].flatMap((n, j) => Array.from({ length: n }, (_, i): Bit => ({ p: [-21, 60 - j * 4.4, (i - (n - 1) / 2) * 3.3], s: [1, 1, 1] }))), []);
   useFrame(({ clock }) => { paper.emissiveIntensity = settings().motion ? 2.2 + 0.12 * Math.sin(clock.elapsedTime * 5.3) : 2.2; });
-  const men = useMemo(() => range(-9, 9, 4.5), []), body = useMemo(() => lathe([[0, 0], [1.3, 0], [1.3, 3.6], [0.7, 4.5], [0, 4.6]], 14), []);
   return (
     <group position={p as [number, number, number]}>
       {[[-11, 12], [-11, -12], [11, 12], [11, -12]].map(([x, z]) => <group key={`${x}${z}`} position={[x!, 9.6, z!]}><mesh material={black}><torusGeometry args={[8.4, 1.1, 10, 40]} /></mesh>{range(0, 9, 1).map((i) => <mesh key={i} material={wood} rotation-z={(i / 10) * Math.PI}><boxGeometry args={[16, 0.7, 0.7]} /></mesh>)}<mesh material={gold} rotation-x={Math.PI / 2}><cylinderGeometry args={[1.8, 1.8, 2.6, 18]} /></mesh></group>)}
       <mesh material={wood} position-y={15.5}><boxGeometry args={[36, 2.6, 20]} /></mesh><mesh position-y={27} material={rug}><boxGeometry args={[27, 19, 21]} /></mesh><mesh material={skin(0x8e2419, 0.4)} position-y={37.4}><boxGeometry args={[30, 1.4, 24]} /></mesh><mesh material={gold} position-y={38.4}><boxGeometry args={[30.4, 0.4, 24.4]} /></mesh>
       {[-13.4, 13.4].flatMap((x) => [-10.6, 10.6].map((z) => <mesh key={`${x}${z}`} material={skin(0x8e2419, 0.4)} position={[x, 47, z]}><boxGeometry args={[1, 19, 1]} /></mesh>))}
-      {men.flatMap((x) => [-9.4, 9.4].map((z) => <group key={`${x}${z}`} position={[x, 38.6, z]}><mesh geometry={body} material={skin(0xe6e0d2, 0.8)} /><mesh position-y={5.7} material={skin(0xeadcc8, 0.7)}><sphereGeometry args={[1.15, 14, 10]} /></mesh></group>))}
+      <HokoTrim />
       {/* 大屋根と真木 */}
       {[-1, 1].map((k) => <mesh key={k} material={black} position={[0, 60.2, k * 6.6]} rotation-x={k * 0.5}><boxGeometry args={[37, 0.9, 17]} /></mesh>)}<mesh material={gold} position-y={64.4}><boxGeometry args={[38, 1, 1.4]} /></mesh>{[-18.4, 18.4].map((x) => <mesh key={x} material={gold} position={[x, 60.2, 0]} rotation-y={Math.PI / 2}><coneGeometry args={[7.4, 5.6, 3]} /></mesh>)}
       <mesh material={skin(0x8e2419, 0.5)} position-y={118}><cylinderGeometry args={[0.35, 0.8, 112, 10]} /></mesh>{[92, 118, 140].map((y) => <mesh key={y} material={skin(0x2e5a3c, 0.9)} position-y={y} scale={[1, 1.4, 1]}><sphereGeometry args={[2.4, 14, 10]} /></mesh>)}<mesh material={gold} position-y={176} rotation-z={Math.PI}><torusGeometry args={[3.4, 0.6, 8, 28, Math.PI]} /></mesh>
