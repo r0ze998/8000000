@@ -2,7 +2,8 @@ import type { PersonId } from '../engine';
 import CELS from '../assets/cast/cels.json';
 
 export type Expr = 'normal' | 'smirk' | 'shaken' | 'glitch' | 'blank' | 'angry' | 'sad' | 'laugh' | 'panic';
-export type Who = PersonId | 'genzo';
+/** guest は、結末に現れる本物のひな */
+export type Who = PersonId | 'genzo' | 'guest';
 const ART = import.meta.glob<string>('../assets/cast/*.webp', { eager: true, query: '?url', import: 'default' });
 
 /** 立ち絵の画像。原画は art/cast にあり、scripts/bake-cast.sh で焼く */

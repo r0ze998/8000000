@@ -46,6 +46,8 @@ export function Stage({ children }: { children: ReactNode }) {
 /** 差し替えの一コマ。位置は立ち絵全体に対する百分率 */
 const Patch = ({ c, on }: { c: Cel | null; on: RefObject<HTMLImageElement | null> }) => c && <img ref={on} className="cel" src={c.url} alt="" draggable={false} style={{ left: `${c.box[0]}%`, top: `${c.box[1]}%`, width: `${c.box[2]}%`, height: `${c.box[3]}%`, opacity: 0 }} />;
 
+export const nameOf = (id: Who) => (id === 'genzo' ? L('黒椿 玄蔵', 'Genzo Kurotsubaki') : id === 'guest' ? L('黒椿 ひな', 'Hina Kurotsubaki') : PEOPLE[id].name);
+
 /** 立ち絵。ひとりでにまばたきし、talking の間は口が動く */
 export function Portrait({ id, expr = 'normal', glitch = 0, className = '', talking = false }: {
   id: Who; expr?: Expr; glitch?: 0 | 1 | 2 | 3; className?: string; talking?: boolean;
@@ -69,7 +71,7 @@ export function Portrait({ id, expr = 'normal', glitch = 0, className = '', talk
   }, [talking, id, expr]);
   return (
     <span className={`portrait p-${id} g${glitch} ${className}`}>
-      <img src={portraitUrl(id, expr)} alt={id === 'genzo' ? L('黒椿 玄蔵', 'Genzo Kurotsubaki') : PEOPLE[id].name} draggable={false} />
+      <img src={portraitUrl(id, expr)} alt={nameOf(id)} draggable={false} />
       <Patch c={cel(id, expr, 'blink')} on={blink} /><Patch c={cel(id, expr, 'talk')} on={lips} />
       {glitch > 0 && <>
         <img className="gl a" src={portraitUrl(id, expr)} alt="" />
@@ -136,6 +138,31 @@ export function useTypewriter(text: string, cps = L(38, 66), who?: Who) {
   }, [text, cps, who]);
   const finish = useCallback(() => setN(text.length), [text]);
   return { shown: text.slice(0, n), done: n >= text.length, finish };
+}
+
+/** 台詞の読み上げ。句読点で息を継ぎ、部分ごとに速さを変えられる。lead は話し出すまでの間 */
+export function useSpeech(parts: [string, number][], lead = 0, who?: Who) {
+  const text = parts.map((p) => p[0]).join('');
+  const [n, setN] = useState(0);
+  const timer = useRef(0);
+  useEffect(() => {
+    const speed = parts.flatMap(([t, ms]) => Array.from({ length: t.length }, () => ms));
+    let i = 0;
+    const step = () => {
+      const c = text[i] ?? '', after = text[i + 1] ?? '';
+      i++; setN(i);
+      const ms = speed[i - 1] ?? 30, heard = /[^\s。、…！？「」“”.,!?]/.test(c);
+      if (heard && (ms > 80 || i % L(3, 5) === 1)) { if (who) voice(who); else if (ms <= 80 || i % 2) sfx.type(); }
+      if (i >= text.length) return;
+      const rest = /[。！？]/.test(c) || (/[.!?]/.test(c) && after === ' ') ? 150 : /[、,]/.test(c) ? 70 : 0;
+      timer.current = window.setTimeout(step, ms + rest);
+    };
+    setN(0);
+    timer.current = window.setTimeout(step, lead + 20);
+    return () => clearTimeout(timer.current);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finish = useCallback(() => { clearTimeout(timer.current); setN(text.length); }, [text]);
+  return { text, shown: text.slice(0, n), done: n >= text.length, finish };
 }
 
 export interface Line {

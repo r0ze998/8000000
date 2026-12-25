@@ -1,3 +1,4 @@
+import { isMain } from './main';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PEOPLE, type GameState } from '../engine';
 import { sfx } from './audio';
@@ -37,7 +38,7 @@ export function Etoki({ g, used, onDone }: { g: GameState; used: string[]; onDon
     { cls: 'lie b', bg: roomUrl('kitchen'), sound: () => sfx.card(),
       ...proof(1, L('体験していない夜を、見てきたように語った。', 'It described a night it never lived through.'), (n) => L(`「${n}」。人間なら、間違えない。`, `“${n}.” No human would have got that wrong.`), L('人の皮は、まだ半分、残っている。', 'Half of that human face is still in place.')) },
     { cls: 'lie', bg: roomUrl('kyakuma'), sound: () => sfx.card(),
-      ...proof(2, L(`最後に、${foe.short}へ罪を着せた。書斎で見た、と。`, `Last, it pinned the crime on ${foe.short}. It claimed to have seen them in the study.`), (n) => L(`「${n}」。そこに、${foe.short}はいなかった。`, `“${n}.” ${foe.short} was never there.`), L(`${foe.short}の疑いは、完全には晴れていない。`, `${foe.short} is not entirely in the clear.`)) },
+      ...proof(2, isMain(g) ? L('最後に、総一が「私がやった」と言った。娘を、かばって。', 'Last, Soichi said, “It was me,” to protect a daughter.') : L(`最後に、${foe.short}へ罪を着せた。書斎で見た、と。`, `Last, it pinned the crime on ${foe.short}. It claimed to have seen them in the study.`), (n) => isMain(g) ? L(`「${n}」。嘘をついたのは、AIではなく、父親だった。`, `“${n}.” This time the one lying was not the AI. It was the father.`) : L(`「${n}」。そこに、${foe.short}はいなかった。`, `“${n}.” ${foe.short} was never there.`), L(`${foe.short}の疑いは、完全には晴れていない。`, `${foe.short} is not entirely in the clear.`)) },
     { cls: 'end7', bg: roomUrl('butsuma'), sound: () => { sfx.drum(); sfx.bigBell(); },
       art: <><b className="nm">{ai.short}</b><Portrait id={c.ai} expr="blank" glitch={1} className="c" /></>,
       say: [L('顔を借りた。声を借りた。涙も、借りた。', 'The face was borrowed. The voice was borrowed. So were the tears.'), L('罪だけが、自分のものだ。……お前だ。', 'Only the sin is its own. ...It was you.')] },

@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { PEOPLE, PERSON_IDS, type PersonId } from '../engine';
 import { ambience, setMusic, sfx } from './audio';
-import { Dialogue, Portrait, useAdvance, useTypewriter } from './bits';
+import { Dialogue, nameOf, Portrait, useAdvance, useSpeech } from './bits';
 import { CutIn } from './CutIn';
 import { Motes } from './fx';
 import { portraitUrl } from './portraits';
 import { roomUrl, stageUrl } from './rooms';
-import { broken, PEEL, SINS, STORY, UPROAR, type Beat, type Place, type Sin } from './story';
+import { broken, PEEL, SINS, STORY, UPROAR, type Beat, type Cam, type Enter, type Place, type Sin } from './story';
 import { L } from './lang';
+import { Bare, Breaths, camStyle, Hold, MainSet, Papers, staging, StrokeSin, Tear } from './main/Stagecraft';
+import './main/main.css';
+import { PAPERS } from './main/script';
 
 type Text = Extract<Beat, { k: 'cap' | 'shade' | 'say' }>;
 
+const OLD: Place[] = ['candle', 'dawn', 'desk', 'gate', 'genkan', 'zashiki'];
 /** 場所ごとの背景。同じ場所が続くあいだは作り直さず、ゆっくり寄り続ける */
-function Scenery({ place, view, talking, near }: { place: Place; view?: string; talking?: PersonId; near?: boolean }) {
+function Scenery({ place, view, talking, near, cam, children }: { place: Place; view?: string; talking?: PersonId; near?: boolean; cam?: Cam; children?: React.ReactNode }) {
   // 並びは人物の順と無関係。どれが乾いていても、誰かの手がかりにはならない
-  if (place === 'black') return view ? <div className={`cloths ${view}`}>{PERSON_IDS.map((p, i) => <i key={p} style={{ animationDelay: `${i * 0.09}s`, transitionDelay: `${i * 0.1}s` }} />)}</div> : null;
+  if (place === 'black') return view === 'cloth' || view === 'dry' ? <div className={`cloths ${view}`}>{PERSON_IDS.map((p, i) => <i key={p} style={{ animationDelay: `${i * 0.09}s`, transitionDelay: `${i * 0.1}s` }} />)}</div> : null;
   // 停電。白い息は六つ。欠けた一つの位置は、人物の並びと無関係
   if (place === 'dark') return (
     <div className={`dark ${view ?? ''} ${near ? 'close' : ''}`}><div className="pane" style={{ backgroundImage: `url("${stageUrl('title')}")` }} /><Motes kind="rain" n={60} />
@@ -23,10 +27,11 @@ function Scenery({ place, view, talking, near }: { place: Place; view?: string; 
     </div>
   );
   if (place === 'tv') return <div className="will"><div className="room" style={{ backgroundImage: roomUrl('butsuma') }} /></div>;
-  const bg = `url("${stageUrl(place === 'zashiki' ? 'title' : place)}")`;
+  if (!(OLD as string[]).includes(place)) return null;
+  const bg = `url("${stageUrl(place === 'zashiki' || place === 'candle' ? 'title' : place)}")`;
   return (
-    <div className={`set ${place} ${view ?? ''}`}>
-      <div className="pic" style={{ backgroundImage: bg }}>{place === 'gate' && <><b className="ki">忌</b><b className="ki chu">中</b></>}</div>
+    <div className={`set ${place} ${view ?? ''} ${cam ? 'camd' : ''}`}>
+      <div className="rig" style={camStyle(cam)}><div className="pic" style={{ backgroundImage: bg }}>{place === 'gate' && <><b className="ki">忌</b><b className="ki chu">中</b></>}</div>{children}</div>
       {place === 'gate' && <Motes key="r" kind="rain" n={190} />}
       {place === 'dawn' && <><div className="sun" /><Motes kind="petal" n={12} /></>}
       {place === 'candle' && <><i className="smoke" /><i className="smoke b" /><i className="smoke c" /><Motes kind="dust" n={34} /></>}
@@ -41,18 +46,18 @@ function Scenery({ place, view, talking, near }: { place: Place; view?: string; 
 }
 
 /** 文字を送る場面。1 回目の入力で全文、2 回目で次へ */
-function Spoken({ b, next }: { b: Text; next: () => void }) {
-  const tw = useTypewriter(b.text, b.k === 'shade' ? L(17, 32) : L(30, 54));
+function Spoken({ b, seat, next }: { b: Text; seat?: Enter; next: () => void }) {
+  const tw = useSpeech([[b.text, b.slow ?? (b.k === 'shade' ? L(58, 31) : L(33, 18))]], b.lead, b.k === 'say' ? b.who : undefined);
   useAdvance(() => (tw.done ? next() : tw.finish()));
   const words = <>{tw.shown}<span className="ghost">{b.text.slice(tw.shown.length)}</span></>;
   const more = <i className={`more ${tw.done ? 'on' : ''}`}>▼</i>;
   if (b.k === 'cap') return <div className={`cap ${b.view === 'shoes' ? 'high' : ''}`}><p aria-live="polite">{words}</p>{more}</div>;
-  if (b.k === 'shade') return <div className="shade"><p aria-live="polite" data-t={tw.shown}>{words}</p>{more}</div>;
-  const p = b.who === 'genzo' ? { name: L('黒椿 玄蔵', 'Genzo Kurotsubaki'), role: L('故人', 'The deceased') } : PEOPLE[b.who];
+  if (b.k === 'shade') return <div className={`shade ${b.ear ? `ear ${b.ear}` : ''}`}><p aria-live="polite" data-t={tw.shown}>{words}</p>{more}</div>;
+  const name = b.name ?? nameOf(b.who), role = b.who === 'genzo' ? L('故人', 'The deceased') : b.who === 'guest' || b.name ? '' : PEOPLE[b.who].role;
   return <>
-    {b.who !== 'genzo' && <Portrait id={b.who} expr={b.expr} glitch={b.glitch} className={`talker ${b.card ? 'enter' : ''}`} />}
-    {b.card && <div className="namecard"><i className="brush" /><small>{p.role}</small><b>{p.name}</b><em>{b.card}</em></div>}
-    <div className="talkbox"><header><b>{p.name}</b><small>{p.role}</small></header><p aria-live="polite">{words}</p>{more}</div>
+    {b.who !== 'genzo' && <Portrait id={b.who} expr={b.expr} glitch={b.glitch} talking={tw.shown.length > 0 && !tw.done} className={`talker ${b.enter ? `e-${b.enter}` : seat === 'beside' ? 'e-beside stay' : b.card ? 'enter' : ''}`} />}
+    {b.card && <div className={`namecard ${b.enter === 'beside' ? 'far' : ''} ${b.enter ? `n-${b.enter}` : ''}`}><i className="brush" /><small>{role}</small><b>{name}</b><em>{b.card}</em></div>}
+    <div className="talkbox"><header><b>{name}</b>{role && <small>{role}</small>}</header><p aria-live="polite">{words}</p>{more}</div>
   </>;
 }
 
@@ -109,7 +114,7 @@ function Peel({ next }: { next: () => void }) {
   if (cut) return <CutIn data={{ who: 'genzo', phrase: broken(PEEL.lines[PEEL.lie]!), gained: 0, ai: 0 }} onDone={next} onImpact={() => undefined} />;
   return <>
     <div className={`peel ${miss !== null ? 'away' : ''}`}>
-      <h2>{L('どれが嘘か。手紙を叩きつけろ', 'Which one is the lie? Slam the letter down on it')}</h2>
+      <h2>{L('どれが嘘か。手紙を叩きつけろ', 'Slam the letter down on the lie')}</h2>
       <div className="row">{PEEL.lines.map((t, i) => (
         <button key={t} type="button" className={`claim ${tries && i === PEEL.lie ? 'hint' : ''}`} onClick={() => pick(i)}><kbd>{i + 1}</kbd><span>{broken(t)}</span></button>
       ))}</div>
@@ -151,42 +156,59 @@ function Choose({ b, onPick }: { b: Extract<Beat, { k: 'choose' }>; onPick: (i: 
 }
 
 /** 脚本を再生する。序章・幕間・結末で共通 */
-export function Play({ beats, time = '', sin, onSin, onChoose, onDone }: {
-  beats: Beat[]; time?: string; sin?: Sin; onSin?: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void;
+export function Play({ beats, at = 0, time = '', sin, onSin, onChoose, onDone }: {
+  beats: Beat[]; at?: number; time?: string; sin?: Sin; onSin?: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void;
 }) {
   const [run, setRun] = useState(beats);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(at);
+  const [lips, setLips] = useState(false);
+  const [picks, setPicks] = useState<Record<string, string>>({});
   const b = run[i]!;
-  let place: Place = 'black';
-  for (let k = i; k >= 0; k--) if (run[k]!.place) { place = run[k]!.place!; break; }
+  const dir = staging(run, i), { place } = dir;
   useEffect(() => { b.on?.(); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => ambience('off'), []);
   // 筆の字は初出で遅れて出ないよう、使う文字を先に読み込む
-  useEffect(() => { void document.fonts.load('400 60px "Yuji Boku"', JSON.stringify([beats, SINS]) + PERSON_IDS.map((p) => PEOPLE[p].name).join('')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void document.fonts.load('400 60px "Yuji Boku"', JSON.stringify([beats, SINS, PAPERS]) + PERSON_IDS.map((p) => PEOPLE[p].name).join('')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const drift = () => { if (i + 1 < run.length) setI(i + 1); else onDone(); }; // 自動で進むときは音を鳴らさない
   const next = () => { sfx.ok(); drift(); };
   const choose = (n: number) => {
     if (b.k !== 'choose') return;
     const o = b.options[n]!;
-    onChoose?.(b.id, o.value);
+    onChoose?.(b.id, o.value); setPicks((p) => ({ ...p, [b.id]: o.value }));
     setRun([...run.slice(0, i + 1), ...o.then, ...run.slice(i + 1)]); setI(i + 1);
   };
+  const called = (t: string) => t.replace('{name}', picks.name ?? '');
   const answer: Text | null = b.k === 'answer' ? { k: 'say', who: 'haitani', text: (sin ?? SINS[0]!).reply } : null;
-  const text = answer ?? (b.k === 'cap' || b.k === 'shade' || b.k === 'say' ? b : null);
+  const text = answer ?? (b.k === 'cap' ? { ...b, text: called(b.text) } : b.k === 'shade' || (b.k === 'say' && !b.bare) ? (b.k === 'say' && b.name ? { ...b, name: called(b.name) } : b) : null);
   const tap = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button,.dialogue,.cut')) return;
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
   };
+  const speaker = b.k === 'say' || b.k === 'line' ? b.who : undefined;
+  const told = text?.k === 'say' && text.who !== 'genzo' && text.who !== 'guest' ? text.who : undefined;
+  // 隣に座った者は、次の台詞でも隣にいる
+  let seat: Enter | undefined;
+  for (let k = i - 1; k >= 0 && !run[k + 1]!.place; k--) { const x = run[k]!; if (x.k === 'say' && x.who === speaker && x.enter) { seat = x.enter; break; } }
+  const view = b.k === 'cap' ? b.view : place === 'book' && b.k === 'choose' ? (b.id === 'kin' ? 'mine' : 'fourth') : undefined;
+  const written = run.slice(0, i + 1), sinned = written.some((x) => x.k === 'stroke'), ink = written.filter((x) => x.k === 'ink').at(-1);
   return (
-    <div className="prologue" onClick={tap}>
-      <Scenery key={place} place={place} view={b.k === 'cap' ? b.view : undefined} near={b.k === 'shade' || b.k === 'choose'} talking={b.k === 'say' && b.who !== 'genzo' ? b.who : undefined} />
+    <div className="prologue" data-beat={i} data-kind={b.k} onClick={tap}>
+      <Scenery key={place} place={place} view={view} cam={dir.cam} near={b.k === 'shade' || b.k === 'choose'} talking={told}>
+        {place === 'desk' && <div className="paper-ink" aria-live="polite">{sinned ? <div><StrokeSin key={b.k === 'stroke' ? 'w' : 's'} still={b.k !== 'stroke'} next={drift} />{ink?.k === 'ink' && ink.small ? <span>{ink.small}</span> : <span className="gloss">{L('', 'Sin')}</span>}</div> : ink?.k === 'ink' && <div key="ink"><b>{ink.text}</b>{ink.small && <span>{ink.small}</span>}</div>}</div>}
+      </Scenery>
+      <MainSet key={`m-${place}`} place={place} view={view} dir={dir} talking={lips ? speaker : undefined} away={told} picks={picks} />
       {place === 'tv' && (b.k !== 'say' || b.who === 'genzo') && b.k !== 'letter' && <div className={`tv ${b.k === 'peel' ? 'aside' : ''}`}>
         <div className="scene" style={{ backgroundImage: roomUrl('hanare') }} /><img src={portraitUrl('genzo', b.k === 'say' ? b.expr : undefined)} alt={L('黒椿 玄蔵', 'Genzo Kurotsubaki')} draggable={false} /><div className="bar" /><div className="rec">{L('遺言', 'WILL')}</div>
       </div>}
-      {place === 'desk' && <div className="paper-ink" aria-live="polite">{run.slice(0, i + 1).filter((x) => x.k === 'ink').slice(-1).map((x) => x.k === 'ink' && <div key="ink"><b>{x.text}</b>{x.small && <span>{x.small}</span>}</div>)}</div>}
       <div className="matte" />
-      {text && <Spoken key={i} b={text} next={next} />}
+      {text && <Spoken key={i} b={text} seat={seat} next={next} />}
+      {b.k === 'say' && b.bare && <Bare key={i} who={b.who} name={b.name && called(b.name)} parts={[[b.text, b.slow ?? L(52, 27)]]} lead={b.lead} onTalk={setLips} next={next} />}
+      {b.k === 'line' && <Bare key={i} who={b.who} parts={b.parts} lead={b.lead ?? 500} onTalk={setLips} next={next} />}
+      {b.k === 'hold' && <Hold key={i} ms={b.ms} next={drift} />}
+      {b.k === 'breaths' && <Breaths key={i} next={drift} />}
+      {b.k === 'tear' && <Tear key={i} text={b.text} next={drift} />}
+      {b.k === 'papers' && <Papers key={i} next={next} />}
       {b.k === 'when' && <Still key={i} next={next} onAuto={drift} auto={3000}><div className="when"><b>{b.text.replace('{T}', time)}</b><small>{b.sub}</small></div></Still>}
       {b.k === 'ink' && <Still key={i} next={next} onAuto={drift} min={700} auto={2600} />}
       {b.k === 'out' && <Still key={i} next={next} onAuto={drift} min={1200} auto={2600} />}
@@ -200,8 +222,8 @@ export function Play({ beats, time = '', sin, onSin, onChoose, onDone }: {
   );
 }
 
-export function Prologue({ time, sin, onSin, onDone }: { time: string; sin?: Sin; onSin: (s: Sin) => void; onDone: () => void }) {
+export function Prologue({ beats = STORY, time, sin, onSin, onChoose, onDone }: { beats?: Beat[]; time: string; sin?: Sin; onSin: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void }) {
   const [over, setOver] = useState(false);
   if (over) return <Brief onDone={onDone} />;
-  return <Play beats={STORY} time={time} sin={sin} onSin={onSin} onDone={() => setOver(true)} />;
+  return <Play beats={beats} time={time} sin={sin} onSin={onSin} onChoose={onChoose} onDone={() => setOver(true)} />;
 }

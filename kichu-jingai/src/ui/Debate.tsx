@@ -13,6 +13,10 @@ import { CutIn, type CutData } from './CutIn';
 import { actName } from './Investigate';
 import { useSettings } from './settings';
 import { L } from './lang';
+import { isMain } from './main';
+import * as main from './main/banter';
+import { borrowed } from './main/script';
+import { Play } from './Prologue';
 
 /** 時間の調整値。すべてミリ秒、または発言内の割合 */
 const TIME = {
@@ -31,7 +35,8 @@ const HINT: Record<PressHint, string> = {
 type Mode =
   | { k: 'banner' } | { k: 'throw' } | { k: 'mondo'; who: PersonId; then: Line[] } | { k: 'tut' } | { k: 'run' }
   | { k: 'cut'; data: CutData; then: Line[] }
-  | { k: 'talk'; lines: Line[]; after: 'choice' | 'resume' | 'end' | 'open' | 'mondo'; then?: Line[] }
+  | { k: 'talk'; lines: Line[]; after: 'choice' | 'resume' | 'end' | 'open' | 'mondo' | 'scene'; then?: Line[] }
+  | { k: 'scene' }
   | { k: 'choice'; who: PersonId };
 
 const parts = (t: string) => {
@@ -56,14 +61,16 @@ const at = (el: Element, stage: Element) => { const a = el.getBoundingClientRect
 
 function aftermath(g: GameState, st: Statement, cardName: string | null): Line[] {
   const p = st.speaker;
-  const c = g.case;
+  const c = g.case, own = isMain(g) ? main.aftermath(p, st.lie) : null;
+  if (isMain(g) && st.lie === 'aiCover') return []; // 会話ではなく、差し込みの場面で見せる
   if (st.lie === 'secret' || st.lie === 'aiAlibi') {
     const s = SECRETS.find((x) => x.id === c.people[p].secretId)!;
     const out: Line[] = [];
     if (st.claim.t === 'experienced') out.push({ who: p, expr: 'shaken', text: PEOPLE[p].slipConfess });
     out.push({ who: p, expr: 'shaken', text: s.confession[0] }, { who: p, expr: 'normal', text: s.confession[1] });
     if (cardName) out.push({ text: L(`震える手で、証拠を差し出した。札「${cardName}」を得た。`, `With a shaking hand, the evidence was handed over. Card obtained: “${cardName}.”`), sound: sfx.card });
-    if (cardName === null || st.lie === 'aiAlibi') out.push(...reactions(p, st.id + p + g.case.seed));
+    if (own) out.push(...own);
+    else if (cardName === null || st.lie === 'aiAlibi') out.push(...reactions(p, st.id + p + g.case.seed));
     else out.push(...reactions(p, st.id + p + g.case.seed, 1));
     return out;
   }
@@ -79,11 +86,13 @@ function aftermath(g: GameState, st: Statement, cardName: string | null): Line[]
   if (st.lie === 'aiSlip') {
     return [
       { who: p, expr: 'glitch', glitch: 2, text: LEAK(st), sound: () => sfx.glitch(2) },
+      ...(own ?? []),
       { text: L(`「${slip.name}」。体験していない者の、もっともらしい作り話だ。……まだ、言い逃れる気でいる。`, `“${slip.name}.” A plausible story, from someone who never lived it. ...And still trying to talk a way out.`) },
     ];
   }
   return [
     { who: p, expr: 'glitch', glitch: 3, text: LEAK(st), sound: () => sfx.glitch(3) },
+    ...(own ?? []),
     { text: L('蝋燭が、いっせいに揺れた。', 'Every candle flickered at once.') },
   ];
 }
@@ -104,6 +113,8 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
   const [, frame] = useState(0);
   const [slow, setSlowUi] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  /** 本編では、隣のひなが顔を読んでくれる */
+  const [aide, setAide] = useState(false);
   const [miss, setMiss] = useState<{ n: number; line: string; who?: PersonId } | null>(null);
   const [shake, setShake] = useState('');
   const clock = useRef({ t: 0, burn: 0, last: 0, slow: false });
@@ -223,7 +234,8 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
     if (!running || !st) return;
     clock.current.burn = Math.min(full - 500, clock.current.burn + TIME.pressCost);
     sfx.heart();
-    setHint(HINT[press(g, st.id)]);
+    const h = press(g, st.id), aide = isMain(g) && main.beside(g) && st.speaker !== 'hina';
+    setAide(aide); setHint((aide ? main.HINA_HINT : HINT)[h]);
   };
   const choose = (d: number) => { sfx.pick(); setSel((s) => (s + d + round.hand.length) % round.hand.length); };
 
@@ -249,7 +261,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
   }, [hold]);
 
   const resume = () => {
-    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: [{ text: ENDING[g.act]! }] });
+    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: isMain(g) ? main.ENDING[g.act]! : [{ text: ENDING[g.act]! }] });
     else setMode({ k: 'run' });
   };
   const decide = (who: PersonId, c: 'expose' | 'deal') => {
@@ -328,17 +340,19 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
         </div>
       </>}
       {mode.k === 'run' && !miss && <div ref={aim} className={`aim ${onPoint ? 'lock' : ''} ink-${ink.split(' ')[0]}`} aria-hidden><i /><b>{card.name}</b></div>}
-      {hint && mode.k === 'run' && <div className="hint" key={hint + idx}>{hint}</div>}
+      {hint && mode.k === 'run' && (aide ? <div className="aide" key={hint + idx}><Portrait id="hina" expr="smirk" talking /><p><b>{PEOPLE.hina.short}</b>{hint}</p></div> : <div className="hint" key={hint + idx}>{hint}</div>)}
       {miss && <div className="missfx" key={miss.n}>{miss.who && <Portrait id={miss.who} expr="laugh" className="jeer" />}<b style={{ fontSize: Math.min(190, L(1440, 2700) / miss.line.length) }}>{miss.line}</b>{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--x': `${Math.cos(i * 0.52) * (420 + (i % 3) * 160)}px`, '--y': `${Math.sin(i * 0.52) * 420 + 160}px` } as React.CSSProperties} />)}</div>}
 
-      {mode.k === 'cut' && <CutIn data={mode.data} onImpact={() => jolt('shakebig')} onDone={() => setMode({ k: 'talk', lines: mode.then, after: held.current ? 'mondo' : g.pending ? 'choice' : 'resume' })} />}
+      {mode.k === 'cut' && <CutIn data={mode.data} onImpact={() => jolt('shakebig')} onDone={() => setMode(mode.then.length ? { k: 'talk', lines: mode.then, after: held.current ? 'mondo' : g.pending ? 'choice' : 'resume' } : { k: 'scene' })} />}
+      {mode.k === 'scene' && <Play beats={borrowed} onDone={() => { setMusic('debate'); resume(); }} />}
       {mode.k === 'mondo' && <Mondo who={mode.who} onDone={(r) => {
         setG(mondo(g, r)); setMusic('debate');
         const then = mode.then;
-        setMode({ k: 'talk', after: g.pending ? 'choice' : 'resume', lines: [{ who: mode.who, expr: 'panic', text: VOICE[mode.who].fold }, ...then] });
+        setMode({ k: 'talk', after: !then.length ? 'scene' : g.pending ? 'choice' : 'resume', lines: [{ who: mode.who, expr: 'panic', text: VOICE[mode.who].fold }, ...then] });
       }} />}
       {mode.k === 'talk' && <Dialogue key={mode.lines[0]!.text} lines={mode.lines} onLine={setLine} onDone={() => {
         if (mode.after === 'mondo') { const then = held.current ?? []; held.current = null; setMode({ k: 'mondo', who: mode.lines[0]!.who!, then }); }
+        else if (mode.after === 'scene') setMode({ k: 'scene' });
         else if (mode.after === 'open') setMode(g.act === 0 && g.broken.length === 0 ? { k: 'tut' } : { k: 'run' });
         else if (mode.after === 'choice' && g.pending) setMode({ k: 'choice', who: g.pending });
         else if (mode.after === 'end') setG(endDebate(g));
@@ -358,7 +372,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
           </div>
         </div>
       )}
-      {mode.k === 'banner' && <Banner no={actName(g.act) + L('・論戦', ': Debate')} title={round.title} sub={round.lead} onDone={() => setMode({ k: 'talk', after: 'open', lines: opening(g.act, g.case.slots[g.case.deathSlot]!) })} />}
+      {mode.k === 'banner' && <Banner no={actName(g.act) + L('・論戦', ': Debate')} title={round.title} sub={round.lead} onDone={() => setMode({ k: 'talk', after: 'open', lines: (isMain(g) ? main.opening : opening)(g.act, g.case.slots[g.case.deathSlot]!) })} />}
     </div>
   );
 }

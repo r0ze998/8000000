@@ -60,7 +60,7 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 .wall{width:297px;height:2300px;left:-148.5px;top:-1150px;background-size:9456px 3310.8px;background-position-y:-505.4px;backface-visibility:hidden}
 .seat{width:600px;height:731px;left:-300px;top:-420px;transition:opacity .3s,filter .4s;filter:brightness(.38) saturate(.8)}
 .seat.focus{filter:none}
-.candle{width:154px;height:560px;left:-77px;top:-230px;background-size:100% 100%}
+.candle:not(.set){width:154px;height:560px;left:-77px;top:-230px;background-size:100% 100%}
 .candle i{position:absolute;left:-73px;top:-112px;width:300px;height:300px;background:radial-gradient(circle,rgba(255,226,160,.75) 0 3%,rgba(255,120,50,.32) 14%,rgba(255,50,30,.1) 36%,transparent 62%);animation:flick 2.1s infinite alternate}
 @keyframes flick{0%,40%{opacity:.8}45%{opacity:.5}60%,100%{opacity:1}}
 .coffin{left:0;top:192px}.coffin i{position:absolute;background-size:100% 100%;backface-visibility:visible}
@@ -367,7 +367,7 @@ button.fuda:hover{transform:translateY(-14px) rotate(-.6deg)}.fuda.dim{opacity:.
 .markname.up{bottom:auto;top:92px}
 
 /* 告発のあとの煙と、夜明け */
-.set.candle .pic{filter:brightness(.95) saturate(.8)}
+.set.candle .pic{filter:brightness(.34) saturate(.7) sepia(.25)}
 .smoke{position:absolute;left:180px;bottom:-200px;width:760px;height:1100px;border-radius:50%;background:radial-gradient(ellipse,rgba(190,185,210,.3),rgba(120,110,150,.1) 45%,transparent 68%);filter:blur(34px);animation:smoke 15s -5s linear infinite}.smoke.b{left:620px;animation-duration:19s;animation-delay:-7s}.smoke.c{left:980px;width:560px;animation-duration:12s;animation-delay:-4s}
 @keyframes smoke{0%{transform:translate(0,260px) scale(.7) rotate(0);opacity:0}30%{opacity:1}100%{transform:translate(-130px,-640px) scale(1.5) rotate(38deg);opacity:0}}
 .set.dawn .pic{animation:none;transition:scale 3.4s var(--out),translate 3.4s var(--out),filter 3.4s;transform-origin:50% 72%;scale:1.04}
@@ -438,3 +438,4 @@ html[lang=en] .tut li:before{content:counter(n)}
 html[lang=en] .pc .st{left:6px;right:auto;top:auto;bottom:6px;font-size:12px}
 html[lang=en] .envelope span{font-size:24px}
 html[lang=en] .topics header{display:block}html[lang=en] .topics header b{font-size:46px;white-space:normal}html[lang=en] .topics header small{display:block;margin-top:6px}
+html[lang=en] .vote .cap{font-size:16px;line-height:1.45}

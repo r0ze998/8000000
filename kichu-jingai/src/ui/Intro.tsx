@@ -33,7 +33,7 @@ function Logo() {
   );
 }
 
-export function Title({ onStart, seed }: { onStart: () => void; seed: number | null }) {
+export function Title({ onStart, onOther, seed }: { onStart: () => void; onOther?: () => void; seed: number | null }) {
   const [opt, setOpt] = useState(false);
   return (
     <div className="title">
@@ -48,10 +48,11 @@ export function Title({ onStart, seed }: { onStart: () => void; seed: number | n
       <div className="tag">{L('罪だけが、お前の人間証明。', 'Only your sins prove you’re human.')}</div>
       <nav>
         <button type="button" className="btn red" autoFocus onClick={() => { unlockAudio(); sfx.bigBell(); onStart(); }}>{L('通夜に参列する', 'Attend the Wake')}</button>
+        {onOther && <button type="button" className="btn sub" onClick={() => { unlockAudio(); sfx.bigBell(); onOther(); }}>{L('別の夜', 'Another Night')}</button>}
         <button type="button" className="btn sub" onClick={() => setOpt(true)}>{L('設定', 'Settings')}</button>
         <button type="button" className="btn sub lang" lang={EN ? 'ja' : 'en'} onClick={() => setLang(EN ? 'ja' : 'en')}>{EN ? '日本語' : 'English'}</button>
       </nav>
-      <div className="foot">{seed !== null ? L(`事件番号 ${seed}`, `Case no. ${seed}`) : L('1事件 約15分', 'About 15 minutes per case')}{L('　／　音が出ます', ' / Best with sound')}</div>
+      <div className="foot">{seed !== null ? L(`事件番号 ${seed}`, `Case no. ${seed}`) : onOther ? L('別の夜では、犯人も嘘も毎回変わる', 'On another night, the culprit and the lies change every time') : L('本編', 'The main story')}{L('　／　音が出ます', ' / Best with sound')}</div>
       {opt && <SettingsPanel onClose={() => setOpt(false)} />}
     </div>
   );

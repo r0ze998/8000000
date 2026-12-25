@@ -106,5 +106,5 @@ export const mood = (id: string, text: string): Expr => (['normal', 'smirk', 'an
 /** 証言の前を横切るざわめき。二幕から */
 export function murmurs(act: number, speaker: PersonId, text: string): { who: PersonId; text: string; at: number }[] {
   const h = hash(text), rest = PERSON_IDS.filter((p) => p !== speaker), n = act === 0 ? 0 : act === 1 ? h % 2 : 1 + (h % 2);
-  return Array.from({ length: n }, (_, i) => { const p = rest[(h >>> (3 + i * 4)) % 6]!; return { who: p, text: VOICE[p].murmur[(h >>> (6 + i)) % 3]!, at: 0.44 + i * 0.16 }; });
+  return Array.from({ length: n }, (_, i) => { const p = rest[(((h >>> 3) % 6) + i * (1 + ((h >>> 9) % 5))) % 6]!; /* 二つ目は必ず別の者 */ return { who: p, text: VOICE[p].murmur[(h >>> (6 + i)) % 3]!, at: 0.44 + i * 0.16 }; });
 }

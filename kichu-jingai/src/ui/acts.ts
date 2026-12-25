@@ -14,7 +14,11 @@ export type Pain = 'ache' | 'forgot' | 'deny';
 export type Verdict = 'sin' | 'order';
 export type Kin = 'child' | 'stranger' | 'blank';
 /** 物語の中で、プレイヤーが口にしたこと。結末で返ってくる */
-export interface Said { sin?: Sin; pain?: Pain; verdict?: Verdict; kin?: Kin }
+export interface Said {
+  sin?: Sin; pain?: Pain; verdict?: Verdict; kin?: Kin;
+  /** 本編だけ。隣のひなへの返事、引導を渡したか手を放したか、四人目につけた名 */
+  pact?: 'yes' | 'alone' | 'doubt'; fate?: 'sent' | 'let'; name?: string;
+}
 
 /** 一幕のあと。闇の中で、AIのほうから話しかけてくる */
 export const blackout = (said: Said): Beat[] => [

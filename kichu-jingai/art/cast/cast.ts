@@ -443,12 +443,32 @@ const genzo: Draw = (x) => head(x, 1.12, 58, -1, `
   ${p('M190 534 Q96 580 60 660 L30 800 H240Z M412 534 Q506 580 540 660 L570 800 H362Z', K, W, 3)}${crest(150, 650, 24, W)}${crest(452, 650, 24, W)}
   ${H}${animeHead2(GENZO, x)}${E}`);
 
-export type CastId = PersonId | 'genzo';
+/** 本物のひな。同じ骨格のまま、髪を切り、耳も飾りもない。本編の結末にだけ現れる */
+const GUEST: HeadSpec = {
+  ...SPEC.hina, seed: 71, hair: { hi: '#b9a29a', top: '#5a4038', mid: '#2c1c1a', low: '#170d0e', deep: '#0b0506', line: '#070304', rim: '#ffb98a' },
+  eye: { ...SPEC.hina.eye, h: 44, lash: 6, r: 23, tilt: 0, iris: ['#2a0f0c', '#8a4030', '#e8b48c'], pupil: 'round', bags: true, brow: { y: -42, len: 18, t: 4.5, tilt: -8, c: '#2c1c1a' } },
+  fang: false, blush: 0.3, tint: {}, detail: '',
+  locks: [[214, 190, 206, 432, 40, 14], [392, 190, 404, 438, 40, -14], [226, 140, 212, 380, 50, 22], [378, 140, 398, 384, 50, -22], [320, 104, 222, 318, 46, 30], [322, 104, 252, 312, 42, 20], [324, 104, 286, 306, 38, 10], [328, 104, 398, 300, 48, -26], [326, 104, 356, 286, 34, -12]],
+  part: [324, 92],
+};
+const guest: Draw = (x) => head(x, 1.06, 46, -3, `<g transform="translate(30 146) scale(.9)">
+  ${H}${locks([[232, 200, 190, 470, 54, 20], [372, 200, 418, 474, 54, -20], [254, 190, 226, 482, 52, 12], [350, 190, 380, 486, 52, -12], [300, 190, 300, 476, 60, 2]], GUEST.hair, rng(12), {}, [0.2, 0.4])}${E}
+  ${p('M62 800 Q70 652 150 584 Q196 552 256 534 L302 590 L350 534 Q410 552 456 584 Q534 652 542 800Z', D, SEAM, 2.6)}${line('M150 640Q132 712 140 800M454 640Q472 712 464 800', SEAM, 3)}${line('M112 700q10 40 4 84M490 700q-10 40 -4 84', M, 4)}
+  ${p('M264 408 L258 540 Q302 580 348 540 L340 408Z', FAIR.b, FAIR.l, 3)}${p('M264 408 L258 540 L270 548 L270 474 Q304 478 342 446 L340 408Z', FAIR.s)}
+  ${p('M248 520 L302 614 L356 520 L366 540 L304 700 L238 540Z', W, INK, 2.6)}
+  ${p('M244 512 Q190 530 172 580 Q206 640 262 676 L296 800 H226 Q196 690 150 640 Q152 560 244 512Z M362 512 Q414 530 432 580 Q398 640 342 676 L310 800 H380 Q408 690 456 640 Q452 560 362 512Z', M, SEAM, 3)}
+  ${line('M262 676L300 712L342 676M302 712V800', SEAM, 3)}${line('M282 700q-8 44 -4 74M322 700q8 44 4 74', W, 4.5)}<circle cx="278" cy="776" r="5" fill="${W}"/><circle cx="326" cy="776" r="5" fill="${W}"/>
+  ${dim('M172 580Q206 640 262 676L282 800H226Q196 690 150 640Z M432 580Q398 640 342 676L322 800H380Q408 690 456 640Z', 0.24)}
+  ${H}${animeHead2(GUEST, x)}${E}
+  ${line('M176 566 Q216 690 190 800', INK, 19)}${line('M176 566 Q216 690 190 800', R, 14)}
+  </g>`);
+
+export type CastId = PersonId | 'genzo' | 'guest';
 export function castSvg(id: CastId, face: Expr, cel: Cel = ''): string {
   now.x = face; now.cel = cel;
   const x = POSE[face];
-  const s = id === 'genzo' ? GENZO : SPEC[id];
-  const defs = `${headDefs(s)}${FABRIC[id === 'genzo' ? 'chiyo' : id]}
+  const s = id === 'genzo' ? GENZO : id === 'guest' ? GUEST : SPEC[id];
+  const defs = `${headDefs(s)}${FABRIC[id === 'genzo' ? 'chiyo' : id === 'guest' ? 'haitani' : id]}
     <linearGradient id="cloth" gradientUnits="userSpaceOnUse" x1="150" y1="460" x2="380" y2="820"><stop offset="0" stop-color="#4b3a68"/><stop offset=".45" stop-color="#2a1f3e"/><stop offset="1" stop-color="#140c20"/></linearGradient>
     <linearGradient id="goldg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".4" stop-color="#d9a24a"/><stop offset="1" stop-color="#6d3f12"/></linearGradient><linearGradient id="cigar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b5713c"/><stop offset=".5" stop-color="#74401f"/><stop offset="1" stop-color="#38190c"/></linearGradient><linearGradient id="feather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1028"/><stop offset="1" stop-color="#5a4579"/></linearGradient><radialGradient id="bead" cx=".35" cy=".3"><stop offset="0" stop-color="#6c5890"/><stop offset=".6" stop-color="#1c1129"/><stop offset="1" stop-color="#4b2340"/></radialGradient><radialGradient id="beadr" cx=".35" cy=".3"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".5" stop-color="#d81733"/><stop offset="1" stop-color="#5d0415"/></radialGradient>
     <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe4ff" stop-opacity=".34"/><stop offset="1" stop-color="#ff9ab8" stop-opacity=".12"/></linearGradient>
@@ -465,5 +485,5 @@ export function castSvg(id: CastId, face: Expr, cel: Cel = ''): string {
       <feOffset in="SourceAlpha" dx="4" dy="4" result="o2"/><feComposite in="SourceAlpha" in2="o2" operator="arithmetic" k2="1" k3="-1" result="m2"/><feFlood flood-color="#ffdca8" flood-opacity=".75"/><feComposite in2="m2" operator="in" result="r2"/>
       <feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/><feMergeNode in="r2"/><feMergeNode in="r1"/></feMerge></filter>
     <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="380" x2="0" y2="800"><stop offset="0" stop-color="#12061f" stop-opacity="0"/><stop offset="1" stop-color="#0a0314" stop-opacity=".62"/></linearGradient>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45 -40 690 840" width="1380" height="1680"><defs>${defs}</defs><g filter="url(#whole)">${id === 'genzo' ? genzo(x) : DRAW[id](x)}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45 -40 690 840" width="1380" height="1680"><defs>${defs}</defs><g filter="url(#whole)">${id === 'genzo' ? genzo(x) : id === 'guest' ? guest(x) : DRAW[id](x)}</g></svg>`;
 }

@@ -8,6 +8,8 @@ import { Motes } from './fx';
 import { Inspect } from './Inspect';
 import { newAim, preloadLayers, Relit, ROOM_OPTICS, type Frame } from './Relit';
 import { itemLayers, itemUrl, roomLayers } from './rooms';
+import { isMain } from './main';
+import { NOTES as MAIN_NOTES, TALK } from './main/banter';
 import { ITEMS, ON_FATHER, SCENES } from './scene';
 import { L } from './lang';
 
@@ -55,7 +57,7 @@ function Talk({ g, p, onClose }: { g: GameState; p: PersonId; onClose: () => voi
   const d = PEOPLE[p];
   const ask = (k: number) => {
     sfx.ok(); setAsked((a) => [...a, k]);
-    setLine({ k, text: k === 0 ? (g.case.people[p].isAI ? d.talkAI : d.talk)[g.act]! : ON_FATHER[p][g.act]! });
+    setLine({ k, text: k === 0 ? (isMain(g) && TALK[p]?.[g.act as 0 | 1 | 2]) || (g.case.people[p].isAI ? d.talkAI : d.talk)[g.act]! : ON_FATHER[p][g.act]! });
   };
   if (line) return <Dialogue key={line.k} lines={[{ who: p, expr: 'normal', text: line.text }]} onDone={() => setLine(null)} />;
   return (
@@ -175,7 +177,7 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
     const back = () => { aim.current.zoom = 1; aim.current.focus = [0.5, 0.5]; };
     later(() => {
       setWalking(false); setNear(null);
-      if (!p.spot) { onNote(room); setNote(scene.note.text); back(); return; }
+      if (!p.spot) { onNote(room); setNote((isMain(g) && MAIN_NOTES[room]) || scene.note.text); back(); return; }
       const r = search(g, p.spot.id);
       setG(r.state);
       if (r.result.type === 'card') setCard(r.result.card); else setRes(r.result);

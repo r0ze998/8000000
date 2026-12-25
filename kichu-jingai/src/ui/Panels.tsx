@@ -4,6 +4,8 @@ import { SCENES } from './scene';
 import { sfx } from './audio';
 import { CardView, pct, plain, Portrait } from './bits';
 import { setSettings, useSettings } from './settings';
+import { isMain } from './main';
+import { NOTES as MAIN_NOTES } from './main/banter';
 import { L, LANG, setLang } from './lang';
 
 export type Marks = Partial<Record<PersonId, 0 | 1 | 2 | 3>>;
@@ -59,7 +61,7 @@ export function Notebook({ g, notes, marks, onMark, onClose }: { g: GameState; n
           <button type="button" className="btn" onClick={onClose}>{L('閉じる', 'Close')}</button>
         </header>
         {tab === 'notes' && (
-          <div className="notes">{notes.length ? notes.map((r) => r !== 'own' && <figure key={r}><p>{SCENES[r].note.text}</p><figcaption>{ROOMS[r].name}{L('・', ', ')}{SCENES[r].note.place}</figcaption></figure>)
+          <div className="notes">{notes.length ? notes.map((r) => r !== 'own' && <figure key={r}><p>{(isMain(g) && MAIN_NOTES[r]) || SCENES[r].note.text}</p><figcaption>{ROOMS[r].name}{L('・', ', ')}{SCENES[r].note.place}</figcaption></figure>)
             : <p className="none">{L('声を潰した玄蔵は、最後の夜、紙に字を残した。屋敷のどこかに、まだある。', 'On his last night, with his voice gone, Genzo wrote notes instead. Some are still somewhere in the house.')}</p>}</div>
         )}
         {tab === 'ppl' && (

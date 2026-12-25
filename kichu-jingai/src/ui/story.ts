@@ -11,17 +11,43 @@ import { L } from './lang';
  * - 七人の台詞に、昨夜の体験と、数字での言い間違いを入れない（本編の証拠になるため）
  * - 昨夜の事実（寒さ、玄蔵が声を潰していたこと、乾いた手巾）は本編の札と一致させる
  */
-export type Place = 'candle' | 'dawn' | 'dark' | 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv';
-export type Who = PersonId | 'genzo';
-interface Common { on?: () => void; place?: Place }
+export type Place = 'candle' | 'dawn' | 'dark' | 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv' | 'ring' | 'blue' | 'close' | 'book' | 'phone' | 'feet' | 'morning';
+export type Who = PersonId | 'genzo' | 'guest';
+/** カメラ。x と y は注視点（百分率）、z は寄り、ms は次の構図へ移る時間 */
+export interface Cam { z: number; x?: number; y?: number; ms?: number }
+export type Pose = 'back' | 'turn' | 'face' | 'shield';
+/** 一度決めた演出は、場所が変わるか、書き換えるまで続く */
+export interface Staging {
+  cam?: Cam;
+  /** 円座で、灯りが当たる者 */
+  ring?: { who: PersonId; lit: boolean };
+  /** 顔だけの大写し */
+  face?: { who: PersonId; expr?: Expr; glitch?: 0 | 1 | 2 | 3 };
+  /** 立っている人物。null で退場 */
+  actor?: { who: PersonId; pose: Pose; expr?: Expr } | null;
+  guest?: 'normal' | 'sad' | 'none';
+  tint?: 'cyan' | 'blue' | 'warm';
+}
+/** lead は話し出すまでの間、slow は一文字あたりのミリ秒 */
+interface Common extends Staging { on?: () => void; place?: Place; lead?: number; slow?: number }
+export type Enter = 'slam' | 'slouch' | 'veil' | 'rise' | 'cut' | 'beside';
 export type Beat = Common & (
   | { k: 'when'; text: string; sub?: string }
-  | { k: 'cap'; text: string; view?: 'shoes' | 'cloth' | 'dry' | 'breath' | 'six' | 'shaken' | 'walk' | 'desk' | 'sky' }
+  | { k: 'cap'; text: string; view?: 'shoes' | 'cloth' | 'dry' | 'breath' | 'six' | 'shaken' | 'walk' | 'desk' | 'sky' | 'fourth' | 'mine' | 'post' }
   | { k: 'ink'; text: string; small?: string }
-  | { k: 'shade'; text: string }
+  | { k: 'shade'; text: string; ear?: 'l' | 'r' }
   | { k: 'out' }
   | { k: 'letter'; text: string[]; sign: string }
-  | { k: 'say'; who: Who; text: string; expr?: Expr; card?: string; glitch?: 0 | 1 | 2 | 3 }
+  /** bare は立ち絵も枠も出さず、画面の人物に喋らせる */
+  | { k: 'say'; who: Who; text: string; name?: string; expr?: Expr; card?: string; glitch?: 0 | 1 | 2 | 3; enter?: Enter; bare?: boolean }
+  /** 一文字ごとの速さまで決めた台詞。[言葉, 一文字のミリ秒] */
+  | { k: 'line'; who: Who; parts: [string, number][] }
+  /** 誰も喋らない時間 */
+  | { k: 'hold'; ms: number }
+  | { k: 'stroke' }
+  | { k: 'breaths' }
+  | { k: 'tear'; text: string }
+  | { k: 'papers' }
   | { k: 'sin' }
   | { k: 'answer' }
   | { k: 'peel' }

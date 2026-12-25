@@ -622,6 +622,31 @@ def dawn():
 ROOMS['dawn'] = dawn
 
 
+def feet():
+    """門前に立つ誰かの足もと。つま先が、家のほうを向いている。本編の結末で使う"""
+    dawn(); s = bpy.context.scene
+    rub = mat('rubber', (.78, .74, .70), .55, vary=.35, scale=22); cv = mat('canvas', (.34, .045, .06), .9, bump=.6, scale=60, vary=.35)
+    den = mat('denim', (.020, .022, .040), .9, bump=.35, scale=26, vary=.3); lace = mat('lace2', (.86, .82, .76), .8); sock = mat('sock', (.80, .78, .76), .9, bump=.5, scale=60)
+    y0, z0 = -3.05, .055
+    for f in (-1, 1):
+        x = f * .115; t = -f * .10; y = y0 + (.03 if f > 0 else 0)
+        box((x, y, z0 + .018), (.108, .29, .036), rub, (0, 0, t), .016)
+        for dy, r, sc in ((.075, .056, (.92, 1.35, .72)), (.0, .054, (.92, 1.45, 1.0)), (-.075, .054, (.92, 1.15, 1.35))):
+            ball((x - math.sin(t) * dy, y + dy, z0 + .050), r, cv, sc)
+        ball((x - math.sin(t) * .118, y + .118, z0 + .042), .046, rub, (1.0, .85, .72)); box((x, y - .142, z0 + .058), (.034, .006, .052), rub, (0, 0, t), .002)
+        for k in range(3): tube([(x - .034, y + .035 - k * .026, z0 + .094 + k * .010), (x, y + .037 - k * .026, z0 + .106 + k * .010), (x + .034, y + .035 - k * .026, z0 + .094 + k * .010)], .0055, lace)
+        cyl((x, y - .055, z0 + .150), .043, .10, sock)
+        lg = [(.052, .165), (.056, .167), (.055, .20), (.049, .24), (.054, .31), (.057, .40), (.055, .50), (.050, .60), (.053, .68), (.061, .80), (.070, 1.0), (.078, 1.5)]
+        o = lathe([(r_, h_) for r_, h_ in lg], den, (x, y - .052, z0), rot=(0, -f * .035, 0)); o.scale = (1, 1.12, 1)
+        for k, (h_, a_) in enumerate(((.205, .3), (.232, -.4), (.60, .5), (.635, -.2))): ball((x - f * h_ * .035, y - .052, z0 + h_), .051, den, (1.06, 1.18, .16)).rotation_euler = (a_ * .3, a_ * .4, 0)
+    spot((1.9, -.2, 1.0), (0, y0, .2), 110, (1, .56, .32), 60); spot((-2.2, -.6, 1.2), (0, y0, .3), 60, (1, .5, .4), 60); area((-1.6, -5.2, 1.0), (0, y0, .3), 16, (.55, .62, 1), (1.4, 1.4))
+    s.camera.data.lens = 30; c = s.camera; c.location = (.40, -4.85, .26); c.rotation_euler = (Vector((0.10, y0 + .6, .50)) - c.location).to_track_quat('-Z', 'Y').to_euler()
+    c.data.dof.use_dof = True; c.data.dof.focus_distance = 1.8; c.data.dof.aperture_fstop = 2.8
+
+
+ROOMS['feet'] = feet
+
+
 def _wide(k=.86):
     """探索では視点が揺れるので、画角を広げて余白ごと焼く。ぼかしは外す"""
     c = bpy.context.scene.camera.data; c.lens *= k; c.dof.use_dof = False

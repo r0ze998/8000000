@@ -90,9 +90,9 @@ html[lang=en] .lies i{font-family:'Anton',sans-serif;font-weight:400;font-size:1
 .mondo .lines{position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg at 66% 43%,rgba(10,1,6,.75) 0 3deg,transparent 3deg 7deg,rgba(255,80,60,.13) 7deg 9deg,transparent 9deg 14deg);animation:focusj .16s steps(2) infinite}
 .mondo .cam{position:absolute;inset:0;animation:nudge .16s linear}.mondo .portrait{position:absolute!important;right:-30px;bottom:-300px;height:1240px;filter:drop-shadow(-20px 16px 0 rgba(10,0,6,.6))}
 .mondo h3{position:absolute;left:50px;top:36px;font-family:var(--brush);font-weight:400;font-size:86px;line-height:1.1;text-shadow:6px 6px 0 #14040a;z-index:4}.mondo h3 small{display:block;font-family:var(--goth);font-weight:900;font-size:24px;color:#ffe49a;margin-top:8px}
-.gate{position:absolute;left:400px;top:480px;z-index:3}.gate i{position:absolute;border-radius:50%;left:-130px;top:-130px;width:260px;height:260px}
-.gate .rim{background:radial-gradient(circle,rgba(10,1,6,.85) 0 62%,transparent 63%),repeating-conic-gradient(#d9a94a 0 16deg,#5c1020 16deg 20deg);box-shadow:0 0 0 5px #14040a,0 0 60px rgba(255,70,50,.6)}
-.gate .ring{border:9px solid #fff3d6;box-shadow:0 0 24px rgba(255,220,150,.9),inset 0 0 18px rgba(255,220,150,.6)}
+.mondo .gate{position:absolute;left:400px;top:480px;z-index:3}.mondo .gate i{position:absolute;border-radius:50%;left:-130px;top:-130px;width:260px;height:260px}
+.mondo .gate .rim{background:radial-gradient(circle,rgba(10,1,6,.85) 0 62%,transparent 63%),repeating-conic-gradient(#d9a94a 0 16deg,#5c1020 16deg 20deg);box-shadow:0 0 0 5px #14040a,0 0 60px rgba(255,70,50,.6)}
+.mondo .gate .ring{border:9px solid #fff3d6;box-shadow:0 0 24px rgba(255,220,150,.9),inset 0 0 18px rgba(255,220,150,.6)}
 .word{position:absolute;z-index:5;width:0;height:0;display:grid;place-items:center;white-space:nowrap}.word b{font-family:var(--mincho);font-weight:800;font-size:58px;color:#170a10;background:#f3e6cc;padding:4px 30px 8px;box-shadow:0 0 0 3px #14080d,9px 10px 0 rgba(8,1,5,.75)}
 .word em{position:absolute;font-family:var(--brush);font-style:normal;font-size:180px;color:#fff;-webkit-text-stroke:14px #c00d28;paint-order:stroke fill;animation:stamp .6s var(--out) both}@keyframes stamp{from{scale:2.2;opacity:0}25%{scale:1;opacity:1}70%{opacity:1}to{opacity:0;scale:1.1}}
 .word.perfect b,.word.good b{animation:split .5s var(--out) both}@keyframes split{to{translate:-420px 260px;rotate:-60deg;opacity:0}}.word.perfect em{color:#ffe49a}

@@ -4,15 +4,16 @@ import { setMusic, sfx } from './audio';
 import type { Kin } from './acts';
 import { pct, Portrait, yen } from './bits';
 import { Motes } from './fx';
+import { isMain } from './main';
 import { stageUrl } from './rooms';
 import { L } from './lang';
 
 const KIN: Record<Kin, string> = { child: L('子', 'Child'), stranger: L('他人', 'Stranger'), blank: L('空欄', 'Blank') };
 
-export function Won({ g, sin, kin, onNext, onAgain, onTitle }: { g: GameState; sin?: string; kin?: Kin; onNext: () => void; onAgain: () => void; onTitle: () => void }) {
+export function Won({ g, sin, kin, fate, fourth, onNext, onAgain, onTitle }: { g: GameState; sin?: string; kin?: Kin; fate?: 'sent' | 'let'; fourth?: string; onNext: () => void; onAgain: () => void; onTitle: () => void }) {
   useEffect(() => { setMusic('quiet'); sfx.bell(); }, []);
   const r = rank(g);
-  const c = g.case;
+  const c = g.case, let_ = fate === 'let', main = isMain(g);
   return (
     <div className="end">
       <section>
@@ -21,7 +22,7 @@ export function Won({ g, sin, kin, onNext, onAgain, onTitle }: { g: GameState; s
         <div className="money"><small>{L('あなたの相続分', 'Your inheritance')}</small>{pct(g.self)}<br />{yen(g.self)}</div>
         <table className="led"><tbody>
           {PERSON_IDS.map((p) => (
-            <tr key={p}><td>{PEOPLE[p].name}</td><td>{p === c.ai ? L('出棺（AI）', 'In the coffin (AI)') : g.stance[p] === 'ally' ? L('取引', 'Deal') : g.stance[p] === 'hostile' ? L('暴露', 'Exposed') : ''}</td><td className="n">{pct(c.people[p].share)} → {pct(g.shares[p])}</td></tr>
+            <tr key={p}><td>{PEOPLE[p].name}</td><td>{p === c.ai ? (let_ ? L('自首（AI）', 'Turned self in (AI)') : L('出棺（AI）', 'In the coffin (AI)')) : g.stance[p] === 'ally' ? L('取引', 'Deal') : g.stance[p] === 'hostile' ? L('暴露', 'Exposed') : ''}</td><td className="n">{pct(c.people[p].share)} → {pct(g.shares[p])}</td></tr>
           ))}
           <tr><td>{L('寺への寄進', 'Donated to the temple')}</td><td /><td className="n">{pct(g.reserve)}</td></tr>
         </tbody></table>
@@ -41,11 +42,11 @@ export function Won({ g, sin, kin, onNext, onAgain, onTitle }: { g: GameState; s
             {(sin || kin) && <tr className="me"><td><b>{L('あなた', 'You')}</b>{kin && <small>{KIN[kin]}</small>}</td><td colSpan={c.slots.length}>{L('まだ、この屋敷にいなかった', 'Had not yet come to this house')}</td><td className="sin">{sin ?? L('書かなかった', 'Left unwritten')}</td></tr>}</tbody>
         </table>
         <p className="sub">{L(`黒い列が、玄蔵の死んだ刻。人間は六人とも、別の場所で罪を犯していた。書斎にいたのは、罪を持たない${PEOPLE[c.ai].short}だけだった。……その刻、ひとつ作るまでは。`, `The black column is the hour Genzo died. All six humans were elsewhere, each committing a sin. Only ${PEOPLE[c.ai].short}, who had none, was in the study. ...Until making one, in that very hour.`)}</p>
-        <figure className="gone"><Portrait id={c.ai} expr="blank" glitch={1} /><figcaption><small>{L('出棺', 'To the coffin')}</small><b>{PEOPLE[c.ai].name}</b><q>{PEOPLE[c.ai].farewell}</q></figcaption></figure>
+        <figure className="gone"><Portrait id={c.ai} expr="blank" glitch={1} /><figcaption><small>{let_ ? L('四人目の子', 'The fourth child') : L('出棺', 'To the coffin')}</small><b>{let_ ? fourth ?? L('名は、まだない', 'Not yet named') : PEOPLE[c.ai].name}</b><q>{let_ ? L('……返さなくて、いいやつ？', '...I don’t have to give it back?') : PEOPLE[c.ai].farewell}</q></figcaption></figure>
       </section>
       <div className="act">
-        <button type="button" className="btn" autoFocus onClick={onNext}>{L('次の通夜へ', 'Next Wake')}</button>
-        <button type="button" className="btn" onClick={onAgain}>{L('同じ事件をもう一度', 'Replay This Case')}</button>
+        <button type="button" className="btn" autoFocus onClick={onNext}>{main ? L('別の夜へ', 'Another Night') : L('次の通夜へ', 'Next Wake')}</button>
+        <button type="button" className="btn" onClick={onAgain}>{main ? L('本編をもう一度', 'Replay the Main Story') : L('同じ事件をもう一度', 'Replay This Case')}</button>
         <button type="button" className="btn" onClick={onTitle}>{L('題字へ', 'Title')}</button>
         <span className="stat">{L(`事件番号 ${g.case.seed}　濃墨 ${g.darkHits}回　誤爆 ${g.misses}回　数珠 残り${g.beads}`, `Case no. ${g.case.seed} / Dark-ink cuts ${g.darkHits} / Misses ${g.misses} / Beads left ${g.beads}`)}</span>
       </div>

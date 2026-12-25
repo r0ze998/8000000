@@ -134,6 +134,10 @@ export const sfx = {
   },
   /** 筆が紙を走る */
   brush: () => { if (!ctx) return; const t = ctx.currentTime; [0, 0.24, 0.5].forEach((d, i) => noise({ f: 900 + i * 300, to: 2600, d: 0.2, v: 0.3, q: 0.8, at: t + d })); },
+  /** 筆の一画 */
+  stroke: (n = 0) => noise({ f: 700 + (n % 4) * 180, to: 2300, d: 0.15, v: 0.24, q: 0.8 }),
+  /** 闇の中の、誰かの息 */
+  breath: (n = 0) => { noise({ f: 520 + (n * 137) % 300, to: 1300, d: 0.5, v: 0.13, q: 0.7, wet: 0.5 }); },
   /** 灯りを消す。小さな音のあとに、低い一撃 */
   lampOut: () => { if (!ctx) return; const t = ctx.currentTime; tone({ f: 1900, to: 900, d: 0.03, v: 0.3, type: 'square', at: t }); tone({ f: 52, to: 24, d: 1.6, v: 0.9, at: t + 0.5, wet: 0.5 }); orin(0.35, 176, t + 0.55); },
   /** 戸や門が閉まる */
@@ -178,6 +182,7 @@ const VOX: Record<Who, { f: number; tract: number; air: number; sway: number; ty
   renji: { f: 138, tract: 0.97, air: 0.05, sway: 0.26, type: 'sawtooth' }, chiyo: { f: 176, tract: 1.06, air: 0.12, sway: 0.3, type: 'square' },
   hina: { f: 292, tract: 1.26, air: 0.07, sway: 0.28, type: 'sawtooth' }, makabe: { f: 126, tract: 1.02, air: 0.04, sway: 0.03, type: 'sawtooth' },
   haitani: { f: 86, tract: 0.9, air: 0.14, sway: 0.07, type: 'triangle' }, genzo: { f: 72, tract: 0.8, air: 0.2, sway: 0.1, type: 'sawtooth' },
+  guest: { f: 236, tract: 1.18, air: 0.2, sway: 0.12, type: 'triangle' },
 };
 const VOWEL = [[800, 1250], [300, 2250], [340, 1150], [500, 1900], [480, 880]];
 function utter(who: Who, at: number, d: number, v: number, lift = 1, to = 1) {
