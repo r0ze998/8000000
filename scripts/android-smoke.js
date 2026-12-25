@@ -242,7 +242,8 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     const bless = page.getByRole('button', { name: 'ひとすくいで清める' });
     const words = page.locator('.ritual-words button').first();
     for (let i = 0; i < 12 && !(await words.isVisible()); i += 1) {
-      if ((await bless.isVisible()) && (await bless.isEnabled())) await bless.click({ timeout: 5000 }).catch(() => undefined);
+      // 確かめている間に次へ進むとボタンは消えるので、待たずに見直す
+      if (await bless.isEnabled({ timeout: 1000 }).catch(() => false)) await bless.click({ timeout: 5000 }).catch(() => undefined);
       await sleep(2000);
     }
     await words.click();
