@@ -24,7 +24,7 @@ float kH(vec2 uv,float n){
   #if KIND==0
     return kGrime(m.r,n)*(.006+.006*n)+.011*smoothstep(.12,1.,m.g)*(1.-vWall)-.004*smoothstep(.86,.97,s.r)*(1.-m.g);
   #elif KIND==1
-    return s.a*.055*(1.-m.b)-.006*smoothstep(.86,.95,s.r)*(1.-m.g)+.003*smoothstep(.2,.6,m.g);
+    return (s.a-.5)*.055*(1.-m.b)-.006*smoothstep(.86,.95,s.r)*(1.-m.g)+.003*smoothstep(.2,.6,m.g);
   #elif KIND==2
     return .009*smoothstep(.2,.75,m.g)+.0006*n*m.r;
   #else
@@ -77,7 +77,7 @@ vec3 kBase=diffuseColor.rgb;
   float hair=smoothstep(.62,.8,texture2D(uDetail,vMapUv*vec2(3.,31.)).b)+smoothstep(.66,.8,texture2D(uDetail,vMapUv*vec2(27.,2.)+.3).b);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.15,.13),V*(.38+.35*grain)); diffuseColor.rgb+=hair*V*.12;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.12,.05)*(.7+.6*grain),smoothstep(.15,.8,mk.a)*.9);
-  kGloss=uDone>.5?1.:mk.b*step(.5,uStep); kDirt=V;
+  kGloss=mk.b*step(.5,uStep); kDirt=V;
 #else
   float L=0.; float V=kGrime(mk.r,grain); float pat=st.g*(1.-mk.a);
   #ifdef BRONZE
@@ -101,7 +101,7 @@ float kMetal=0., kRough=-1.;
   /* 線：濡れた漆 → 研いだ漆 → 蒔いた金属 */
   vec3 ur=vec3(.022,.009,.005); float sand=mk.b, pow_=0.;
   #if KIND==0
-    float gilt=uDone>.5?1.:step(3.5,uStep)*smoothstep(.25,.75,mk.b+(grain-.5)*.35);
+    float gilt=step(3.5,uStep)*smoothstep(.25,.75,mk.b+(grain-.5)*.35);
     kRough=uStep<2.5?.07:mix(.55,.2,uStep>3.5?1.:sand);
   #else
     float gilt=1.; kRough=.3;
@@ -122,11 +122,11 @@ for(int i=0;i<3;i++){ float on=i==0?uClueOn.x:i==1?uClueOn.y:uClueOn.z, was=i==0
 #ifdef SCREEN
 if(uStep>2.5) kGlow+=vec3(1.,.55,.2)*uGuide*smoothstep(.2,.5,st.b)*(1.-smoothstep(.3,.5,mk.r))*(.16+.12*sin(uTime*3.)); else
 #endif
-kGlow+=vec3(1.,.6,.2)*uGuide*smoothstep(.84,.95,st.r)*(1.-smoothstep(.3,.5,uStep>3.5&&KIND==0?mk.b:(uStep>2.5&&KIND==0?mk.b:mk.g)))*(.5+.4*sin(uTime*3.+vObj.y*9.));
+kGlow+=vec3(1.,.6,.2)*uGuide*smoothstep(.84,.95,st.r)*(1.-smoothstep(.3,.5,uStep>3.5&&KIND==0?mk.b:(uStep>2.5&&KIND==0?mk.b:mk.g)))*(uStep>2.5&&KIND==0?smoothstep(.2,.32,mk.g):1.)*(.5+.4*sin(uTime*3.+vObj.y*9.));
 #endif
 if(uHandR>0.){ float d=distance(vObj,uHand); kGlow+=mix(vec3(.55,.75,.85)*.28,vec3(1.,.6,.2)*.7,uHandTone)*smoothstep(.014,.0,abs(d-uHandR)); }
 /* あと少しのとき、落とし残した汚れが、ほのかに息をする */
-if(uLeft>0.&&vWall<.5) kGlow+=vec3(1.,.55,.18)*uLeft*smoothstep(.12,.3,mk.r)*(.2+.16*sin(uTime*3.2));
+if(uLeft!=0.&&vWall<.5) kGlow+=vec3(1.,.55,.18)*abs(uLeft)*(uLeft>0.?smoothstep(.12,.3,mk.r):smoothstep(.62,.25,mk.b)*.7)*(.2+.16*sin(uTime*3.2));
 `;
 const SURFACE = /* glsl */ `
 #include <metalnessmap_fragment>
@@ -179,7 +179,7 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
     if (share) this.u = { ...share, uClay: this.u.uClay, uClueOn: { value: new THREE.Vector3() }, uMarkOn: { value: 0 } };
     this.defines = { ...this.defines, KIND: kind, ...(form === 'kodo' ? { BRONZE: '' } : {}), ...(screen ? { SCREEN: '' } : {}) };
     // 皺は形そのものも波打たせる
-    const wave = kind === 1 ? '{ float w=texture2D(uMap2,uv).a*(1.-texture2D(uMask,uv).b); transformed+=objectNormal*(w-.4*(1.-texture2D(uMask,uv).b))*.09; }' : '';
+    const wave = kind === 1 ? '{ float w=texture2D(uMap2,uv).a*(1.-texture2D(uMask,uv).b); transformed+=objectNormal*(w-.5*(1.-texture2D(uMask,uv).b))*.09; }' : '';
     this.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float wall; uniform sampler2D uMask,uMap2; varying vec3 vObj; varying vec3 vObjN; varying float vWall;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvObj=position; vObjN=normal; vWall=wall; ${wave}`);

@@ -90,6 +90,12 @@ export const sfx = {
   /** 陶片が嵌まる：擦れて、当たって、器ぜんたいが小さく鳴る */
   snap: () => { puff(0.05, { gain: 0.1, freq: 5200, q: 0.6 }); ring('shard', { gain: 0.62, at: 0.035, pitch: vary() }); ring('shard', { gain: 0.3, at: 0.062, pitch: 1.24 * vary() }); ring('bowl', { gain: 0.24, at: 0.04, pitch: vary(0.03) }); tone(150, 0.09, { gain: 0.24, to: 80, at: 0.035 }); },
   lift: () => { ring('shard', { gain: 0.13, pitch: 1.3 * vary() }); puff(0.05, { gain: 0.05, freq: 4200 }); },
+  /** 割れ口どうしが擦れる */
+  graze: () => { puff(0.035, { gain: 0.05, freq: 4600 * vary(0.2), q: 1.2 }); ring('shard', { gain: 0.05, pitch: 1.7 * vary(0.15) }); },
+  /** 工程の仕事が、すべて行き届いた */
+  full: () => { ring('furin', { gain: 0.15, pitch: 1.25 }); ring('furin', { gain: 0.1, pitch: 1.875, at: 0.1 }); ring('rin', { gain: 0.09, pitch: 2, at: 0.05 }); },
+  /** 筆を椀に浸す */
+  dip: () => { tone(210 * vary(), 0.09, { gain: 0.06, to: 120 }); puff(0.05, { gain: 0.03, freq: 700 }); },
   peg: () => { puff(0.12, { gain: 0.1, freq: 700, to: 1500, attack: 0.08 }); ring('wood', { gain: 0.5, at: 0.11 }); ring('bamboo', { gain: 0.2, at: 0.115, pitch: 1.4 }); },
   /** 工程が仕上がる */
   done: () => { ring('rin', { gain: 0.24, pitch: 1.5 }); ring('furin', { gain: 0.07, at: 0.18 }); },
@@ -128,6 +134,7 @@ export function rub(k: RubKind, speed: number, /** 道具の下の汚れ。き�
   // 一定の雑音に聞こえないよう、毛先や砥粒の引っ掛かりで揺らす
   voice.am.gain.setTargetAtTime(1 - (0.12 + 0.4 * bite) * Math.random(), t, 1 / r.rough);
   if (t > grit) {
+    if (k === 'stone' && bite < 0.1 && v > 0.1 && Math.random() < 0.35) tone(2500 + Math.random() * 500, 0.04, { gain: 0.022 * v }); // 石が、削る物の無い肌を滑る
     if (k === 'cloth' && bite < 0.1 && v > 0.12 && Math.random() < 0.1) tone(1250 + Math.random() * 300, 0.07, { gain: 0.03 * v, to: 1900 }); // 拭き上がった肌が鳴く
     if (k === 'cloth' && v > 0.1 && Math.random() < 0.4 * bite) tone(380 + Math.random() * 700, 0.05, { gain: 0.035 * v, to: 900 + Math.random() * 900 }); // 水の粒
     if (k === 'powder') for (let i = 0; i < 3; i++) ring('furin', { gain: 0.007 + Math.random() * 0.011, pitch: 2.4 + Math.random() * 2.6, at: Math.random() * 0.08, pan: Math.random() - 0.5 }); // 金の粒

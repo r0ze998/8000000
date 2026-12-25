@@ -4,20 +4,23 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ROWS, STEPS, kindOf, type Row, type Spot, type StepId, type ToolId } from '../../engine';
 import { cluesOf } from '../../craft/fracture';
-import { TOOLS, WASH, radiusOf, type Session } from '../../craft/session';
+import { CARRY, TOOLS, WASH, radiusOf, type Session } from '../../craft/session';
 import { shapeOf, type V3 } from '../../craft/surface';
 import { rub, rubStop, sfx, type RubKind } from '../sound';
 import { settings } from '../settings';
-import { store, useSel } from '../store';
+import { store, useSel, type Feel } from '../store';
 import { hand, zoomBy } from './hand';
 import { build, type Parts } from './itemParts';
 import { pieceGap, scatter, useParts, type Shown } from './ItemView';
 import { emit, type MoteKind } from './Motes';
 import type { P3 } from './places';
-import { Tool, ragMat } from './Tools';
+import { Tool, ragMat, tipMat } from './Tools';
 
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-interface Loose { mesh: THREE.Mesh; home: THREE.Vector3; mid: THREE.Vector3; p: THREE.Vector3; q: THREE.Quaternion; restP: THREE.Vector3; restQ: THREE.Quaternion; /** はまる途中（1→0） */ settle: number }
+interface Loose { mesh: THREE.Mesh; home: THREE.Vector3; mid: THREE.Vector3; p: THREE.Vector3; q: THREE.Quaternion; restP: THREE.Vector3; restQ: THREE.Quaternion; /** はまる途中（1→0） */ settle: number; /** ずれて見える量（1→0） */ slip: number }
+/** 触れる所のうち、これより多く外れていたら知らせる。広い道具ほど、線の外も一緒に触れる */
+const STRAY: Partial<Record<StepId, number>> = { urushi: 0.6, makie: 0.6, lining: 0.6, togi: 0.9, maki: 0.96, haku: 0.6 };
+const BLACK = new THREE.Color(0x140604), HAIR = new THREE.Color(0x4a3a2c);
 const PIERCE = 0.38;
 const RAG = new THREE.Color(0x7f93b8), MUD = new THREE.Color(0x4a3a28), DUST = new THREE.Color(0xb39d80), SOOT = new THREE.Color(0x4d4238), mix = new THREE.Color();
 /** 工程ごとの、見やすい向き [倒し, 回し] */
@@ -44,7 +47,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
     loose.current = parts.pieces.map((mesh, k) => {
       const home = session ? new THREE.Vector3(...session.shards[k]!.home) : (() => { const c = V(); mesh.geometry.computeBoundingBox(); if (flat) c.set((k ? 1 : -1) * (sh.radius + 0.13), -0.06, 0); else mesh.geometry.boundingBox!.getCenter(c); return c; })();
       const s = scatter(k, n, r), side = k % 2 ? 1 : -1, row = Math.floor(k / 2); if (session) s.p.set(side * (r + 0.5 + row * 0.16), 0.13, 0.62 - row * 0.85); if (flat) { s.p.set((k ? 1 : -1) * 1.75, 0.14, 0.95); s.q.setFromEuler(new THREE.Euler(0, k ? -0.4 : 0.4, 0)); } s.p.y += table - place[1];
-      bits.add(mesh); return { mesh, home, mid: flat ? V() : home.clone(), p: s.p.clone(), q: s.q.clone(), restP: s.p, restQ: s.q, settle: 0 };
+      bits.add(mesh); return { mesh, home, mid: flat ? V() : home.clone(), p: s.p.clone(), q: s.q.clone(), restP: s.p, restQ: s.q, settle: 0, slip: 0 };
     });
     return () => { hand.parts = null; inner.clear(); bits.clear(); loose.current = []; };
   }, [parts, inner, bits, session, sh, scale, flat, table, place]);
@@ -59,7 +62,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
   /* ---- 指先 ---- */
   const act = useMemo(() => {
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), inv = new THREE.Matrix4(), a = V(), b = V(), nrm = V(), plane = new THREE.Plane(); ray.firstHitOnly = true;
-    let mode: 'none' | 'turn' | 'rub' | 'drag' = 'none', stuck = false, fresh = false, px = 0, py = 0, speed = 0, last = 0, grabbed = -1, near = 2, measured = 0, idle = 0, held = 0; const at = V(), touches = new Map<number, { x: number; y: number }>(); let pinch = 0, hoverHit = false;
+    let mode: 'none' | 'turn' | 'rub' | 'drag' = 'none', stuck = false, fresh = false, px = 0, py = 0, speed = 0, last = 0, grabbed = -1, near = 2, measured = 0, idle = 0, held = 0, stray = 0, rough = 0, scrape = 0; const at = V(), touches = new Map<number, { x: number; y: number }>(); let pinch = 0, hoverHit = false;
     const aim = (x: number, y: number) => { const r = gl.domElement.getBoundingClientRect(); ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); };
     /** 触れられる面。洗う間は、外れた破片も拭ける */
     const solid = () => { const p = hand.parts; return p ? [p.body, ...loose.current.filter((_, k) => !session || session.now === 'dust' || session.shards[k]?.placed).filter(() => !item || !pieceGap(item) || !!session).map((l) => l.mesh)].filter((m) => m.geometry.attributes.wall) : []; };
@@ -74,25 +77,33 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
       if (!h || wall(h)) { session!.lift(); return; }
       const l = local(h.point, h.object), g = store.gear, dist = at.distanceTo(h.point), dt = Math.max(0.004, t - last); speed += (Math.min(9, dist / dt / scale) - speed) * 0.5; last = t; at.copy(h.point);
       nrm.copy(h.face!.normal); const out = session!.touch(store.tool, [l.x, l.y, l.z], [nrm.x, nrm.y, nrm.z], [h.uv!.x, h.uv!.y], g, t, now === 'lining', h.object !== hand.parts!.body && now === 'dust');
-      const world = b.copy(nrm).transformDirection(h.object.matrixWorld), kindOfRub: RubKind = now === 'urushi' || now === 'makie' || now === 'coat' ? 'urushi' : now === 'press' ? 'paper' : now === 'lining' ? 'fude' : (store.tool as RubKind);
-      rub(kindOfRub, Math.max(now === 'maki' ? 2 : 0.6, speed), WASH.has(now) ? out.soil : 1); store.teach('work');
+      const world = b.copy(nrm).transformDirection(h.object.matrixWorld), kindOfRub: RubKind = (now === 'urushi' || now === 'makie' || now === 'coat') && out.ink < 0.2 ? 'fude' : now === 'urushi' || now === 'makie' || now === 'coat' ? 'urushi' : now === 'press' ? 'paper' : now === 'lining' ? 'fude' : (store.tool as RubKind);
+      rub(kindOfRub, Math.max(now === 'maki' ? 2 : 0.6, speed), STRAY[now] && out.off > STRAY[now] ? (now === 'togi' ? 0 : 0.3) : Math.max(WASH.has(now) ? 0 : 0.08, out.soil)); store.teach('work');
       // きれいな所や、落ちない汚れをこすり続けたら、手元の言葉で知らせる
       if (WASH.has(now)) { const step = Math.min(0.1, dt); idle = out.soil < 0.05 ? idle + step : 0; held = out.stuck > 0.6 && out.soil > 0.12 ? held + step : 0; store.sense(idle > 0.5 ? 'clean' : held > 0.5 ? 'stuck' : out.soil > 0.08 && out.stuck < 0.4 ? null : store.feel); if (store.tool === 'cloth') hand.rag = Math.min(1, hand.rag + out.removed * 1.6); }
+      else { const step = Math.min(0.1, dt), lost = !!STRAY[now] && out.off > STRAY[now]; hand.ink = out.ink; stray = lost ? stray + step : 0; idle = !lost && out.soil < 0.06 ? idle + step : 0; rough = (now === 'urushi' || now === 'makie' || now === 'coat') && out.speed > 3.2 ? rough + step : 0;
+        const f: Feel | null = CARRY[now] && out.ink < 0.12 ? 'dry' : rough > 0.12 ? 'fast' : stray > 0.3 ? 'off' : idle > 0.6 ? 'clean' : null; if (f || (out.soil > 0.15 && !lost) || store.feel === 'dry') store.sense(f); }
       const got = out.removed + out.worn; let m: MoteKind | null = null, n = 0, tint: number | undefined;
       if (now === 'dust' || now === 'stain') { m = store.tool === 'cloth' ? 'water' : 'dust'; n = store.tool === 'cloth' ? (out.removed > 0.0004 ? Math.min(4, 1 + got * 500) : 0) : Math.min(7, out.removed * 900); tint = mix.copy(DUST).lerp(SOOT, out.tone).getHex(); }
-      else if (now === 'rust') { m = 'rust'; n = Math.min(9, got * 1500); } else if (now === 'polish' || now === 'togi') { m = 'lacquer'; n = Math.min(5, got * 1100); }
+      else if (now === 'rust') { m = 'rust'; n = Math.min(9, got * 1500); } else if (now === 'polish') { m = 'lacquer'; n = Math.min(5, got * 1100); }
+      else if (now === 'togi') { const cut = out.removed + out.laid; m = 'lacquer'; n = cut > 0.00004 ? Math.min(6, 1 + cut * 1500) : out.off > 0.9 && Math.random() < 0.3 ? 1 : 0; if (out.off > 0.9) tint = 0xd8d2c4; }
+      else if (now === 'tea') { m = 'water'; n = out.laid > 0.0006 ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0; tint = 0x8a5a2c; } else if (now === 'haku' && store.finish !== 'scar') { m = 'gold'; n = out.laid > 0.0003 ? 1 + Math.random() * 2 : 0; }
       else if (now === 'maki') { m = store.finish === 'silver' ? 'silver' : store.finish === 'red' ? 'red' : 'gold'; n = 2 + Math.random() * 2; } else if (now === 'makie') { m = store.finish === 'silver' ? 'silver' : store.finish === 'red' ? null : 'gold'; n = Math.random() < 0.4 ? 1 : 0; }
       if (m && n >= 1) { const p = V().copy(h.point); if (now === 'maki') p.addScaledVector(UP, 0.2 * scale); emit(m, p, now === 'maki' ? null : world, Math.round(n), radiusOf(now, store.tool, g) * scale * 0.7, tint); }
       gauge();
     };
     const pick = (x: number, y: number): number => { if (!session || (session.now !== 'fit' && session.now !== 'jiku') || store.choosing) return -1; aim(x, y); const c = loose.current.map((l, k) => ({ l, k })).filter(({ k }) => !session.shards[k]!.placed), h = ray.intersectObjects(c.map(({ l }) => l.mesh), false)[0]; if (h) return c.find(({ l }) => l.mesh === h.object)!.k;
+      // ずれて嵌まった破片は、つまんで置き直せる
+      const set = loose.current.map((l, k) => ({ l, k })).filter(({ k }) => session.shards[k]!.placed && session.shards[k]!.off >= 0.12), g = ray.intersectObjects([...set.map(({ l }) => l.mesh), ...(hand.parts ? [hand.parts.body] : [])], false)[0], s = g && set.find(({ l }) => l.mesh === g.object); if (s && session.pull(s.k)) return s.k;
       // 小さな破片でもつかめるように、少し外れても拾う
       let best = -1, bd = 34; const r = gl.domElement.getBoundingClientRect(); for (const { l, k } of c) { a.copy(l.p).add(b.set(...place)).project(camera); const d = Math.hypot(((a.x + 1) / 2) * r.width + r.left - x, ((1 - a.y) / 2) * r.height + r.top - y); if (d < bd) { bd = d; best = k; } } return best; };
     const homeOf = (l: Loose, o: THREE.Vector3) => o.copy(l.home).applyMatrix4(inner.matrixWorld);
     const drag = (x: number, y: number) => {
       const l = loose.current[grabbed]; if (!l) return; aim(x, y); const h = homeOf(l, V()), dir = camera.getWorldDirection(V());
       plane.setFromNormalAndCoplanarPoint(dir, h); const w = ray.ray.intersectPlane(plane, V()); if (!w) return;
-      const d = w.distanceTo(h) / (PIERCE * scale); near = d; const pull = THREE.MathUtils.smoothstep(0.75 - d, 0, 0.6) * 0.72; w.lerp(h, pull); near = w.distanceTo(h) / (PIERCE * scale);
+      const d = w.distanceTo(h) / (PIERCE * scale); const before = near; near = d; const pull = THREE.MathUtils.smoothstep(0.75 - d, 0, 0.6) * 0.72; w.lerp(h, pull); near = w.distanceTo(h) / (PIERCE * scale);
+      // 割れ口が触れ合うと、擦れる音がする。吸い付いたら、かちりと鳴る
+      const now2 = performance.now(); if (near < 0.7 && near > 0.1 && Math.abs(before - near) > 0.02 && now2 - scrape > 70) { scrape = now2; sfx.graze(); } if (near <= 0.1 && before > 0.1) sfx.lift();
       w.addScaledVector(dir, -0.34 * scale * THREE.MathUtils.smoothstep(d, 0.3, 2.4)); at.copy(w);
     };
     const down = (e: PointerEvent) => {
@@ -109,7 +120,8 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
     };
     const drop = () => {
       const l = loose.current[grabbed], k = grabbed; grabbed = -1; if (!l || !session) return;
-      if (session.drop(k, near)) { l.settle = 1; if (session.now === 'jiku') sfx.peg(); else { sfx.snap(); emit('chip', homeOf(l, V()), null, 7, 0.1 * scale); } store.teach('work'); gauge(true); if (session.shards.every((s) => s.placed)) window.setTimeout(() => { if (store.session === session && store.meter.p >= 1 && (session.now === 'fit' || session.now === 'jiku')) store.advance(); }, 950); }
+      const slip = V().copy(at).sub(homeOf(l, V())).applyQuaternion(hand.turn.q.clone().invert()).divideScalar(scale); if (slip.length() > 0.045) slip.setLength(0.045);
+      if (session.drop(k, near, [slip.x, slip.y, slip.z])) { l.settle = 1; l.slip = session.shards[k]!.off > 0.12 ? 1 : 0; store.sense(session.shards.some((s) => s.placed && s.off >= 0.12) ? 'loose' : null); if (session.now === 'jiku') sfx.peg(); else { sfx.snap(); emit('chip', homeOf(l, V()), null, 7, 0.1 * scale); } store.teach('work'); gauge(true); if (session.shards.every((s) => s.placed && s.off < 0.12)) window.setTimeout(() => { if (store.session === session && store.meter.p >= 1 && (session.now === 'fit' || session.now === 'jiku')) store.advance(); }, 950); }
       else sfx.lift(); near = 2;
     };
     const move = (e: PointerEvent) => {
@@ -147,7 +159,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
 
     // 破片は、嵌まるまでは台の上、嵌まれば器と一緒に回る
     loose.current.forEach((l, k) => {
-      const placed = session ? session.shards[k]!.placed : !item || !pieceGap(item), h = act.homeOf(l, tmp.p), held = act.grabbed === k && act.mode === 'drag';
+      const placed = session ? session.shards[k]!.placed : !item || !pieceGap(item), h = act.homeOf(l, tmp.p); if (session) { l.slip = Math.max(0, l.slip - (now === 'fit' || now === 'jiku' ? 0 : dt * 2)); if (placed && l.slip > 0) h.add(tmp.at.set(...session.shards[k]!.lean).multiplyScalar(l.slip * scale).applyQuaternion(hand.turn.q)); } const held = act.grabbed === k && act.mode === 'drag';
       if (placed) { if (l.settle > 0) { l.settle = Math.max(0, l.settle - dt * 5); l.p.lerp(h.sub(tmp.n.set(...place)), 1 - l.settle * 0.6); l.q.slerp(hand.turn.q, 1 - l.settle * 0.6); } else { l.p.copy(h).sub(tmp.n.set(...place)); l.q.copy(hand.turn.q); } }
       else if (held) { l.p.lerp(tmp.n.copy(act.at).sub(tmp.p.set(...place)), 1 - Math.exp(-dt * 22)); l.q.slerp(hand.turn.q, 1 - Math.exp(-dt * 9)); }
       else { l.p.lerp(l.restP, 1 - Math.exp(-dt * 7)); l.q.slerp(l.restQ, 1 - Math.exp(-dt * 7)); }
@@ -156,13 +168,16 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
 
     // 道具の先を、指した面に添わせる
     const c = cursor.current!, free = !loupe && !!now && TOOLS[now].length > 0 && act.mode !== 'turn' && act.mode !== 'drag', show = free && hand.inside && !(hand.touch && act.mode !== 'rub'); let hot = false;
-    if (show) { const h = act.hit(hand.x, hand.y); if (h && !act.wall(h)) { hot = true; tmp.n.copy(h.face!.normal).transformDirection(h.object.matrixWorld); if (tmp.n.dot(tmp.p.copy(camera.position).sub(h.point)) < 0) tmp.n.negate(); c.position.copy(h.point); (u.uHand.value as THREE.Vector3).copy(act.local(h.point, h.object)); if (session && WASH.has(now!) && h.uv) u.uHandTone.value += (Math.min(1, session.soilAt([h.uv.x, h.uv.y]) * 5) - u.uHandTone.value) * (1 - Math.exp(-dt * 16)); else u.uHandTone.value = 0.6; if (act.mode === 'rub' && now === 'maki') act.work(hand.x, hand.y, performance.now() / 1000); } }
+    if (show) { const h = act.hit(hand.x, hand.y); if (h && !act.wall(h)) { hot = true; tmp.n.copy(h.face!.normal).transformDirection(h.object.matrixWorld); if (tmp.n.dot(tmp.p.copy(camera.position).sub(h.point)) < 0) tmp.n.negate(); c.position.copy(h.point); (u.uHand.value as THREE.Vector3).copy(act.local(h.point, h.object)); if (session && h.uv) u.uHandTone.value += (Math.min(1, session.soilAt([h.uv.x, h.uv.y]) * 5) - u.uHandTone.value) * (1 - Math.exp(-dt * 16)); if (act.mode === 'rub' && now === 'maki') act.work(hand.x, hand.y, performance.now() / 1000); } }
     else if (free && session && session.step === 0 && !store.taught.has('work') && !hand.inside) { // 初めての人には、道具がひとりでに手本を見せる
       tmp.sweep = t * 1.5; const g = gl.domElement.getBoundingClientRect(), h = act.hit(g.left + g.width * (0.5 + 0.07 * Math.sin(tmp.sweep)), g.top + g.height * (0.5 + 0.035 * Math.sin(tmp.sweep * 0.63))); if (h && !act.wall(h)) { hot = true; tmp.n.copy(h.face!.normal).transformDirection(inner.matrixWorld); c.position.copy(h.point); } }
     c.visible = hand.using = hot; act.hover = hot;
     if (hot) { const right = tmp.p.setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1), lean = store.tool === 'cloth' || store.tool === 'stone' ? 0 : store.tool === 'powder' ? 0 : 0.85, dir = store.tool === 'powder' ? V().copy(UP).addScaledVector(right, 0.35).normalize() : V().copy(tmp.n).addScaledVector(right, lean).addScaledVector(up, lean * 0.55).normalize(); if (act.mode === 'rub' && store.tool === 'brush') dir.addScaledVector(right, 0.16 * Math.sin(t * 26)).normalize(); tmp.q.setFromUnitVectors(UP, dir); c.quaternion.slerp(tmp.q, 1 - Math.exp(-dt * 20)); }
     const r = now && TOOLS[now].length ? radiusOf(now, tool, store.gear) : 0; u.uHandR.value = hot && hand.inside && act.mode !== 'rub' ? r : 0;
     u.uLeft.value = now && WASH.has(now) && store.meter.p > 0.85 ? Math.min(1, (store.meter.p - 0.85) * 12) : 0;
+    if (now === 'press' || now === 'coat' || now === 'tea') u.uLeft.value = store.meter.p > 0.8 && store.meter.p < 0.985 ? -Math.min(1, (store.meter.p - 0.8) * 10) : 0;
+    // 持ち上げると、椀に浸して含み直す
+    if (act.mode !== 'rub' && now && CARRY[now]) { if (hand.ink < 0.6) sfx.dip(); hand.ink = 1; if (store.meter.ink < 1) { store.meter.ink = 1; if (store.feel === 'dry') store.feel = null; store.poke(); } } tipMat().color.copy(HAIR).lerp(BLACK, Math.min(1, hand.ink * 2)); tipMat().roughness = 0.75 - 0.63 * Math.min(1, hand.ink * 1.6); tipMat().clearcoat = hand.ink;
     if (act.mode !== 'rub') hand.rag = Math.max(0, hand.rag - dt * 0.9); ragMat().color.copy(RAG).lerp(MUD, hand.rag * 0.5);
     u.uGuide.value = now === 'urushi' || now === 'lining' || now === 'makie' || now === 'togi' || now === 'maki' || now === 'haku' ? (store.meter.p < 0.985 ? 0.85 : 0) : 0;
     gl.domElement.style.cursor = act.mode === 'turn' ? 'grabbing' : act.mode === 'drag' ? 'grabbing' : loupe && hand.inside ? 'none' : hot && hand.inside && r > 0.05 ? 'none' : hot && hand.inside ? 'crosshair' : 'grab';

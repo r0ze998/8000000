@@ -17,5 +17,7 @@ export const hand = {
   using: false,
   /** 布巾に移った汚れ（0〜1）。手を離すと濯がれる */
   rag: 0,
+  /** 筆の含み（0〜1） */
+  ink: 1,
 };
 export const zoomBy = (k: number) => { hand.want = Math.min(1.6, Math.max(0.3, hand.want * k)); };

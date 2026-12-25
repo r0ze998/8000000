@@ -1,12 +1,12 @@
 /** 遊んでいる間の表示。3Dの邪魔をしないよう、四隅だけを使う */
 import { useEffect } from 'react';
 import { CLIENTS, FAIR_NAME, FINISH_NAME, FINISH_NOTE, FORMS, STEPS, STEP_NAME, TIERS, kindOf, onShelf, priceOf, saleOdds, shelfSize, signOf, titleOf, workable, type Item, type StepId, type Tier } from '../engine';
-import { TOOLS, WASH } from '../craft/session';
+import { CARRY, TOOLS, WASH } from '../craft/session';
 import { Icon, Seal } from './bits';
 import { dateOf, say, t, yen, type Key } from './i18n';
 import { setSettings, useSettings } from './settings';
 import { sfx } from './sound';
-import { store, useStore } from './store';
+import { store, useStore, type Feel } from './store';
 
 const HOURS = ['morning', 'noon', 'evening', 'night'] as const;
 export function TopBar() {
@@ -53,6 +53,8 @@ export function MarketPanel() {
 
 /* ---- 作業台 ---- */
 const hintOf = (s: StepId) => t(s === 'haku' && store.finish === 'scar' ? 'h_haku2' : (`h_${s}` as Key));
+/** 手応えの言葉。工程ごとに言い方が違う */
+const feelOf = (f: Feel, s: StepId): string => f === 'clean' ? t(WASH.has(s) ? 'feelClean' : s === 'togi' ? 'feelFlat' : s === 'press' ? 'feelSmooth' : s === 'maki' || s === 'haku' ? 'feelGilt' : 'feelLaid') : f === 'off' ? t(s === 'togi' ? 'offTogi' : s === 'maki' ? 'offMaki' : s === 'haku' ? 'offHaku' : 'offLine') : f === 'dry' ? t(s === 'lining' ? 'dryPaste' : s === 'tea' ? 'dryTea' : 'dryUrushi') : f === 'fast' ? t('feelFast') : f === 'loose' ? t('feelLoose') : t('feelStuck');
 export function BenchHud() {
   const st = useStore(), it = st.item, ses = st.session, now = ses?.now ?? null; useSettings();
   useEffect(() => { const f = (e: KeyboardEvent) => { if (store.modal || !store.session?.now) return; if (e.key.toLowerCase() === 'n' && store.item) { store.open('notes'); return; } const n = Number(e.key), ts = TOOLS[store.session.now]; if (n >= 1 && n <= ts.length) store.hold(ts[n - 1]!); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && store.meter.p >= 0.9 && !store.choosing) store.advance(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
@@ -63,13 +65,14 @@ export function BenchHud() {
         <ol>{steps.map((s, i) => <li key={s} className={i < it.step ? 'done' : i === it.step ? 'on' : ''}><i>{i < it.step && <Icon n="check" />}</i>{say(STEP_NAME[s])}</li>)}</ol></aside>
       {now && !st.choosing && !it.result && (
         <div className="work">
-          <p className="hint" key={now + (st.feel ?? '')} data-feel={st.feel ?? undefined}>{st.feel ? t(st.feel === 'clean' ? 'feelClean' : 'feelStuck') : WASH.has(now) && p >= 90 && p < 100 ? t('feelLeft') : hintOf(now)}</p>
+          <p className="hint" key={now + (st.feel ?? '')} data-feel={st.feel ?? undefined}>{st.feel ? feelOf(st.feel, now) : (WASH.has(now) || now === 'press' || now === 'coat' || now === 'tea') && p >= 90 && p < 100 ? t('feelLeft') : hintOf(now)}</p>
           <div className="tray">
             {TOOLS[now].map((id, i) => <button type="button" key={id} className={st.tool === id && !st.loupe ? 'on' : ''} aria-pressed={st.tool === id && !st.loupe} data-tool={id} onClick={() => st.hold(id)}><Icon n={id} /><span>{t(id)}</span><kbd>{i + 1}</kbd></button>)}
             {TOOLS[now].length > 0 && <hr />}
             <button type="button" className={st.loupe ? 'on' : ''} aria-pressed={st.loupe} data-tool="loupe" onClick={() => st.toggleLoupe()}><Icon n="loupe" /><span>{t('loupe')}</span><kbd>L</kbd></button>
             <button type="button" data-tool="notes" onClick={() => st.open('notes')}><Icon n="ledger" /><span>{t('notes')}<small className="count">{it.seen.length}/3</small></span><kbd>N</kbd></button>
-            <div className="gauge"><div className="gauge-bar" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label={say(STEP_NAME[now])}><i style={{ width: `${p}%` }} /></div><b>{p}<small>%</small></b></div>
+            {CARRY[now] && <div className="ink" role="meter" aria-label={t('ink')} aria-valuenow={Math.round(st.meter.ink * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ height: `${Math.round(st.meter.ink * 100)}%` }} /><span>{t('ink')}</span></div>}
+            <div className={`gauge${p >= 99 ? ' is-full' : ''}`}><div className="gauge-bar" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label={say(STEP_NAME[now])}><i style={{ width: `${p}%` }} /></div><b>{p}<small>%</small></b></div>
             <button type="button" className={`go${p >= 90 ? '' : ' is-quiet'}`} data-step disabled={p < 50} onClick={() => st.advance()}>{t(it.step === steps.length - 1 ? 'finish' : 'next')}</button>
           </div>
           <p className="warns">{st.meter.spill > 0.18 && <span>{t('spill')} {Math.round(Math.min(1, st.meter.spill) * 100)}%</span>}{st.meter.worn > 6 && <span>{t('wearing')} {Math.round(st.meter.worn)}%</span>}</p>

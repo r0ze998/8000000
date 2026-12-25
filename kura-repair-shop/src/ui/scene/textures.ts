@@ -1,6 +1,6 @@
 /** 質感の置き場。計算は worker、描き込みは Canvas。外の画像ファイルは一つも使わない */
 import * as THREE from 'three';
-import type { ClientId, FormId, Kind } from '../../engine';
+import type { FormId, Kind } from '../../engine';
 import type { Maps, TileId } from '../../craft/paint';
 import { Session, type Raw } from '../../craft/session';
 import { fbm } from '../../craft/noise';
@@ -160,40 +160,3 @@ export const bambooTex = () => canvasTex(board(1024, 1024, (g) => {
 /** 光の筋・粒の柔らかい丸 */
 export const softDot = () => canvasTex(board(64, 64, (g) => { const k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, '#fff'); k.addColorStop(0.35, 'rgba(255,255,255,.5)'); k.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); }));
 
-/* ---- 客の着物と顔 ---- */
-export interface Look { base: string; accent: string; obi: string; pattern: 'kasuri' | 'plain' | 'flower' | 'stripe' | 'suit' | 'robe' | 'paint'; hair: 'bun' | 'bald' | 'short' | 'updo' | 'hat' | 'long' | 'grey' | 'bob'; hairColor: string; skin: string; face: 'smile' | 'calm' | 'round' | 'moustache' | 'old' }
-export const LOOKS: Record<ClientId, Look> = {
-  osumi: { base: '#8a3b46', accent: '#f0d9c8', obi: '#d9b65c', pattern: 'kasuri', hair: 'bun', hairColor: '#17110f', skin: '#efcfb0', face: 'smile' },
-  soan: { base: '#4d5548', accent: '#6b7464', obi: '#22241f', pattern: 'plain', hair: 'hat', hairColor: '#2a2926', skin: '#e2bd98', face: 'old' },
-  okami: { base: '#4a3a66', accent: '#e9c9d6', obi: '#c8a24a', pattern: 'flower', hair: 'updo', hairColor: '#120d0d', skin: '#f3d8bf', face: 'calm' },
-  whitlock: { base: '#3b4250', accent: '#737b8c', obi: '#8a2f2a', pattern: 'suit', hair: 'short', hairColor: '#a7793f', skin: '#f0c9ae', face: 'moustache' },
-  jakuen: { base: '#2b2622', accent: '#b8863a', obi: '#b8863a', pattern: 'robe', hair: 'bald', hairColor: '#d8b48e', skin: '#ddb78f', face: 'round' },
-  kuramochi: { base: '#5c4a33', accent: '#3b2e1e', obi: '#1d2a3a', pattern: 'stripe', hair: 'grey', hairColor: '#8f8b84', skin: '#dbb48d', face: 'moustache' },
-  matsui: { base: '#3a3f52', accent: '#c9c2b0', obi: '#7a6a48', pattern: 'plain', hair: 'updo', hairColor: '#b9b4ac', skin: '#f3e3cf', face: 'old' },
-  mio: { base: '#d9d2c2', accent: '#d5482f', obi: '#2f5f6d', pattern: 'paint', hair: 'bob', hairColor: '#3a2320', skin: '#f2d2b3', face: 'smile' },
-  laurent: { base: '#1f2126', accent: '#b9b4a8', obi: '#6d2230', pattern: 'suit', hair: 'short', hairColor: '#4a3a30', skin: '#e9c3a4', face: 'calm' },
-};
-export const kimonoTex = (l: Look) => canvasTex(board(1024, 512, (g) => {
-  const r = dice(l.base.charCodeAt(2) * 31 + l.base.charCodeAt(4)); g.fillStyle = l.base; g.fillRect(0, 0, 1024, 512); g.fillStyle = l.accent; g.strokeStyle = l.accent;
-  if (l.pattern === 'kasuri') for (let y = 0; y < 9; y++) for (let x = 0; x < 20; x++) { const X = x * 52 + (y % 2) * 26, Y = y * 58 + 20; g.globalAlpha = 0.75; g.fillRect(X - 9, Y - 2, 18, 4); g.fillRect(X - 2, Y - 9, 4, 18); }
-  if (l.pattern === 'stripe') for (let x = 0; x < 1024; x += 22) { g.globalAlpha = 0.6; g.fillRect(x, 0, x % 44 ? 3 : 7, 512); }
-  if (l.pattern === 'flower') for (let i = 0; i < 60; i++) { const x = r() * 1024, y = 512 - r() ** 1.8 * 470, s = 12 + r() * 20; g.globalAlpha = 0.6 + r() * 0.4; g.fillStyle = r() > 0.35 ? l.accent : l.obi; for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; g.beginPath(); g.ellipse(x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55, s * 0.5, s * 0.36, a, 0, 7); g.fill(); } g.fillStyle = l.obi; g.beginPath(); g.arc(x, y, s * 0.18, 0, 7); g.fill(); }
-  if (l.pattern === 'paint') for (let i = 0; i < 34; i++) { g.globalAlpha = 0.85; g.fillStyle = [l.accent, l.obi, '#d9a93a', '#33507d'][i % 4]!; g.beginPath(); g.ellipse(r() * 1024, r() * 512, 4 + r() * 22, 3 + r() * 9, r() * 3, 0, 7); g.fill(); }
-  g.globalAlpha = 1; const front = 768; // 正面の打ち合わせ
-  if (l.pattern === 'suit') { g.fillStyle = '#ece7dc'; g.beginPath(); g.moveTo(front - 46, 0); g.lineTo(front + 46, 0); g.lineTo(front, 190); g.fill(); g.fillStyle = l.obi; g.beginPath(); g.moveTo(front - 11, 0); g.lineTo(front + 11, 0); g.lineTo(front + 15, 130); g.lineTo(front, 165); g.lineTo(front - 15, 130); g.fill(); g.lineWidth = 5; g.globalAlpha = 0.6; g.beginPath(); g.moveTo(front, 190); g.lineTo(front, 512); g.stroke(); }
-  else { g.lineWidth = 26; g.strokeStyle = l.pattern === 'robe' ? l.accent : '#f3ead9'; g.beginPath(); g.moveTo(front + 62, 0); g.lineTo(front - 26, 205); g.stroke(); g.beginPath(); g.moveTo(front - 62, 0); g.lineTo(front + 26, 205); g.stroke(); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.moveTo(front + 26, 205); g.lineTo(front + 60, 512); g.stroke(); }
-  g.globalAlpha = 1; if (l.pattern !== 'suit') { g.fillStyle = l.obi; g.fillRect(0, 205, 1024, 78); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 238, 1024, 8); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 205, 1024, 4); g.fillRect(0, 279, 1024, 5); }
-}), true, THREE.RepeatWrapping);
-export const faceTex = (l: Look) => canvasTex(board(1024, 512, (g) => {
-  // 胡粉の白に、その人の肌をほんの少し
-  g.fillStyle = '#fbf3e8'; g.fillRect(0, 0, 1024, 512); g.globalAlpha = 0.24; g.fillStyle = l.skin; g.fillRect(0, 0, 1024, 512); g.globalAlpha = 1; const x = 768, y = 282; g.strokeStyle = g.fillStyle = '#241512'; g.lineCap = 'round';
-  for (const s of [-1, 1]) { // 一筆の目
-    g.lineWidth = 6.5; g.beginPath(); if (l.face === 'smile' || l.face === 'round') { g.arc(x + s * 48, y + 8, 21, Math.PI * 1.16, Math.PI * 1.84); } else { g.moveTo(x + s * 28, y); g.quadraticCurveTo(x + s * 50, y - 9, x + s * 72, y + 1); } g.stroke(); if (l.face === 'calm') { g.beginPath(); g.arc(x + s * 49, y + 2, 6, 0, 7); g.fill(); }
-    g.lineWidth = 5; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x + s * 29, y - 36); g.quadraticCurveTo(x + s * 50, y - (l.face === 'old' ? 40 : 49), x + s * 74, y - 34); g.stroke(); g.globalAlpha = 1;
-    const c = g.createRadialGradient(x + s * 74, y + 44, 0, x + s * 74, y + 44, 38); c.addColorStop(0, 'rgba(214,82,62,.42)'); c.addColorStop(1, 'rgba(214,82,62,0)'); g.fillStyle = c; g.fillRect(x + s * 74 - 40, y + 4, 80, 80); g.fillStyle = '#241512';
-  }
-  g.lineWidth = 3.6; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(x - 4, y + 8); g.quadraticCurveTo(x + 7, y + 32, x - 5, y + 34); g.stroke(); g.globalAlpha = 1;
-  g.fillStyle = '#b5352a'; g.beginPath(); g.ellipse(x, y + 64, 12, 6.5, 0, 0, 7); g.fill(); if (l.face === 'smile') { g.strokeStyle = '#b5352a'; g.lineWidth = 5; g.beginPath(); g.arc(x, y + 50, 20, 0.5, Math.PI - 0.5); g.stroke(); }
-  if (l.face === 'moustache') { g.strokeStyle = l.hairColor; g.lineWidth = 9; g.beginPath(); g.moveTo(x, y + 47); g.quadraticCurveTo(x - 20, y + 43, x - 38, y + 57); g.moveTo(x, y + 47); g.quadraticCurveTo(x + 20, y + 43, x + 38, y + 57); g.stroke(); }
-  if (l.face === 'old') { g.globalAlpha = 0.25; g.strokeStyle = '#6a3a24'; g.lineWidth = 3; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + s * 84, y + 2); g.lineTo(x + s * 102, y - 4); g.moveTo(x + s * 84, y + 9); g.lineTo(x + s * 102, y + 13); g.moveTo(x + s * 26, y + 42); g.quadraticCurveTo(x + s * 36, y + 58, x + s * 32, y + 72); g.stroke(); } }
-}), true, THREE.RepeatWrapping);

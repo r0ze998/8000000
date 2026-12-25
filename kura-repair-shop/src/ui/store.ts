@@ -18,6 +18,8 @@ export type Glow = 'warm' | 'cool' | 'rim';
 export interface Toast { id: number; text: string; tone: 'plain' | 'good' | 'bad' }
 const SAVE = 'kura.save';
 
+/** 手応え。もう済んだ所 / この道具では落ちない / 的から外れている / 含みが切れた / 速すぎる / 破片がずれている */
+export type Feel = 'clean' | 'stuck' | 'off' | 'dry' | 'fast' | 'loose';
 class Store {
   ready = false;
   progress = 0;
@@ -32,9 +34,8 @@ class Store {
   finish: FinishId | null = null;
   opening = false;
   /** 工程の進みとはみ出し。描画とは別に、ゆっくり更新する */
-  meter = { p: 0, spill: 0, worn: 0 };
-  /** 手応え。きれいな所をこすっている / この道具では落ちない */
-  feel: 'clean' | 'stuck' | null = null;
+  meter = { p: 0, spill: 0, worn: 0, ink: 1 };
+  feel: Feel | null = null;
   sense(f: Store['feel']) { if (f !== this.feel) { this.feel = f; this.poke(); } }
   /** 仕上がりの小さな祝い。数が増えるたびに粉が舞う */
   burst = 0;
@@ -171,7 +172,7 @@ class Store {
     this.session = ses; this.enter(); this.poke();
   }
   try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], read: {}, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
-  private enter() { const s = this.session!; this.tool = (s.now && TOOLS[s.now][0]) || 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0 }; }
+  private enter() { const s = this.session!; this.tool = (s.now && TOOLS[s.now][0]) || 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1 }; }
   hold(tool: ToolId) {
     if (tool === 'loupe') { this.toggleLoupe(); return; }
     const now = this.session?.now; this.loupe = false;
@@ -181,7 +182,7 @@ class Store {
   get choosing(): boolean { return !!this.session && !!this.item && this.session.now === FINISH_STEP[kindOf(this.item.form)] && !this.finish; }
   choose(f: FinishId) { this.finish = f; sfx.glint(); this.poke(); }
   get finishes() { return this.item ? FINISHES[kindOf(this.item.form)] : []; }
-  measure() { const s = this.session; if (!s) return; const p = s.progress(), j = s.judge(); this.meter = { p, spill: LINES.has(s.now!) ? s.spill() : 0, worn: LINES.has(s.now!) ? 0 : 100 - j.patina }; this.poke(); }
+  measure() { const s = this.session; if (!s) return; const p = s.progress(), j = s.judge(), was = this.meter.p; if (p >= 0.985 && was < 0.985 && s.now !== 'fit' && s.now !== 'jiku') sfx.full(); this.meter = { ink: s.ink, p, spill: LINES.has(s.now!) ? s.spill() : 0, worn: LINES.has(s.now!) ? 0 : 100 - j.patina }; this.poke(); }
   private stash() { rubStop(); const s = this.session, i = this.item; if (this.mode === 'play' && s && i && !i.result && s.version > 0 && this.game?.phase === 'noon' && workable(this.game).some((w) => w.id === i.id)) this.send({ c: 'stash', item: i.id, mask: pack(s.mask) }); }
   /** 画面を離れるときの控え。作業は続けられる */
   hide() { this.stash(); }

@@ -9,11 +9,11 @@ import { normalAt, uvOf, type V3 } from './surface';
 const gear = { brush: false, fude: false };
 export function workStep(s: Session, how: 'careful' | 'rough') {
   const step = s.now!, o: V3 = [0, 0, 0], n: V3 = [0, 0, 0], n0: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
-  let at = 0;
+  let at = 0; const care = how === 'careful';
   const line = (tool: ToolId, wobble: number) => {
     for (const p of s.broken.paths) {
-      s.lift(); const pa = s.shape.patches[p.patch]!;
-      p.line.forEach(([a, t], i) => { const w = wobble * Math.sin(i * 0.9); pa.pos(a, t, o); pa.pos(a + 0.01, t, q); const l = Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) / 0.01; a += (w * 0.7) / l; t = Math.min(1, t + (w * 0.7) / 1.2); pa.pos(a, t, o); normalAt(pa, a, t, n); s.touch(tool, o, n, uvOf(pa, a, t), gear, (at += 0.05), s.kind === 'scroll' || s.kind === 'screen'); });
+      s.lift(); let was: V3 | null = null; const pa = s.shape.patches[p.patch]!;
+      p.line.forEach(([a, t], i) => { const w = wobble * Math.sin(i * 0.9); pa.pos(a, t, o); pa.pos(a + 0.01, t, q); const l = Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) / 0.01; a += (w * 0.7) / l; t = Math.min(1, t + (w * 0.7) / 1.2); pa.pos(a, t, o); normalAt(pa, a, t, n); if (care && s.ink < 0.45) { s.lift(); if (was) s.touch(tool, was, n, uvOf(pa, a, t), gear, at, s.kind === 'scroll' || s.kind === 'screen'); } at += was ? Math.hypot(o[0] - was[0], o[1] - was[1], o[2] - was[2]) / (care ? 0.7 : 2.6) : 0.05; was = [...o]; s.touch(tool, o, n, uvOf(pa, a, t), gear, at, s.kind === 'scroll' || s.kind === 'screen'); });
     }
   };
   /** 面をくまなく撫でる。over なら、きれいになった所もこすり続ける */
@@ -31,7 +31,6 @@ export function workStep(s: Session, how: 'careful' | 'rough') {
       } }
     }
   };
-  const care = how === 'careful';
   const act: Record<StepId, () => void> = {
     dust: () => { sweep('brush', care ? 8 : 2, 0.93, false); if (care) sweep('cloth', 30, 0.985, false); }, stain: () => sweep('cloth', care ? 40 : 14, care ? 0.985 : 2, !care), polish: () => sweep('stone', care ? 40 : 16, care ? 0.985 : 2, !care),
     rust: () => { if (care) { sweep('stone', 3, 0.7, false); sweep('brush', 60, 0.985, false); } else sweep('stone', 14, 2, true); },

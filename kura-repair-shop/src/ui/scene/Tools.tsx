@@ -12,6 +12,8 @@ const lacquer = (c: number) => std(`l${c}`, () => new THREE.MeshPhysicalMaterial
 const brass = () => std('brass', () => new THREE.MeshStandardMaterial({ color: 0xb98d45, metalness: 1, roughness: 0.32 }));
 /** 布巾。拭いた汚れが移る */
 export const ragMat = () => std('rag', () => mat('silk', { tint: 0x7f93b8, rough: 0.9 }).clone()) as THREE.MeshStandardMaterial;
+/** 漆を含んだ穂先。含みが減ると、艶が引いて毛の色が戻る */
+export const tipMat = () => std('tipw', () => new THREE.MeshPhysicalMaterial({ color: 0x140604, roughness: 0.12, clearcoat: 1 })) as THREE.MeshPhysicalMaterial;
 /** 金・銀・朱の粉 */
 export const powderMat = (f: FinishId) => std(`p${f}`, () => new THREE.MeshStandardMaterial({ color: LINE_COLOR[f] ?? 0xf0b445, metalness: f === 'red' ? 0 : 1, roughness: 0.42 }));
 
@@ -31,7 +33,7 @@ export function Tool({ id, finish = 'gold', wet = false }: { id: ToolId; finish?
   switch (id) {
     case 'brush': return <group><Hairs n={260} w={0.44} d={0.13} h={0.34} color={0x3a2416} /><mesh geometry={slab(0.5, 0.2, 0.19, 3)} material={wood} position-y={0.4} castShadow /><mesh geometry={slab(0.51, 0.05, 0.2, 3)} material={brass()} position-y={0.33} /><mesh geometry={g.grip} material={wood} position-y={0.48} castShadow /></group>;
     case 'cloth': return <mesh geometry={g.cloth} material={ragMat()} castShadow receiveShadow />;
-    case 'fude': return <group><mesh geometry={g.hair} material={std(wet ? 'tipw' : 'tip', () => new THREE.MeshPhysicalMaterial({ color: wet ? 0x140604 : 0x4a3a2c, roughness: wet ? 0.12 : 0.7, clearcoat: wet ? 1 : 0 }))} /><mesh geometry={slab(0.075, 0.1, 0.075)} material={brass()} position-y={0.27} scale={[0.95, 1, 0.95]} /><mesh geometry={g.fude} material={dark} position-y={0.3} castShadow /></group>;
+    case 'fude': return <group><mesh geometry={g.hair} material={wet ? tipMat() : std('tip', () => new THREE.MeshPhysicalMaterial({ color: 0x4a3a2c, roughness: 0.7, clearcoat: 0 }))} /><mesh geometry={slab(0.075, 0.1, 0.075)} material={brass()} position-y={0.27} scale={[0.95, 1, 0.95]} /><mesh geometry={g.fude} material={dark} position-y={0.3} castShadow /></group>;
     case 'stone': return <mesh geometry={slab(0.62, 0.2, 0.34, 4)} material={std('stone', () => new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.92, bumpScale: 1 }))} position-y={0.1} castShadow receiveShadow />;
     case 'powder': return <group position-y={0.26}><mesh geometry={g.tube} material={std('bamboo', () => new THREE.MeshStandardMaterial({ color: 0xc5a464, roughness: 0.5 }))} castShadow />{[0.2, 0.62].map((y) => <mesh key={y} geometry={g.node} material={wood} position-y={y} />)}<mesh position-y={0.012} rotation-x={Math.PI / 2} material={powderMat(finish)}><circleGeometry args={[0.098, 24]} /></mesh></group>;
     case 'loupe': return <group><mesh geometry={g.ring} material={brass()} castShadow /><mesh geometry={g.glass} position-z={-0.68} rotation-x={Math.PI / 2}><meshPhysicalMaterial color={0xe8f4f2} roughness={0.02} transparent opacity={0.2} depthWrite={false} /></mesh><mesh geometry={g.grip} material={dark} position-y={-0.44} rotation-z={Math.PI} castShadow /></group>;
