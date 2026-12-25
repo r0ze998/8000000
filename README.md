@@ -75,7 +75,7 @@ npx cap open ios          # Xcode で開く（Mac だけ）
 
 `src/`、`public/`、`android/`、`ios/` を変えて push すると、GitHub Actions が両方のアプリを組み立て、模擬端末で動かします。Android の試用版と画面の写真は、実行結果の Artifacts にあります。
 
-ストアに出す Android 版には鍵が要ります。`android/keystore.properties` に `storeFile`、`storePassword`、`keyAlias`、`keyPassword` を書き、`cd android && ./gradlew bundleRelease` で作ります。鍵はリポジトリに入れません。
+Android 版は、試用版もストア用も同じ鍵で署名します。鍵が変わると、上書きで更新できず、入れ直しで記録が消えます。`android/keystore.properties` に `storeFile`、`storePassword`、`keyAlias`、`keyPassword` を書き、`cd android && ./gradlew bundleRelease` で作ります。鍵はリポジトリに入れません。鍵が無いと、試用版は使い捨ての鍵で組み立てられます。GitHub Actions では、`ANDROID_KEYSTORE_BASE64` と `ANDROID_KEYSTORE_PASSWORD` を Secrets に登録すると、同じ鍵で署名します。
 
 ## デプロイ
 

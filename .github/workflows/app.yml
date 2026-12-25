@@ -44,6 +44,16 @@ jobs:
       - run: npm ci
       - run: CI=true npx react-scripts test --watchAll=false
       - run: npm run build && npx cap sync android
+      # 鍵が登録されていなければ、使い捨ての鍵で署名して確認だけ進める
+      - name: 署名の鍵を置く
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        working-directory: android
+        run: |
+          [ -n "$KEYSTORE" ] || exit 0
+          printf '%s' "$KEYSTORE" | base64 -d > yaoyorozu.jks
+          printf 'storeFile=yaoyorozu.jks\nstorePassword=%s\nkeyAlias=yaoyorozu\nkeyPassword=%s\n' "$PASSWORD" "$PASSWORD" > keystore.properties
       - run: ./gradlew assembleDebug bundleRelease --console=plain
         working-directory: android
       - uses: actions/upload-artifact@v5

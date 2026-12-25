@@ -6,7 +6,8 @@ import groovy.json.JsonSlurper
 def appVersion = new JsonSlurper().parse(file('../../package.json')).version
 def versionParts = appVersion.tokenize('.')*.toInteger()
 
-// ストアに出すときの鍵。android/keystore.properties に置き、リポジトリには入れない
+// 署名の鍵。試用版もストア用も同じ鍵にし、上書きで更新できるようにする。
+// android/keystore.properties に置き、リポジトリには入れない。無ければ試用版は使い捨ての鍵になる
 def keystoreFile = rootProject.file('keystore.properties')
 def keystore = new Properties()
 if (keystoreFile.exists()) keystoreFile.withInputStream { keystore.load(it) }
@@ -45,6 +46,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (keystoreFile.exists()) signingConfig signingConfigs.release
+        }
         release {
             if (keystoreFile.exists()) signingConfig signingConfigs.release
             minifyEnabled true
