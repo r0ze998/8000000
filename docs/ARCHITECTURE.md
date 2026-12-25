@@ -54,7 +54,7 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 ## スマホアプリ
 
-- 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`widget.ts`（ホーム画面のウィジェット）、`geoUtils.ts`（位置）、`backup.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分け、ウェブ版の動きは変えない
+- 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`widget.ts`（ホーム画面のウィジェット）、`geoUtils.ts`（位置）、`backup.ts` と `sharePicture.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分け、ウェブ版の動きは変えない
 - Android の `targetSdkVersion` は 36 に留めている。37 にすると、Google の位置ボタンへの置き換えか、使わない理由の申告が要る（[Google の説明](https://support.google.com/googleplay/android-developer/answer/17033915)）
 - ウィジェットに出す絵と言葉は、`widget.ts` と `scene/widgetArt.ts` が決めて端末に置く。端末側（Android は `ShrineWidget.java`、iPhone は `ios/App/ShrineWidget/`）は、時刻に合うものを選んで並べるだけ。絵は、境内か季節か空の設定が変わったときだけ描き直す
 - アプリの識別名を変えるときは、`capacitor.config.json` と `android/app/` のほか、iPhone の `PRODUCT_BUNDLE_IDENTIFIER`（アプリとウィジェット）と、共有の置き場所 `group.…`（`WidgetStore.swift` と2つの `.entitlements`）も直す
@@ -65,5 +65,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、木の来歴とご縁、来客、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、木の来歴とご縁、来客、留守の間、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する

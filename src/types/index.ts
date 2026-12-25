@@ -237,6 +237,37 @@ export interface OmikujiResult {
   timestamp: number;
 }
 
+/** 留守の間に来た生きものが残したもの。読み方は constants/finds.ts */
+export type FindId = `find-${GuestId}`;
+
+export interface Trace {
+  guestId: GuestId;
+  /** 来ていた時間帯の始まり */
+  at: number;
+  /** そばにいた部品 */
+  x: number;
+  y: number;
+  partId: PartId;
+}
+
+/** 写り方。meet は、同じときに来ていた相手と一緒 */
+export type PhotoPose = 'near' | 'back' | 'jump' | 'family' | 'meet';
+
+/** 留守の間の写真。絵は持たず、その日の境内の姿から描き直す */
+export interface AwayPhoto {
+  id: string;
+  guestId: GuestId;
+  mateId?: GuestId;
+  pose: PhotoPose;
+  at: number;
+  radius: number;
+  x: number;
+  y: number;
+  /** その日、まわりに置いてあった部品 */
+  parts: PlacedPart[];
+  isOpened: boolean;
+}
+
 /** 残した言葉を見せた日。続けて何度も見せないために覚えておく */
 export interface ShownMemory {
   at: number;
@@ -264,6 +295,12 @@ export interface GameState {
   treeNames: Record<TreeId, string>;
   bookmarks: Bookmark[];
   guests: Partial<Record<GuestId, GuestRecord>>;
+  /** 境内を最後に見た時刻と、まだ拾っていない跡 */
+  away: { seenAt: number | null; traces: Trace[] };
+  /** 跡をはじめて拾った時刻 */
+  finds: Partial<Record<GuestId, number>>;
+  /** 古い順 */
+  photos: AwayPhoto[];
   omikuji: OmikujiResult | null;
   memory: ShownMemory | null;
   customShrines: Shrine[];

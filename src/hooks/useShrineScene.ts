@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { isTreeId } from '../constants/trees';
-import { buildGuest, moveGuest, placeGuest } from '../scene/guests';
+import { buildFind, buildGlint } from '../scene/finds';
+import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
 import { createLand, createPlaced } from '../scene/precinct';
 import { disposeObject, Inset, Stage } from '../scene/stage';
-import { GuestId, PartId, PlacedPart, Season, Sky } from '../types';
+import { GuestId, PartId, PlacedPart, Season, Sky, Trace } from '../types';
 import { PresentGuest } from '../utils/guests';
 
 export interface Cell {
@@ -22,10 +23,13 @@ interface ShrineSceneOptions {
   openCells?: Cell[];
   /** 印をつけるマス */
   focusCell?: Cell | null;
-  onCellTap?: (cell: Cell, partCell: Cell | null, guest: GuestId | null) => void;
+  onCellTap?: (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => void;
   guests?: PresentGuest[];
   /** 近くに寄って見せる来客 */
   focusGuest?: GuestId | null;
+  /** 留守の間に来た生きものが残したもの */
+  traces?: Trace[];
+  focusTrace?: GuestId | null;
   interactive?: boolean;
   autoRotate?: boolean;
 }
@@ -36,6 +40,7 @@ type SceneStatus = 'ready' | 'error';
 const isSwaying = (id: PartId) => isTreeId(id) || id === 'flag-1' || id === 'goshinboku-1';
 const NO_CELLS: Cell[] = [];
 const NO_GUESTS: PresentGuest[] = [];
+const NO_TRACES: Trace[] = [];
 const cellKey = ({ x, y }: Cell) => `${x},${y}`;
 
 /** 境内の立体。containerRef を付けた要素の中に描く */
@@ -50,6 +55,8 @@ export function useShrineScene({
   onCellTap,
   guests = NO_GUESTS,
   focusGuest = null,
+  traces = NO_TRACES,
+  focusTrace = null,
   interactive = true,
   autoRotate = false,
 }: ShrineSceneOptions) {
@@ -58,6 +65,7 @@ export function useShrineScene({
   const landRef = useRef<THREE.Group | null>(null);
   const partsRef = useRef(new Map<string, { object: THREE.Group; item: PlacedPart }>());
   const guestsRef = useRef(new Map<GuestId, THREE.Group>());
+  const tracesRef = useRef(new Map<GuestId, THREE.Group>());
   const markersRef = useRef<THREE.Group | null>(null);
   const focusRef = useRef<THREE.Mesh | null>(null);
   const onCellTapRef = useRef(onCellTap);
@@ -86,6 +94,7 @@ export function useShrineScene({
 
     const parts = partsRef.current;
     const visitors = guestsRef.current;
+    const finds = tracesRef.current;
     const markers = new THREE.Group();
     markersRef.current = markers;
     const focus = new THREE.Mesh(
@@ -104,6 +113,14 @@ export function useShrineScene({
         ((marker as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.7 + Math.sin(elapsed * 3.2) * 0.2;
       });
       if (!stage.calm) visitors.forEach(object => moveGuest(object, elapsed));
+      if (!stage.calm) {
+        finds.forEach(object => {
+          const glint = object.userData.glint as THREE.Object3D;
+          glint.position.y = 0.55 + Math.sin(elapsed * 2 + object.position.x) * 0.06;
+          glint.rotation.y = elapsed * 1.6;
+          glint.scale.setScalar(1 + Math.sin(elapsed * 3.1 + object.position.z) * 0.14);
+        });
+      }
       parts.forEach(({ object, item }) => {
         // 置いた瞬間に弾む
         const age = (object.userData.age = (object.userData.age as number) + delta);
@@ -151,8 +168,14 @@ export function useShrineScene({
         const hit = raycaster.ray.intersectSphere(new THREE.Sphere(center, Math.max(size, 0.22)), new THREE.Vector3());
         if (hit && hit.distanceTo(stage.camera.position) - 0.4 < nearest) guest = id;
       });
+      let trace: GuestId | null = null;
+      finds.forEach((object, id) => {
+        const center = object.position.clone().setY(0.3);
+        const hit = raycaster.ray.intersectSphere(new THREE.Sphere(center, 0.44), new THREE.Vector3());
+        if (hit && hit.distanceTo(stage.camera.position) - 0.4 < nearest) trace = id;
+      });
       const point = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
-      if (point) onCellTapRef.current({ x: Math.round(point.x), y: Math.round(point.z) }, partCell, guest);
+      if (point) onCellTapRef.current({ x: Math.round(point.x), y: Math.round(point.z) }, partCell, guest, trace);
     };
     canvas.addEventListener('pointerdown', handleDown);
     canvas.addEventListener('pointerup', handleUp);
@@ -163,6 +186,7 @@ export function useShrineScene({
       stopFrame();
       parts.clear();
       visitors.clear();
+      finds.clear();
       focus.material.dispose();
       stage.dispose();
       stageRef.current = null;
@@ -226,6 +250,7 @@ export function useShrineScene({
 
   // 来客。入れ替わった分だけ作り直す
   const guestKey = JSON.stringify(guests);
+  const traceKey = JSON.stringify(traces);
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -253,16 +278,41 @@ export function useShrineScene({
       const [cx, cy] = object.userData.cell as [number, number];
       occupied.add(cellKey({ x: cx, y: cy }));
     });
-  }, [guestKey, groundKey, radius]);
 
-  // 選んだ来客に寄り、やめたら全体に戻る
+    // 残していったもの。来客のいないマスに置く
+    const finds = tracesRef.current;
+    const left = new Map((JSON.parse(traceKey) as Trace[]).map(trace => [trace.guestId, trace]));
+    finds.forEach((object, id) => {
+      if (left.has(id)) return;
+      stage.root.remove(object);
+      disposeObject(object);
+      finds.delete(id);
+    });
+    left.forEach(({ guestId, x, y }) => {
+      let object = finds.get(guestId);
+      if (!object) {
+        object = stage.createObject(buildFind(guestId));
+        const glint = stage.createObject(buildGlint(), false);
+        glint.position.y = 0.55;
+        object.add(glint);
+        object.userData.glint = glint;
+        stage.root.add(object);
+        finds.set(guestId, object);
+      }
+      placeTrace(object, x, y, isOpen);
+      const [cx, cy] = object.userData.cell as [number, number];
+      occupied.add(cellKey({ x: cx, y: cy }));
+    });
+  }, [guestKey, traceKey, groundKey, radius]);
+
+  // 選んだ来客か跡に寄り、やめたら全体に戻る
   const wasFocused = useRef(false);
   useEffect(() => {
-    const object = focusGuest && guestsRef.current.get(focusGuest);
+    const object = (focusGuest && guestsRef.current.get(focusGuest)) || (focusTrace && tracesRef.current.get(focusTrace));
     if (object) stageRef.current?.focus(object.userData.home as THREE.Vector3);
     else if (wasFocused.current) stageRef.current?.focus(null);
     wasFocused.current = Boolean(object);
-  }, [focusGuest]);
+  }, [focusGuest, focusTrace]);
 
   // 置ける場所の印
   useEffect(() => {

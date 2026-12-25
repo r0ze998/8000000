@@ -10,6 +10,7 @@ import { LAND_STAGES, OMIKUJI, ORNAMENT_POOL, PARTS } from '../constants/shrineP
 import { isTreeId } from '../constants/trees';
 import {
   ActivePrayer,
+  AwayPhoto,
   Bookmark,
   GameState,
   GuestRecord,
@@ -17,13 +18,16 @@ import {
   PlacedPart,
   PrayerRecord,
   Shrine,
+  PhotoPose,
   ShownMemory,
   SkySetting,
+  Trace,
   VisitRecord
 } from '../types';
 import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
 const SKIES: SkySetting[] = ['auto', 'dawn', 'day', 'dusk', 'night'];
+const POSES: PhotoPose[] = ['near', 'back', 'jump', 'family', 'meet'];
 const MAX_RADIUS = Math.max(...LAND_STAGES.map(stage => stage.radius));
 
 const isObject = (value: unknown): value is Record<string, any> =>
@@ -86,6 +90,25 @@ const isMemory = (value: unknown): value is ShownMemory =>
 const isGuestRecord = (value: unknown): value is GuestRecord =>
   isObject(value) && isTime(value.first) && isTime(value.last) && Number.isInteger(value.days) && value.days > 0;
 
+const isSpot = (value: Record<string, any>) => [value.x, value.y].every(n => Number.isInteger(n) && Math.abs(n) <= MAX_RADIUS);
+
+const isTrace = (value: unknown): value is Trace =>
+  isObject(value) && isText(value.guestId) && isGuestId(value.guestId) && isTime(value.at) && isSpot(value) && isPartId(value.partId);
+
+const isPhoto = (value: unknown): value is AwayPhoto =>
+  isObject(value) &&
+  isText(value.id) &&
+  isText(value.guestId) &&
+  isGuestId(value.guestId) &&
+  (value.mateId === undefined || (isText(value.mateId) && isGuestId(value.mateId))) &&
+  POSES.includes(value.pose) &&
+  isTime(value.at) &&
+  LAND_STAGES.some(stage => stage.radius === value.radius) &&
+  isSpot(value) &&
+  Array.isArray(value.parts) &&
+  value.parts.every(isPlaced) &&
+  typeof value.isOpened === 'boolean';
+
 const isShrine = (value: unknown): value is Shrine =>
   isObject(value) &&
   isText(value.id) &&
@@ -127,6 +150,16 @@ export const parseGameState = (value: unknown): GameState | null => {
     guests: Object.fromEntries(
       Object.entries(isObject(value.guests) ? value.guests : {}).filter(([id, record]) => isGuestId(id) && isGuestRecord(record))
     ),
+    away: {
+      seenAt: isTime(value.away?.seenAt) ? value.away.seenAt : null,
+      traces: list(value.away?.traces)
+        .filter(isTrace)
+        .filter((trace, i, all) => all.findIndex(({ guestId }) => guestId === trace.guestId) === i)
+    },
+    finds: Object.fromEntries(
+      Object.entries(isObject(value.finds) ? value.finds : {}).filter(([id, at]) => isGuestId(id) && isTime(at))
+    ),
+    photos: list(value.photos).filter(isPhoto),
     omikuji:
       isObject(omikuji) &&
       OMIKUJI.some(item => item.rank === omikuji.rank) &&

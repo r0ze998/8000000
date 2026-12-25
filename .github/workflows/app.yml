@@ -83,7 +83,7 @@ jobs:
 
   ios:
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -119,6 +119,9 @@ jobs:
           # 起動直後の模擬端末は、WebKit の最初の立ち上げに1分以上かかることがある
           xcrun simctl openurl "$ID" about:blank || true
           sleep 30
+          # 重い機械では、操作の道具が立ち上がらずに終わることがある。アプリを試す前に、道具だけを動かしておく
+          printf 'appId: com.apple.Preferences\n---\n- launchApp\n' > "$RUNNER_TEMP/warm.yaml"
+          for try in 1 2 3; do maestro --device "$ID" test "$RUNNER_TEMP/warm.yaml" && break; done
           mkdir -p shots && cd shots
           maestro --device "$ID" test ../.maestro/first.yaml
           xcrun simctl terminate "$ID" "$APP" || true

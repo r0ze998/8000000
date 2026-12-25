@@ -253,6 +253,12 @@ const SPOTS: Record<GuestMotion, Vec3> = {
   swim: [0, -0.07, 0]
 };
 
+/** 境内に置くときの大きさと、地面からの高さ */
+export const getGuestPlace = (id: GuestId) => {
+  const { scale, motion } = MODELS[id];
+  return { scale, motion, height: SPOTS[motion][1] };
+};
+
 type IsOpen = (x: number, y: number) => boolean;
 
 /** 近くて、手前に物のない空きマス。はじめの視点は右下から見下ろす */
@@ -282,6 +288,15 @@ export const placeGuest = (object: THREE.Object3D, id: GuestId, x: number, y: nu
   object.scale.setScalar(scale);
   object.rotation.y = 0.35;
   Object.assign(object.userData, { cell: open ?? [x, y], id, motion, home: object.position.clone(), scale, turn: object.rotation.y, phase: Math.abs(x * 2.3 + y * 1.7) + id.length });
+};
+
+/** 残していったもの。来客と同じく、近くの空いたマスに置く */
+export const placeTrace = (object: THREE.Object3D, x: number, y: number, isOpen: IsOpen) => {
+  const open = findOpenSpot(x, y, isOpen);
+  if (open) object.position.set(open[0], 0.05, open[1]);
+  else object.position.set(x + 0.3, 0.05, y + 0.42);
+  object.rotation.y = 0.35;
+  Object.assign(object.userData, { cell: open ?? [x, y], home: object.position.clone() });
 };
 
 /** ときどき跳ね、息をし、宙を舞う */

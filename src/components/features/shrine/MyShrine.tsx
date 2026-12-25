@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
+import { getFind, toFindId } from '../../../constants/finds';
 import { getGuest, GUESTS } from '../../../constants/guests';
 import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
+import { usePhotoImage } from '../../../hooks/usePhotoImage';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
-import { GoenId, GuestId, PartId, Season, Sky, TreeId } from '../../../types';
-import { formatDate, formatMoment } from '../../../utils/formatUtils';
+import { AwayPhoto, GoenId, GuestId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
+import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
 import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
@@ -32,7 +34,8 @@ import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
-import GuestBook from './GuestBook';
+import GuestBook, { GuestBookView } from './GuestBook';
+import PhotoView from './PhotoView';
 import './MyShrine.css';
 
 interface MyShrineProps {
@@ -98,7 +101,11 @@ const MyShrine: React.FC<MyShrineProps> = ({
   };
   const [focusCell, setFocusCell] = useState(() => findCell(foundPart));
   const [focusGuest, setFocusGuest] = useState<GuestId | null>(null);
-  const [isBookOpen, setIsBookOpen] = useState(false);
+  /** 近づいて見ている跡と、拾ったばかりの跡 */
+  const [focusTrace, setFocusTrace] = useState<GuestId | null>(null);
+  const [picked, setPicked] = useState<GuestId | null>(null);
+  const [photoId, setPhotoId] = useState<string | null>(null);
+  const [book, setBook] = useState<GuestBookView | null>(null);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const isWide = useMediaQuery('(min-width: 900px)');
@@ -141,12 +148,24 @@ const MyShrine: React.FC<MyShrineProps> = ({
   // 会った記録で state が変わっても、顔ぶれは数え直さない
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const guests = useMemo(() => getPresentGuests(state, time), [placed, prayers, time]);
-  const { meetGuests } = game;
+  const { meetGuests, returnHome } = game;
+  useEffect(() => {
+    if (!document.hidden) returnHome();
+  }, [time, returnHome]);
   useEffect(() => {
     if (!document.hidden) meetGuests(guests.map(guest => guest.id));
   }, [guests, meetGuests]);
   const isNew = (id: GuestId) => isFirstMeeting(state.guests[id], time);
   const shownGuest = focusGuest && guests.some(guest => guest.id === focusGuest) ? getGuest(focusGuest) : null;
+  const { traces } = state.away;
+  const shownTrace = traces.find(({ guestId }) => guestId === focusTrace);
+  const unopened = state.photos.filter(photo => !photo.isOpened);
+  const openedPhoto = state.photos.find(({ id }) => id === photoId);
+  const clearVisitors = () => {
+    setFocusGuest(null);
+    setFocusTrace(null);
+    setPicked(null);
+  };
 
   const openCells = useMemo(() => {
     if (!activePart) return [];
@@ -171,13 +190,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
     [activePart, game]
   );
 
-  const handleCellTap = (cell: Cell, partCell: Cell | null, guest: GuestId | null) => {
+  const handleCellTap = (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => {
     if (activePart) {
       placeAt(cell);
       return;
     }
+    clearVisitors();
     setFocusGuest(guest);
-    if (guest) {
+    if (!guest) setFocusTrace(trace);
+    if (guest || trace) {
       setFocusCell(null);
       return;
     }
@@ -195,14 +216,16 @@ const MyShrine: React.FC<MyShrineProps> = ({
     focusCell,
     onCellTap: handleCellTap,
     guests,
-    focusGuest: shownGuest?.id ?? null
+    focusGuest: shownGuest?.id ?? null,
+    traces,
+    focusTrace: shownTrace?.guestId ?? null
   });
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const arrow = ARROWS[event.key];
     if (arrow) {
       event.preventDefault();
-      setFocusGuest(null);
+      clearVisitors();
       const limit = (n: number) => Math.max(-stage.radius, Math.min(stage.radius, n));
       setFocusCell(cell => ({
         x: limit((cell?.x ?? 0) + arrow[0]),
@@ -214,13 +237,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
     } else if (event.key === 'Escape') {
       onSelectPart(null);
       setFocusCell(null);
-      setFocusGuest(null);
+      clearVisitors();
     }
   };
 
   const selectPart = (id: PartId) => {
     setFocusCell(null);
-    setFocusGuest(null);
+    clearVisitors();
     onSelectPart(id === activePart ? null : id);
   };
 
@@ -323,10 +346,11 @@ const MyShrine: React.FC<MyShrineProps> = ({
       : null;
   };
   const goal = findGoal();
-  const isGoalShown = goal && (goal.isMemory || isWide || !isShort || !isSplit);
+  const isAway = unopened.length > 0 || traces.length > 0;
+  const isGoalShown = !isAway && goal && (goal.isMemory || isWide || !isShort || !isSplit);
 
   // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
-  const isMemoryShown = Boolean(goal?.isMemory);
+  const isMemoryShown = Boolean(isGoalShown && goal?.isMemory);
   const { noteMemory } = game;
   useEffect(() => {
     if (isMemoryShown) noteMemory(false);
@@ -386,13 +410,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
             onClick={() => {
               onSelectPart(null);
               setFocusCell(null);
+              clearVisitors();
               setFocusGuest(shownGuest?.id === id ? null : id);
             }}
           >
             <PartThumb id={id} size={38} />
           </button>
         ))}
-        <button type="button" className="my-shrine-book" onClick={() => setIsBookOpen(true)}>
+        <button type="button" className="my-shrine-book" onClick={() => setBook('guests')}>
           来客帳
           <small>{Object.keys(state.guests).length} / {GUESTS.length}</small>
         </button>
@@ -427,9 +452,53 @@ const MyShrine: React.FC<MyShrineProps> = ({
               </b>
               {shownGuest.note}
             </p>
-            <button type="button" className="button button-small" onClick={() => setIsBookOpen(true)}>
+            <button type="button" className="button button-small" onClick={() => setBook('guests')}>
               来客帳
             </button>
+          </div>
+        ) : shownTrace ? (
+          <div className="my-shrine-guide">
+            <PartThumb id={toFindId(shownTrace.guestId)} size={52} />
+            <p>
+              <b>{getFind(shownTrace.guestId).name}</b>
+              {formatTurn(shownTrace.at)}、{nameOf(shownTrace.partId)}のそばに残されていました
+            </p>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => {
+                game.pickTrace(shownTrace.guestId);
+                tapLightly();
+                setFocusTrace(null);
+                setPicked(shownTrace.guestId);
+              }}
+            >
+              拾う
+            </button>
+          </div>
+        ) : picked ? (
+          <div className="my-shrine-guide" role="status">
+            <PartThumb id={toFindId(picked)} size={52} />
+            <p>
+              <b>{state.guests[picked] ? `${getGuest(picked).name}が残したもの` : 'まだ会っていない誰かのもの'}</b>
+              {state.guests[picked] ? getFind(picked).note : getGuest(picked).hint}
+            </p>
+            {traces.length > 0 ? (
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => {
+                  setPicked(null);
+                  setFocusTrace(traces[0]?.guestId ?? null);
+                }}
+              >
+                次へ
+              </button>
+            ) : (
+              <button type="button" className="button button-small" onClick={() => setPicked(null)}>
+                閉じる
+              </button>
+            )}
           </div>
         ) : focused && focusCell ? (
           <div className="my-shrine-guide">
@@ -512,6 +581,25 @@ const MyShrine: React.FC<MyShrineProps> = ({
           <p className="my-shrine-empty">すべて置きました。祈ると木が、参拝すると建物が増えます。</p>
         )}
 
+        {isAway && !activePart && !shownTrace && !picked && (
+          <button
+            type="button"
+            className="my-shrine-goal away"
+            onClick={() => {
+              setFocusCell(null);
+              clearVisitors();
+              if (unopened.length) setPhotoId(unopened[unopened.length - 1]?.id ?? null);
+              else setFocusTrace(traces[0]?.guestId ?? null);
+            }}
+          >
+            {unopened.length > 0 ? <SmallPrint photo={unopened[unopened.length - 1] as AwayPhoto} /> : <PartThumb id={toFindId((traces[0] as Trace).guestId)} size={52} />}
+            <span>
+              留守の間に
+              <b>{unopened.length > 0 ? '写真が残っていました' : traces.length > 1 ? `誰かの跡が${traces.length}つ` : '誰かが来たようです'}</b>
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
+        )}
         {isGoalShown && (
           <button type="button" className="my-shrine-goal" onClick={goal.onOpen}>
             <PartThumb id={goal.picture} size={52} />
@@ -524,12 +612,24 @@ const MyShrine: React.FC<MyShrineProps> = ({
         )}
       </section>
 
-      {isBookOpen && (
+      {openedPhoto && (
+        <PhotoView
+          photo={openedPhoto}
+          game={game}
+          onOpenAlbum={() => {
+            setPhotoId(null);
+            setBook('photos');
+          }}
+          onClose={() => setPhotoId(null)}
+        />
+      )}
+      {book && (
         <GuestBook
           game={game}
           present={guests.map(({ id }) => id)}
           onOpenShrine={onOpenShrine}
-          onClose={() => setIsBookOpen(false)}
+          initialView={book}
+          onClose={() => setBook(null)}
         />
       )}
       {treeCard && (
@@ -547,6 +647,11 @@ const MyShrine: React.FC<MyShrineProps> = ({
       )}
     </div>
   );
+};
+
+const SmallPrint: React.FC<{ photo: AwayPhoto }> = ({ photo }) => {
+  const image = usePhotoImage(photo);
+  return <span className="my-shrine-print">{image ? <img src={image} alt="" /> : <i />}</span>;
 };
 
 /** 大木まで育った木に添える、段階の名 */

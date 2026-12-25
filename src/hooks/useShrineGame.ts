@@ -3,6 +3,7 @@ import { STORAGE_KEYS } from '../constants';
 import { GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId } from '../types';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
+import * as away from '../utils/away';
 import { meetGuests } from '../utils/guests';
 import * as rules from '../utils/shrineGame';
 
@@ -54,6 +55,9 @@ export function useShrineGame() {
       nameTree: (id: TreeId, name: string) => commit(rules.nameTree(current(), id, name)),
       writeWord: (prayerId: string, word: string) => commit(rules.writeWord(current(), prayerId, word)),
       meetGuests: (ids: GuestId[]) => commit(meetGuests(current(), ids, Date.now())),
+      returnHome: () => commit(away.returnHome(current(), Date.now())),
+      pickTrace: (id: GuestId) => commit(away.pickTrace(current(), id, Date.now())),
+      openPhoto: (id: string) => commit(away.openPhoto(current(), id)),
       noteMemory: (isOpened: boolean) => commit(rules.noteMemory(current(), Date.now(), isOpened)),
       startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
         commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),

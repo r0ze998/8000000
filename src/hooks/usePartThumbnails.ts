@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { GuestId, PartId } from '../types';
+import { FindId, GuestId, PartId } from '../types';
 
-type PictureId = PartId | GuestId;
+type PictureId = PartId | GuestId | FindId;
 
 type Listener = (image: string) => void;
 

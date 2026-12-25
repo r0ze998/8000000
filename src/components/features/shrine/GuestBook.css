@@ -91,3 +91,109 @@
   filter: brightness(0) invert(1);
   opacity: 0.3;
 }
+
+.guest-book-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--field);
+}
+
+.guest-book-tabs button {
+  min-height: 44px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.guest-book-tabs button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(24, 20, 40, 0.18);
+}
+
+/* 残していったもの */
+.guest-book-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.guest-book li:not(.met) .guest-book-find .part-thumb {
+  filter: none;
+  opacity: 1;
+}
+
+.guest-book ul.photo-album {
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.guest-book .photo-album li {
+  display: block;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+}
+
+.photo-album button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 6px 6px 10px;
+  border-radius: 4px;
+  background: #fffdf7;
+  color: #2c2620;
+  box-shadow: 0 1px 6px rgba(24, 20, 40, 0.2);
+  text-align: left;
+}
+
+.photo-album img,
+.photo-print-blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 2px;
+  background: #d8d2c4;
+}
+
+.guest-book .photo-album li b {
+  display: block;
+  margin-top: 8px;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.photo-album small {
+  color: #6d6456;
+}
+
+/* まだ開いていない写真 */
+.photo-album .new::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.photo-album-more {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.photo-album-empty {
+  margin-top: 16px;
+}

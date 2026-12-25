@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { parseFind } from '../constants/finds';
 import { isGuestId } from '../constants/guests';
-import { GuestId, PartId } from '../types';
+import { FindId, GuestId, PartId } from '../types';
+import { buildFind } from './finds';
 import { buildGuest } from './guests';
 import { buildPart } from './models';
 import { disposeObject, Stage } from './stage';
@@ -57,8 +59,14 @@ const closeStudio = () => {
   studio = null;
 };
 
+const build = (id: PartId | GuestId | FindId) => {
+  const find = parseFind(id);
+  if (find) return buildFind(find);
+  return isGuestId(id) ? buildGuest(id) : buildPart(id as PartId, 'summer');
+};
+
 /** 境内と同じ立体から、一覧に並べる小さな絵を作る */
-export const renderThumbnail = (id: PartId | GuestId): string => {
+export const renderThumbnail = (id: PartId | GuestId | FindId): string => {
   clearTimeout(idleTimer);
   if (!studio || studio.stage.renderer.getContext().isContextLost()) {
     closeStudio();
@@ -67,7 +75,7 @@ export const renderThumbnail = (id: PartId | GuestId): string => {
   idleTimer = setTimeout(closeStudio, IDLE_MS);
 
   const { stage, camera } = studio;
-  const object = stage.createObject(isGuestId(id) ? buildGuest(id) : buildPart(id, 'summer'), true, false);
+  const object = stage.createObject(build(id), true, false);
   stage.root.add(object);
   try {
     const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
