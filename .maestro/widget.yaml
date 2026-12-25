@@ -13,9 +13,11 @@ appId: com.apple.springboard
       - waitForAnimationToEnd:
           timeout: 4000
       - takeScreenshot: 08-edit
-      - tapOn: "Edit|編集"
-      - waitForAnimationToEnd:
-          timeout: 4000
+      # 開いた一覧は、もう一度押すと閉じてしまう
+      - tapOn:
+          text: "Edit|編集"
+          retryTapIfNoChange: false
+      - takeScreenshot: 08-menu
       - tapOn: "Add Widget|ウィジェットを追加"
       - extendedWaitUntil:
           visible: "Search Widgets|ウィジェットを検索"
