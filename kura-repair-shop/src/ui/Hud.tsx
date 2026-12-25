@@ -1,7 +1,7 @@
 /** 遊んでいる間の表示。3Dの邪魔をしないよう、四隅だけを使う */
 import { useEffect } from 'react';
 import { CLIENTS, FAIR_NAME, FINISH_NAME, FINISH_NOTE, FORMS, STEPS, STEP_NAME, TIERS, kindOf, onShelf, priceOf, saleOdds, shelfSize, signOf, titleOf, workable, type Item, type StepId, type Tier } from '../engine';
-import { TOOLS } from '../craft/session';
+import { TOOLS, WASH } from '../craft/session';
 import { Icon, Seal } from './bits';
 import { dateOf, say, t, yen, type Key } from './i18n';
 import { setSettings, useSettings } from './settings';
@@ -63,7 +63,7 @@ export function BenchHud() {
         <ol>{steps.map((s, i) => <li key={s} className={i < it.step ? 'done' : i === it.step ? 'on' : ''}><i>{i < it.step && <Icon n="check" />}</i>{say(STEP_NAME[s])}</li>)}</ol></aside>
       {now && !st.choosing && !it.result && (
         <div className="work">
-          <p className="hint" key={now}>{hintOf(now)}</p>
+          <p className="hint" key={now + (st.feel ?? '')} data-feel={st.feel ?? undefined}>{st.feel ? t(st.feel === 'clean' ? 'feelClean' : 'feelStuck') : WASH.has(now) && p >= 90 && p < 100 ? t('feelLeft') : hintOf(now)}</p>
           <div className="tray">
             {TOOLS[now].map((id, i) => <button type="button" key={id} className={st.tool === id && !st.loupe ? 'on' : ''} aria-pressed={st.tool === id && !st.loupe} data-tool={id} onClick={() => st.hold(id)}><Icon n={id} /><span>{t(id)}</span><kbd>{i + 1}</kbd></button>)}
             {TOOLS[now].length > 0 && <hr />}

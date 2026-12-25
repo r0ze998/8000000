@@ -9,7 +9,7 @@ import { clueTex, glaze, markTex, tile } from './textures';
 
 const HEAD = /* glsl */ `
 uniform sampler2D uMask, uMap2, uDetail, uMark;
-uniform float uStep, uTime, uGuide, uHandR, uMarkOn, uCoat, uRich, uDone;
+uniform float uStep, uTime, uGuide, uHandR, uHandTone, uLeft, uMarkOn, uCoat, uRich, uDone;
 uniform vec3 uLine, uHand, uClay;
 uniform vec4 uMarkUv;
 uniform sampler2D uClues; uniform vec4 uClueUv[3]; uniform vec2 uClueCell[3]; uniform vec3 uClueOn, uClueSeen; uniform float uClueGlow;
@@ -44,7 +44,7 @@ vec3 kBase=diffuseColor.rgb;
   float L=kEdge(mk.g,grain)*(1.-step(.5,vWall)); float V=kGrime(mk.r,grain);
   vec3 dust=mix(vec3(.3,.25,.185),vec3(.04,.034,.028),st.b); dust=mix(dust,vec3(.1,.075,.045),smoothstep(.35,.7,st.g)*.8); dust=mix(dust,vec3(.075,.105,.03),smoothstep(.72,.95,st.g)*smoothstep(.35,.7,st.b)*.85);
   float wet=uStep<.5?mk.b:0.;
-  diffuseColor.rgb=mix(diffuseColor.rgb,dust*(.6+.8*grain),V*.96); diffuseColor.rgb=mix(diffuseColor.rgb,dust*1.3,smoothstep(0.,.3,mk.r)*.18*(1.-V));
+  diffuseColor.rgb=mix(diffuseColor.rgb,dust*(.6+.8*grain),V*.96); diffuseColor.rgb=mix(diffuseColor.rgb,dust*1.3,smoothstep(0.,.3,mk.r)*.34*(.5+grain)*(1.-V));
   diffuseColor.rgb*=1.-.3*wet;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.48,.45),mk.a*.4*(.4+det2.b));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.008,.006),seam*(1.-L)*.92);
@@ -124,7 +124,9 @@ if(uStep>2.5) kGlow+=vec3(1.,.55,.2)*uGuide*smoothstep(.2,.5,st.b)*(1.-smoothste
 #endif
 kGlow+=vec3(1.,.6,.2)*uGuide*smoothstep(.84,.95,st.r)*(1.-smoothstep(.3,.5,uStep>3.5&&KIND==0?mk.b:(uStep>2.5&&KIND==0?mk.b:mk.g)))*(.5+.4*sin(uTime*3.+vObj.y*9.));
 #endif
-if(uHandR>0.){ float d=distance(vObj,uHand); kGlow+=vec3(1.,.9,.7)*.3*smoothstep(.014,.0,abs(d-uHandR)); }
+if(uHandR>0.){ float d=distance(vObj,uHand); kGlow+=mix(vec3(.55,.75,.85)*.28,vec3(1.,.6,.2)*.7,uHandTone)*smoothstep(.014,.0,abs(d-uHandR)); }
+/* あと少しのとき、落とし残した汚れが、ほのかに息をする */
+if(uLeft>0.&&vWall<.5) kGlow+=vec3(1.,.55,.18)*uLeft*smoothstep(.12,.3,mk.r)*(.2+.16*sin(uTime*3.2));
 `;
 const SURFACE = /* glsl */ `
 #include <metalnessmap_fragment>
@@ -156,7 +158,7 @@ const NORMAL = /* glsl */ `
   float sp=kLine*kMetal; if(sp>0.){ vec3 j=vec3(det2.b-.5,kDet(9.).b-.5,det2.r-.5); normal=normalize(normal+j*.62*sp); } }
 `;
 
-export type ItemUniforms = Record<'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow', THREE.IUniform>;
+export type ItemUniforms = Record<'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandTone' | 'uLeft' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow', THREE.IUniform>;
 const COAT: Record<FormId, [number, number]> = { raku: [0.35, 0.3], shino: [0.45, 0.22], seiji: [0.85, 0.05], imari: [1, 0.03], bizen: [0, 0.5], sansui: [0, 1], sho: [0, 1], natsume: [1, 0.03], kinrinji: [1, 0.04], wan: [1, 0.05], tetsubin: [0, 1], kodo: [0, 1], ninsei: [0.7, 0.1], kenzan: [0.4, 0.22], byobu: [0, 1] };
 const CLAY: Partial<Record<FormId, number>> = { raku: 0x6b4a36, shino: 0xb59a78, seiji: 0x9b958a, imari: 0xe4e0d6, bizen: 0x6e4230, ninsei: 0xc9b79a, kenzan: 0xa98d6a };
 export const LINE_COLOR: Partial<Record<FinishId, number>> = { gold: 0xf7bd4c, silver: 0xe6e2da, red: 0x9c1d12, yobi: 0xf7bd4c, leaf: 0xe9ad44, toned: 0xa87b38 };
@@ -170,7 +172,7 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
     const s = glaze(form)!, kind = { ceramic: 0, scroll: 1, lacquer: 2, metal: 3, screen: 1 }[kindOf(form)], screen = kindOf(form) === 'screen', [cc, cr] = COAT[form];
     super({ map: s.map, normalMap: s.normal, roughnessMap: s.orm, metalnessMap: s.orm, roughness: 1, metalness: 1, clearcoat: cc, clearcoatRoughness: cr, side: kind === 1 ? THREE.DoubleSide : THREE.FrontSide, envMapIntensity: 1 });
     this.u = {
-      uMask: { value: mask }, uMap2: { value: map2 }, uDetail: { value: tile('detail').map }, uMark: { value: markTex(form) }, uStep: { value: 0 }, uTime: { value: 0 }, uGuide: { value: 0 }, uHandR: { value: 0 }, uMarkOn: { value: 0 },
+      uMask: { value: mask }, uMap2: { value: map2 }, uDetail: { value: tile('detail').map }, uMark: { value: markTex(form) }, uStep: { value: 0 }, uTime: { value: 0 }, uGuide: { value: 0 }, uHandR: { value: 0 }, uHandTone: { value: 0 }, uLeft: { value: 0 }, uMarkOn: { value: 0 },
       uCoat: { value: cc }, uRich: { value: 0 }, uDone: { value: 0 }, uLine: { value: new THREE.Color(LINE_COLOR.gold) }, uHand: { value: new THREE.Vector3() }, uClay: { value: new THREE.Color(CLAY[form] ?? 0x888888) }, uMarkUv: { value: new THREE.Vector4(...mark) },
       uClues: { value: clueTex(kindOf(form)) }, uClueUv: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uClueCell: { value: [0, 1, 2].map(() => new THREE.Vector2()) }, uClueOn: { value: new THREE.Vector3() }, uClueSeen: { value: new THREE.Vector3() }, uClueGlow: { value: 0 },
     };

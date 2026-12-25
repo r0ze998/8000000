@@ -39,7 +39,13 @@ const SPARKS: readonly (readonly [number, number, number])[] = [[2.28, 1.98, 0.2
 export function scorch(x: number, y: number): number { let v = 0; for (const [cx, cy, r] of SPARKS) { const d = Math.hypot(x - cx, y - cy) / (r * (1 + 0.4 * fbm(x * 7, y * 7, cx, 3))); v = Math.max(v, smooth(1.12, 0.72, d)); } return v; }
 export interface Raw { broken: Omit<Broken, 'shape'>; atlas: Atlas; mask: Uint8Array; map: Uint8Array; near: Float32Array; samples: number[]; r0: number }
 export interface Shard { home: V3; placed: boolean; /** はめたときのずれ（0〜1） */ off: number }
-export interface Touch { removed: number; laid: number; worn: number }
+export interface Touch { removed: number; laid: number; worn: number; /** 道具の下にある汚れの濃さ（0〜1）。0 なら、きれいな所をこすっている */ soil: number; /** その汚れのうち、この道具では落ちない割合 */ stuck: number; /** 汚れの色。0=土埃、1=煤 */ tone: number }
+/** 汚れを落とす工程 */
+export const WASH: ReadonlySet<StepId> = new Set(['dust', 'stain', 'polish', 'rust']);
+/** これより薄い汚れは目に見えない */
+const FAINT = 0.05;
+/** その道具で落ちる限り。刷毛は、固着した汚れの上を滑る */
+const floorOf = (step: StepId, tool: ToolId, crust: number) => (tool !== 'brush' ? 0 : step === 'dust' ? 0.03 + 0.55 * smooth(0.22, 0.62, crust) : step === 'stain' ? 0.5 : 0);
 
 export class Session {
   readonly broken: Broken;
@@ -54,6 +60,10 @@ export class Session {
   private samples: number[] = [];
   private r0 = 1;
   private last: { p: V3; at: number } | null = null;
+  /** 筆の運びの向きと、毛筋の並び。毛筋は持ち直すたびに変わる */
+  private side: V3 = [0, 0, 0];
+  private stroke = 0;
+  private feel = { soil: 1, stuck: 0, tone: 0 };
 
   constructor(readonly form: FormId, readonly seed: number, step = 0, mask: string | null = null, raw?: Raw) {
     this.step = step;
@@ -117,10 +127,14 @@ export class Session {
       if (patch[i] === 255) continue;
       const x = px[i]!, y = py[i]!, z = pz[i]!;
       let d: number;
-      if (kind === 'ceramic') d = 0.62 + 0.4 * fbm(x * 3 + k, y * 3, z * 3, 4) + 0.3 * Math.max(0, ny[i]!) + 0.25 * smooth(0.12, 0.42, fbm(x * 1.8, y * 1.8 + k, z * 1.8, 3));
-      else if (kind === 'scroll') { const f = fbm(x * 1.5 + k, y * 1.5, 2, 4), dot = smooth(0.42, 0.62, noise(x * 9 + k, y * 9, 1) * 0.6 + f * 0.9); d = clamp01(0.1 + smooth(0.02, 0.4, f) * 0.6 + dot * 0.7 + 0.35 * smooth(0.8, 1.15, Math.abs(x)) * (0.5 + f)); }
-      else if (kind === 'screen') { const f = fbm(x * 1.2 + k, y * 1.4, 2, 4); d = clamp01(0.08 + smooth(-0.02, 0.4, f) * 0.55 + smooth(0.55, 0.05, y) * 0.35 + smooth(0.42, 0.62, noise(x * 6 + k, y * 6, 1) * 0.6 + f * 0.9) * 0.6); }
-      else if (kind === 'lacquer') d = 0.72 + 0.4 * fbm(x * 2.4 + k, y * 2.4, z * 2.4, 3);
+      if (kind === 'ceramic') {
+        // 埃は上を向いた所と裾に積もり、割れ目に溜まる。それ以外は釉が見えている。きれいな所には、泥の跳ねだけが散る
+        const f = fbm(x * 2.3 + k, y * 2.6, z * 2.3, 4) + 0.16 * Math.max(0, ny[i]!) + 0.2 * smooth(0.22, 0, y) + 0.22 * smooth(0.1, 0.01, this.near[i]!) + 0.16 * (this.map[i * 4 + 1]! / 255), fine = 0.5 + 0.5 * noise(x * 34, y * 34 + k, z * 34);
+        d = smooth(-0.06, 0.2, f + 0.1 * (fine - 0.5)) * (0.52 + 0.5 * smooth(0, 0.42, f) + 0.16 * (fine - 0.5)) + smooth(0.56, 0.68, noise(x * 11 + k, y * 11, z * 11)) * 0.7;
+      }
+      else if (kind === 'scroll') { const f = fbm(x * 1.5 + k, y * 1.5, 2, 4), dot = smooth(0.42, 0.62, noise(x * 9 + k, y * 9, 1) * 0.6 + f * 0.9); d = clamp01(smooth(0.02, 0.4, f) * 0.6 + dot * 0.7 + 0.35 * smooth(0.8, 1.15, Math.abs(x)) * (0.5 + f)); }
+      else if (kind === 'screen') { const f = fbm(x * 1.2 + k, y * 1.4, 2, 4); d = clamp01(smooth(-0.02, 0.4, f) * 0.55 + smooth(0.55, 0.05, y) * 0.35 + smooth(0.42, 0.62, noise(x * 6 + k, y * 6, 1) * 0.6 + f * 0.9) * 0.6); }
+      else if (kind === 'lacquer') { const f = fbm(x * 2 + k, y * 2.2, z * 2, 4) + 0.12 * Math.max(0, ny[i]!); d = smooth(-0.12, 0.08, f) * (0.6 + 0.45 * smooth(-0.05, 0.35, f)); }
       else d = smooth(0.0, 0.22, fbm(x * 2.1 + k, y * 2.3 + 7, z * 2.1, 4) + 0.1 * noise(x * 11, y * 11, z * 11)) * (0.75 + 0.25 * noise(x * 20, y * 20, z * 20));
       m[i * 4] = 255 * clamp01(d);
     }
@@ -135,15 +149,16 @@ export class Session {
   }
   private sum(c: number): number { const { area } = this.atlas, m = this.mask; let s = 0; for (let i = 0; i < N * N; i++) s += m[i * 4 + c]! * area[i]!; return s / 255; }
 
-  lift() { this.last = null; }
+  lift() { this.last = null; this.stroke++; this.side = [0, 0, 0]; this.feel.soil = 1; }
   /** 道具を p に当てる。前の点から離れていれば、間を埋めて一筆につなぐ */
   touch(tool: ToolId, p: V3, n: V3, uv: readonly [number, number], g: Gear, at: number, back = false, /** 外れた破片は手の中で裏返しながら拭く。表に触れれば裏も同じだけ進む */ both = false): Touch {
-    const step = this.now, out: Touch = { removed: 0, laid: 0, worn: 0 };
+    const step = this.now, out: Touch = { removed: 0, laid: 0, worn: 0, ...this.feel };
     if (!step) return out;
     const r = radiusOf(step, tool, g), prev = this.last;
     this.last = { p: [...p], at };
     let hops = 1, speed = 0;
     if (prev) { const d = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]); speed = d / Math.max(0.004, at - prev.at); if (d < 0.7) hops = Math.max(1, Math.min(40, Math.ceil(d / (r * 0.38)))); if (d < r * 0.12 && step !== 'maki') return out; }
+    if (prev) { const [a, b, c] = [p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]], s: V3 = [n[1] * c - n[2] * b, n[2] * a - n[0] * c, n[0] * b - n[1] * a], l = Math.hypot(...s); if (l > 1e-6) this.side = [s[0] / l, s[1] / l, s[2] / l]; }
     const q: V3 = [0, 0, 0];
     for (let h = 1; h <= hops; h++) {
       const f = h / hops;
@@ -154,22 +169,33 @@ export class Session {
     if (this.shape.twin && (both || ['urushi', 'togi', 'maki'].includes(step))) {
       const [side, s, t] = locate(this.shape, uv[0], uv[1]), o: V3 = [0, 0, 0];
       this.shape.patches[side ? 0 : 1]!.pos(s, t, o);
-      this.dab(step, tool, o, [NaN, 0, 0], both ? r * 1.25 : r, speed, { removed: 0, laid: 0, worn: 0 });
+      this.dab(step, tool, o, [NaN, 0, 0], both ? r * 1.25 : r, speed, { removed: 0, laid: 0, worn: 0, soil: 0, stuck: 0, tone: 0 }, true);
     }
     this.version++;
     return out;
   }
-  private dab(step: StepId, tool: ToolId, p: V3, n: V3, r: number, speed: number, out: Touch) {
+  private dab(step: StepId, tool: ToolId, p: V3, n: V3, r: number, speed: number, out: Touch, /** 裏へ抜けた分。手応えには数えない */ under = false) {
+    const { px, py, pz } = this.atlas, wash = WASH.has(step), side = this.side, combed = tool === 'brush' && (side[0] !== 0 || side[1] !== 0 || side[2] !== 0);
+    // 汚れに乗っている間、道具は地に届かない。地が傷むのは、きれいな所をこすったとき
+    const bare = smooth(0.3, 0.06, this.feel.soil);
+    let all = 0, soil = 0, dirty = 0, held = 0, tone = 0;
     const m = this.mask, map = this.map, near = this.near, area = this.atlas.area;
     const cut = (i: number, c: number, by: number, floor = 0) => { const k = i * 4 + c, was = m[k]!, to = Math.max(Math.min(was, floor * 255), was - by * 255); m[k] = to; return (was - m[k]!) * area[i]!; };
     const add = (i: number, c: number, by: number) => { const k = i * 4 + c, was = m[k]!; m[k] = Math.min(255, was + by * 255); return (m[k]! - was) * area[i]!; };
-    const wear = (i: number, by: number) => { out.worn += add(i, 3, by); };
+    const wear = (i: number, by: number) => { out.worn += add(i, 3, by * bare); };
     stamp(this.atlas, p[0], p[1], p[2], n[0], n[1], n[2], r, (i, w) => {
-      const R = m[i * 4]! / 255, e = Math.min(1, w * 1.8);
+      const R = m[i * 4]! / 255, crust = map[i * 4 + 1]! / 255, floor = wash ? floorOf(step, tool, crust) : 0; let e = Math.min(1, w * 1.8);
+      if (wash) {
+        all += w; soil += R * w;
+        if (R > FAINT) { dirty += w; tone += w * (map[i * 4 + 2]! / 255); if (R <= floor + 0.03) held += w; }
+        // 刷毛は毛筋に沿って、布は織り目の山から、砥石は出た所から落ちる
+        const grip = combed ? noise(((px[i]! - p[0]) * side[0] + (py[i]! - p[1]) * side[1] + (pz[i]! - p[2]) * side[2]) * 62 + 40, this.stroke * 3.7, 5) : noise(px[i]! * 48 + this.stroke * 0.37, py[i]! * 48, pz[i]! * 48);
+        e *= 0.3 + 1.4 * smooth(-0.5, 0.5, grip);
+      }
       switch (step) {
-        // 刷毛は乾いた埃だけ、布巾は固着した汚れまで。乾いた埃に濡れ布巾を当てると、泥になって落ちにくい
-        case 'dust': if (tool === 'brush') out.removed += cut(i, 0, 0.27 * e, 0.12 + 0.32 * (map[i * 4 + 1]! / 255)); else { out.removed += cut(i, 0, (R > 0.55 ? 0.085 : 0.2) * e); add(i, 2, 0.5 * e); } break;
-        case 'stain': if (tool === 'brush') out.removed += cut(i, 0, 0.08 * e, 0.5); else { out.removed += cut(i, 0, 0.095 * e); if (R < 0.05) wear(i, 0.008 * e); } break;
+        // 刷毛は乾いた埃だけ、布巾は固着した汚れまで。厚い埃に濡れ布巾を当てると泥になって落ちにくい。固着した汚れは、湿ると緩む
+        case 'dust': if (tool === 'brush') out.removed += cut(i, 0, 0.27 * e, floor); else { const wet = m[i * 4 + 2]! / 255, stiff = smooth(0.25, 0.65, crust); out.removed += cut(i, 0, (stiff < 0.4 && R > 0.55 ? 0.085 : 0.22 - stiff * (0.17 - 0.13 * wet)) * e); add(i, 2, 0.4 * Math.min(1, w * 1.8)); } break;
+        case 'stain': if (tool === 'brush') out.removed += cut(i, 0, 0.08 * e, floor); else { out.removed += cut(i, 0, 0.095 * e); if (R < 0.05) wear(i, 0.008 * e); } break;
         case 'polish': if (tool === 'cloth') out.removed += cut(i, 0, 0.035 * e); else { out.removed += cut(i, 0, 0.13 * e); if (R < 0.05) wear(i, 0.01 * e); } break;
         case 'rust': if (tool === 'brush') { out.removed += cut(i, 0, 0.062 * e); if (R < 0.05) wear(i, 0.0012 * e); } else { out.removed += cut(i, 0, 0.15 * e); if (R < 0.06) wear(i, 0.06 * e); } break;
         case 'urushi': case 'makie': case 'lining': { const k = i * 4 + 1, v = 255 * Math.min(1, w * 1.7); if (v > m[k]!) { out.laid += (v - m[k]!) * area[i]!; m[k] = v; } break; }
@@ -184,10 +210,19 @@ export class Session {
         default: break;
       }
     });
+    if (!wash || under || !all) return;
+    this.feel = { soil: soil / all, stuck: dirty > all * 0.04 ? held / dirty : 0, tone: dirty ? tone / dirty : 0 };
+    Object.assign(out, this.feel);
   }
   /** 濡れた肌が乾いていく */
   dry(by = 0.1) { if (this.now !== 'dust') return; const m = this.mask, d = Math.ceil(by * 60); let any = false; for (let i = 2; i < m.length; i += 4) if (m[i]) { m[i] = Math.max(0, m[i]! - d); any = true; } if (any) this.version++; }
 
+  /** そこに汚れが見えているか。指した所の、まわりも少し見る */
+  soilAt(uv: readonly [number, number]): number {
+    const x = Math.floor(uv[0] * N), y = Math.floor(uv[1] * N); let s = 0;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) s += this.mask[(Math.min(N - 1, Math.max(0, y + j * 3)) * N + ((x + i * 3 + N) % N)) * 4]!;
+    return s / 25 / 255;
+  }
   /** 線の上で条件を満たす割合 */
   private along(ok: (k: number) => boolean): number { let n = 0; for (const i of this.samples) if (ok(i * 4)) n++; return this.samples.length ? n / this.samples.length : 1; }
   /** 工程の進み（0〜1） */
@@ -230,11 +265,11 @@ export class Session {
       default: return { clean, precise: clean, patina: 100 };
     }
   }
-  /** 工程を締めて次へ。仕上がりかけの所は職人が均した体で整える */
+  /** 工程を締めて次へ。塗りや研ぎの仕上がりかけは均す。汚れは、目に見えないほど薄いものだけ払い、見えている残りは残す */
   close(): string {
     const m = this.mask, p = this.progress(), step = this.now;
+    if (step && WASH.has(step)) for (let i = 0; i < m.length; i += 4) if (p >= 0.985 || m[i]! < 40) m[i] = 0;
     if (p >= 0.9) for (let i = 0; i < N * N; i++) {
-      if (step === 'dust' || step === 'stain' || step === 'polish' || step === 'rust') m[i * 4] = 0;
       if (step === 'press' || step === 'coat' || step === 'tea' || step === 'maki' || step === 'togi') m[i * 4 + 2] = 255;
     }
     // 屏風は、この先 R を箔の置き場に使う

@@ -45,9 +45,11 @@ describe('形', () => {
 describe('マスクと採点', () => {
   it('ブラシは UV の継ぎ目をまたいで、両側を同じように落とす', () => {
     const s = new Session('raku', 3), p = shapeOf('raku').patches[0]!, o: V3 = [0, 0, 0];
-    p.pos(0, 0.7, o); const y = Math.floor(uvOf(p, 0, 0.7)[1] * N);
+    // 継ぎ目の両側が汚れている高さを選ぶ
+    const row = (v: number) => Math.floor(uvOf(p, 0, v)[1] * N), at = Array.from({ length: 40 }, (_, k) => 0.52 + k * 0.01).find((v) => s.mask[(row(v) * N + 3) * 4]! > 90 && s.mask[(row(v) * N + N - 4) * 4]! > 90)!;
+    p.pos(0, at, o); const y = row(at);
     const before = [s.mask[(y * N + 3) * 4]!, s.mask[(y * N + N - 4) * 4]!];
-    for (let k = 0; k < 4; k++) { s.lift(); s.touch('brush', o, [o[0], 0, o[2]], [0, 0.85], gear, k); }
+    for (let k = 0; k < 4; k++) { s.lift(); s.touch('brush', o, [o[0], 0, o[2]], uvOf(p, 0, at), gear, k); }
     expect(s.mask[(y * N + 3) * 4]!).toBeLessThan(before[0]! * 0.75);
     expect(s.mask[(y * N + N - 4) * 4]!).toBeLessThan(before[1]! * 0.75);
   });

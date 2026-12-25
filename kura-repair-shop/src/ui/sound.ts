@@ -114,7 +114,7 @@ const RUB: Record<Exclude<ToolId, 'loupe'> | 'urushi' | 'paper', { f: number; q:
   urushi: { f: 330, q: 3.2, g: 0.5, f2: 1250, q2: 2.4, g2: 0.09, rough: 9 }, stone: { f: 2500, q: 1.1, g: 0.36, f2: 5600, q2: 1.6, g2: 0.2, rough: 46 }, powder: { f: 8200, q: 1.1, g: 0.09, f2: 11000, q2: 0.8, g2: 0.06, rough: 60 }, paper: { f: 1900, q: 0.6, g: 0.28, f2: 5200, q2: 0.7, g2: 0.12, rough: 14 },
 };
 export type RubKind = keyof typeof RUB;
-export function rub(k: RubKind, speed: number) {
+export function rub(k: RubKind, speed: number, /** 道具の下の汚れ。きれいな所は、軽く滑る音になる */ soil = 1) {
   const c = ac(), t = c.currentTime, r = RUB[k];
   if (!voice) {
     const s = c.createBufferSource(); s.buffer = white(); s.loop = true; const f = c.createBiquadFilter(), f2 = c.createBiquadFilter(), g = c.createGain(), g2 = c.createGain(), am = c.createGain(); f.type = f2.type = 'bandpass'; g.gain.value = g2.gain.value = 0;
@@ -123,11 +123,13 @@ export function rub(k: RubKind, speed: number) {
   if (kindNow !== k) { kindNow = k; voice.f.Q.value = r.q; voice.f2.Q.value = r.q2; }
   const v = Math.min(1, speed / 5), a = Math.sqrt(v);
   voice.f.frequency.setTargetAtTime(r.f * (0.78 + 0.5 * v) * vary(0.05), t, 0.03); voice.f2.frequency.setTargetAtTime(r.f2 * (0.85 + 0.35 * v), t, 0.03);
-  voice.g.gain.setTargetAtTime(r.g * a, t, 0.025); voice.g2.gain.setTargetAtTime(r.g2 * a * a, t, 0.02);
+  const bite = Math.min(1, soil * 2.4);
+  voice.g.gain.setTargetAtTime(r.g * a * (0.3 + 0.7 * bite), t, 0.025); voice.g2.gain.setTargetAtTime(r.g2 * a * a * (0.25 + 0.75 * bite), t, 0.02);
   // 一定の雑音に聞こえないよう、毛先や砥粒の引っ掛かりで揺らす
-  voice.am.gain.setTargetAtTime(1 - 0.45 * Math.random(), t, 1 / r.rough);
+  voice.am.gain.setTargetAtTime(1 - (0.12 + 0.4 * bite) * Math.random(), t, 1 / r.rough);
   if (t > grit) {
-    if (k === 'cloth' && v > 0.1 && Math.random() < 0.4) tone(380 + Math.random() * 700, 0.05, { gain: 0.035 * v, to: 900 + Math.random() * 900 }); // 水の粒
+    if (k === 'cloth' && bite < 0.1 && v > 0.12 && Math.random() < 0.1) tone(1250 + Math.random() * 300, 0.07, { gain: 0.03 * v, to: 1900 }); // 拭き上がった肌が鳴く
+    if (k === 'cloth' && v > 0.1 && Math.random() < 0.4 * bite) tone(380 + Math.random() * 700, 0.05, { gain: 0.035 * v, to: 900 + Math.random() * 900 }); // 水の粒
     if (k === 'powder') for (let i = 0; i < 3; i++) ring('furin', { gain: 0.007 + Math.random() * 0.011, pitch: 2.4 + Math.random() * 2.6, at: Math.random() * 0.08, pan: Math.random() - 0.5 }); // 金の粒
     if (k === 'urushi' && Math.random() < 0.5) tone(150 + Math.random() * 90, 0.08, { gain: 0.05 * a, to: 95 }); // 筆が離れる粘り
     grit = t + (k === 'powder' ? 0.06 : 0.09);

@@ -33,6 +33,9 @@ class Store {
   opening = false;
   /** 工程の進みとはみ出し。描画とは別に、ゆっくり更新する */
   meter = { p: 0, spill: 0, worn: 0 };
+  /** 手応え。きれいな所をこすっている / この道具では落ちない */
+  feel: 'clean' | 'stuck' | null = null;
+  sense(f: Store['feel']) { if (f !== this.feel) { this.feel = f; this.poke(); } }
   /** 仕上がりの小さな祝い。数が増えるたびに粉が舞う */
   burst = 0;
   loupe = false;
@@ -168,11 +171,11 @@ class Store {
     this.session = ses; this.enter(); this.poke();
   }
   try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], read: {}, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
-  private enter() { const s = this.session!; this.tool = (s.now && TOOLS[s.now][0]) || 'loupe'; this.loupe = false; this.meter = { p: s.progress(), spill: 0, worn: 0 }; }
+  private enter() { const s = this.session!; this.tool = (s.now && TOOLS[s.now][0]) || 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0 }; }
   hold(tool: ToolId) {
     if (tool === 'loupe') { this.toggleLoupe(); return; }
     const now = this.session?.now; this.loupe = false;
-    if (now && TOOLS[now].includes(tool)) { this.tool = tool; sfx.pick(); } else sfx.no(); this.poke();
+    if (now && TOOLS[now].includes(tool)) { this.tool = tool; this.feel = null; sfx.pick(); } else sfx.no(); this.poke();
   }
   /** 仕上げを選ぶ必要があるか */
   get choosing(): boolean { return !!this.session && !!this.item && this.session.now === FINISH_STEP[kindOf(this.item.form)] && !this.finish; }

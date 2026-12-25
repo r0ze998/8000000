@@ -15,5 +15,7 @@ export const hand = {
   busy: false,
   /** 道具が品に触れる位置にある。台の上の同じ道具は、その間だけ姿を消す */
   using: false,
+  /** 布巾に移った汚れ（0〜1）。手を離すと濯がれる */
+  rag: 0,
 };
 export const zoomBy = (k: number) => { hand.want = Math.min(1.6, Math.max(0.3, hand.want * k)); };

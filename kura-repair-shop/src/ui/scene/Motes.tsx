@@ -16,10 +16,10 @@ const LOOK: Record<MoteKind, { c: number; s: number; t: number; g: number; d: nu
   spark: { c: 0xffa928, s: 0.034, t: 2.1, g: -0.2, d: 1.5, a: 1, v: 1.7 },
 };
 const c = new THREE.Color();
-export function emit(k: MoteKind, p: THREE.Vector3, n: THREE.Vector3 | null, count: number, spread = 0.05) {
+export function emit(k: MoteKind, p: THREE.Vector3, n: THREE.Vector3 | null, count: number, spread = 0.05, /** 汚れの色をそのまま飛ばす */ tint?: number) {
   const l = LOOK[k]; if (!settings().motion) count = Math.ceil(count * 0.4);
   for (let i = 0; i < count; i++) {
-    const j = at++ % N, r = () => Math.random() - 0.5; c.set(l.c).multiplyScalar(0.75 + Math.random() * 0.5);
+    const j = at++ % N, r = () => Math.random() - 0.5; c.set(tint ?? l.c).multiplyScalar(0.75 + Math.random() * 0.5);
     pos[j * 3] = p.x + r() * spread * 2; pos[j * 3 + 1] = p.y + r() * spread * 2; pos[j * 3 + 2] = p.z + r() * spread * 2;
     vel[j * 3] = r() * l.v + (n ? n.x * l.v * 0.6 : 0); vel[j * 3 + 1] = r() * l.v * 0.7 + (n ? n.y * l.v * 0.6 : 0) + (k === 'dust' ? 0.25 : 0); vel[j * 3 + 2] = r() * l.v + (n ? n.z * l.v * 0.6 : 0);
     col[j * 3] = c.r; col[j * 3 + 1] = c.g; col[j * 3 + 2] = c.b; span[j] = life[j] = l.t * (0.6 + Math.random() * 0.7); size[j] = l.s * (0.6 + Math.random() * 0.8); fall[j] = l.g; drag[j] = l.d; info[j * 3 + 2] = l.a;
