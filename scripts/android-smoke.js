@@ -45,6 +45,28 @@ const step = async (name, run) => {
   }
 };
 
+/** アプリの外の画面から、条件に合う部品を探す。attributes は uiautomator の書き出す名前と値 */
+const findOnScreen = async attributes => {
+  const pattern = new RegExp(Object.entries(attributes).map(([name, value]) => `(?=[^>]*\\b${name}="${value}")`).join('') + '[^>]*');
+  for (let i = 0; i < 8; i += 1) {
+    let screen = '';
+    try {
+      screen = adb('exec-out', 'uiautomator', 'dump', '/dev/tty');
+    } catch {
+      // 画面が動いている間は書き出せない
+    }
+    const node = screen.split('<node').find(text => pattern.test(text));
+    if (node) {
+      const [left, top, right, bottom] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
+      return { text: /\btext="([^"]*)"/.exec(node)[1], left, top, right, bottom, x: (left + right) / 2, y: (top + bottom) / 2 };
+    }
+    await sleep(2000);
+  }
+  throw new Error(`画面に見つからない: ${JSON.stringify(attributes)}`);
+};
+const swipe = (...points) => adb('shell', 'input', 'swipe', ...points.map(value => String(Math.round(value))));
+const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y)));
+
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   adb('install', '-r', '-g', apk);
@@ -92,7 +114,7 @@ const step = async (name, run) => {
       if (await visit.isVisible()) await visit.click({ timeout: 20000 }).catch(() => undefined);
       await sleep(6000);
     }
-    await page.getByText('ようこそお参りくださいました').waitFor({ timeout: 5000 });
+    await page.getByText('ようこそお参りくださいました').waitFor({ timeout: 30000 });
     await sleep(1500);
     shot('03-visit');
     check('参拝を記録する', true);
@@ -140,37 +162,35 @@ const step = async (name, run) => {
     await page.locator('.profile-row', { hasText: 'ホーム画面の境内' }).getByRole('button').click();
     await sleep(3000);
     shot('10-widget-add');
-    await device.tap({ text: /^Add( to home screen)?$/i }, { timeout: 20000 });
+    tap(await findOnScreen({ text: 'Add to home screen' }));
     await sleep(2000);
     adb('shell', 'input', 'keyevent', 'HOME');
-    const title = { res: `${PKG}:id/widget_title` };
-    await device.wait(title, { timeout: 20000 });
-    await sleep(1500);
+    const title = { 'resource-id': `${PKG}:id/widget_title` };
+    const { text } = await findOnScreen(title);
     shot('11-widget');
-    const { text } = await device.info(title);
     check('ウィジェットに今日の言葉が出る', text === '今日も手を合わせました', text);
 
     // 長く押すと出る枠の右端を引いて、横長にする
-    const { bounds } = await device.info({ res: 'android:id/background', pkg: PKG });
-    const x = Math.round(bounds.x + bounds.width / 2);
-    const y = Math.round(bounds.y + bounds.height / 2);
-    const swipe = (...points) => adb('shell', 'input', 'swipe', ...points.map(value => String(Math.round(value))));
+    const { x, y, right, left } = await findOnScreen({ 'resource-id': 'android:id/background', package: PKG });
     swipe(x, y, x, y, 1200);
     await sleep(1500);
     shot('12-widget-resizing');
-    swipe(bounds.x + bounds.width, y, 1060, y, 1500);
+    swipe(right, y, 1060, y, 1500);
     await sleep(2000);
     adb('shell', 'input', 'keyevent', 'HOME');
     await sleep(1500);
     shot('13-widget-wide');
+    const wide = await findOnScreen({ 'resource-id': 'android:id/background', package: PKG });
+    check('横に広げられる', wide.right - wide.left > (right - left) * 1.5, `${right - left} → ${wide.right - wide.left}`);
 
-    await device.tap(title);
+    tap(await findOnScreen(title));
     await page.getByRole('button', { name: '祈りを捧げる' }).waitFor({ timeout: 15000 });
     check('ウィジェットを押すと、祈るが開く', true);
   });
 
   await step('ウィジェットからの起動', async () => {
     adb('shell', 'am', 'force-stop', PKG);
+    await sleep(1500);
     page = await open('-a', 'android.intent.action.VIEW', '-d', 'yaoyorozu://pray');
     await page.getByRole('button', { name: '祈りを捧げる' }).waitFor({ timeout: 30000 });
     check('閉じているときも、祈るが開く', true);

@@ -92,6 +92,8 @@ jobs:
       - name: 模擬端末で動かす
         env:
           MAESTRO_CLI_NO_ANALYTICS: '1'
+          # 起動直後の模擬端末では、操作の準備に2分以上かかることがある
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '400000'
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           export PATH="$HOME/.maestro/bin:$PATH"
