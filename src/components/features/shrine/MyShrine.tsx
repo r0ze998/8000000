@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
 import { PartId, Season, Sky } from '../../../types';
+import { formatDate } from '../../../utils/formatUtils';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import {
   canPlaceAt,
   countInventory,
   countVisitedShrines,
+  findYashiroVisit,
   getLandStage,
   getNextLandStage,
   getNextMilestone,
@@ -55,7 +58,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const stage = getLandStage(state.culturalCapital);
   const nextStage = getNextLandStage(state.culturalCapital);
   const milestone = getNextMilestone(state);
-  const owned = PARTS.filter(part => (state.inventory[part.id] ?? 0) > 0);
+  const owned = [...GREAT_SHRINES.map(toYashiroId).filter(id => state.inventory[id]).map(getPart), ...PARTS].filter(part => (state.inventory[part.id] ?? 0) > 0);
   const focused = focusCell ? getPlacedAt(state, focusCell.x, focusCell.y) : undefined;
 
   // 使い切った部品は選択から外す
@@ -129,6 +132,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
     onSelectPart(id === activePart ? null : id);
   };
 
+  const describePart = (id: PartId) => {
+    const { description } = getPart(id);
+    const shrine = getGreatShrine(id);
+    const visit = shrine && findYashiroVisit(state, shrine);
+    return visit ? `${description}。${formatDate(visit.timestamp)}に参拝` : description;
+  };
+
   const describeCell = () => {
     if (!focusCell) return '';
     if (focusCell.x === 0 && focusCell.y === 0) return '本殿';
@@ -194,7 +204,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           <div className="my-shrine-guide">
             <p>
               <b>{getPart(focused.partId).name}</b>
-              {getPart(focused.partId).description}
+              {describePart(focused.partId)}
             </p>
             <button
               type="button"

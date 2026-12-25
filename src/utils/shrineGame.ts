@@ -10,15 +10,18 @@ import {
   VISIT_CAPITAL,
   VISIT_MILESTONES
 } from '../constants/shrineParts';
+import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import {
   GameState,
+  GreatShrine,
   LandStage,
   OmikujiResult,
   PartId,
   PlacedPart,
   Reward,
-  Shrine
+  Shrine,
+  VisitRecord
 } from '../types';
 import { calculateBaseReward, getCurrentSeasonalEvent, getTimeOfDay } from './index';
 
@@ -106,7 +109,7 @@ export const storePart = (state: GameState, x: number, y: number): GameState => 
 };
 
 export const countInventory = (state: GameState): number =>
-  Object.values(state.inventory).reduce((sum, count) => sum + (count ?? 0), 0);
+  Object.values(state.inventory).reduce<number>((sum, count) => sum + (count ?? 0), 0);
 
 // =============================================================================
 // 記録の集計
@@ -210,6 +213,28 @@ export const completePrayer = (
   );
 };
 
+const hasPart = (state: GameState, id: PartId): boolean =>
+  (state.inventory[id] ?? 0) > 0 || state.placed.some(item => item.partId === id);
+
+/** 大きな神社の写し。1社につき1つだけ授かる */
+const findNewYashiro = (state: GameState, shrineId: string): PartId | null => {
+  const shrine = findGreatShrine(shrineId);
+  if (!shrine) return null;
+  const id = toYashiroId(shrine);
+  return hasPart(state, id) ? null : id;
+};
+
+/** 写しができる前に参拝した神社の分を、あとから授ける */
+export const grantMissingYashiro = (state: GameState): GameState =>
+  state.visits.reduce((current, visit) => {
+    const id = findNewYashiro(current, visit.shrineId);
+    return id ? { ...current, inventory: addParts(current.inventory, [id]) } : current;
+  }, state);
+
+/** その写しを授かった参拝 */
+export const findYashiroVisit = (state: GameState, shrine: GreatShrine): VisitRecord | undefined =>
+  state.visits.find(visit => findGreatShrine(visit.shrineId) === shrine);
+
 export const recordVisit = (
   state: GameState,
   shrine: Shrine,
@@ -242,6 +267,8 @@ export const recordVisit = (
   } else {
     parts.push('path-1', 'path-1');
   }
+  const yashiro = findNewYashiro(state, shrine.id);
+  if (yashiro) parts.unshift(yashiro);
 
   return {
     ...applyReward(visited, isFirstVisit ? VISIT_CAPITAL.first : VISIT_CAPITAL.again, parts),

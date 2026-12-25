@@ -141,6 +141,44 @@
   font-size: 14px;
 }
 
+.explore-great-only {
+  align-self: flex-start;
+  min-height: 36px;
+  margin: 0 16px 8px;
+  padding: 0 14px;
+  border: 2px solid var(--gold);
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.explore-great-only[aria-pressed='true'] {
+  background: var(--gold);
+  color: #2b1d08;
+}
+
+.explore-list li > button.great {
+  grid-template-columns: 56px 1fr auto;
+  column-gap: 12px;
+}
+
+.explore-list .great .part-thumb {
+  grid-row: 1 / span 2;
+}
+
+.explore-list .great .explore-name {
+  align-self: end;
+}
+
+.explore-list .great .explore-address {
+  grid-column: 2;
+  align-self: start;
+}
+
+.explore-list .great b {
+  grid-column: 3;
+}
+
 /* 地図の印 */
 .map-pin,
 .map-cluster {
@@ -159,6 +197,15 @@
   stroke: currentColor;
   stroke-width: 2.4;
   stroke-linecap: round;
+}
+
+.map-pin.great {
+  border: 3px solid #f2c14e;
+  background: #8c2517;
+}
+
+.map-pin.great svg {
+  width: 28px;
 }
 
 .map-pin.visited {

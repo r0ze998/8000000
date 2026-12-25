@@ -4,7 +4,8 @@
 // 部品と境内
 // =============================================================================
 
-export type PartId =
+/** 神社の写しでない、ふつうの部品 */
+export type BasicPartId =
   | 'path-1'
   | 'water-1'
   | 'sakura-1'
@@ -28,7 +29,11 @@ export type PartId =
   | 'senbon-1'
   | 'goshinboku-1';
 
-export type PartGroup = 'ground' | 'tree' | 'ornament' | 'building';
+/** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
+export type YashiroId = `yashiro-${string}`;
+export type PartId = BasicPartId | YashiroId;
+
+export type PartGroup = 'ground' | 'tree' | 'ornament' | 'building' | 'yashiro';
 
 export interface Part {
   id: PartId;
@@ -61,6 +66,36 @@ export interface Shrine {
   };
   /** 自分で地図に加えた神社 */
   isCustom?: boolean;
+}
+
+/** 屋根。H 檜皮や柿、K 茅、M 緑青の銅板、C 若い銅板、T 瓦、B 青緑の瓦、R 赤い屋根、P 赤銅 */
+export type ShrineRoofing = 'H' | 'K' | 'M' | 'C' | 'T' | 'B' | 'R' | 'P';
+/** 塗り。S 素木、A 古色、V 朱塗り、R 総朱漆、K 黒漆と金、G 金、W 白いコンクリート */
+export type ShrinePaint = 'S' | 'A' | 'V' | 'R' | 'K' | 'G' | 'W';
+/** 鳥居。m 朱の明神、s 石の明神、i 石の神明、w 木の神明、j 木の明神、k 銅、r 朱の両部、b 木の両部、3 三ツ鳥居 */
+export type ShrineTorii =
+  | 'm' | 's' | 'i' | 'w' | 'j' | 'k' | 'r' | 'b' | '3'
+  | 'white' | 'goldtorii' | 'hizen' | 'usa' | 'sanno' | 'kaku' | 'onelegged';
+
+/** 参拝すると、その社の写しを授かる大きな神社 */
+export interface GreatShrine {
+  id: string;
+  name: string;
+  /** 本殿の種類と間口。scene/honden.ts の記号 */
+  form: string;
+  roof: ShrineRoofing;
+  paint: ShrinePaint;
+  torii: ShrineTorii;
+  /** 神使や景色。scene/shrineFeatures.ts の名前 */
+  features: string[];
+  /** 記録で確かめられた本殿の様式。分からなければ空 */
+  style: string;
+  /** 一宮、旧官幣大社など */
+  rank: string;
+  deity: string;
+  /** 同じ神社の、別の社の番号 */
+  branches: string[];
+  prefecture: string;
 }
 
 // =============================================================================

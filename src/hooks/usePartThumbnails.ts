@@ -1,30 +1,55 @@
 import { useEffect, useState } from 'react';
 import { PartId } from '../types';
 
-type Thumbnails = Partial<Record<PartId, string>>;
+type Listener = (image: string) => void;
 
-let cache: Thumbnails | null = null;
+const cache = new Map<PartId, string>();
+const waiting = new Map<PartId, Set<Listener>>();
+let isRunning = false;
 
-/** 部品の小さな絵。最初に使うとき、1度だけ描いて使い回す */
-export function usePartThumbnails(): Thumbnails {
-  const [thumbnails, setThumbnails] = useState<Thumbnails>(cache ?? {});
+/** 1枚ずつ、画面の動きを止めない間隔で描く */
+const run = async () => {
+  if (isRunning) return;
+  isRunning = true;
+  try {
+    const { renderThumbnail } = await import('../scene/thumbnails');
+    while (waiting.size) {
+      const [id, listeners] = waiting.entries().next().value as [PartId, Set<Listener>];
+      waiting.delete(id);
+      const image = renderThumbnail(id);
+      cache.set(id, image);
+      listeners.forEach(listener => listener(image));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  } catch (error) {
+    console.error('部品の絵を作れませんでした:', error);
+    waiting.clear();
+  } finally {
+    isRunning = false;
+  }
+};
+
+/** 部品の小さな絵。見える所に来てから描き、使い回す */
+export function usePartThumbnail(id: PartId, isVisible = true): string | undefined {
+  const [image, setImage] = useState<{ id: PartId; src: string } | null>(null);
+  const known = cache.get(id);
 
   useEffect(() => {
-    if (cache) return undefined;
+    if (!isVisible || cache.has(id)) return undefined;
+    const listener: Listener = src => setImage({ id, src });
+    const listeners = waiting.get(id) ?? new Set();
+    listeners.add(listener);
+    waiting.set(id, listeners);
     // 先に画面を出してから描く
-    const timer = setTimeout(async () => {
-      try {
-        const { renderThumbnails } = await import('../scene/thumbnails');
-        cache = renderThumbnails();
-        setThumbnails(cache);
-      } catch (error) {
-        console.error('部品の絵を作れませんでした:', error);
-      }
-    }, 60);
-    return () => clearTimeout(timer);
-  }, []);
+    const timer = setTimeout(run, 60);
+    return () => {
+      clearTimeout(timer);
+      listeners.delete(listener);
+      if (!listeners.size && waiting.get(id) === listeners) waiting.delete(id);
+    };
+  }, [id, isVisible]);
 
-  return thumbnails;
+  return known ?? (image?.id === id ? image.src : undefined);
 }
 
-export default usePartThumbnails;
+export default usePartThumbnail;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import Supercluster from 'supercluster';
+import { findGreatShrine } from '../constants/greatShrines';
 import { Shrine } from '../types';
 import { UserLocation } from '../utils/geoUtils';
 
@@ -122,15 +123,18 @@ export function useShrineMap(
           }
 
           const { shrine } = feature.properties;
+          const isGreat = findGreatShrine(shrine.id) !== undefined;
+          const size = isGreat ? 48 : 40;
           const state = [
+            isGreat ? 'great' : '',
             visitedIds.has(shrine.id) ? 'visited' : '',
             shrine.id === selectedId ? 'selected' : ''
           ].join(' ');
           const marker = L.marker([lat, lng], {
-            icon: L.divIcon({ className: `map-pin ${state}`, html: PIN, iconSize: [40, 40] }),
+            icon: L.divIcon({ className: `map-pin ${state}`, html: PIN, iconSize: [size, size] }),
             title: shrine.name,
             alt: shrine.name,
-            zIndexOffset: shrine.id === selectedId ? 1000 : 0
+            zIndexOffset: shrine.id === selectedId ? 1000 : isGreat ? 500 : 0
           })
             .on('click', () => onSelectRef.current(shrine))
             .addTo(layer);

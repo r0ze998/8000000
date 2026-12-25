@@ -55,3 +55,26 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+.shrine-detail-great {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 14px 4px 6px;
+  border-radius: 16px;
+  background: var(--field);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.shrine-detail-great small {
+  display: block;
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+.shrine-detail-great b {
+  display: block;
+  margin-top: 4px;
+}

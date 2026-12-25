@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getGreatShrine } from '../../../constants/greatShrines';
 import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { OmikujiResult, PartId, Reward, VisitRecord } from '../../../types';
@@ -27,6 +28,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, onP
   const [omikuji, setOmikuji] = useState<{ result: OmikujiResult; parts: PartId[] } | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const firstPart = reward.parts[0] as PartId;
+  const yashiro = getGreatShrine(firstPart);
   const canDraw = canDrawOmikuji(game.state, Date.now());
 
   // 振っている間に閉じたら引かなかったことにして、あとで引けるようにする
@@ -60,12 +62,18 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, onP
       ) : (
         <div className="completion">
           <div className="completion-picture">
-            {visit ? <VisitSeal visit={visit} size={164} /> : <PartThumb id={firstPart} size={190} />}
+            {yashiro ? <PartThumb id={firstPart} size={250} /> : visit ? <VisitSeal visit={visit} size={164} /> : <PartThumb id={firstPart} size={190} />}
           </div>
           <h2>{title}</h2>
+          {yashiro && (
+            <p className="completion-yashiro">
+              <b>{yashiro.name}</b>の写しを授かりました
+              <small>{getPart(firstPart).description}</small>
+            </p>
+          )}
           <p className="completion-lead">文化資本 +{reward.culturalCapital}</p>
           {reward.grownTo && <p className="completion-grown">境内が「{reward.grownTo.name}」に広がりました</p>}
-          <PartList parts={reward.parts} />
+          <PartList parts={yashiro ? reward.parts.slice(1) : reward.parts} />
         </div>
       )}
 
@@ -78,7 +86,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, onP
           </button>
         ) : (
           <button type="button" className="button button-primary" onClick={() => onPlace(firstPart)}>
-            {getPart(firstPart).name}を境内に置く
+            {yashiro ? 'この社' : getPart(firstPart).name}を境内に置く
           </button>
         )}
         <button type="button" className="button button-plain" onClick={onClose}>

@@ -1,4 +1,5 @@
 import { GameState, Shrine } from '../types';
+import { parseGameState } from './gameStorage';
 import {
   calculateStreak,
   canDrawOmikuji,
@@ -7,6 +8,7 @@ import {
   createInitialState,
   drawOmikuji,
   getLandStage,
+  grantMissingYashiro,
   placePart,
   recordVisit,
   rotatePart,
@@ -143,5 +145,46 @@ describe('おみくじ', () => {
     const drawn = drawOmikuji(state, at(6, 10), () => 0.999)!;
     expect(drawn.result.rank).toBe('凶');
     expect(drawn.parts).toEqual(['musubi-1']);
+  });
+});
+
+describe('大社の写し', () => {
+  const MEIJI = 'Q287165';
+  const SUWA_SITES = ['Q135194082', 'Q135194091'] as const;
+
+  test('はじめての参拝で、節目の品に加えて1つだけ授かる', () => {
+    const first = visit(createInitialState(), MEIJI, at(5, 1));
+    expect(first.reward.parts[0]).toBe(`yashiro-${MEIJI}`);
+    expect(first.reward.parts.length).toBeGreaterThan(2);
+
+    const placed = placePart(first.state, `yashiro-${MEIJI}`, 0, 1);
+    expect(placed.placed).toHaveLength(1);
+    const again = visit(placed, MEIJI, at(5, 2));
+    expect(again.reward.parts).not.toContain(`yashiro-${MEIJI}`);
+  });
+
+  test('同じ神社の別の社に参拝しても、2つ目は授からない', () => {
+    const first = visit(createInitialState(), SUWA_SITES[0], at(5, 1));
+    expect(first.reward.parts[0]).toBe('yashiro-Q218813');
+    const second = visit(first.state, SUWA_SITES[1], at(5, 1, 14));
+    expect(second.reward.parts).not.toContain('yashiro-Q218813');
+  });
+
+  test('写しができる前の参拝にも、1度だけさかのぼって授ける', () => {
+    const past: GameState = {
+      ...createInitialState(),
+      visits: [1, 2].map(day => ({ id: `visit_${day}`, shrineId: MEIJI, shrineName: '明治神宮', address: '東京都', timestamp: at(5, day) }))
+    };
+    const granted = grantMissingYashiro(past);
+    expect(granted.inventory[`yashiro-${MEIJI}`]).toBe(1);
+    expect(grantMissingYashiro(granted)).toBe(granted);
+
+    const placed = placePart(granted, `yashiro-${MEIJI}`, 0, 1);
+    expect(grantMissingYashiro(placed)).toBe(placed);
+    expect(parseGameState(JSON.parse(JSON.stringify(placed)))?.placed).toEqual(placed.placed);
+  });
+
+  test('ふつうの神社では授からない', () => {
+    expect(visit(createInitialState(), 'a', at(5, 1)).reward.parts[0]).not.toMatch(/^yashiro-/);
   });
 });

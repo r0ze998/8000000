@@ -21,6 +21,7 @@ src/
 │   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）
 ├── constants/             部品、報酬、祈りの種類などの数値と文
 ├── contracts/             Cairo の試作。アプリからは使っていない
+├── data/                  大きな神社の様式と特徴
 ├── hooks/                 状態、立体、地図、時計などの React フック
 ├── scene/                 立体の形、光、カメラ。React に依存しない
 ├── types/                 型
@@ -41,7 +42,7 @@ src/
 
 - 地図の画面（Leaflet を含む）は、開いたときに `React.lazy` で読み込む
 - 文字の CSS は、最初の画面を出してから読み込む
-- 部品の一覧の絵は、境内と同じ形から、使うときに1度だけ描く
+- 部品の一覧の絵は、境内と同じ形から、画面に近づいたときに1枚ずつ描き、使い回す
 - 画面が裏にあるあいだは、立体の描画を止める
 
 Service Worker は使わない。過去に登録されたものは `index.tsx` で解除する。オフラインでは動かない。
@@ -50,5 +51,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、保存、位置の判定にある（`src/utils/*.test.ts`）
+- テストは、規則、保存、位置の判定（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する

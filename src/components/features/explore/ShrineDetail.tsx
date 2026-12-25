@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
+import { describeShrine, findGreatShrine, toYashiroId } from '../../../constants/greatShrines';
 import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Shrine } from '../../../types';
 import { formatDate, formatDistance } from '../../../utils/formatUtils';
 import { checkArrival, getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
-import { getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
+import { findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
+import { PartThumb } from '../../common/PartList';
 import './ShrineDetail.css';
 
 interface ShrineDetailProps {
@@ -31,6 +33,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const visits = game.state.visits.filter(visit => visit.shrineId === shrine.id);
   const lastVisit = visits[visits.length - 1];
   const isDoneToday = hasVisitedToday(game.state, shrine.id, Date.now());
+  const great = findGreatShrine(shrine.id);
   const milestone = getNextMilestone(game.state);
 
   const handleVisit = async () => {
@@ -69,13 +72,26 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
           .join(' ・ ')}
       </p>
 
-      <p className="shrine-detail-gift">
-        {lastVisit
-          ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）`
-          : milestone && milestone.shrines === new Set(game.state.visits.map(v => v.shrineId)).size + 1
-          ? `はじめての参拝で「${milestone.parts.map(id => getPart(id).name)[0]}」を授かります`
-          : 'はじめての参拝で「鳥居」を授かります'}
-      </p>
+      {great && (
+        <div className="shrine-detail-great">
+          <PartThumb id={toYashiroId(great)} size={132} />
+          <p>
+            {describeShrine(great)}
+            {great.deity && <small>{great.deity}</small>}
+            <b>{findYashiroVisit(game.state, great) ? '写しを授かりました' : '参拝すると、この社の写しを授かります'}</b>
+          </p>
+        </div>
+      )}
+
+      {(lastVisit || !great) && (
+        <p className="shrine-detail-gift">
+          {lastVisit
+            ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）`
+            : milestone && milestone.shrines === new Set(game.state.visits.map(v => v.shrineId)).size + 1
+            ? `はじめての参拝で「${milestone.parts.map(id => getPart(id).name)[0]}」を授かります`
+            : 'はじめての参拝で「鳥居」を授かります'}
+        </p>
+      )}
 
       {message && <p className="shrine-detail-message" role="status">{message}</p>}
 

@@ -1,6 +1,7 @@
 // Wikidata（CC0）から日本の神社を取り出し、public/data/shrines.json を作り直す
 // 使い方: node scripts/build-shrines.mjs
 import { writeFile } from 'node:fs/promises';
+import { correctShrines } from './shrine-corrections.mjs';
 
 const OUTPUT = new URL('../public/data/shrines.json', import.meta.url);
 const SHRINE = '?s wdt:P31/wdt:P279* wd:Q845945 ; wdt:P17 wd:Q17 ; wdt:P625 ?c .';
@@ -80,10 +81,7 @@ places.forEach(({ s, l, c, k, rl, links }) => {
   ]);
 });
 
-// よく知られた神社ほど前に置く。地図で名前を出す順にも使う
-const rows = [...shrines.values()].sort(
-  (a, b) => b[7] - a[7] || Number(a[0].slice(1)) - Number(b[0].slice(1))
-);
+const rows = correctShrines([...shrines.values()]);
 
 await writeFile(
   OUTPUT,
