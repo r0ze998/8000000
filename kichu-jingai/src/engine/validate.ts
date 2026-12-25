@@ -55,6 +55,9 @@ export function validateCase(c: CaseFile): string[] {
     }
   });
 
+  // 場の外の発言
+  for (const st of c.loose ?? []) bad(!Object.values(c.cards).some((k) => breaks(k, st)), `場の外の嘘 ${st.id} を崩す札がない`);
+
   // 解の一意性（物証だけで足りること）
   const sol = candidates(c.deathSlot, allFacts(c));
   bad(sol.length !== 1 || sol[0] !== c.ai, `解が一意でない: ${sol.join(',')}`);

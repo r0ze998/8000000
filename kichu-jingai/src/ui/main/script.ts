@@ -4,6 +4,7 @@ import { ambience, setMusic, sfx } from '../audio';
 import { joined, type Beat } from '../story';
 import { L } from '../lang';
 import { lastNote, parcel, riceEcho } from './nights';
+import { lastEcho, pointedEcho } from './act2';
 
 /**
  * 本編の脚本。犯人は、孫のひなに成り代わったAI。事件は番号 10126 に固定してある。
@@ -196,6 +197,7 @@ export const PAPERS: { text: string; hand: number; tell: string }[] = [
 /** 指を差されたひなの、最初の一言。それまでの付き合い方が返ってくる */
 export const pointed = (g: GameState, said: Said) => [
   { who: 'hina' as const, expr: 'normal' as const, text: L('……うち、なんだ', '...So it’s me.') },
+  ...pointedEcho(said),
   { who: 'hina' as const, expr: 'smirk' as const, text: g.stance.hina === 'ally' ? L('退学のこと、黙っててくれたよね。……あれ、うれしかったんだけどな', 'You kept quiet about the expulsion. ...That made me really happy, you know.')
     : said.pact === 'yes' ? L('組もうって、言ってくれたのに。……隣、うちの席だったのに', 'You said we were a team. ...That was my seat, right next to you.')
       : said.pact === 'doubt' ? L('最後まで、ちゃんと疑っててくれたんだ。……えらいじゃん', 'You really did suspect me right to the end. ...Good for you.')
@@ -241,9 +243,10 @@ export const herOwnSin = (ok: boolean, said: Said): Beat[] => [
 ];
 
 /** 引導の前の、最後の問い */
-export const lastQuestion: Beat[] = [
+export const lastQuestion = (said: Said): Beat[] => [
   { place: 'candle', cam: { z: 1.04 }, k: 'cap', text: L('棺の蓋が、開いていた。', 'The coffin lay open.'), on: () => { setMusic('off'); ambience('rain', 0.1); } },
   ...lastNote,
+  ...lastEcho(said),
   { k: 'say', who: 'hina', expr: 'blank', text: L('ね。最後に、いっこだけ、訊いていい？', 'Hey. Can I ask one last thing?') },
   { k: 'say', who: 'hina', expr: 'blank', slow: L(95, 48), text: L('じいじを、殺したこと。……あれ、罪に、なった？', 'Killing Gramps. ...Did that count as a sin?'), on: sfx.heart },
   { k: 'choose', id: 'verdict', q: L('ひなの問いに、答える', 'Answer Hina’s question'), options: [

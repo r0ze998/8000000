@@ -84,6 +84,8 @@ export interface Round {
   hand: string[];
   /** 幕の後半。ここで、前半に組み上がった間違いを崩す */
   second?: Round;
+  /** 論戦のあとに並べる告白。このなかから、裏のないものを探す */
+  sift?: PersonId[];
 }
 
 export type Spot =
@@ -125,4 +127,6 @@ export interface CaseFile {
   confessionCard: Partial<Record<PersonId, string>>;
   /** 一幕を試作の版に組み替えた事件 */
   recast?: boolean;
+  /** 論戦の場には出さないが、本人が口にした発言。告発の証明には使える */
+  loose?: Statement[];
 }

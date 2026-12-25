@@ -50,7 +50,7 @@ export function Title({ onStart, onOther, onTrial, onResume, saved, seed }: { on
       <div className="paper"><h1 aria-label="GUILTY IS HUMAN"><Logo /></h1><i className="cord" /></div>
       <div className="tag">{L('罪だけが、お前の人間証明。', 'Only your sins prove you’re human.')}</div>
       <nav>
-        {onTrial ? (['a', 'b'] as const).map((t) => <button key={t} type="button" className={`btn red trial-${t}`} onClick={() => { unlockAudio(); sfx.bigBell(); onTrial(t); }}>{L(`一幕・${trialName(t)}`, `Act 1: ${trialName(t)}`)}</button>)
+        {onTrial ? (['a', 'b'] as const).map((t) => <button key={t} type="button" className={`btn red trial-${t}`} onClick={() => { unlockAudio(); sfx.bigBell(); onTrial(t); }}>{L(`試作・${trialName(t)}`, `Version ${trialName(t)}`)}</button>)
           : onResume ? <>
             <button type="button" className="btn red go" autoFocus onClick={() => { unlockAudio(); sfx.bigBell(); onResume(); }}>{L('続きから', 'Continue')}</button>
             <button type="button" className={`btn new ${sure === 'new' ? 'red' : 'sub'}`} onBlur={() => setSure('')} onClick={() => { if (sure !== 'new') { sfx.pick(); setSure('new'); return; } unlockAudio(); sfx.bigBell(); onStart(); }}>{sure === 'new' ? L('続きを消して、始める', 'Erase and start over') : L('はじめから', 'New Game')}</button></>
@@ -59,7 +59,7 @@ export function Title({ onStart, onOther, onTrial, onResume, saved, seed }: { on
         <button type="button" className="btn sub" onClick={() => setOpt(true)}>{L('設定', 'Settings')}</button>
         <button type="button" className="btn sub lang" lang={EN ? 'ja' : 'en'} onClick={() => setLang(EN ? 'ja' : 'en')}>{EN ? '日本語' : 'English'}</button>
       </nav>
-      <div className="foot">{saved ? <><b>{L('続き　', 'Saved at: ')}{saved}</b></> : onTrial ? L('試遊版。二つの一幕を、好きなほうから', 'Playtest. Two versions of Act 1, in either order') : seed !== null ? L(`事件番号 ${seed}`, `Case no. ${seed}`) : onOther ? L('別の夜では、犯人も嘘も毎回変わる', 'On another night, the culprit and the lies change every time') : L('本編', 'The main story')}{L('　／　音が出ます', ' / Best with sound')}</div>
+      <div className="foot">{saved ? <><b>{L('続き　', 'Saved at: ')}{saved}</b></> : onTrial ? L('試遊版。一幕と二幕を、甲と乙の好きなほうから', 'Playtest. Two versions of Acts 1 and 2, in either order') : seed !== null ? L(`事件番号 ${seed}`, `Case no. ${seed}`) : onOther ? L('別の夜では、犯人も嘘も毎回変わる', 'On another night, the culprit and the lies change every time') : L('本編', 'The main story')}{L('　／　音が出ます', ' / Best with sound')}</div>
       {opt && <SettingsPanel onClose={() => setOpt(false)} />}
     </div>
   );

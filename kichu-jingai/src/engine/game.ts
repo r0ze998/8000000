@@ -38,6 +38,10 @@ export interface GameState {
   /** 論戦で取った言質 */
   words: string[];
   guesses: Guess[];
+  /** 告白に裏があるかを、本人に訊いた相手。訊いた順 */
+  asked: PersonId[];
+  /** 裏がないと見た告白の主。決めなかったなら null */
+  picked: PersonId | null;
   ap: number;
   beads: number;
   found: string[];
@@ -68,7 +72,7 @@ export interface GameState {
 export function newGame(seed: number, edit: (c: CaseFile) => CaseFile = (c) => c): GameState {
   const c = edit(generateCase(seed));
   return {
-    case: c, phase: 'investigate', act: 0, half: 0, words: [], guesses: [], ap: c.acts[0]!.ap, beads: TUNING.startBeads,
+    case: c, phase: 'investigate', act: 0, half: 0, words: [], guesses: [], asked: [], picked: null, ap: c.acts[0]!.ap, beads: TUNING.startBeads,
     found: [...c.startCards], opened: [], broken: [],
     self: SELF_SHARE, reserve: RESERVE, pool: 0,
     shares: Object.fromEntries(PERSON_IDS.map((p) => [p, c.people[p].share])) as Record<PersonId, number>,
@@ -245,7 +249,7 @@ export function resolveSecret(g: GameState, choice: 'expose' | 'deal'): GameStat
 
 export function endDebate(g: GameState): GameState {
   if (g.phase !== 'debate' || g.pending || liesLeft(g) > 0) return g;
-  if (roundOf(g)?.second || g.half) return { ...g, phase: 'theory' };
+  if (roundOf(g)?.second || roundOf(g)?.sift || g.half) return { ...g, phase: 'theory' };
   const act = g.act + 1;
   const next = g.case.acts[act];
   if (next) return { ...g, act, phase: 'investigate', ap: next.ap };
@@ -255,12 +259,24 @@ export function endDebate(g: GameState): GameState {
 
 /** 見立てを書いて、先へ進む。前半のあとなら後半の論戦へ、後半のあとなら次の幕へ */
 export function writeGuess(g: GameState, guess: Guess): GameState {
-  if (g.phase !== 'theory') return g;
+  if (g.phase !== 'theory' || roundOf(g)?.sift) return g;
   const s: GameState = { ...g, guesses: [...g.guesses, guess], words: [] };
   if (!g.half) { const x: GameState = { ...s, half: 1, phase: 'debate' }; return { ...x, checkpoint: { ...x, checkpoint: null } }; }
   // 言質は幕の終わりに手放す。告発の札選びを、紛らわしくしないため
   const act = g.act + 1;
   return { ...s, half: 0, act, phase: 'investigate', ap: g.case.acts[act]!.ap, found: s.found.filter((id) => g.case.cards[id]!.kind !== 'word') };
+}
+
+/** 告白を疑い、本人に訊く。人間なら証しが返ってきて、疑ったことだけが残る。数珠は動かない */
+export function doubt(g: GameState, p: PersonId): GameState {
+  if (g.phase !== 'theory' || !roundOf(g)?.sift?.includes(p) || g.asked.includes(p)) return g;
+  return { ...g, asked: [...g.asked, p] };
+}
+/** 告白の頁を閉じて、次の幕へ。決めないまま閉じてもよい */
+export function closeSift(g: GameState, picked: PersonId | null): GameState {
+  if (g.phase !== 'theory' || !roundOf(g)?.sift) return g;
+  const act = g.act + 1;
+  return { ...g, picked, act, phase: 'investigate', ap: g.case.acts[act]!.ap };
 }
 
 // ---------------------------------------------------------------- 最終告発
@@ -276,7 +292,7 @@ export function accuse(g: GameState, p: PersonId): { state: GameState; correct: 
 export function proofIsValid(c: CaseFile, step: number, cardId: string): boolean {
   const f = c.cards[cardId]?.fact;
   if (!f) return false;
-  const aiSays = c.rounds.flatMap((r) => flatStatements(r.statements)).filter((s) => s.speaker === c.ai && s.lie);
+  const aiSays = [...c.rounds.flatMap((r) => flatStatements(r.statements)), ...(c.loose ?? [])].filter((s) => s.speaker === c.ai && s.lie);
   if (step === 0) {
     return aiSays.some((s) => s.claim.t === 'at' && contradicts(f, s.claim));
   }

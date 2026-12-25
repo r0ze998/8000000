@@ -19,6 +19,7 @@ import * as main from './main/banter';
 import * as trial from './main/act1';
 import { MEMORY } from './main/nights';
 import { borrowed } from './main/script';
+import { ending2 } from './main/act2';
 import { Play } from './Prologue';
 
 /** 時間の調整値。すべてミリ秒、または発言内の割合 */
@@ -249,7 +250,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
     if (!running || !st) return;
     clock.current.burn = Math.min(full - 500, clock.current.burn + (talky ? TIME.askCost : TIME.pressCost));
     sfx.heart();
-    const q = talky && question(g, st.id);
+    const q = question(g, st.id);
     if (q) {
       const again = pressed.current.has(st.id), tip = again && trial.WHISPER[st.id];
       pressed.current.add(st.id);
@@ -288,7 +289,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
   }, [hold]);
 
   const resume = () => {
-    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: talky ? trial.ending(g) : isMain(g) ? main.ENDING[g.act]! : [{ text: ENDING[g.act]! }] });
+    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: talky ? trial.ending(g) : round.sift ? ending2 : isMain(g) ? main.ENDING[g.act]! : [{ text: ENDING[g.act]! }] });
     else setMode({ k: 'run' });
   };
   const decide = (who: PersonId, c: 'expose' | 'deal') => {

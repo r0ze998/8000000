@@ -10,6 +10,7 @@ import { newAim, preloadLayers, Relit, ROOM_OPTICS, type Frame } from './Relit';
 import { itemLayers, itemUrl, roomLayers } from './rooms';
 import { isMain } from './main';
 import { NOTES as MAIN_NOTES, TALK } from './main/banter';
+import { grudge } from './main/act2';
 import { ITEMS, ON_FATHER, SCENES } from './scene';
 import { L } from './lang';
 
@@ -57,7 +58,7 @@ function Talk({ g, p, onClose }: { g: GameState; p: PersonId; onClose: () => voi
   const d = PEOPLE[p];
   const ask = (k: number) => {
     sfx.ok(); setAsked((a) => [...a, k]);
-    setLine({ k, text: k === 0 ? (isMain(g) && TALK[p]?.[g.act as 0 | 1 | 2]) || (g.case.people[p].isAI ? d.talkAI : d.talk)[g.act]! : ON_FATHER[p][g.act]! });
+    setLine({ k, text: k === 0 ? grudge(g, p) || (isMain(g) && TALK[p]?.[g.act as 0 | 1 | 2]) || (g.case.people[p].isAI ? d.talkAI : d.talk)[g.act]! : ON_FATHER[p][g.act]! });
   };
   if (line) return <Dialogue key={line.k} lines={[{ who: p, expr: 'normal', text: line.text }]} onDone={() => setLine(null)} />;
   return (

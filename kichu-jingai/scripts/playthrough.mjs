@@ -3,7 +3,7 @@
  *   npm run play              本編を18区間（序章・続きから・幕間・寝ずの番を前後半・1幕・遊び比べの1幕を6つ・2幕・3幕の捜査・3幕の論戦・二つの結末・敗北とやり直し）、「別の夜」を4区間に分け、6本ずつ並列で検証
  *   npm run play -- --part rooms  全12部屋の全物証を一つずつ手に取る。3本並列（約1分半）
  *   npm run play -- --full    題字から結末まで切れ目なく1本で遊ぶ（約3分）
- *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--part story|keep|acts|vigila|vigilb|1|act1a|act1b|act1c|act1d|act1e|act1f|2|3|3d|end|let|lose]
+ *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--part story|keep|acts|vigila|vigilb|1|act1a|act1b|act1c|act1d|act1e|act1f|act2a|act2b|act2c|act2d|2|3|3d|end|let|lose]
  * 区間実行では、前の幕までをエンジンで進めた状態から始める。
  * どの札が正しいかの判定にだけ、開発時に window.__kichu へ公開される状態を使う。
  */
@@ -25,8 +25,8 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 mkdirSync(OUT, { recursive: true });
 const PART = arg('part', has('full') ? 'full' : null);
 if (!PART || PART === 'rooms') {
-  const main = ['story', 'keep', 'acts', 'vigila', 'vigilb', '1', 'act1a', 'act1b', 'act1c', 'act1d', 'act1e', 'act1f', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
-  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let' && p !== 'keep' && !p.startsWith('act1') && !p.startsWith('vigil'));
+  const main = ['story', 'keep', 'acts', 'vigila', 'vigilb', '1', 'act1a', 'act1b', 'act1c', 'act1d', 'act1e', 'act1f', 'act2a', 'act2b', 'act2c', 'act2d', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
+  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let' && p !== 'keep' && !/^act[12]/.test(p) && !p.startsWith('vigil'));
   const codes = [];
   const lane = async () => { // 重くなりすぎないよう、同時に開くのは6本まで
     for (let job; (job = jobs.shift());) {
@@ -42,7 +42,8 @@ if (!PART || PART === 'rooms') {
   process.exit(codes.every((c) => c === 0) ? 0 : 1);
 }
 const FIRST = { 1: 0, 2: 1, 3: 2, '3d': 2, end: 3, let: 3, lose: 0 }[PART] ?? 0;
-const TRIAL = /^act1[a-f]$/.test(PART); // a はいままでの一幕を終えて、続けて試作を選ぶ。 試作の一幕。b 捜査、c 前半の論戦で問い詰めと足りない札、f 前半の論戦を解く、d 真壁の整理と見立て、e 後半の論戦から一幕の終わりまで
+const TRIAL2 = /^act2[a-d]$/.test(PART); // 試作の二幕。d 論戦を通して頁が開くまで、a 三人とも疑ってひなに本当を言う、b 決めずにほかの名を言う、c 疑いながら言わず、告発から結末まで
+const TRIAL = /^act1[a-f]$/.test(PART) || TRIAL2; // a はいままでの一幕を終えて、続けて試作を選ぶ。 試作の一幕。b 捜査、c 前半の論戦で問い詰めと足りない札、f 前半の論戦を解く、d 真壁の整理と見立て、e 後半の論戦から一幕の終わりまで
 const LAST = { act1a: 0, act1b: 0, act1c: 0, act1d: 0, act1e: 0, act1f: 0, 1: 0, 2: 1, 3: 2, '3d': 2, lose: 0 }[PART] ?? 2;
 const FAIL = PART === 'end' || PART === 'lose';
 const profile = mkdtempSync(join(tmpdir(), 'kichu-chrome-'));
@@ -291,8 +292,70 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
     await tell('false', ''); await tell(`document.querySelector('.vigil')`, 'rice', PART === 'end' ? 1 : 0);
     await interlude(`document.querySelector('.inv')`, '');
   }
+  if (TRIAL2) {
+    await until(`document.querySelector('.inv')`);
+    /** 一手ずつ解いて進める。upto は、そこで止める幕 */
+    const solve = (upto, phase) => ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=${G};for(let n=0;n<200&&!(g.act===${upto}&&g.phase==='${phase}')&&g.phase!=='accuse';n++){
+      if(g.pending)g=E.resolveSecret(g,'${POLICY === 'deal' ? 'deal' : 'expose'}');
+      else if(g.phase==='investigate'){for(const s of g.case.acts[g.act].spots.filter(s=>s.kind==='key'))g=E.search(g,s.id).state;g=E.startDebate(g).state}
+      else if(g.phase==='theory')g=E.writeGuess(g,{who:'renji',why:'money',card:'sight-renji'});
+      else if(E.liesLeft(g)===0)g=E.endDebate(g);
+      else{const h=E.liveStatements(g).filter(s=>s.lie).flatMap(s=>E.handOf(g).filter(c=>E.breaks(g.case.cards[c],s)).map(c=>[s.id,c]))[0];if(h)g=E.strike(g,h[0],h[1],false).state;else for(const s of E.liveStatements(g))g=E.question(g,s.id)?.state??g}}
+      window.__kichu.setG(g);return g.phase+g.act})()`);
+    await solve(1, 'investigate');
+    // 一幕の終わりの頁と、一幕のあとの幕間
+    await until(`document.querySelector('.trialend')`); await sleep(300); await click('.trialend .btn', 1); await interlude(`document.querySelector('.inv')`, '');
+    await solve(1, PART === 'act2d' ? 'debate' : 'theory');
+    if (PART === 'act2d') {
+      await until(`document.querySelector('.debate .banner')`); await closeBanner(); await talk(`document.querySelector('.hand')`);
+      const did = new Set(), began = Date.now();
+      while (await ev(`${G}.phase==='debate'`)) {
+        if (Date.now() - began > 110000) { await shot('STUCK'); throw new Error('論戦が進まない'); }
+        const s = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=${G};if(!document.querySelector('.hand')||document.querySelector('.dialogue,.cut,.choice,.mondo'))return{busy:1};const x=E.liveStatements(g).find(s=>s.id===document.querySelector('.say')?.dataset.st);if(!x||!document.querySelector('.point.dark'))return{};const h=E.handOf(g);return{id:x.id,near:x.near?h.findIndex(i=>x.near[i])+1:0,card:x.lie?h.findIndex(i=>E.breaks(g.case.cards[i],x))+1:0}})()`);
+        if (s.busy) {
+          if (await ev(`!!document.querySelector('.dialogue.loud')&&!document.querySelector('.lies i:not(.torn)')`)) await mondo(1);
+          else if (await ev(`!!document.querySelector('.choice')`)) { await click('.half.ex'); await sleep(200); }
+          else await key('Enter');
+          await sleep(90); continue;
+        }
+        if (s.near && !did.has('near')) { did.add('near'); const b = await ev(`${G}.beads`); await key(String(s.near)); await key(' '); await until(`document.querySelector('.dialogue')`, 3000, '足りない札の返事'); await sleep(200); await key('Enter'); await sleep(250); await shot('near-hina'); if (await ev(`${G}.beads`) !== b) throw new Error('足りない札で数珠が減った'); await talk(`document.querySelector('.hand')`); continue; }
+        if (s.near && !did.has('ask')) { did.add('ask'); await key('f'); await until(`document.querySelector('.dialogue')`, 3000, 'ひなの続きの話'); await sleep(200); await key('Enter'); await sleep(250); await shot('ask-hina'); await talk(`document.querySelector('.hand')`); continue; }
+        if (s.card && did.size === 2) { for (let m = 0; m < 3 && await ev(`!!document.querySelector('.murmur')`); m++) { try { await click('.murmur'); } catch { /* 流れて消えた */ } } await key(String(s.card)); await key(' '); await sleep(500); } else await sleep(80);
+      }
+      if (did.size !== 2) throw new Error('ひなの発言を確かめていない');
+    }
+    await until(`document.querySelector('.sift')`); await sleep(700); await shot('sift');
+    if (PART === 'act2d') return ev(`({phase:${G}.phase,act:${G}.act,broken:${G}.broken.length,misses:${G}.misses})`);
+    if (!(await ev(`document.querySelector('.sift footer .btn.red').disabled`))) throw new Error('選ばずに疑える');
+    const before = await ev(`JSON.stringify([${G}.beads,${G}.self])`);
+    await click('.sift .cards button', 5); await sleep(300);
+    if (PART === 'act2a') for (const [n, who] of [[0, 'renji'], [1, 'hisako']]) {
+      if (n) await key(String(n + 1)); else await click('.conf', n);
+      await sleep(350); await shot(`sift-pick-${who}`); await click('.sift footer .btn', 1); await until(`document.querySelector('.prologue')`); await tell('false', `aside-${who}`);
+      await until(`document.querySelector('.sift')`); await sleep(900); await shot(`sift-after-${who}`);
+      if (!(await ev(`document.querySelectorAll('.conf')[${n}].disabled&&${G}.asked.includes('${who}')`))) throw new Error('疑ったことが残らない');
+    }
+    if (PART === 'act2b') await click('.sift footer .btn', 0); else { await key('3'); await sleep(350); await shot('sift-pick-hina'); await click('.sift footer .btn', 1); }
+    await until(`document.querySelector('.prologue')`);
+    await tell(`document.querySelector('.whom')`, 'hina', { act2a: 0, act2b: 2, act2c: 1 }[PART]);
+    if (PART === 'act2b') { await until(`document.querySelector('.whom')`); await sleep(500); await shot('whom'); await click('.whom .who7 button', 0); await until(`document.querySelector('.prologue')`); await tell('false', 'named'); }
+    else { await sleep(100); if (await ev(`!!document.querySelector('.prologue')`)) await tell('false', 'ask', PART === 'act2a' ? 0 : 1); }
+    await until(`document.querySelector('.trialend')`); await sleep(500); await shot('trialend2');
+    if (await ev(`JSON.stringify([${G}.beads,${G}.self])`) !== before) throw new Error('疑っただけで、数珠か取り分が動いた');
+    if (await ev(`JSON.stringify([${G}.picked,${G}.asked.length])`) !== { act2a: '["hina",2]', act2b: '[null,0]', act2c: '["hina",0]' }[PART]) throw new Error('頁に書いたことが残らない');
+    await ev(`(()=>{navigator.clipboard.writeText=async(t)=>{window.__copied=t}})()`); await click('.trialend .btn', 0); await until(`window.__copied`); perf.report = await ev(`window.__copied.split('\\n').slice(0,6).join(' | ')`);
+    await click('.trialend .btn', 1); await until(`document.querySelector('.prologue')`, 5000, '遺言の続き');
+    await interlude(`document.querySelector('.inv')`, '');
+    if (PART === 'act2a') { // 疑われた蓮司は、三幕でその話をする
+      await closeBanner(); await until(`!document.querySelector('.banner')`); const tabs = await ev(`document.querySelectorAll('.map .tab').length`); let met = false;
+      for (let t = 0; t < tabs && !met; t++) { await goRoom(t); for (let n = 0; n < await ev(`document.querySelectorAll('.stand').length`) && !met; n++) { if (!(await ev(`!!document.querySelectorAll('.stand')[${n}].querySelector('.p-renji,.p-hisako')`))) continue; await click('.stand', n); await until(`document.querySelector('.asking')`); await sleep(400); await click('.topic', 0); await sleep(300); await key('Enter'); await sleep(500); await shot('grudge'); met = await ev(`/さっきは|先ほど|earlier/.test(document.querySelector('.dialogue')?.textContent??'')`); if (!met) throw new Error('疑ったことを、本人が覚えていない'); } }
+      perf.met = met;
+    }
+    if (PART !== 'act2c') return ev(`({act:${G}.act,asked:${G}.asked,picked:${G}.picked})`);
+    await solve(3, 'accuse');
+  }
   if (FIRST > 0) await ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=E.newGame(${SEED}),n=0;for(let a=0;a<${FIRST};a++){for(const s of [...g.case.acts[a].spots].sort((x,y)=>(y.kind==='key')-(x.kind==='key')))g=E.search(g,s.id).state;g=E.startDebate(g).state;while(E.liesLeft(g)>0){const h=g.case.rounds[a].hand;const x=E.liveStatements(g).flatMap(s=>h.filter(i=>E.contradicts(g.case.cards[i].fact,s.claim)).map(i=>[s.id,i]))[0];g=E.strike(g,x[0],x[1],true).state;if(g.pending)g=E.resolveSecret(g,'${POLICY}'==='mix'?(n++%2?'deal':'expose'):'${POLICY}')}g=E.endDebate(g)}if(${PART === 'let'})for(const p of g.case.humans)g=E.sitWith(E.sitWith(g,p),p);window.__kichu.setG(g)})()`);
-  for (let act = FIRST; act <= LAST; act++) {
+  for (let act = TRIAL2 ? 9 : FIRST; act <= LAST; act++) {
     if (PART === 'act1a') {
       await until(`document.querySelector('.inv')`);
       await ev(`import('/src/engine/index.ts').then(E=>{let g=${G};for(const s of g.case.acts[0].spots.filter(s=>s.kind==='key'))g=E.search(g,s.id).state;g=E.startDebate(g).state;for(const s of E.liveStatements(g).filter(s=>s.lie)){g=E.strike(g,s.id,E.handOf(g).find(c=>E.breaks(g.case.cards[c],s)),false).state;if(g.pending)g=E.resolveSecret(g,'expose')}window.__kichu.setG(E.endDebate(g))})`);
@@ -435,7 +498,7 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
       } else await sleep(60);
     }
   }
-  if (TRIAL) { // 一幕の終わりの頁。答えは入力でき、続きへ進める
+  if (TRIAL && !TRIAL2) { // 一幕の終わりの頁。答えは入力でき、続きへ進める
     await until(`document.querySelector('.trialend')`); await sleep(500); await shot('trialend');
     await click('.q3 textarea'); await cdp('Input.insertText', { text: EN ? 'Not sure yet' : 'まだ分からない' }); await click('.q3 .why5 button', 0); await shot('trialend-filled');
     if (!(await ev(`document.querySelector('.q3 textarea').value.length>3`))) throw new Error('答えを書けない');
@@ -454,6 +517,7 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
   }
   await click('.line7 button', await ev(`Object.keys(${G}.shares).indexOf(${G}.case.ai)`)); await sleep(700); await shot('accuse-ai');
   await click('.acc>.btn.red');
+  if (TRIAL2) for (let n = 0; n < 3; n++) { await until(`document.querySelector('.dialogue')`); await sleep(1500); await key('Enter'); await sleep(250); await shot(`pointed${n}`); if (n < 2) { await key('Enter'); await sleep(250); } }
   for (let s = 0; s < 3; s++) {
     await talk(`document.querySelector('.proof')`); await sleep(500); await shot(`proof${s + 1}`);
     const i = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=${G};return g.found.findIndex(id=>E.proofIsValid(g.case,g.proofs.length,id))})()`);

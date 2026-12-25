@@ -27,6 +27,8 @@ const ASK = [
   { no: L('証明 二', 'Proof 2'), h: L('お前は、人間ではない', 'You are not human'), p: L('体験していないことを、見てきたように語った。その証の札を突きつけろ。', 'This one spoke of things it never lived through. Present a card that proves it.'), q: L('私は人間だ', 'I am human') },
   { no: L('証明 三', 'Proof 3'), h: L('その目撃は、作り話だ', 'That sighting is made up'), p: '', q: L('見た', 'I saw them') },
 ];
+/** 試作では、二つめの居場所を崩したとはかぎらない。崩した、とは言わない */
+const TWICE = L('この者は、あの刻の居場所を、二度語った。そのどちらかを否む札を突きつけろ。', 'This one gave two accounts of where they were at that hour. Present a card that denies either one.');
 /** 本編の三つめ。崩すのはAIの嘘ではなく、娘をかばう父の嘘 */
 const LIE = { no: L('証明 三', 'Proof 3'), h: L('その自白は、嘘だ', 'That confession is a lie'), p: L('{T}、総一は書斎にいなかった。ほかの場所に残った、総一の跡を突きつけろ。', 'At {T}, Soichi was not in the study. Present the trace Soichi left somewhere else.'), q: L('私が、親父を殺した', 'I killed my father') };
 
@@ -118,7 +120,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
       {mode.k === 'ask' && (
         <div className="proof">
           <div className="ask"><span className="no">{ask.no}</span><h3>{ask.h}</h3>
-            <p>{father ? LIE.p.replace('{T}', T) : step === 2 ? L(`${PEOPLE[g.case.scapegoat].name}（痕跡：${PEOPLE[g.case.scapegoat].trace}）が、${T}に書斎ではない場所にいた札を突きつけろ。`, `Present the card that places ${PEOPLE[g.case.scapegoat].name} (trace: ${PEOPLE[g.case.scapegoat].trace.toLowerCase()}) somewhere other than the study at ${T}.`) : ASK[step]!.p}</p></div>
+            <p>{father ? LIE.p.replace('{T}', T) : step === 2 ? L(`${PEOPLE[g.case.scapegoat].name}（痕跡：${PEOPLE[g.case.scapegoat].trace}）が、${T}に書斎ではない場所にいた札を突きつけろ。`, `Present the card that places ${PEOPLE[g.case.scapegoat].name} (trace: ${PEOPLE[g.case.scapegoat].trace.toLowerCase()}) somewhere other than the study at ${T}.`) : step === 0 && g.case.loose ? TWICE : ASK[step]!.p}</p></div>
           <div className="grid">{g.found.map((id) => <CardView key={id} card={g.case.cards[id]!} onClick={() => submit(id)} />)}</div>
         </div>
       )}
@@ -127,7 +129,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
       {burst && mode.k === 'talk' && (burst.k === 'beads' ? <BeadBurst key={burst.n} /> : <Shock key={burst.n} kind="point" />)}
       {mode.k === 'talk' && <Dialogue key={mode.lines[0]!.text} lines={mode.lines} onDone={() => setMode(mode.then)} />}
       {mode.k === 'vote' && <Votes g={g} onDone={(pass) => (pass ? setMode({ k: 'etoki' }) : setG(settle(g)))} />}
-      {mode.k === 'etoki' && <Etoki g={g} used={used} onDone={() => setMode(main ? { k: 'scene', id: 'last', beats: lastQuestion, then: { k: 'indo' } } : { k: 'indo' })} />}
+      {mode.k === 'etoki' && <Etoki g={g} used={used} onDone={() => setMode(main ? { k: 'scene', id: 'last', beats: lastQuestion(said), then: { k: 'indo' } } : { k: 'indo' })} />}
       {mode.k === 'indo' && <Indo onLet={main ? () => { setMusic('off'); onTell('fate', 'let'); setG(settle(g)); } : undefined} onDone={() => { onTell('fate', 'sent'); sfx.bigBell(); setMusic('off'); setMode({ k: 'white' }); setTimeout(() => setMode({ k: 'bye' }), 1700); }} />}
       {mode.k === 'white' && <div className="white">送{EN && <small>Farewell</small>}</div>}
       {mode.k === 'bye' && <Dialogue lines={[{ who: ai, expr: 'blank', glitch: 1, text: PEOPLE[ai].farewell }, { text: L('線香の煙が、まっすぐ立ちのぼった。', 'The incense smoke rose, perfectly straight.') }]} onDone={() => setG(settle(g))} />}

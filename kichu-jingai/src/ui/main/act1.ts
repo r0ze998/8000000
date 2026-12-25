@@ -3,6 +3,7 @@ import type { Line } from '../bits';
 import type { Expr } from '../portraits';
 import { sfx } from '../audio';
 import { L } from '../lang';
+import { recast2 } from './act2';
 
 /**
  * 試作の一幕。「間違った推理を自分で組み、自分で壊す」。
@@ -24,8 +25,9 @@ const word = (id: string, person: PersonId, name: string, text: string): Card =>
 const NOT_YET = L('それも本当だ。だが、まだ足りない。', 'That is true as well. But it is not enough.');
 const near = (ja: string, en: string) => `${NOT_YET}${L('', ' ')}${L(ja, en)}`;
 
-/** 本編の事件の、一幕だけを組み替える。二幕から先は、そのまま続く */
-export function recast(c: CaseFile): CaseFile {
+/** 試作の事件。一幕と、二幕の終わりを組み替える。三幕は元のまま */
+export const recast = (c: CaseFile): CaseFile => recast2(recast1(c));
+function recast1(c: CaseFile): CaseFile {
   const T = c.slots[c.deathSlot]!, before = c.slots[1]!;
   const debt = c.cards['sight-renji']!;
   const cards: Record<string, Card> = {

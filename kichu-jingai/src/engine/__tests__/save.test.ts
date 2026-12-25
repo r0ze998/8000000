@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  breaks, endDebate, handOf, liesLeft, liveStatements, newGame, pack, question, resolveSecret, restful, search, startDebate, strike, unpack, writeGuess,
+  breaks, closeSift, doubt, endDebate, handOf, liesLeft, liveStatements, newGame, pack, question, resolveSecret, restful, roundOf, search, startDebate, strike, unpack, writeGuess,
   type CaseFile, type GameState,
 } from '..';
 
@@ -16,6 +16,7 @@ function walk(g0: GameState): GameState[] {
   const to = (x: GameState) => { g = x; out.push(x); };
   for (let n = 0; g.phase !== 'accuse' && n < 400; n++) {
     if (g.pending) to(resolveSecret(g, n % 2 ? 'expose' : 'deal'));
+    else if (g.phase === 'theory' && roundOf(g)?.sift) to(g.asked.length ? closeSift(g, 'hina') : doubt(g, 'renji'));
     else if (g.phase === 'theory') to(writeGuess(g, { who: 'renji', why: 'money', card: 'sight-renji' }));
     else if (g.phase === 'investigate') {
       const s = g.case.acts[g.act]!.spots.find((x) => x.kind === 'key' && !g.opened.includes(x.id));
@@ -44,6 +45,11 @@ describe('途中の記録', () => {
       expect(all.filter((g) => g.pending).some(restful)).toBe(false);
     });
   }
+  it('告白を疑った相手の欄がない、古い記録も読める', () => {
+    const p = JSON.parse(JSON.stringify(pack(newGame(10126))));
+    delete p.now.asked; delete p.now.picked;
+    expect([unpack(p, recast)!.asked, unpack(p, recast)!.picked]).toEqual([[], null]);
+  });
   it('中身が合わない記録は、捨てる', () => {
     const p = pack(newGame(10126));
     expect(unpack({ ...p, now: { ...p.now, found: ['nai-fuda'] } }, recast)).toBeNull();

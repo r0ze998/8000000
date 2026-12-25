@@ -20,6 +20,8 @@ export interface Said {
   pact?: 'yes' | 'alone' | 'doubt'; fate?: 'sent' | 'let'; name?: string;
   /** 本編だけ。夜食の感想、指切り、総一に教えた最初のひとこと */
   rice?: 'good' | 'sweet' | 'mother'; promise?: 'yes' | 'if'; welcome?: 'home' | 'sorry' | 'meal';
+  /** 試作だけ。「誰だと思う？」への返事。hid と blame は、疑っていながら言わなかったとき。named は口にした名 */
+  hina?: 'you' | 'hid' | 'unsure' | 'blame' | 'guess'; named?: PersonId;
 }
 
 /** 一幕のあと。闇の中で、AIのほうから話しかけてくる */

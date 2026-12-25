@@ -31,10 +31,10 @@ function solve(g: GameState): GameState {
 const ready = () => { let g = newGame(10126, recast); for (const s of g.case.acts[0]!.spots.filter((x) => x.kind === 'key')) g = search(g, s.id).state; return startDebate(g).state; };
 
 describe('試作の一幕', () => {
-  it('事件全体の不変条件を満たし、二幕からは元のまま', () => {
+  it('事件全体の不変条件を満たし、三幕は元のまま', () => {
     expect(validateCase(c)).toEqual([]);
     const old = generateCase(10126);
-    expect([c.rounds.slice(1), c.acts.slice(1), c.ai, c.scapegoat]).toEqual([old.rounds.slice(1), old.acts.slice(1), old.ai, old.scapegoat]);
+    expect([c.rounds[2], c.acts.slice(1), c.ai, c.scapegoat]).toEqual([old.rounds[2], old.acts.slice(1), old.ai, old.scapegoat]);
   });
   it('「死亡時刻か昨夜の話なら嘘」という読みは、三回に二回も当たらない', () => {
     const T = c.slots[c.deathSlot]!;
