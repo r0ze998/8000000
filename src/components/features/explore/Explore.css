@@ -30,6 +30,13 @@
   overflow: hidden;
 }
 
+@media (max-width: 899px) and (pointer: coarse) {
+  .explore-panel.searching {
+    top: calc(72px + env(safe-area-inset-top));
+    max-height: none;
+  }
+}
+
 .explore-search {
   display: flex;
   align-items: center;

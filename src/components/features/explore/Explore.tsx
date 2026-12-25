@@ -40,6 +40,7 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited, onPra
   const [selected, setSelected] = useState<Shrine | null>(null);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
@@ -111,8 +112,18 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited, onPra
     }
   }, []);
 
+  // 検索の途中は、キーボードに結果が隠れないよう一覧を上まで広げる。選ぶか確定するまで畳まない
+  const handleSearchKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    event.currentTarget.blur();
+    setIsSearching(false);
+  };
+
+  const closeKeyboard = () => (document.activeElement as HTMLElement | null)?.blur();
+
   const handleLocate = async () => {
     setSelected(null);
+    setIsSearching(false);
     await locate();
   };
 
@@ -125,9 +136,9 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited, onPra
 
   return (
     <div className="explore">
-      <div ref={containerRef} className="explore-map" aria-label="神社の地図" />
+      <div ref={containerRef} className="explore-map" aria-label="神社の地図" onPointerDown={() => setIsSearching(false)} />
 
-      <div className="explore-panel">
+      <div className={`explore-panel ${isSearching && !selected ? 'searching' : ''}`}>
         {selected ? (
           <ShrineDetail
             key={selected.id}
@@ -147,6 +158,9 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited, onPra
                 className="explore-search-input"
                 placeholder="神社の名前や地名"
                 aria-label="神社を検索"
+                enterKeyHint="search"
+                onFocus={() => setIsSearching(true)}
+                onKeyDown={handleSearchKey}
                 value={searchQuery}
                 onChange={event => setSearchQuery(event.target.value)}
               />
@@ -175,12 +189,19 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited, onPra
             ) : listStatus === 'loading' ? (
               <p className="explore-empty" role="status">神社の一覧を読み込んでいます…</p>
             ) : (
-              <ul className="explore-list">
+              <ul className="explore-list" onTouchMove={closeKeyboard}>
                 {results.map(({ shrine, distance }) => {
                   const great = findGreatShrine(shrine.id);
                   return (
                     <li key={shrine.id}>
-                      <button type="button" className={great ? 'great' : ''} onClick={() => setSelected(shrine)}>
+                      <button
+                        type="button"
+                        className={great ? 'great' : ''}
+                        onClick={() => {
+                          setIsSearching(false);
+                          setSelected(shrine);
+                        }}
+                      >
                         {great && <PartThumb id={toYashiroId(great)} size={56} />}
                         <span className="explore-name">
                           {shrine.name}
