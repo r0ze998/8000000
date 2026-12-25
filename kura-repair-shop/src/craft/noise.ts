@@ -23,12 +23,19 @@ export function fbm(x: number, y: number, z: number, oct = 4): number {
 const W = { f1: 0, f2: 0, id: 0 };
 /** 細胞ノイズ。f2-f1 が貫入や石目の線になる。戻り値は使い回すので、すぐ読むこと */
 export function cell(x: number, y: number, z: number): typeof W {
-  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
-  let f1 = 9, f2 = 9, id = 0;
-  for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
-    const h = P[(P[(P[(X + i) & 255]! + Y + j) & 255]! + Z + k) & 255]!, h2 = P[h ^ 85]!, h3 = P[h ^ 170]!;
-    const dx = i + h / 255 - (x - X), dy = j + h2 / 255 - (y - Y), dz = k + h3 / 255 - (z - Z), d = dx * dx + dy * dy + dz * dz;
-    if (d < f1) { f2 = f1; f1 = d; id = h; } else if (d < f2) f2 = d;
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = x - X, fy = y - Y, fz = z - Z;
+  let f1 = 81, f2 = 81, id = 0;
+  // 近い升から調べ、どう置いても届かない升は飛ばす
+  for (let c = 0; c < 3; c++) {
+    const k = c === 2 ? -1 : c, bz = k === 0 ? 0 : k < 0 ? fz * fz : (1 - fz) * (1 - fz); if (bz >= f2) continue;
+    for (let b = 0; b < 3; b++) {
+      const j = b === 2 ? -1 : b, by = bz + (j === 0 ? 0 : j < 0 ? fy * fy : (1 - fy) * (1 - fy)); if (by >= f2) continue;
+      for (let a = 0; a < 3; a++) {
+        const i = a === 2 ? -1 : a; if (by + (i === 0 ? 0 : i < 0 ? fx * fx : (1 - fx) * (1 - fx)) >= f2) continue;
+        const h = P[(P[(P[(X + i) & 255]! + Y + j) & 255]! + Z + k) & 255]!, dx = i + h / 255 - fx, dy = j + P[h ^ 85]! / 255 - fy, dz = k + P[h ^ 170]! / 255 - fz, d = dx * dx + dy * dy + dz * dz;
+        if (d < f1) { f2 = f1; f1 = d; id = h; } else if (d < f2) f2 = d;
+      }
+    }
   }
   W.f1 = Math.sqrt(f1); W.f2 = Math.sqrt(f2); W.id = id;
   return W;

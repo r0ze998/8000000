@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { FINISH_STEP, ROWS, STEPS, kindOf, type FinishId, type FormId, type Truth } from '../../engine';
 import { cluesOf, type Broken } from '../../craft/fracture';
-import { SHEET, shapeOf, uvOf, type Mesh, type V3 } from '../../craft/surface';
+import { shapeOf, uvOf, type Mesh, type V3 } from '../../craft/surface';
+import { fitting, scrollGear } from './itemGear';
 import { ItemMaterial, byteTex } from './itemMaterial';
-import { tile } from './textures';
 
 export function toGeometry(m: Mesh): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -43,12 +43,10 @@ export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Ar
   };
   const sign = (t: Truth) => { const c = cluesOf({ ...broken, shape: shapeOf(form) }); material.sign(t, ROWS.map((r) => markUv(form, c[r], 2.2))); };
   if (kindOf(form) === 'scroll') {
-    // 八双と軸棒
-    const w = new THREE.MeshStandardMaterial({ map: tile('kiri').map, color: 0x6b4a34, roughness: 0.6 }); extra.push(w);
-    const rod = (y: number, r: number, l: number) => { const g = new THREE.CylinderGeometry(r, r, l, 20); g.rotateZ(Math.PI / 2); extra.push(g); const o = new THREE.Mesh(g, w); o.position.y = y; o.castShadow = true; o.raycast = () => undefined; body.add(o); };
-    rod(SHEET.h + 0.03, 0.045, SHEET.w + 0.04); rod(-0.06, 0.085, SHEET.w + 0.02);
-    const cg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.5, SHEET.h + 0.07, 0), new THREE.Vector3(0, SHEET.h + 0.42, 0), new THREE.Vector3(0.5, SHEET.h + 0.07, 0)]), cm = new THREE.LineBasicMaterial({ color: 0x5a4a34 }); extra.push(cg, cm); const cord = new THREE.Line(cg, cm); cord.raycast = () => undefined; body.add(cord);
+    for (const o of scrollGear(form, extra)) body.add(o);
   }
+  // 鐶付・遊環など。胴の一部として、汚れも錆も同じだけ被る
+  const gear = fitting(form); if (gear) { const o = new THREE.Mesh(gear, material); o.castShadow = o.receiveShadow = true; o.raycast = () => undefined; extra.push(gear); body.add(o); }
   const seam = broken.paths.filter((p) => p.patch === 0).sort((a, b) => rise(b.line) - rise(a.line))[0], o: [number, number, number] = [0, 0, 1]; if (seam && kindOf(form) !== 'scroll' && kindOf(form) !== 'screen') { const m = seam.line[seam.line.length >> 1]!; shapeOf(form).patches[0]!.pos(m[0], m[1], o); }
   return { paths: broken.paths, dress, sign, form, body, pieces, material, mask: mt, front: Math.hypot(o[0], o[2]) < 0.05 ? 0 : -Math.atan2(o[0], o[2]), dispose: () => { extra.forEach((e) => e.dispose()); material.dispose(); mt.dispose(); m2.dispose(); } };
 }

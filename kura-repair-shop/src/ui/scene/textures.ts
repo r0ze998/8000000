@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import type { FormId, Kind } from '../../engine';
 import type { Maps, TileId } from '../../craft/paint';
 import { Session, type Raw } from '../../craft/session';
-import { fbm } from '../../craft/noise';
+import { SHEET } from '../../craft/surface';
 import type { Job, Reply } from '../../craft/worker';
-import { clueSheet, gionScreen } from './art';
+import { clueSheet, gionScreen, screenTrim } from './art';
+import { drawSansui, drawSho } from './scrollArt';
 
-const MINCHO = "'Shippori Mincho', 'Hiragino Mincho ProN', serif";
+export const MINCHO = "'Shippori Mincho', 'Hiragino Mincho ProN', serif";
 
 /* ---- 計算の割り振り ---- */
 interface Wait { job: Job; ok: (r: Reply) => void; urgent: boolean }
@@ -44,7 +45,8 @@ const lay = (m: Maps, d: Uint8ClampedArray) => board(m.w, m.h, (g) => {
   const im = g.createImageData(m.w, m.h), row = m.w * 4; for (let y = 0; y < m.h; y++) im.data.set(d.subarray(y * row, (y + 1) * row), (m.h - 1 - y) * row); g.putImageData(im, 0, 0);
 });
 function skin(m: Maps, wrap: THREE.Wrapping, over?: (g: CanvasRenderingContext2D, w: number, h: number) => void): Skin {
-  const c = lay(m, m.color); if (over) over(c.getContext('2d')!, m.w, m.h);
+  // 絵のある軸は、画素が縦横同じ長さになる紙に描く。字も山も歪まない
+  const under = lay(m, m.color), H = Math.round((m.w * SHEET.h) / SHEET.w), c = over ? board(m.w, H, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(under, 0, 0, m.w, H); over(g, m.w, H); }) : under;
   return { map: canvasTex(c, true, wrap), normal: canvasTex(lay(m, m.normal), false, wrap), orm: canvasTex(lay(m, m.orm), false, wrap) };
 }
 /** 屏風は横に長いので、下地を引き伸ばしてから絵を置く。絵の具の下では、箔が光らない */
@@ -52,7 +54,7 @@ function screenSkin(m: Maps): Skin {
   const W = 2048, H = 1024, art = board(W, H, (g) => gionScreen(g, W, H)), matte = board(W, H, (g) => { g.drawImage(art, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(255,205,0)'; g.fillRect(0, 0, W, H); });
   // 縁と裂を隠さないよう、絵は本紙の内だけに置く
   const inner = (g: CanvasRenderingContext2D, c: HTMLCanvasElement, a: number) => { g.save(); g.beginPath(); g.rect(W * 0.025, H * 0.052, W * 0.95, H * 0.896); g.clip(); g.globalAlpha = a; g.drawImage(c, 0, 0); g.restore(); };
-  const lay2 = (d: Uint8ClampedArray, c: HTMLCanvasElement | null, a = 1) => board(W, H, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(lay(m, d), 0, 0, W, H); if (c) inner(g, c, a); });
+  const lay2 = (d: Uint8ClampedArray, c: HTMLCanvasElement | null, a = 1) => board(W, H, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(lay(m, d), 0, 0, W, H); if (c) inner(g, c, a); if (d !== m.normal) screenTrim(g, W, H, d === m.orm); });
   return { map: canvasTex(lay2(m.color, art, 0.96)), normal: canvasTex(lay2(m.normal, null), false), orm: canvasTex(lay2(m.orm, matte), false) };
 }
 const clues = new Map<Kind, THREE.Texture>();
@@ -64,7 +66,7 @@ const TILES: TileId[] = ['floor', 'beam', 'tatami', 'plaster', 'washi', 'earth',
 const FORMS: FormId[] = ['raku', 'shino', 'tetsubin', 'natsume', 'seiji', 'imari', 'bizen', 'sansui', 'sho', 'kinrinji', 'wan', 'kodo', 'ninsei', 'kenzan', 'byobu'];
 /** 店を開ける前に、すべての質感を用意する */
 export async function loadAll(progress: (p: number) => void) {
-  await Promise.all([document.fonts.load(`700 40px ${MINCHO}`, '蔵日是好修理屋'), document.fonts.load(`500 40px ${MINCHO}`, '楽大銘'), document.fonts.load(`700 40px ${MINCHO}`, '直す前した後 Before After'), document.fonts.load(`700 40px ${MINCHO}`, '豆')]).catch(() => undefined);
+  await Promise.all([document.fonts.load(`700 40px ${MINCHO}`, '蔵日是好修理屋'), document.fonts.load(`500 40px ${MINCHO}`, '楽大銘'), document.fonts.load(`700 40px ${MINCHO}`, '直す前した後 Before After'), document.fonts.load(`700 40px ${MINCHO}`, '豆'), document.fonts.load(`500 40px ${MINCHO}`, '煙雨有声'), document.fonts.load(`600 40px ${MINCHO}`, '寂円書'), document.fonts.load(`700 40px ${MINCHO}`, '煙雨山人水清音寂円之印一味浄平常心是'), document.fonts.load(`800 40px ${MINCHO}`, '日是好')]).catch(() => undefined);
   let n = 0; const all = TILES.length + FORMS.length, tick = () => progress(++n / all);
   await Promise.all([
     ...TILES.map(async (t) => { const r = (await ask({ t: 'tile', tile: t })) as { maps: Maps }; skins.set(`t:${t}`, skin(r.maps, THREE.RepeatWrapping)); tick(); }),
@@ -72,61 +74,8 @@ export async function loadAll(progress: (p: number) => void) {
   ]);
 }
 
-/* ---- 掛け軸の絵 ---- */
 /** 種を固定した乱数。絵は毎回同じに描く */
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-/** 本紙の範囲。[左, 上, 右, 下]。残りは表装の裂 */
-const PAPER = [0.13, 0.17, 0.87, 0.8] as const;
-function mount(g: CanvasRenderingContext2D, w: number, h: number, cloth: string, edge: string, paint: (w: number, h: number) => void) {
-  const [l, t, r, b] = PAPER, mask = new Path2D(); mask.rect(0, 0, w, h); mask.rect(l * w, t * h, (r - l) * w, (b - t) * h);
-  g.save(); g.clip(mask, 'evenodd'); g.fillStyle = cloth; g.fillRect(0, 0, w, h);
-  // 裂の文様：七宝繋ぎ
-  g.strokeStyle = edge; g.globalAlpha = 0.34; g.lineWidth = 1.6; const R = w / 22;
-  for (let y = 0; y < h + R; y += R) for (let x = 0; x < w + R; x += R) { g.beginPath(); g.ellipse(x, y, R, R * (h / w) * (2.3 / 3.9), 0, 0, 7); g.stroke(); }
-  g.globalAlpha = 0.16; for (let i = 0; i < h; i += 3) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(0, i, w, 1); }
-  g.restore();
-  g.fillStyle = edge; g.fillRect(l * w - 5, t * h - 26, (r - l) * w + 10, 26); g.fillRect(l * w - 5, b * h, (r - l) * w + 10, 17);
-  g.fillStyle = cloth; for (const x of [0.32, 0.62]) { g.fillStyle = edge; g.fillRect(x * w, 0, 0.055 * w, t * h - 26); }
-  g.save(); g.beginPath(); g.rect(l * w, t * h, (r - l) * w, (b - t) * h); g.clip(); g.translate(l * w, t * h); paint((r - l) * w, (b - t) * h); g.restore();
-}
-function seal(g: CanvasRenderingContext2D, x: number, y: number, s: number, text: string) { g.save(); g.fillStyle = '#a3271c'; g.globalAlpha = 0.9; g.fillRect(x, y, s, s); g.fillStyle = '#ead9b8'; g.font = `700 ${s * 0.44}px ${MINCHO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; [...text].forEach((c, i) => g.fillText(c, x + s * (0.73 - 0.46 * Math.floor(i / 2)), y + s * (0.29 + 0.44 * (i % 2)))); g.restore(); }
-function drawSansui(g: CanvasRenderingContext2D, W: number, H: number) {
-  mount(g, W, H, '#38443d', '#8f7a4c', (w, h) => {
-    const r = dice(7);
-    // 遠い山ほど淡く、裾は霧に溶ける
-    const ridge = (y0: number, amp: number, f: number, k: number, ink: number, fog: number) => {
-      const top = (x: number) => y0 - amp * Math.max(0, fbm((x / w) * f + k, k, 1, 5) + 0.32) - amp * 0.9 * Math.exp(-(((x / w - 0.3 - k * 0.05) * 5) ** 2));
-      const gr = g.createLinearGradient(0, y0 - amp * 1.5, 0, y0 + fog); gr.addColorStop(0, `rgba(24,24,28,${ink})`); gr.addColorStop(0.55, `rgba(30,30,33,${ink * 0.5})`); gr.addColorStop(1, 'rgba(40,38,36,0)');
-      g.fillStyle = gr; g.beginPath(); g.moveTo(0, y0 + fog); for (let x = 0; x <= w; x += 3) g.lineTo(x, top(x)); g.lineTo(w, y0 + fog); g.fill();
-      g.strokeStyle = `rgba(16,15,18,${ink * 0.85})`; for (let x = 0; x < w; x += 3) { g.lineWidth = 0.6 + 2.6 * Math.max(0, fbm(x / 30, k, 5, 2) + 0.3); g.beginPath(); g.moveTo(x, top(x)); g.lineTo(x + 3, top(x + 3)); g.stroke(); }
-      // 皴：岩肌の筆
-      for (let i = 0; i < 150 * ink; i++) { const x = r() * w, y = top(x) + r() * amp * 0.75, l = 10 + r() * 34; g.strokeStyle = `rgba(20,19,22,${ink * 0.3 * r()})`; g.lineWidth = 1 + r() * 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (r() - 0.4) * 14, y + l * 0.5, x + (r() - 0.3) * 24, y + l); g.stroke(); }
-    };
-    ridge(h * 0.34, h * 0.15, 3, 2, 0.24, h * 0.12); ridge(h * 0.47, h * 0.24, 3.4, 5, 0.42, h * 0.13); ridge(h * 0.66, h * 0.2, 4.2, 9, 0.74, h * 0.1); ridge(h * 0.9, h * 0.13, 3.6, 13, 0.95, h * 0.1);
-    // 松
-    const pine = (x: number, y: number, s: number) => { g.strokeStyle = 'rgba(14,13,15,.92)'; g.lineCap = 'round'; for (let i = 0; i < 12; i++) { g.lineWidth = s * (0.12 - i * 0.008); g.beginPath(); g.moveTo(x + Math.sin(i * 0.8) * s * 0.12, y - i * s * 0.14); g.lineTo(x + Math.sin((i + 1) * 0.8) * s * 0.12, y - (i + 1) * s * 0.14); g.stroke(); }
-      for (let c = 0; c < 9; c++) { const cx = x + (r() - 0.5) * s * 1.5, cy = y - s * (0.55 + r() * 1.2); for (let i = 0; i < 46; i++) { const a = Math.PI * (1 + r()), l = s * (0.12 + r() * 0.15); g.lineWidth = 0.9; g.strokeStyle = `rgba(12,14,14,${0.35 + r() * 0.5})`; const px = cx + (r() - 0.5) * s * 0.42; g.beginPath(); g.moveTo(px, cy); g.lineTo(px + Math.cos(a) * l, cy + Math.sin(a) * l * 0.75); g.stroke(); } } };
-    pine(w * 0.2, h * 0.8, 74); pine(w * 0.33, h * 0.835, 50); pine(w * 0.86, h * 0.6, 34);
-    // 帆掛け舟と水の線、渡る雁
-    g.strokeStyle = 'rgba(20,20,24,.75)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w * 0.6, h * 0.735); g.quadraticCurveTo(w * 0.655, h * 0.748, w * 0.72, h * 0.733); g.stroke(); g.beginPath(); g.moveTo(w * 0.655, h * 0.74); g.lineTo(w * 0.655, h * 0.69); g.stroke(); g.fillStyle = 'rgba(30,30,34,.25)'; g.fillRect(w * 0.658, h * 0.694, w * 0.032, h * 0.036);
-    for (let i = 0; i < 16; i++) { g.lineWidth = 1; g.strokeStyle = `rgba(30,30,36,${0.12 + r() * 0.16})`; const x = w * (0.44 + r() * 0.4), y = h * (0.745 + r() * 0.045); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 24 + r() * 60, y); g.stroke(); }
-    for (let i = 0; i < 6; i++) { const x = w * (0.6 + i * 0.035), y = h * (0.12 + Math.abs(i - 2) * 0.011); g.lineWidth = 1.7; g.strokeStyle = 'rgba(20,20,22,.7)'; g.beginPath(); g.moveTo(x - 7, y - 3); g.quadraticCurveTo(x - 2, y - 5, x, y); g.quadraticCurveTo(x + 2, y - 5, x + 7, y - 3); g.stroke(); }
-    g.fillStyle = 'rgba(18,16,18,.9)'; g.font = `500 ${w * 0.05}px ${MINCHO}`; [...'煙雨有声'].forEach((c, i) => g.fillText(c, w * 0.86, h * (0.075 + i * 0.036))); seal(g, w * 0.862, h * 0.205, w * 0.055, '煙雨山人');
-  });
-}
-function drawSho(g: CanvasRenderingContext2D, W: number, H: number) {
-  mount(g, W, H, '#6a6152', '#33405a', (w, h) => {
-    const r = dice(21), text = [...'日日是好日'];
-    text.forEach((c, i) => {
-      const s = h * 0.178 * [1.02, 0.86, 0.98, 1.1, 1][i]!, x = w * 0.52 + (r() - 0.5) * 22, y = h * (0.115 + i * 0.178);
-      const cv = board(s * 1.5, s * 1.5, (q) => { q.translate(s * 0.75, s * 0.75); q.rotate((r() - 0.5) * 0.12); q.transform(1, -0.06, 0.05, 1, 0, 0); q.font = `800 ${s}px ${MINCHO}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#100e10'; q.strokeStyle = '#100e10'; q.lineJoin = 'round'; q.lineWidth = s * 0.045; q.strokeText(c, 0, 0); q.fillText(c, 0, 0);
-        // 掠れ：筆の走る向きに墨を抜く
-        q.globalCompositeOperation = 'destination-out'; const dry = 0.15 + i * 0.13; for (let k = 0; k < 200 * dry; k++) { q.fillStyle = `rgba(0,0,0,${0.25 + r() * 0.55})`; const yy = (r() - 0.5) * s, xx = (r() - 0.35) * s; q.fillRect(xx, yy, s * (0.08 + r() * 0.3), 0.7 + r() * 1.7); } });
-      g.drawImage(cv, x - s * 0.75, y - s * 0.75);
-    });
-    g.fillStyle = '#17140f'; g.font = `600 ${w * 0.052}px ${MINCHO}`; [...'寂円書'].forEach((c, i) => g.fillText(c, w * 0.11, h * (0.7 + i * 0.045))); seal(g, w * 0.1, h * 0.845, w * 0.085, '寂円之印');
-  });
-}
 
 /* ---- 隠れた銘 ---- */
 const MARK: Record<FormId, string> = { raku: '楽', shino: '大', seiji: '大明', imari: '福', bizen: '〇', sansui: '雪村', sho: '花押', natsume: '宗哲', kinrinji: '花押', wan: '寺', tetsubin: '浄清', kodo: '南', ninsei: '仁清', kenzan: '乾山', byobu: '壺' };

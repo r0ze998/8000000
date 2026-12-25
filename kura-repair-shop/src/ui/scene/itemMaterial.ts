@@ -9,7 +9,7 @@ import { clueTex, glaze, markTex, tile } from './textures';
 
 const HEAD = /* glsl */ `
 uniform sampler2D uMask, uMap2, uDetail, uMark;
-uniform float uStep, uTime, uGuide, uHandR, uHandTone, uLeft, uMarkOn, uCoat, uRich, uDone;
+uniform float uStep, uTime, uGuide, uHandR, uHandTone, uLeft, uMarkOn, uCoat, uRich, uDone, uMicro;
 uniform vec3 uLine, uHand, uClay;
 uniform vec4 uMarkUv;
 uniform sampler2D uClues; uniform vec4 uClueUv[3]; uniform vec2 uClueCell[3]; uniform vec3 uClueOn, uClueSeen; uniform float uClueGlow;
@@ -153,14 +153,16 @@ if(vWall>.5){ roughnessFactor=1.; metalnessFactor=0.; }
 const NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
 { vec3 kn=normal; vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv); float h0=kH(vMapUv,grain); normal=mix(normal,nonPerturbedNormal,max(kLine,kDirt)*.8);
-  if(vWall<.5) normal=kBump(normalize(normal),kH(vMapUv+ux,grain)-h0,kH(vMapUv+uy,grain)-h0,faceDirection);
+  if(vWall<.5) { float mi=uMicro*(1.-max(kLine,kDirt)); normal=kBump(normalize(normal),kH(vMapUv+ux,grain)-h0+dFdx(grain)*mi,kH(vMapUv+uy,grain)-h0+dFdy(grain)*mi,faceDirection); }
   /* 金粉の粒が、角度によって別々に光る */
   float sp=kLine*kMetal; if(sp>0.){ vec3 j=vec3(det2.b-.5,kDet(9.).b-.5,det2.r-.5); normal=normalize(normal+j*.62*sp); } }
 `;
 
-export type ItemUniforms = Record<'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandTone' | 'uLeft' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow', THREE.IUniform>;
+export type ItemUniforms = Record<'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandTone' | 'uLeft' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uMicro' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow', THREE.IUniform>;
 const COAT: Record<FormId, [number, number]> = { raku: [0.35, 0.3], shino: [0.45, 0.22], seiji: [0.85, 0.05], imari: [1, 0.03], bizen: [0, 0.5], sansui: [0, 1], sho: [0, 1], natsume: [1, 0.03], kinrinji: [1, 0.04], wan: [1, 0.05], tetsubin: [0, 1], kodo: [0, 1], ninsei: [0.7, 0.1], kenzan: [0.4, 0.22], byobu: [0, 1] };
 const CLAY: Partial<Record<FormId, number>> = { raku: 0x6b4a36, shino: 0xb59a78, seiji: 0x9b958a, imari: 0xe4e0d6, bizen: 0x6e4230, ninsei: 0xc9b79a, kenzan: 0xa98d6a };
+/** 近づいたときだけ見える、肌の粒の深さ */
+const MICRO: Partial<Record<FormId, number>> = { raku: 0.0005, shino: 0.0003, bizen: 0.0014, tetsubin: 0.001, kodo: 0.0004, kenzan: 0.0003 };
 export const LINE_COLOR: Partial<Record<FinishId, number>> = { gold: 0xf7bd4c, silver: 0xe6e2da, red: 0x9c1d12, yobi: 0xf7bd4c, leaf: 0xe9ad44, toned: 0xa87b38 };
 
 export function byteTex(d: Uint8Array): THREE.DataTexture {
@@ -173,10 +175,10 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
     super({ map: s.map, normalMap: s.normal, roughnessMap: s.orm, metalnessMap: s.orm, roughness: 1, metalness: 1, clearcoat: cc, clearcoatRoughness: cr, side: kind === 1 ? THREE.DoubleSide : THREE.FrontSide, envMapIntensity: 1 });
     this.u = {
       uMask: { value: mask }, uMap2: { value: map2 }, uDetail: { value: tile('detail').map }, uMark: { value: markTex(form) }, uStep: { value: 0 }, uTime: { value: 0 }, uGuide: { value: 0 }, uHandR: { value: 0 }, uHandTone: { value: 0 }, uLeft: { value: 0 }, uMarkOn: { value: 0 },
-      uCoat: { value: cc }, uRich: { value: 0 }, uDone: { value: 0 }, uLine: { value: new THREE.Color(LINE_COLOR.gold) }, uHand: { value: new THREE.Vector3() }, uClay: { value: new THREE.Color(CLAY[form] ?? 0x888888) }, uMarkUv: { value: new THREE.Vector4(...mark) },
+      uCoat: { value: cc }, uMicro: { value: MICRO[form] ?? 0 }, uRich: { value: 0 }, uDone: { value: 0 }, uLine: { value: new THREE.Color(LINE_COLOR.gold) }, uHand: { value: new THREE.Vector3() }, uClay: { value: new THREE.Color(CLAY[form] ?? 0x888888) }, uMarkUv: { value: new THREE.Vector4(...mark) },
       uClues: { value: clueTex(kindOf(form)) }, uClueUv: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uClueCell: { value: [0, 1, 2].map(() => new THREE.Vector2()) }, uClueOn: { value: new THREE.Vector3() }, uClueSeen: { value: new THREE.Vector3() }, uClueGlow: { value: 0 },
     };
-    if (share) this.u = { ...share, uClay: this.u.uClay, uClueOn: { value: new THREE.Vector3() }, uMarkOn: { value: 0 } };
+    if (share) this.u = { ...share, uClay: this.u.uClay, uMicro: this.u.uMicro, uClueOn: { value: new THREE.Vector3() }, uMarkOn: { value: 0 } };
     this.defines = { ...this.defines, KIND: kind, ...(form === 'kodo' ? { BRONZE: '' } : {}), ...(screen ? { SCREEN: '' } : {}) };
     // 皺は形そのものも波打たせる
     const wave = kind === 1 ? '{ float w=texture2D(uMap2,uv).a*(1.-texture2D(uMask,uv).b); transformed+=objectNormal*(w-.5*(1.-texture2D(uMask,uv).b))*.09; }' : '';
