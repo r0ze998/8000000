@@ -99,6 +99,9 @@ jobs:
           xcrun simctl install "$ID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
           xcrun simctl privacy "$ID" grant location "$APP"
           xcrun simctl location "$ID" set 35.6764,139.6993
+          # 起動直後の模擬端末は、WebKit の最初の立ち上げに1分以上かかることがある
+          xcrun simctl openurl "$ID" about:blank || true
+          sleep 30
           mkdir -p shots && cd shots
           maestro --device "$ID" test ../.maestro/first.yaml
           xcrun simctl terminate "$ID" "$APP" || true

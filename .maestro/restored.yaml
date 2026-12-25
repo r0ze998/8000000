@@ -5,7 +5,7 @@ appId: app.yaoyorozu.shrine
     stopApp: true
 - extendedWaitUntil:
     visible: "参拝帳"
-    timeout: 60000
+    timeout: 180000
 - assertNotVisible: "神社をひらく"
 - tapOn: "参拝帳"
 - extendedWaitUntil:
