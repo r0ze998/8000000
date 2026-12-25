@@ -48,6 +48,8 @@ export interface Chunk {
 }
 
 const SNOW = new THREE.Color('#eef3f7');
+/** 幅がこれより細い物は影を省く */
+const DETAIL_SIZE = 0.036;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** 根元ほど暗くして、地面に立っているように見せる */
@@ -208,11 +210,12 @@ export class ModelBuilder {
     length: number,
     height: number,
     color: string,
-    options: ChunkOptions & { front?: number; thickness?: number } = {}
+    options: ChunkOptions & { front?: number; thickness?: number; bend?: number } = {}
   ): this {
-    const { front = span / 2, thickness = 0.05, ...rest } = options;
-    const steps = 7;
-    const curve = (t: number) => height * Math.pow(t, 1.55);
+    // bend が 1 なら反りのない直線の屋根
+    const { front = span / 2, thickness = 0.05, bend = 1.55, ...rest } = options;
+    const steps = bend === 1 ? 1 : 7;
+    const curve = (t: number) => height * Math.pow(t, bend);
     const shape = new THREE.Shape();
     const top: Array<[number, number]> = [];
     for (let i = 0; i <= steps; i += 1) top.push([-(span / 2) * (1 - i / steps), curve(i / steps)]);
@@ -227,19 +230,74 @@ export class ModelBuilder {
     return this.add(geometry, color, { snow: true, ...rest });
   }
 
+  /** (u, v) を 0〜1 で動かして張る曲面。縦の筋ごとに色を替える */
+  sheet(point: (u: number, v: number) => Vec3, nu: number, nv: number, colors: [string, string], options?: ChunkOptions): this {
+    colors.forEach((color, parity) => {
+      const positions: number[] = [];
+      for (let i = parity; i < nu; i += 2) {
+        for (let k = 0; k < nv; k += 1) {
+          const [a, b, c, d] = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]].map(([x, y]) => point((x as number) / nu, (y as number) / nv)) as [Vec3, Vec3, Vec3, Vec3];
+          positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+        }
+      }
+      if (!positions.length) return;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      this.add(geometry, color, { snow: true, ...options });
+    });
+    return this;
+  }
+
+  /** 別に組み立てた物を、向きと大きさを変えて組み込む */
+  graft(child: ModelBuilder, { at = [0, 0, 0], turn = 0, scale = 1 }: { at?: Vec3; turn?: number; scale?: number } = {}): this {
+    const matrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(...at),
+      new THREE.Quaternion().setFromAxisAngle(UP, turn),
+      new THREE.Vector3(scale, scale, scale)
+    );
+    child.chunks.forEach(chunk => {
+      const geometry = chunk.geometry.translate(...chunk.at).applyMatrix4(matrix);
+      this.chunks.push({ ...chunk, geometry, at: [0, 0, 0] });
+    });
+    child.lights.forEach(light => this.lights.push(light.applyMatrix4(matrix)));
+    return this;
+  }
+
+  /** 同じ季節の、空の組み立て場 */
+  fresh(): ModelBuilder {
+    return new ModelBuilder(this.snowy);
+  }
+
+  bounds(): THREE.Box3 {
+    const box = new THREE.Box3();
+    this.chunks.forEach(({ geometry, at }) => {
+      geometry.computeBoundingBox();
+      box.union((geometry.boundingBox as THREE.Box3).clone().translate(new THREE.Vector3(...at)));
+    });
+    return box;
+  }
+
   light(x: number, y: number, z: number): this {
     this.lights.push(new THREE.Vector3(x, y, z));
     return this;
   }
 
-  /** まとめた形。光る面だけ別にする */
-  merge(): { solid: THREE.BufferGeometry | null; glow: THREE.BufferGeometry | null } {
-    const join = (glow: boolean) => {
+  /** まとめた形。光る面と、影を落としても見えない細かな物は別にする */
+  merge(): Record<'solid' | 'detail' | 'glow', THREE.BufferGeometry | null> {
+    const kindOf = ({ geometry, glow }: Chunk) => {
+      if (glow) return 'glow';
+      geometry.computeBoundingBox();
+      const { x, y, z } = (geometry.boundingBox as THREE.Box3).getSize(new THREE.Vector3());
+      const middle = x + y + z - Math.max(x, y, z) - Math.min(x, y, z);
+      return middle < DETAIL_SIZE ? 'detail' : 'solid';
+    };
+    const kinds = this.chunks.map(kindOf);
+    const join = (kind: ReturnType<typeof kindOf>) => {
       const items = this.chunks
-        .filter(chunk => chunk.glow === glow)
+        .filter((_, i) => kinds[i] === kind)
         .map(chunk => chunk.geometry.clone().translate(...chunk.at));
       return items.length ? mergeGeometries(items) : null;
     };
-    return { solid: join(false), glow: join(true) };
+    return { solid: join('solid'), detail: join('detail'), glow: join('glow') };
   }
 }

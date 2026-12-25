@@ -72,6 +72,11 @@
   display: block;
 }
 
+/* 参拝帳は数字や見出しが月に重なるので、淡くする */
+[data-sky='night'][data-tab='profile'] .backdrop-moon {
+  opacity: 0.16;
+}
+
 [data-sky='night'] .backdrop-snow {
   opacity: 0.4;
 }

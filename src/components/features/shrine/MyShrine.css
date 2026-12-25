@@ -256,3 +256,9 @@
     padding: 0;
   }
 }
+
+.my-shrine-part span:not(.part-thumb) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

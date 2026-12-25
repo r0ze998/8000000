@@ -1,40 +1,82 @@
 import * as THREE from 'three';
-import { PARTS } from '../constants/shrineParts';
 import { PartId } from '../types';
 import { buildPart } from './models';
 import { disposeObject, Stage } from './stage';
 
 const SIZE = 352;
-let cache: Partial<Record<PartId, string>> | null = null;
+/** 使わなくなってから片付けるまでの時間 */
+const IDLE_MS = 8000;
+
+interface Studio {
+  stage: Stage;
+  camera: THREE.PerspectiveCamera;
+}
+
+let studio: Studio | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+const openStudio = (): Studio => {
+  const stage = new Stage(document.createElement('div'), false);
+  stage.pause();
+  stage.setAtmosphere('day', 'summer');
+  stage.scene.children.filter(child => child instanceof THREE.InstancedMesh).forEach(child => stage.scene.remove(child));
+  stage.renderer.setPixelRatio(1);
+  stage.renderer.setSize(SIZE, SIZE);
+  // 1マスの物だけを写すので、影の範囲を絞ってくっきりさせる
+  const { shadow } = (stage.scene.children.find(child => child instanceof THREE.DirectionalLight) as THREE.DirectionalLight);
+  Object.assign(shadow.camera, { left: -1.2, right: 1.2, top: 1.6, bottom: -1.2, near: 0.5, far: 40 });
+  shadow.camera.updateProjectionMatrix();
+  shadow.normalBias = 0.012;
+  return { stage, camera: new THREE.PerspectiveCamera(20, 1, 0.1, 50) };
+};
+
+/** 写る形の上下左右に合わせて、余白をそろえて切り取る */
+const frame = (camera: THREE.PerspectiveCamera, object: THREE.Object3D) => {
+  camera.clearViewOffset();
+  camera.updateMatrixWorld();
+  const box = new THREE.Box2();
+  const point = new THREE.Vector3();
+  object.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const position = (child.geometry as THREE.BufferGeometry).getAttribute('position');
+    for (let i = 0; i < position.count; i += 1) {
+      point.fromBufferAttribute(position as THREE.BufferAttribute, i).project(camera);
+      box.expandByPoint(new THREE.Vector2(point.x, point.y));
+    }
+  });
+  const size = box.getSize(new THREE.Vector2());
+  const center = box.getCenter(new THREE.Vector2());
+  const side = (Math.max(size.x, size.y) / 2) * SIZE * 1.05;
+  camera.setViewOffset(SIZE, SIZE, ((center.x + 1) / 2) * SIZE - side / 2, ((1 - center.y) / 2) * SIZE - side / 2, side, side);
+};
+
+const closeStudio = () => {
+  studio?.stage.dispose();
+  studio = null;
+};
 
 /** 境内と同じ立体から、一覧に並べる小さな絵を作る */
-export const renderThumbnails = (): Partial<Record<PartId, string>> => {
-  if (cache) return cache;
-  const container = document.createElement('div');
-  const images: Partial<Record<PartId, string>> = {};
-  const stage = new Stage(container, false);
-  try {
-    stage.setAtmosphere('day', 'summer');
-    stage.scene.children.filter(child => child instanceof THREE.InstancedMesh).forEach(child => stage.scene.remove(child));
-    stage.renderer.setPixelRatio(1);
-    stage.renderer.setSize(SIZE, SIZE);
-    const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 50);
-
-    PARTS.forEach(part => {
-      const object = stage.createObject(buildPart(part.id, 'summer'), true, false);
-      stage.root.add(object);
-      const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
-      const distance = (sphere.radius * 1.04) / Math.sin(THREE.MathUtils.degToRad(10));
-      camera.position.copy(sphere.center).add(new THREE.Vector3(0.55, 0.5, 1).normalize().multiplyScalar(distance));
-      camera.lookAt(sphere.center);
-      stage.renderer.render(stage.scene, camera);
-      images[part.id] = stage.renderer.domElement.toDataURL('image/png');
-      stage.root.remove(object);
-      disposeObject(object);
-    });
-  } finally {
-    stage.dispose();
+export const renderThumbnail = (id: PartId): string => {
+  clearTimeout(idleTimer);
+  if (!studio || studio.stage.renderer.getContext().isContextLost()) {
+    closeStudio();
+    studio = openStudio();
   }
-  cache = images;
-  return images;
+  idleTimer = setTimeout(closeStudio, IDLE_MS);
+
+  const { stage, camera } = studio;
+  const object = stage.createObject(buildPart(id, 'summer'), true, false);
+  stage.root.add(object);
+  try {
+    const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
+    const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(10));
+    camera.position.copy(sphere.center).add(new THREE.Vector3(0.55, 0.5, 1).normalize().multiplyScalar(distance));
+    camera.lookAt(sphere.center);
+    frame(camera, object);
+    stage.renderer.render(stage.scene, camera);
+    return stage.renderer.domElement.toDataURL('image/webp', 0.9);
+  } finally {
+    stage.root.remove(object);
+    disposeObject(object);
+  }
 };

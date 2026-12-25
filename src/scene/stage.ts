@@ -189,13 +189,14 @@ export class Stage {
   /** 形を登録して、影と灯りつきの物として返す */
   createObject(builder: ModelBuilder, castShadow = true, lamps = true): THREE.Group {
     const group = new THREE.Group();
-    const { solid, glow } = builder.merge();
-    if (solid) {
-      const mesh = new THREE.Mesh(solid, this.solid);
-      mesh.castShadow = castShadow;
+    const { solid, detail, glow } = builder.merge();
+    [solid, detail].forEach(geometry => {
+      if (!geometry) return;
+      const mesh = new THREE.Mesh(geometry, this.solid);
+      mesh.castShadow = castShadow && geometry === solid;
       mesh.receiveShadow = true;
       group.add(mesh);
-    }
+    });
     if (glow) group.add(new THREE.Mesh(glow, this.glow));
     if (lamps) this.addLamps(group, builder.lights);
     return group;
@@ -372,6 +373,12 @@ export class Stage {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };
+
+  /** 自分で描くときに、繰り返しの描画を止める */
+  pause() {
+    cancelAnimationFrame(this.frameId);
+    document.removeEventListener('visibilitychange', this.handleVisibility);
+  }
 
   dispose() {
     cancelAnimationFrame(this.frameId);

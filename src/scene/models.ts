@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { PartId, Season } from '../types';
+import { getGreatShrine } from '../constants/greatShrines';
+import { BasicPartId, PartId, Season } from '../types';
 import { ModelBuilder } from './modelBuilder';
 import { createRandom } from './noise';
+import { drawYashiro } from './yashiro';
 
 type Vec3 = [number, number, number];
 
@@ -582,7 +584,7 @@ const offeringBox = (b: ModelBuilder, z: number) => {
   b.ball(0.02, C.gold, { at: [0, 0.12, z + 0.053], size: [1, 1, 0.3] }, 8);
 };
 
-const BUILDERS: Record<PartId, (b: ModelBuilder) => void> = {
+const BUILDERS: Record<BasicPartId, (b: ModelBuilder) => void> = {
   'path-1': b => {
     const random = createRandom(3);
     const tones = ['#cfcabb', '#beb9a9', '#d9d4c6', '#c7c2b1', '#d2ccbb'];
@@ -763,7 +765,9 @@ const BUILDERS: Record<PartId, (b: ModelBuilder) => void> = {
 
 export const buildPart = (id: PartId, season: Season): ModelBuilder => {
   const builder = new ModelBuilder(season === 'winter');
-  BUILDERS[id](builder);
+  const shrine = getGreatShrine(id);
+  if (shrine) drawYashiro(builder, shrine);
+  else BUILDERS[id as BasicPartId](builder);
   return builder;
 };
 

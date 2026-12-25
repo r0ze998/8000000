@@ -5,6 +5,7 @@ import { SkySetting } from '../../../types';
 import { formatDate } from '../../../utils/formatUtils';
 import { calculateStreak, countVisitedShrines } from '../../../utils/shrineGame';
 import Modal from '../../common/Modal';
+import GreatShrineBook from './GreatShrineBook';
 import VisitSeal from './VisitSeal';
 import './Profile.css';
 
@@ -14,6 +15,8 @@ interface ProfileProps {
   onRename: () => void;
   onRestoreName: (name: string) => void;
   onExplore: () => void;
+  /** 地図でその神社を開く */
+  onOpenShrine: (id: string) => void;
 }
 
 const SKY_OPTIONS: Array<{ value: SkySetting; label: string }> = [
@@ -24,7 +27,7 @@ const SKY_OPTIONS: Array<{ value: SkySetting; label: string }> = [
   { value: 'night', label: '夜' }
 ];
 
-const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestoreName, onExplore }) => {
+const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestoreName, onExplore, onOpenShrine }) => {
   const { state } = game;
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<{ game: unknown; shrineName?: unknown } | null>(null);
@@ -106,6 +109,8 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
       )}
       <p className="profile-note">印はこのアプリの記録です。神社で授かる御朱印ではありません。</p>
 
+      <GreatShrineBook visits={state.visits} onOpenShrine={onOpenShrine} />
+
       <section className="profile-settings">
         <h2>設定</h2>
         <div className="profile-row">
@@ -154,7 +159,7 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
 
       <p className="profile-note">
         8000000 バージョン{APP_VERSION}。非公式のアプリで、各神社との提携はありません。ブロックチェーンにはまだつながっておらず、記録は外に送りません。
-        神社の名前と位置は Wikidata（CC0）を使っています。
+        神社の名前と位置は Wikidata（CC0）、大社の様式と祭神はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
       </p>
 
       {pendingBackup && (

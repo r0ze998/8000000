@@ -1,6 +1,7 @@
 // 境内に置く部品と、授かる条件
 
 import { LandStage, OmikujiRank, Part, PartId } from '../types';
+import { describeShrine, getGreatShrine } from './greatShrines';
 
 export const PARTS: Part[] = [
   // 地面
@@ -34,7 +35,11 @@ export const PARTS: Part[] = [
   { id: 'goshinboku-1', name: '御神木', group: 'building', description: '注連縄を張った大木' }
 ];
 
-export const getPart = (id: PartId): Part => PARTS.find(part => part.id === id) as Part;
+export const getPart = (id: PartId): Part => {
+  const shrine = getGreatShrine(id);
+  if (shrine) return { id, name: shrine.name, group: 'yashiro', description: describeShrine(shrine) };
+  return PARTS.find(part => part.id === id) as Part;
+};
 
 /** はじめに持っている部品 */
 export const STARTER_PARTS: PartId[] = ['torii-1', 'path-1', 'path-1', 'path-1'];

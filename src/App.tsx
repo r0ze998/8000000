@@ -55,6 +55,7 @@ const THEME_COLORS = { dawn: '#bfd0ee', day: '#8fcfe8', dusk: '#54568f', night: 
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('myshrine');
   const [selectedPart, setSelectedPart] = useState<PartId | null>(null);
+  const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
   const [distantShrine, setDistantShrine] = useState<string | null>(null);
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -82,6 +83,7 @@ const App: React.FC = () => {
 
   const openTab = useCallback((tab: TabType) => {
     setSelectedPart(null);
+    setFocusShrineId(null);
     setActiveTab(tab);
   }, []);
 
@@ -149,7 +151,7 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="app" data-sky={sky}>
+    <div className="app" data-sky={sky} data-tab={activeTab}>
       <Backdrop />
       <main className="app-main">
         {activeTab === 'myshrine' && (
@@ -176,7 +178,12 @@ const App: React.FC = () => {
         )}
         {activeTab === 'explore' && (
           <Suspense fallback={<p className="app-loading" role="status">地図を読み込み中...</p>}>
-            <Explore game={game} onVisited={handleVisited} onPrayFromAfar={handlePrayFromAfar} />
+            <Explore
+              game={game}
+              focusShrineId={focusShrineId}
+              onVisited={handleVisited}
+              onPrayFromAfar={handlePrayFromAfar}
+            />
           </Suspense>
         )}
         {activeTab === 'profile' && (
@@ -186,6 +193,10 @@ const App: React.FC = () => {
             onRename={() => setIsRenaming(true)}
             onRestoreName={updateShrineName}
             onExplore={() => openTab('explore')}
+            onOpenShrine={id => {
+              openTab('explore');
+              setFocusShrineId(id);
+            }}
           />
         )}
       </main>

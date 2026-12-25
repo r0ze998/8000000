@@ -7,6 +7,6 @@ export { useShrineGame } from './useShrineGame';
 export { useShrineScene } from './useShrineScene';
 export { usePrayerScene } from './usePrayerScene';
 export { usePrayerClock } from './usePrayerClock';
-export { usePartThumbnails } from './usePartThumbnails';
+export { usePartThumbnail } from './usePartThumbnails';
 export { useMediaQuery } from './useMediaQuery';
 export { useWakeLock } from './useWakeLock';

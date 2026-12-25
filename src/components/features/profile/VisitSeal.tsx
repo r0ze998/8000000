@@ -1,6 +1,8 @@
 import React from 'react';
+import { findGreatShrine, toYashiroId } from '../../../constants/greatShrines';
 import { Season, VisitRecord } from '../../../types';
 import { getSeason } from '../../../utils/skyUtils';
+import { PartThumb } from '../../common/PartList';
 import './VisitSeal.css';
 
 const KANJI = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -165,20 +167,26 @@ const VisitSeal: React.FC<{ visit: VisitRecord; size: number }> = ({ visit, size
   const tone = TONES[season];
   const drawScene = SCENES[pickScene(visit.shrineId, SCENES.length)] as typeof SCENES[number];
 
+  const great = findGreatShrine(visit.shrineId);
   const name = visit.shrineName.slice(0, 10);
   // 長い名前は2行に分ける
   const lines = name.length > 5 ? [name.slice(0, Math.ceil(name.length / 2)), name.slice(Math.ceil(name.length / 2))] : [name];
   const longest = Math.max(...lines.map(line => line.length));
 
   return (
-    <div className="visit-seal" style={{ width: size, height: size * 1.36 }}>
+    <div className={`visit-seal ${great ? 'great' : ''}`} style={{ width: size, height: size * 1.36 }}>
       <svg viewBox="0 0 100 136" aria-hidden="true">
         <circle cx="50" cy="54" r="33" fill={tone.sun} />
-        {drawScene(tone)}
+        {great ? <path d="M-2 112C16 102 32 108 50 103 70 98 86 105 102 110V136H-2z" fill={tone.far} /> : drawScene(tone)}
         {DECORATIONS[season]}
         <rect x="3" y="3" width="94" height="130" rx="2" fill="none" stroke="#c9a24e" strokeWidth=".8" />
       </svg>
-      <span className="visit-seal-name" style={{ fontSize: Math.min(size * 0.21, (size * 0.72) / longest) }}>
+      {great && (
+        <span className="visit-seal-shrine">
+          <PartThumb id={toYashiroId(great)} size={size * 0.7} />
+        </span>
+      )}
+      <span className="visit-seal-name" style={{ fontSize: Math.min(size * 0.21, (size * (great ? 0.6 : 0.72)) / longest) }}>
         {lines.map(line => (
           <span key={line}>{line}</span>
         ))}

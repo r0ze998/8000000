@@ -2,6 +2,7 @@
 
 import { STORAGE_KEYS } from '../constants';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
+import { getGreatShrine } from '../constants/greatShrines';
 import { LAND_STAGES, OMIKUJI, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
 import {
   ActivePrayer,
@@ -13,7 +14,7 @@ import {
   SkySetting,
   VisitRecord
 } from '../types';
-import { createInitialState } from './shrineGame';
+import { createInitialState, grantMissingYashiro } from './shrineGame';
 
 const SKIES: SkySetting[] = ['auto', 'dawn', 'day', 'dusk', 'night'];
 const MAX_RADIUS = Math.max(...LAND_STAGES.map(stage => stage.radius));
@@ -24,7 +25,8 @@ const isTime = (value: unknown): value is number =>
   typeof value === 'number' && value > 0 && value < 8.64e15;
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isOptionalText = (value: unknown) => value === undefined || isText(value);
-const isPartId = (value: unknown): value is PartId => PARTS.some(part => part.id === value);
+const isPartId = (value: unknown): value is PartId => 
+  PARTS.some(part => part.id === value) || (isText(value) && getGreatShrine(value) !== undefined);
 const isPrayerType = (value: unknown) => PRAYER_TYPES.some(type => type.id === value);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
@@ -71,7 +73,7 @@ export const parseGameState = (value: unknown): GameState | null => {
   if (!Number.isFinite(culturalCapital) || culturalCapital < 0 || !isObject(inventory)) return null;
 
   const taken = new Set<string>();
-  return {
+  return grantMissingYashiro({
     version: 1,
     culturalCapital,
     inventory: Object.fromEntries(
@@ -100,7 +102,7 @@ export const parseGameState = (value: unknown): GameState | null => {
       sound: settings?.sound !== false,
       sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto'
     }
-  };
+  });
 };
 
 /** v2 で受け取った「Fortune」の数だけ、小物を引き継ぐ */

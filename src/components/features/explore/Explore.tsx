@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { findGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useShrineDirectory } from '../../../hooks/useShrineDirectory';
@@ -8,6 +9,7 @@ import { Shrine } from '../../../types';
 import { formatDistance } from '../../../utils/formatUtils';
 import { getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
 import Icon from '../../common/Icon';
+import { PartThumb } from '../../common/PartList';
 import AddShrineModal from './AddShrineModal';
 import ShrineDetail from './ShrineDetail';
 import './Explore.css';
@@ -16,6 +18,8 @@ const LIST_LENGTH = 40;
 
 interface ExploreProps {
   game: ShrineGame;
+  /** 開いたときに選んでおく神社の番号 */
+  focusShrineId: string | null;
   onVisited: (shrine: Shrine) => void;
   onPrayFromAfar: (shrine: Shrine) => void;
 }
@@ -28,8 +32,9 @@ const normalize = (text: string) =>
     .replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 0x60))
     .replace(/\s/g, '');
 
-const Explore: React.FC<ExploreProps> = ({ game, onVisited, onPrayFromAfar }) => {
-  const { shrines, status: listStatus, retry } = useShrineDirectory(game.state.customShrines);
+const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited, onPrayFromAfar }) => {
+  const { shrines: allShrines, status: listStatus, retry } = useShrineDirectory(game.state.customShrines);
+  const [isGreatOnly, setIsGreatOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const query = normalize(useDebounce(searchQuery, 180));
   const [selected, setSelected] = useState<Shrine | null>(null);
@@ -38,6 +43,22 @@ const Explore: React.FC<ExploreProps> = ({ game, onVisited, onPrayFromAfar }) =>
   const [isLocating, setIsLocating] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
+
+  const shrines = useMemo(
+    () => (isGreatOnly ? allShrines.filter(shrine => findGreatShrine(shrine.id)) : allShrines),
+    [allShrines, isGreatOnly]
+  );
+
+  const isFocusedRef = useRef(false);
+  useEffect(() => {
+    if (isFocusedRef.current) return;
+    const great = focusShrineId ? findGreatShrine(focusShrineId) : undefined;
+    const ids = great ? [great.id, ...great.branches] : [focusShrineId];
+    const target = ids.map(id => allShrines.find(shrine => shrine.id === id)).find(Boolean);
+    if (!target) return;
+    isFocusedRef.current = true;
+    setSelected(target);
+  }, [focusShrineId, allShrines]);
 
   const visitedIds = useMemo(
     () => new Set(game.state.visits.map(visit => visit.shrineId)),
@@ -54,15 +75,17 @@ const Explore: React.FC<ExploreProps> = ({ game, onVisited, onPrayFromAfar }) =>
   );
 
   const results = useMemo(() => {
+    // 大社だけのときは数が限られるので、すべて並べる
+    const length = isGreatOnly ? Infinity : LIST_LENGTH;
     const matched = query
       ? searchable.filter(item => item.text.includes(query)).map(item => item.shrine)
       : shrines;
-    if (!userLocation) return matched.slice(0, LIST_LENGTH).map(shrine => ({ shrine, distance: null }));
+    if (!userLocation) return matched.slice(0, length).map(shrine => ({ shrine, distance: null }));
     return matched
       .map(shrine => ({ shrine, distance: getDistance(userLocation, shrine.location) }))
       .sort((a, b) => a.distance - b.distance)
-      .slice(0, LIST_LENGTH);
-  }, [query, searchable, shrines, userLocation]);
+      .slice(0, length);
+  }, [query, searchable, shrines, userLocation, isGreatOnly]);
 
   const { containerRef, status: mapStatus } = useShrineMap(
     shrines,
@@ -132,6 +155,14 @@ const Explore: React.FC<ExploreProps> = ({ game, onVisited, onPrayFromAfar }) =>
                 {isLocating ? '確認中' : '近くの神社'}
               </button>
             </div>
+            <button
+              type="button"
+              className="explore-great-only"
+              aria-pressed={isGreatOnly}
+              onClick={() => setIsGreatOnly(value => !value)}
+            >
+              写しを授かれる{GREAT_SHRINES.length}社だけを見る
+            </button>
             {notice && <p className="explore-notice" role="status">{notice}</p>}
 
             {listStatus === 'error' ? (
@@ -145,18 +176,22 @@ const Explore: React.FC<ExploreProps> = ({ game, onVisited, onPrayFromAfar }) =>
               <p className="explore-empty" role="status">神社の一覧を読み込んでいます…</p>
             ) : (
               <ul className="explore-list">
-                {results.map(({ shrine, distance }) => (
-                  <li key={shrine.id}>
-                    <button type="button" onClick={() => setSelected(shrine)}>
-                      <span className="explore-name">
-                        {shrine.name}
-                        {visitedIds.has(shrine.id) && <em>参拝済み</em>}
-                      </span>
-                      <span className="explore-address">{shrine.location.address}</span>
-                      {distance !== null && <b>{formatDistance(distance)}</b>}
-                    </button>
-                  </li>
-                ))}
+                {results.map(({ shrine, distance }) => {
+                  const great = findGreatShrine(shrine.id);
+                  return (
+                    <li key={shrine.id}>
+                      <button type="button" className={great ? 'great' : ''} onClick={() => setSelected(shrine)}>
+                        {great && <PartThumb id={toYashiroId(great)} size={56} />}
+                        <span className="explore-name">
+                          {shrine.name}
+                          {visitedIds.has(shrine.id) && <em>参拝済み</em>}
+                        </span>
+                        <span className="explore-address">{shrine.location.address}</span>
+                        {distance !== null && <b>{formatDistance(distance)}</b>}
+                      </button>
+                    </li>
+                  );
+                })}
                 <li className="explore-add">
                   {results.length === 0 && <p>「{searchQuery}」は見つかりませんでした。</p>}
                   <button type="button" className="button button-small" onClick={handleAdd}>

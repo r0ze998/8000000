@@ -151,3 +151,19 @@
     transform: translateX(3px) rotate(1.5deg);
   }
 }
+
+.completion-yashiro {
+  font-size: 15px;
+}
+
+.completion-yashiro b {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.completion-yashiro small {
+  display: block;
+  color: var(--surface-sub);
+  font-size: 13px;
+}
