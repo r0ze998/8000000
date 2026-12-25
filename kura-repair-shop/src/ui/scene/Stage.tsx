@@ -1,6 +1,6 @@
 /** 店の全景。立ち位置ごとに、触れる物を入れ替える */
 import { Html, MeshReflectorMaterial, PerformanceMonitor } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { kindOf, onShelf, priceOf, type FormId, type Item, type ToolId } from '../../engine';
@@ -10,10 +10,12 @@ import { t, yen, type Key } from '../i18n';
 import { useSettings } from '../settings';
 import { sfx } from '../sound';
 import { SAMPLE, store, useSel, useStore, type View } from '../store';
+import { paper } from './doll';
 import { Effects } from './Effects';
 import { hand } from './hand';
 import { Hold } from './Hold';
 import { ItemView, pieceGap, useParts, type Shown } from './ItemView';
+import type { Parts } from './itemParts';
 import { Lens } from './Lens';
 import { Lights } from './Lights';
 import { Motes, emit } from './Motes';
@@ -104,13 +106,26 @@ function Shelf() {
   return <>{list.map((i, k) => <group key={i.id} position={SLOTS[k] as [number, number, number]} rotation-y={Math.PI / 2}><ItemView item={slim(i)} scale={scaleOf(i.form, 1.9)} base richGold={st.has('gold')} onClick={near ? () => { st.chosen = i.id; sfx.pick(); st.poke(); } : undefined} /><Tag text={yen(priceOf(i, i.shelf!.tier))} p={[1.35, 0.02, 1.3]} tone={i.shelf!.tier === 'collector' ? '#a3271c' : i.shelf!.tier === 'bold' ? '#7a5a1c' : undefined} />{near && st.chosen === i.id && <mesh rotation-x={-Math.PI / 2} position-y={0.04}><ringGeometry args={[1.32, 1.4, 64]} /><meshBasicMaterial color={0xffc873} transparent opacity={0.8} /></mesh>}</group>)}</>;
 }
 
+/** 見比べの境。画面の縦線をそのまま空間の面にして、左に直す前、右に直した後だけを残す */
+function Versus({ before, after }: { before: Parts | null; after: Parts | null }) {
+  const at = useRef(0.94), rig = useRef<THREE.Group>(null), L = useMemo(() => new THREE.Plane(), []), R = useMemo(() => new THREE.Plane(), []), word = (s: string) => paper(384, 96, (g) => { g.font = "700 54px 'Shippori Mincho', 'Hiragino Mincho ProN', serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 12; g.fillStyle = '#f3e8d2'; g.fillText(s, 192, 50); }), words = useMemo(() => [word(t('before')), word(t('after'))] as const, []), n = useMemo(() => new THREE.Vector3(), []);
+  useEffect(() => { const cut = (p: Parts | null, plane: THREE.Plane | null) => { if (p) [p.body, ...p.pieces].forEach((m) => m.traverse((o) => { if (o instanceof THREE.Mesh) for (const x of [o.material, o.customDepthMaterial].flat() as (THREE.Material | undefined)[]) if (x) { x.clippingPlanes = plane ? [plane] : null; x.needsUpdate = true; } })); }; cut(before, L); cut(after, R); return () => cut(after, null); }, [before, after, L, R]);
+  useEffect(() => () => words.forEach((w) => w.dispose()), [words]);
+  useFrame(({ camera: c }, dt) => {
+    const to = store.split ?? 0.5; at.current += (to - at.current) * (1 - Math.exp(-dt * 14)); const cam = c as THREE.PerspectiveCamera, tall = Math.tan((cam.fov * Math.PI) / 360), x = (at.current * 2 - 1) * tall * cam.aspect; cam.updateMatrixWorld();
+    n.set(1, 0, x).normalize().transformDirection(cam.matrixWorld); R.setFromNormalAndCoplanarPoint(n, cam.position); L.copy(R).negate();
+    const g = rig.current!; g.position.copy(cam.position); g.quaternion.copy(cam.quaternion); const s = Math.min(1, cam.aspect * 0.9) * tall; g.children.forEach((m, i) => { if (!i) { m.position.set(x, 0, -1); m.scale.set(0.0045 * tall, tall * 2, 1); } else { m.position.set(x + (i === 1 ? -1 : 1) * 0.5 * s, 0.7 * tall, -1); m.scale.set(0.46 * s, 0.115 * s, 1); } });
+  });
+  return createPortal(<group ref={rig}>{[null, ...words].map((w, i) => <mesh key={i} renderOrder={50 + i}><planeGeometry args={[1, 1]} /><meshBasicMaterial map={w} color={w ? 0xffffff : 0xe2b65c} transparent depthTest={false} depthWrite={false} toneMapped={false} fog={false} /></mesh>)}</group>, useThree((s) => s.scene));
+}
 /** 撮影台。店を消して、品だけを照らす */
 function Studio() {
-  const ph = useSel((s) => s.photo), rich = useSel((s) => s.has('gold')), q = useSettings().quality, shot = useSel((s) => s.shot), root = useRef<THREE.Group>(null), shade = useMemo(softDot, []), shown = useMemo(() => (ph ? slim(ph) : null), [ph]), parts = useParts(shown, false, rich);
+  const ph = useSel((s) => s.photo), rich = useSel((s) => s.has('gold')), q = useSettings().quality, shot = useSel((s) => s.shot), root = useRef<THREE.Group>(null), shade = useMemo(softDot, []), shown = useMemo(() => (ph ? slim(ph) : null), [ph]), parts = useParts(shown, false, rich), versus = useSel((s) => s.split !== null), first = useMemo<Shown | null>(() => (ph && versus ? { form: ph.form, seed: ph.seed, step: 0, mask: null, finish: null } : null), [ph, versus]), old = useParts(first), past = useRef<THREE.Group>(null);
   const form = ph?.form ?? 'raku', sh = shapeOf(form), flat = kindOf(form) === 'scroll', k = flat ? 0.5 : 1 / Math.max(sh.radius * 1.15, sh.height * 0.8), tall = flat ? SHEET.h * k : sh.height * k, gap = shown ? pieceGap(shown) : false;
   useEffect(() => { hand.pivot.set(0, 0.42 + tall / 2, 0); hand.reach = flat ? 1.5 : Math.max(sh.radius * k, tall / 2) * 1.35; }, [tall, sh, k, flat]);
   useEffect(() => { const g = root.current; if (!parts || !g) return; g.rotation.y = flat ? 0 : parts.front - 0.35; g.add(parts.body); parts.pieces.forEach((m, i) => { if (flat) m.position.set((i ? 1 : -1) * (SHEET.w / 2 + 0.13), -0.06, 0); if (!gap) g.add(m); }); return () => { g.clear(); }; }, [parts, flat, gap]);
-  useFrame(({ clock }, dt) => { if (!root.current) return; const s = shot === 'turn' ? 0.5 : shot === 'drift' ? 0.16 : 0.1; if (flat) root.current.rotation.y = Math.sin(reel.t * 0.35) * (shot === 'turn' ? 0.85 : 0.35); else root.current.rotation.y += dt * s; if (parts) parts.material.u.uTime.value = clock.elapsedTime; if (Math.random() < dt * 5) emit('gold', new THREE.Vector3((Math.random() - 0.5) * 5, STAGE[1] + 2.4 + Math.random() * 1.2, (Math.random() - 0.5) * 4), null, 1, 0.1); });
+  useEffect(() => { const g = past.current; if (!old || !g) return; g.add(old.body); old.pieces.forEach((m, i) => { if (flat) m.position.set((i ? 1 : -1) * (SHEET.w / 2 + 0.13), -0.06, 0); if (!pieceGap({ form, step: 0 })) g.add(m); }); return () => { g.clear(); }; }, [old, flat, form]);
+  useFrame(({ clock }, dt) => { if (!root.current) return; if (past.current) past.current.rotation.copy(root.current.rotation); const s = shot === 'turn' ? 0.5 : shot === 'drift' ? 0.16 : 0.1; if (flat) root.current.rotation.y = Math.sin(reel.t * 0.35) * (shot === 'turn' ? 0.85 : 0.35); else root.current.rotation.y += dt * s; if (parts) parts.material.u.uTime.value = clock.elapsedTime; if (Math.random() < dt * 5) emit('gold', new THREE.Vector3((Math.random() - 0.5) * 5, STAGE[1] + 2.4 + Math.random() * 1.2, (Math.random() - 0.5) * 4), null, 1, 0.1); });
   return (
     <group position={STAGE as [number, number, number]}>
       <mesh rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[16, 64]} />{q === 'low' ? <meshStandardMaterial color={0x0a0807} roughness={0.9} /> : <MeshReflectorMaterial blur={[260, 90]} resolution={q === 'high' ? 1024 : 512} mixBlur={1} mixStrength={9} roughness={0.75} depthScale={0.7} minDepthThreshold={0.3} maxDepthThreshold={1.3} color="#0c0a09" metalness={0.5} mirror={0} />}</mesh>
@@ -119,11 +134,11 @@ function Studio() {
       {/* 高台の下の、柔らかな影 */}
       <mesh rotation-x={-Math.PI / 2} position-y={0.404} scale={flat ? [1.5, 0.5, 1] : [Math.max(0.35, sh.radius * k) * 1.9, Math.max(0.35, sh.radius * k) * 1.9, 1]}><planeGeometry args={[1, 1]} /><meshBasicMaterial map={shade} color={0x000000} transparent opacity={0.9} depthWrite={false} toneMapped={false} /></mesh>
       <mesh position-y={4} scale={[1, 0.8, 1]}><sphereGeometry args={[17, 40, 24]} /><meshBasicMaterial color={0x090706} side={THREE.BackSide} /></mesh>
-      <group position-y={0.41 + (flat ? 0.04 : 0)} scale={k}><group ref={root} /></group>
+      <group position-y={0.41 + (flat ? 0.04 : 0)} scale={k}><group ref={root} /><group ref={past} /></group>{versus && old && parts && <Versus before={old} after={parts} />}
     </group>
   );
 }
-function Boot() { const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { setAniso(gl.capabilities.getMaxAnisotropy()); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
+function Boot() { const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { gl.localClippingEnabled = true; setAniso(gl.capabilities.getMaxAnisotropy()); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
 
 export function Stage() {
   const photo = useSel((s) => s.view === 'photo'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);

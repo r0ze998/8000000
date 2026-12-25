@@ -54,6 +54,8 @@ class Store {
   page = 0;
   photo: { form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null; from: 'title' | 'play' | 'sandbox' } | null = null;
   shot: Shot = 'turn';
+  /** 直す前と後の境。画面の左からの割合。null なら見比べない */
+  split: number | null = null;
   glow: Glow = 'warm';
   hud = true;
   recording = 0;
@@ -214,13 +216,15 @@ class Store {
   putDown() { this.putAway('shop'); if (this.mode === 'sandbox') this.modal = 'sandbox'; sfx.page(); this.poke(); }
 
   /* ---- 撮影 ---- */
-  shoot(p: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'> | null) {
+  shoot(p: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'> | null, compare = false) {
     const pick = p ?? (this.game ? onShelf(this.game)[0] ?? null : null) ?? SAMPLE('raku');
-    this.photo = { form: pick.form, seed: pick.seed, step: pick.step, mask: pick.mask, finish: pick.finish, from: this.mode }; this.view = 'photo'; this.modal = null; this.hud = true; this.shot = 'turn'; sfx.shutter(); this.poke();
+    this.photo = { form: pick.form, seed: pick.seed, step: pick.step, mask: pick.mask, finish: pick.finish, from: this.mode }; this.view = 'photo'; this.modal = null; this.hud = true; this.shot = 'turn'; this.split = compare ? 0.5 : null; sfx.shutter(); this.poke();
   }
   sample(form: FormId) { if (!this.photo) return; const s = SAMPLE(form); this.photo = { ...s, from: this.photo.from }; sfx.tap(); this.poke(); }
   dress(f: FinishId) { if (this.photo) { this.photo = { ...this.photo, finish: f }; sfx.glint(); this.poke(); } }
   endShoot() { const from = this.photo?.from; this.photo = null; this.hud = true; this.view = this.session ? 'bench' : 'shop'; if (from === 'sandbox' && !this.session) this.modal = 'sandbox'; if (this.item?.result) this.modal = 'cert'; sfx.page(); this.poke(); }
+  compare() { this.split = this.split === null ? 0.5 : null; sfx.tap(); this.poke(); }
+  slide(k: number) { if (this.split === null) return; const v = Math.min(0.94, Math.max(0.06, k)); if (Math.floor(v * 24) !== Math.floor(this.split * 24)) sfx.graze(); this.split = v; this.poke(); }
   toggleHud() { this.hud = !this.hud; this.poke(); }
 }
 /** はみ出しを測る工程 */

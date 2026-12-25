@@ -165,9 +165,9 @@ export class Session {
     const step = this.now, out: Touch = { removed: 0, laid: 0, worn: 0, ...this.feel };
     if (!step) return out;
     const r0 = radiusOf(step, tool, g), prev = this.last; let r = r0;
-    this.last = { p: [...p], at };
     let hops = 1, speed = 0;
-    if (prev) { const d = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]); speed = d / Math.max(0.004, at - prev.at); if (d < 0.7) hops = Math.max(1, Math.min(40, Math.ceil(d / (r * 0.38)))); if (d < r * 0.12 && step !== 'maki') return out; const far = CARRY[step]; if (far) this.feel.ink = clamp01(this.feel.ink - d / far); }
+    if (prev) { const d = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]); speed = d / Math.max(0.004, at - prev.at); if (d < 0.7) hops = Math.max(1, Math.min(40, Math.ceil(d / (r * 0.38)))); if (d < r * 0.12 && step !== 'maki') return out; /* 動いた分は次へ持ち越す。ごくゆっくり引いても、途切れない */ const far = CARRY[step]; if (far) this.feel.ink = clamp01(this.feel.ink - d / far); }
+    this.last = { p: [...p], at };
     this.feel.speed += (speed - this.feel.speed) * 0.5;
     // 筆は、ゆっくり引けば漆が溜まって太り、速く引けば細る。含みが減っても細る
     if (step === 'urushi' || step === 'makie') r = r0 * (0.74 + 0.4 * smooth(2.2, 0.3, this.feel.speed)) * (0.72 + 0.28 * smooth(0, 0.4, this.feel.ink));

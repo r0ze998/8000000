@@ -1,5 +1,5 @@
 /** 画面のまとめ役。3Dの上に、いまの場面の表示だけを重ねる */
-import { Component, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useState, type PointerEvent, type ReactNode } from 'react';
 import { FINISHES, FINISH_NAME, FORMS, FORM_IDS, kindOf } from '../engine';
 import { Icon } from './bits';
 import { Dialogs } from './Dialogs';
@@ -28,17 +28,24 @@ function Title() {
 }
 
 const SHOTS: readonly (readonly [Shot, 'shotTurn' | 'shotDrift' | 'shotMacro'])[] = [['turn', 'shotTurn'], ['drift', 'shotDrift'], ['macro', 'shotMacro']], GLOWS: readonly (readonly [Glow, 'lightWarm' | 'lightCool' | 'lightRim'])[] = [['warm', 'lightWarm'], ['cool', 'lightCool'], ['rim', 'lightRim']];
+/** 直す前と後の境の、つまみ */
+function Divider({ at }: { at: number }) {
+  const move = (e: PointerEvent<HTMLDivElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) store.slide(e.clientX / window.innerWidth); };
+  return <div className="divider" role="slider" tabIndex={0} aria-label={t('divider')} aria-valuemin={6} aria-valuemax={94} aria-valuenow={Math.round(at * 100)} style={{ left: `${at * 100}%` }} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? -0.03 : e.key === 'ArrowRight' ? 0.03 : 0; if (d) { e.preventDefault(); store.slide(at + d); } }}><i /></div>;
+}
 function Photo() {
   const st = useStore(), p = st.photo!, [len, setLen] = useState(30), pro = st.mode === 'play' ? null : FORM_IDS, set = (f: () => void) => { f(); sfx.tap(); st.poke(); };
   if (st.recording) return <button type="button" className="rec-on" onClick={stopRecording}><i />{st.recording}{t('sec')}　{t('recStop')}</button>;
   return (
     <aside className="photo">
       <div className="photo-head"><button type="button" className="plain" onClick={() => st.endShoot()}><Icon n="back" />{t('back')}</button><h2>{say(FORMS[p.form].label)}</h2></div>
+      {st.split !== null && <Divider at={st.split} />}
       <div className="deck">
         {pro && <fieldset><legend>{t('subject')}</legend><select value={p.form} onChange={(e) => st.sample(e.target.value as typeof p.form)}>{pro.map((f) => <option key={f} value={f}>{say(FORMS[f].label)}</option>)}</select></fieldset>}
         <fieldset><legend>{t('move')}</legend><div className="seg">{SHOTS.map(([k, l]) => <button type="button" key={k} data-shot={k} className={st.shot === k ? 'on' : ''} aria-pressed={st.shot === k} onClick={() => set(() => { st.shot = k; })}>{t(l)}</button>)}</div></fieldset>
         <fieldset><legend>{t('light')}</legend><div className="seg">{GLOWS.map(([k, l]) => <button type="button" key={k} data-glow={k} className={st.glow === k ? 'on' : ''} aria-pressed={st.glow === k} onClick={() => set(() => { st.glow = k; })}>{t(l)}</button>)}</div></fieldset>
         {pro && <fieldset><legend>{t('finish2')}</legend><div className="seg">{FINISHES[kindOf(p.form)].map((f) => <button type="button" key={f} data-dress={f} className={p.finish === f ? 'on' : ''} aria-pressed={p.finish === f} onClick={() => st.dress(f)}>{say(FINISH_NAME[f])}</button>)}</div></fieldset>}
+        {p.step > 0 && <fieldset><legend>{t('versus')}</legend><div className="seg"><button type="button" data-split className={st.split !== null ? 'on' : ''} aria-pressed={st.split !== null} onClick={() => st.compare()}>{t('before')} / {t('after')}</button></div></fieldset>}
         <fieldset><legend>{t('length')}</legend><div className="seg">{[30, 45, 60].map((n) => <button type="button" key={n} className={len === n ? 'on' : ''} aria-pressed={len === n} onClick={() => { setLen(n); sfx.tap(); }}>{n}{t('sec')}</button>)}</div></fieldset>
         <div className="deck-acts"><button type="button" className="plain" data-hide onClick={() => st.toggleHud()}>{t('hideHud')}<kbd>H</kbd></button><button type="button" className="go" data-rec disabled={!canRecord()} onClick={() => record(len)}>{t('rec')}</button></div>
       </div>

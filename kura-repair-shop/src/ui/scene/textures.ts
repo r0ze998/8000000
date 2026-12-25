@@ -64,7 +64,7 @@ const TILES: TileId[] = ['floor', 'beam', 'tatami', 'plaster', 'washi', 'earth',
 const FORMS: FormId[] = ['raku', 'shino', 'tetsubin', 'natsume', 'seiji', 'imari', 'bizen', 'sansui', 'sho', 'kinrinji', 'wan', 'kodo', 'ninsei', 'kenzan', 'byobu'];
 /** 店を開ける前に、すべての質感を用意する */
 export async function loadAll(progress: (p: number) => void) {
-  await Promise.all([document.fonts.load(`700 40px ${MINCHO}`, '蔵日是好修理屋'), document.fonts.load(`500 40px ${MINCHO}`, '楽大銘')]).catch(() => undefined);
+  await Promise.all([document.fonts.load(`700 40px ${MINCHO}`, '蔵日是好修理屋'), document.fonts.load(`500 40px ${MINCHO}`, '楽大銘'), document.fonts.load(`700 40px ${MINCHO}`, '直す前した後 Before After'), document.fonts.load(`700 40px ${MINCHO}`, '豆')]).catch(() => undefined);
   let n = 0; const all = TILES.length + FORMS.length, tick = () => progress(++n / all);
   await Promise.all([
     ...TILES.map(async (t) => { const r = (await ask({ t: 'tile', tile: t })) as { maps: Maps }; skins.set(`t:${t}`, skin(r.maps, THREE.RepeatWrapping)); tick(); }),

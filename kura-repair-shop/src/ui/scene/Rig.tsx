@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { settings } from '../settings';
 import { store, useSel } from '../store';
 import { hand } from './hand';
-import { STAGE, VIEWS, type P3 } from './places';
+import { STAGE, VIEWS, type P3, GUEST } from './places';
 
 interface Cam { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
 const cam = (): Cam => ({ eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 45 }), ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -40,6 +40,8 @@ export function Rig() {
         const shift = tall > 1.2 && view === 'market' ? hand.reach * 0.62 * hand.zoom : 0; to.eye.x += shift; to.at.x += shift; to.at.y -= view === 'bench' ? hand.reach * 0.17 * hand.zoom : 0;
       } else {
         const v = VIEWS[title ? 'title' : view === 'street' && scene === 'screen' ? 'screen' : view === 'street' && scene === 'letter' ? 'close' : (view as Exclude<typeof view, 'bench'>)], w = title ? 0.35 : 1; to.eye.set(...(v.eye as P3)); to.at.set(...(v.at as P3)); to.fov = v.fov * (tall < 1 ? 1.32 : tall < 1.4 ? 1.12 : 1);
+        // 縦長の画面では、会話の紙が下半分を占める。客の顔と胸元を、上の半分に収める
+        if (view === 'counter' && tall < 1) { const d = 20.5, half = Math.min(0.72, 4.6 / d / tall); to.eye.set(GUEST[0] + 0.15, 6.4, GUEST[2] + d); to.at.set(GUEST[0] + 0.15, 9.4 - half * d, GUEST[2]); to.fov = (Math.atan(half) * 360) / Math.PI; }
         if (title && moving) { to.eye.x += Math.sin(t * 0.06) * 2.4; to.eye.y += Math.sin(t * 0.045) * 0.5; } if (view === 'street' && moving) to.eye.x += Math.sin(t * 0.08) * 0.8;
         look.tx = Math.max(-v.turn, Math.min(v.turn, look.tx)); look.ty = Math.max(-0.22, Math.min(0.26, look.ty)); look.x += (look.tx + (moving ? -look.mx * 0.05 * w : 0) - look.x) * (1 - Math.exp(-dt * 7)); look.y += (look.ty + (moving ? -look.my * 0.03 * w : 0) - look.y) * (1 - Math.exp(-dt * 7));
         const dx = to.at.x - to.eye.x, dy = to.at.y - to.eye.y, dz = to.at.z - to.eye.z, cy = Math.cos(look.x), sy = Math.sin(look.x), flat = Math.hypot(dx, dz); to.at.set(to.eye.x + dx * cy + dz * sy, to.eye.y + dy + Math.tan(look.y) * flat, to.eye.z - dx * sy + dz * cy);
