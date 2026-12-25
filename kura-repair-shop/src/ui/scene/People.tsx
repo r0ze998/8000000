@@ -17,7 +17,9 @@ function Figure({ who, mood, at, beat }: { who: Folk; mood: Mood; at: readonly [
     // 瞬きの間に、顔を入れ替える
     if (q.shut) { q.next -= dt; if (q.next < 0) { q.shut = false; q.face = mood; q.next = 1.8 + 3.2 * ((Math.sin(t * 12.9) * 43758.5) % 1 + 1) / 2; d.mood(mood); } } else { q.next -= dt; if (q.next < 0 || q.face !== mood) { q.shut = true; q.next = 0.11; d.mood('blink'); } }
     const sway = still ? 0 : 1, glad = mood === 'glad', low = mood === 'sad' ? 0.2 : mood === 'worry' ? 0.1 : 0.02, bow = (glad || mood === 'sad') && q.since < 1.9 ? Math.sin((q.since / 1.9) * Math.PI) ** 2 : 0;
-    d.head.rotation.set(low + 0.028 * Math.sin(t * 0.9) * sway + 0.22 * bow, 0.06 * Math.sin(t * 0.6) * sway, (mood === 'worry' ? 0.07 : 0) + 0.025 * Math.sin(t * 0.75) * sway); d.chest.scale.y = 1 + 0.006 * Math.sin(t * 1.7) * sway; d.root.rotation.x = 0.2 * bow * sway; d.root.position.y = glad && sway ? 0.1 * Math.max(0, Math.sin(t * 5.2)) * Math.max(0, 1 - Math.abs(q.since - 2.6)) : 0;
+    // ときどき店の中へ目をやり、手もとへ目を落とす
+    const aside = Math.max(0, Math.sin(t * 0.37)) ** 10 * sway, look = Math.max(0, Math.sin(t * 0.29 + 2)) ** 10 * sway * (1 - bow);
+    d.head.rotation.set(low + 0.028 * Math.sin(t * 0.9) * sway + 0.22 * bow + 0.13 * look, 0.06 * Math.sin(t * 0.6) * sway + 0.24 * aside * (Math.sin(t * 0.11) > 0 ? 1 : -1) - 0.08 * look, (mood === 'worry' ? 0.07 : 0) + 0.025 * Math.sin(t * 0.75) * sway); d.chest.scale.y = 1 + 0.006 * Math.sin(t * 1.7) * sway; d.root.rotation.x = 0.2 * bow * sway; d.root.position.y = glad && sway ? 0.1 * Math.max(0, Math.sin(t * 5.2)) * Math.max(0, 1 - Math.abs(q.since - 2.6)) : 0;
   });
   return <primitive object={d.root} position-x={at[0]} position-z={at[1]} dispose={null} />;
 }
