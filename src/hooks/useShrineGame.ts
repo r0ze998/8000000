@@ -60,11 +60,11 @@ export function useShrineGame() {
         commit({ ...current(), customShrines: [...current().customShrines, shrine] }),
       updateSettings: (settings: Partial<GameSettings>) =>
         commit({ ...current(), settings: { ...current().settings, ...settings } }),
-      /** 書き出したファイルの中身で置き換える。読めなければ false */
+      /** 書き出したファイルの中身で置き換える。読めなければ null */
       restore: (value: unknown) => {
         const next = parseGameState(value);
         if (next) commit(next);
-        return next !== null;
+        return next;
       },
       reset: () => commit(rules.createInitialState())
     };

@@ -46,6 +46,11 @@
   animation: completion-rays 60s linear infinite;
 }
 
+/* 慰霊の神社では、祝う光を出さない */
+.completion-picture.quiet::before {
+  content: none;
+}
+
 .completion-picture > * {
   animation: seal-press 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }

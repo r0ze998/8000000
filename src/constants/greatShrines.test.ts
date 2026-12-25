@@ -4,6 +4,7 @@ import { PAINTS, ROOFINGS } from '../scene/honden';
 import { buildPart } from '../scene/models';
 import { isKnownFeature, isKnownTorii } from '../scene/shrineFeatures';
 import { findGreatShrine, getGreatShrine, GREAT_SHRINES, REGIONS, toYashiroId } from './greatShrines';
+import { isMemorialShrine } from './memorialShrines';
 import { getPart } from './shrineParts';
 
 const directory: Array<[string, string]> = JSON.parse(
@@ -35,6 +36,13 @@ test('すべての写しが、1マスに収まる形になる', () => {
   });
   expect(isTooBig.map(shrine => `${shrine.name} ${shrine.features}`)).toEqual([]);
 }, 60000);
+
+test('慰霊の神社は写しの対象にせず、地図には残す', () => {
+  expect(GREAT_SHRINES.filter(shrine => isMemorialShrine(shrine.name))).toEqual([]);
+  const memorials = directory.map(([, name]) => name).filter(isMemorialShrine);
+  expect(memorials).toEqual(expect.arrayContaining(['靖国神社', '広島護国神社', '札幌護国神社', '信濃招魂社']));
+  expect(memorials).not.toContain('越中護国八幡宮');
+});
 
 test('別の社の番号からも、もとの神社が見つかる', () => {
   const suwa = findGreatShrine('Q135194082');

@@ -97,6 +97,17 @@
   height: 44px;
 }
 
+.app-alert .app-alert-action {
+  display: block;
+  width: auto;
+  height: auto;
+  min-height: 36px;
+  color: var(--accent-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* 文字を読む画面 */
 .page {
   position: absolute;

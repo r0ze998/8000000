@@ -13,6 +13,7 @@
 
 ```
 public/data/shrines.json   全国の神社（作り方は scripts/build-shrines.mjs）
+public/*.html              利用規約、プライバシーポリシー、お問い合わせ。アプリとは別の静的なページ
 scripts/                   データを作るスクリプト
 src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
@@ -51,5 +52,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、保存、位置の判定（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、保存、位置の判定、控え（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する

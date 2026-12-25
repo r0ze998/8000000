@@ -11,6 +11,7 @@ import {
   VISIT_MILESTONES
 } from '../constants/shrineParts';
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
+import { isMemorialShrine } from '../constants/memorialShrines';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import {
   GameState,
@@ -124,6 +125,10 @@ export const dayKey = (timestamp: number): string => {
 export const countVisitedShrines = (state: GameState): number =>
   new Set(state.visits.map(visit => visit.shrineId)).size;
 
+/** 節目の数え方。慰霊の神社は、報酬に関わる数には入れない */
+export const countRewardedShrines = (state: GameState): number =>
+  new Set(state.visits.filter(visit => !isMemorialShrine(visit.shrineName)).map(visit => visit.shrineId)).size;
+
 export const hasVisitedToday = (state: GameState, shrineId: string, now: number): boolean =>
   state.visits.some(
     visit => visit.shrineId === shrineId && dayKey(visit.timestamp) === dayKey(now)
@@ -144,7 +149,7 @@ export const calculateStreak = (state: GameState, now: number): number => {
 };
 
 export const getNextMilestone = (state: GameState) => {
-  const visited = countVisitedShrines(state);
+  const visited = countRewardedShrines(state);
   return VISIT_MILESTONES.find(milestone => milestone.shrines > visited) ?? null;
 };
 
@@ -258,9 +263,11 @@ export const recordVisit = (
     ]
   };
 
+  if (isMemorialShrine(shrine.name)) return { ...applyReward(visited, 0, []), isFirstVisit };
+
   const parts: PartId[] = [pick(ORNAMENT_POOL, random)];
   if (isFirstVisit) {
-    const count = countVisitedShrines(visited);
+    const count = countRewardedShrines(visited);
     const milestone = VISIT_MILESTONES.find(item => item.shrines === count);
     // 節目でないときも、参拝の証として鳥居を授かる
     parts.unshift(...(milestone?.parts ?? (['torii-1'] as PartId[])));
@@ -280,11 +287,12 @@ export const recordVisit = (
 // おみくじ
 // =============================================================================
 
-/** その日に祈るか参拝すると、一度だけ引ける */
+/** その日に祈るか参拝すると、一度だけ引ける。慰霊の神社への参拝だけでは引けない */
 export const canDrawOmikuji = (state: GameState, now: number): boolean => {
   const today = dayKey(now);
   if (state.omikuji && dayKey(state.omikuji.timestamp) === today) return false;
-  return [...state.visits, ...state.prayers].some(item => dayKey(item.timestamp) === today);
+  const visits = state.visits.filter(visit => !isMemorialShrine(visit.shrineName));
+  return [...visits, ...state.prayers].some(item => dayKey(item.timestamp) === today);
 };
 
 export const drawOmikuji = (

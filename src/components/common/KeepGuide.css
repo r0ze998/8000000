@@ -1,0 +1,35 @@
+.keep-guide {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--field);
+  font-size: 15px;
+  font-weight: 700;
+  list-style: none;
+  counter-reset: keep;
+}
+
+.keep-guide li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 10px;
+  counter-increment: keep;
+}
+
+.keep-guide li::before {
+  content: counter(keep);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+}
+
+.keep-guide .icon {
+  margin: 0 3px;
+  vertical-align: -4px;
+}
