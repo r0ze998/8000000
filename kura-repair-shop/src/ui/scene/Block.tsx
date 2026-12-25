@@ -106,9 +106,11 @@ function front(k: Kit) {
 /* ---- 人 ---- */
 /** 同じ柄でも、染めの色みを一人ずつずらす */
 const TINT = [0xffffff, 0xffe2d2, 0xd6e6f4, 0xeef0d2, 0xe6d4e8].map((c) => new THREE.Color(c));
-export interface Body { p: P3; dir: number; pace: number; look: number; /** 背丈と、布の色みの違い */ tall: number; tint: number }
+export interface Body { p: P3; dir: number; pace: number; look: number; /** 背丈と、布の色みの違い */ tall: number; tint: number; /** 屋根の下にいて、傘を差さない */ roof?: boolean }
 /** 人出。ふだんは数人、宵山は通りが人で埋まる。座敷と鉾の前は、見る者のために空けておく */
 const cast = (n: number, fest: boolean): readonly Body[] => { const r = roll(fest ? 31 : 8), own = (i: number) => ({ tall: 0.96 + 0.08 * ((i * 0.618) % 1), tint: (i * 5 + Math.floor(i / LOOKS.length)) % TINT.length }); return Array.from({ length: n }, (_, i): Body => { const still = fest && i % 5 > 2, dir = r() > 0.5 ? 1 : -1; if (!still) return { p: [r() * 260, 0, -49.5 - (i % 4) * 2.6 - r()], dir, pace: 1.6 + r() * 1.5, look: i % LOOKS.length, ...own(i) }; const far = i % 2; return { p: [far ? 26 + r() * 22 : 48 + r() * 26, 0, far ? -87 + r() * 6 : -50.4 - r() * 1.8], dir: (far ? 0 : Math.PI / 2) + r() * 0.9 - 0.45, pace: 0, look: (i * 3 + 1) % LOOKS.length, ...own(i) }; }); };
+/** 差していない傘。潰して隠す */
+const FOLDED = new THREE.Matrix4().makeScale(0, 0, 0);
 export function Crowd({ at, who }: { /** 組んだ場所のずれ */ at?: P3; who?: readonly Body[] }) {
   const q = useSettings().quality, night = useSel((s) => s.view === 'street'), title = useSel((s) => s.mode === 'title'), rainy = useSel((s) => s.today.weather === 'rain'), n = night ? (q === 'low' ? 14 : q === 'medium' ? 26 : 38) : title ? 6 : 3, bodies = useMemo(() => who ?? cast(n, night), [who, n, night]), root = useRef<THREE.Group>(null);
   const kinds = useMemo(() => LOOKS.map((_, i) => person(i)), []);
@@ -125,7 +127,7 @@ export function Crowd({ at, who }: { /** 組んだ場所のずれ */ at?: P3; wh
     const near = !who && store.pages[store.page]?.scene === 'hoko', t = settings().motion ? clock.elapsedTime : 12, wet = rainy && air.rain > 0.3;
     for (const s of sets) { let i = 0; s.who.forEach(([b, j]) => { const go = b.pace > 0, size = s.x.size * b.tall, step = (t * b.pace * 1.9) / size + j, x = go ? (((b.p[0] + b.dir * b.pace * t) % 260) + 260) % 260 - 130 : b.p[0]; o.position.set(x, STREET.y + (go ? 0.2 * Math.abs(Math.sin(step)) : 0.04 * Math.sin(t * 1.3 + j)), b.p[2]); o.rotation.set(0, go ? (b.dir * Math.PI) / 2 + 0.05 * Math.sin(step) : Math.PI / 2 + b.dir + 0.12 * Math.sin(t * 0.4 + j * 2), go ? 0.035 * Math.sin(step) : 0.012 * Math.sin(t * 0.9 + j)); o.scale.setScalar(near && go && x < 46 ? 0.0001 : size); o.updateMatrix(); // 画面の外にいる人は描かない。見えている人だけを前へ詰める
       eye.s.center.copy(o.position).y += 7; if (at) { eye.s.center.x += at[0]; eye.s.center.y += at[1]; eye.s.center.z += at[2]; } if (eye.f.intersectsSphere(eye.s) && o.scale.x > 0.01) {
-      for (const m of s.body) { m.setMatrixAt(i, o.matrix); if (m.userData.cloth) m.setColorAt(i, TINT[b.tint]!); } if (wet) for (const m of s.kasa) m.setMatrixAt(i, o.matrix);
+      for (const m of s.body) { m.setMatrixAt(i, o.matrix); if (m.userData.cloth) m.setColorAt(i, TINT[b.tint]!); } if (wet) for (const m of s.kasa) m.setMatrixAt(i, b.roof ? FOLDED : o.matrix);
       // 足。踏んでいる間は、体が進むぶんだけ後ろへまっすぐ送り、地面を滑らせない。背の低い人ほど小刻みになる
       for (const q of [0, 1]) { const f = q ? 1 : -1, c = (step / (Math.PI * 2) + q * 0.5) % 1, back = c < 0.5, w = (c - 0.5) * Math.PI * 2, z = 0.827 * (back ? 1 - 4 * c : -Math.cos(w)); l.position.set(f * s.x.stance, s.x.hip + (go && !back ? 0.2 * Math.sin(w) : 0), 0); l.rotation.set(go ? -Math.asin(z / s.x.hip) : 0, go ? 0 : f * 0.16, 0); l.updateMatrix(); leg.multiplyMatrices(o.matrix, l.matrix); for (const m of s.legs) m.setMatrixAt(i * 2 + q, leg); }
       i++; }

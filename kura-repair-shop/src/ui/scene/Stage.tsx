@@ -93,7 +93,7 @@ function Market() {
   return <>{all.map((o, i) => {
     if (o.sold) return null; const shown: Shown = { form: o.form, seed: o.seed, step: 0, mask: null, finish: null };
     if (near && st.offer === o.id) return <Hold key={o.id} place={HOLD_AT} table={HOLD_AT[1] - 1.6} item={shown} session={null} scale={scaleOf(o.form, 1.35)} />;
-    const p = LOTS(all.length, i); return <group key={o.id} position={p as [number, number, number]} rotation-y={(i * 37 % 10 - 5) * 0.03}><ItemView item={shown} scale={scaleOf(o.form, 1.5)} base onClick={near ? () => st.look(o.id) : undefined} /><Tag text={yen(o.price)} p={[0, 0, 2.05 - (i % 2 ? 0.5 : 0)]} /></group>;
+    const p = LOTS(all.length, i); return <group key={o.id} position={p as [number, number, number]} rotation-y={(i * 37 % 10 - 5) * 0.03}><ItemView item={shown} scale={scaleOf(o.form, 1.5)} base onClick={near ? () => st.look(o.id) : undefined} /><Tag text={yen(o.price)} p={[0, 0, 2.05]} /></group>;
   })}</>;
 }
 /** 立てた値札 */
