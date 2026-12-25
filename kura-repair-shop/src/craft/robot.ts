@@ -3,17 +3,17 @@ import type { FormId, StepId, ToolId } from '../engine';
 import { FINISHES, STEPS, kindOf } from '../engine/data';
 import { appraise } from '../engine/score';
 import type { Result } from '../engine/types';
-import { Session, radiusOf } from './session';
+import { Session, radiusOf, scorch } from './session';
 import { normalAt, uvOf, type V3 } from './surface';
 
 const gear = { brush: false, fude: false };
 export function workStep(s: Session, how: 'careful' | 'rough') {
-  const step = s.now!, o: V3 = [0, 0, 0], n: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
+  const step = s.now!, o: V3 = [0, 0, 0], n: V3 = [0, 0, 0], n0: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
   let at = 0;
   const line = (tool: ToolId, wobble: number) => {
     for (const p of s.broken.paths) {
       s.lift(); const pa = s.shape.patches[p.patch]!;
-      p.line.forEach(([a, t], i) => { const w = wobble * Math.sin(i * 0.9); pa.pos(a, t, o); pa.pos(a + 0.01, t, q); const l = Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) / 0.01; a += (w * 0.7) / l; t = Math.min(1, t + (w * 0.7) / 1.2); pa.pos(a, t, o); normalAt(pa, a, t, n); s.touch(tool, o, n, uvOf(pa, a, t), gear, (at += 0.05), s.kind === 'scroll'); });
+      p.line.forEach(([a, t], i) => { const w = wobble * Math.sin(i * 0.9); pa.pos(a, t, o); pa.pos(a + 0.01, t, q); const l = Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) / 0.01; a += (w * 0.7) / l; t = Math.min(1, t + (w * 0.7) / 1.2); pa.pos(a, t, o); normalAt(pa, a, t, n); s.touch(tool, o, n, uvOf(pa, a, t), gear, (at += 0.05), s.kind === 'scroll' || s.kind === 'screen'); });
     }
   };
   /** 面をくまなく撫でる。over なら、きれいになった所もこすり続ける */
@@ -39,6 +39,7 @@ export function workStep(s: Session, how: 'careful' | 'rough') {
     urushi: () => line('fude', care ? 0 : 0.045), makie: () => line('fude', care ? 0 : 0.045), lining: () => line('fude', care ? 0 : 0.12),
     togi: () => { for (let k = 0; k < (care ? 4 : 1); k++) line('stone', 0); }, maki: () => { for (let k = 0; k < (care ? 8 : 1); k++) line('powder', 0); },
     press: () => sweep('brush', care ? 12 : 1, 0.99, true), coat: () => sweep('fude', care ? 12 : 1, 0.99, true), tea: () => sweep('cloth', care ? 12 : 1, 0.99, true),
+    haku: () => { const pa = s.shape.patches[0]!, n = care ? 140 : 40; for (let k = 0; k < (care ? 6 : 2) && s.progress() < 0.99; k++) for (let j = 0; j < n / 2; j++) for (let i = 0; i < n; i++) { const a = 0.55 + (0.45 * i) / n, t = 0.4 + (0.6 * j) / (n / 2); pa.pos(a, t, o); if (scorch(o[0], o[1]) < (care ? 0.7 : 0.01)) continue; normalAt(pa, a, t, n0); s.lift(); s.touch('fude', o, n0, uvOf(pa, a, t), gear, (at += 0.1)); } },
   };
   act[step]();
 }

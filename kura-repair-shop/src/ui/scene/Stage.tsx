@@ -21,12 +21,14 @@ import { People } from './People';
 import { BENCH, DESK, GUEST, MARKET, SLOTS, STAGE, type P3 } from './places';
 import { Rig, reel } from './Rig';
 import { Room, Slab, mat } from './Room';
+import { Daylight, Era, Garden, GardenSun, Glow, Kitchen, Rain, Street } from './Town';
+import { Letter } from './Letter';
 import { paperTag, setAniso, softDot } from './textures';
 import { REST, Tool, Wares } from './Tools';
 
 const slim = (i: Pick<Item, 'form' | 'seed' | 'step' | 'mask' | 'finish'>): Shown => ({ form: i.form, seed: i.seed, step: i.step, mask: i.mask, finish: i.finish });
 /** 掛け軸は大きいので、台や棚では縮めて飾る */
-const scaleOf = (f: FormId, k: number) => (kindOf(f) === 'scroll' ? k * 0.62 : f === 'imari' ? k * 0.8 : k);
+const scaleOf = (f: FormId, k: number) => (kindOf(f) === 'scroll' ? k * 0.62 : kindOf(f) === 'screen' ? k * 0.62 : f === 'imari' || f === 'kenzan' ? k * 0.82 : k);
 
 const ndc = new THREE.Vector3();
 /** 札は画面の外へ出さない。縦長の画面でも、どの場所へも移れるように */
@@ -51,7 +53,7 @@ function Spots() {
 const PIVOT: P3 = [BENCH[0], BENCH[1] + 1.05, BENCH[2]];
 function Bench() {
   const st = useStore(), near = st.view === 'bench', ses = st.session, now = ses?.now, it = st.item, [hot, set] = useState<ToolId | null>(null), shown = useMemo(() => (it ? slim(it) : null), [it]);
-  const place = useMemo<P3>(() => { if (!ses) return PIVOT; const sh = shapeOf(ses.form), k = scaleOf(ses.form, 1); return [BENCH[0], BENCH[1] + 0.34 + (kindOf(ses.form) === 'scroll' ? 0.98 : Math.max(0.42, (sh.height / 2) * k)), BENCH[2]]; }, [ses]);
+  const place = useMemo<P3>(() => { if (!ses) return PIVOT; const sh = shapeOf(ses.form), k = scaleOf(ses.form, 1); return [BENCH[0], BENCH[1] + 0.34 + (kindOf(ses.form) === 'scroll' ? 0.98 : kindOf(ses.form) === 'screen' ? 0.95 : Math.max(0.42, (sh.height / 2) * k)), BENCH[2]]; }, [ses]);
   const ids: ToolId[] = ['brush', 'cloth', 'fude', 'stone', 'powder', 'loupe'];
   return (
     <group>
@@ -124,14 +126,14 @@ function Studio() {
 function Boot() { const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { setAniso(gl.capabilities.getMaxAnisotropy()); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
 
 export function Stage() {
-  const photo = useSel((s) => s.view === 'photo'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
+  const photo = useSel((s) => s.view === 'photo'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
   return (
-    <Canvas className="stage" shadows={{ type: THREE.PCFShadowMap }} dpr={Math.max(0.6, most * k)} camera={{ fov: 54, near: 0.25, far: 160, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
+    <Canvas className="stage" shadows={{ type: THREE.PCFShadowMap }} dpr={Math.max(0.6, most * k)} camera={{ fov: 54, near: 0.25, far: 420, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
       <color attach="background" args={[0x0b0908]} />
       {/* 描画が追いつかないときは、解像度を少しずつ下げて滑らかさを守る */}
       <PerformanceMonitor flipflops={4} onDecline={() => set((x) => Math.max(0.55, x * 0.86))} onIncline={() => set((x) => Math.min(1, x * 1.1))} />
       <Boot /><Rig /><Lights />
-      <group visible={!photo}><Room />{!photo && <><Bench /><Market /><Shelf /><People /><Spots /></>}</group>
+      <group visible={!photo}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Bench /><Market /><Shelf /><People /><Spots /></>}</group>
       {photo && <Studio />}
       <Motes /><Lens /><Effects />
     </Canvas>

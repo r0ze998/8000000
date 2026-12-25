@@ -17,7 +17,7 @@ const TOL: Partial<Record<StepId, number>> = { urushi: 0.03, lining: 0.1, makie:
 export const TOOLS: Record<StepId, readonly ToolId[]> = {
   dust: ['brush', 'cloth'], fit: [], urushi: ['fude'], togi: ['stone'], maki: ['powder'],
   stain: ['cloth', 'brush'], lining: ['fude'], press: ['brush'], jiku: [],
-  polish: ['stone', 'cloth'], coat: ['fude'], makie: ['fude'], rust: ['brush', 'stone'], tea: ['cloth'],
+  polish: ['stone', 'cloth'], coat: ['fude'], makie: ['fude'], rust: ['brush', 'stone'], tea: ['cloth'], haku: ['fude', 'powder'],
 };
 export interface Gear { brush: boolean; fude: boolean }
 /** 道具が触れる半径 */
@@ -31,8 +31,12 @@ export function radiusOf(step: StepId, tool: ToolId, g: Gear): number {
   if (step === 'maki') return 0.14;
   if (step === 'stain') return tool === 'brush' ? 0.24 * wide : 0.21;
   if (step === 'tea') return 0.22;
+  if (step === 'haku') return tool === 'powder' ? 0.15 : 0.075;
   return tool === 'brush' ? 0.18 * wide : tool === 'cloth' ? 0.16 : 0.12;
 }
+/** 焦げの散り方（0〜1）。右上から火の粉が降った。百年前の晩の跡なので、種によらない */
+const SPARKS: readonly (readonly [number, number, number])[] = [[2.28, 1.98, 0.27], [2.03, 2.2, 0.15], [1.8, 1.83, 0.19], [2.42, 1.5, 0.17], [1.5, 2.12, 0.12], [2.1, 1.4, 0.12], [1.32, 1.72, 0.09], [1.74, 1.42, 0.08], [2.5, 2.3, 0.14], [1.1, 2.2, 0.07]];
+export function scorch(x: number, y: number): number { let v = 0; for (const [cx, cy, r] of SPARKS) { const d = Math.hypot(x - cx, y - cy) / (r * (1 + 0.4 * fbm(x * 7, y * 7, cx, 3))); v = Math.max(v, smooth(1.12, 0.72, d)); } return v; }
 export interface Raw { broken: Omit<Broken, 'shape'>; atlas: Atlas; mask: Uint8Array; map: Uint8Array; near: Float32Array; samples: number[]; r0: number }
 export interface Shard { home: V3; placed: boolean; /** はめたときのずれ（0〜1） */ off: number }
 export interface Touch { removed: number; laid: number; worn: number }
@@ -90,7 +94,7 @@ export class Session {
         }
       }
     }
-    const q = this.kind === 'scroll' ? 0.55 : 1;
+    const q = this.kind === 'scroll' || this.kind === 'screen' ? 0.55 : 1;
     for (let i = 0; i < N * N; i++) {
       if (patch[i] === 255) continue;
       const x = px[i]! * q, y = py[i]! * q, z = pz[i]! * q;
@@ -99,7 +103,8 @@ export class Session {
         ? smooth(-0.16, 0.24, fbm(x * 2.6 + k, y * 2.6, z * 2.6, 4) + 0.12 * noise(x * 14, y * 14, z * 14 + k))
         : smooth(-0.05, 0.3, fbm(x * 2.2 + k, y * 2.2 + 4, z * 2.2, 3)));
       m[i * 4 + 2] = 255 * smooth(-0.25, 0.3, fbm(x * 1.7 + 30, y * 1.7 + k, z * 1.7, 3));
-      if (this.kind === 'scroll') {
+      if (this.kind === 'screen') m[i * 4 + 2] = 255 * scorch(px[i]!, py[i]!);
+      if (this.kind === 'scroll' || this.kind === 'screen') {
         // 巻き癖の横皺と、ゆるい波打ち
         const crease = Math.max(0, 1 - Math.abs(noise(0, y * 7 + k, 0) + 0.12 * noise(x * 2, y * 5, k)) * 5);
         m[i * 4 + 3] = 255 * clamp01(0.5 + 0.42 * fbm(x * 1.6, y * 2.4 + k, 3, 3) + crease * 0.4);
@@ -114,6 +119,7 @@ export class Session {
       let d: number;
       if (kind === 'ceramic') d = 0.62 + 0.4 * fbm(x * 3 + k, y * 3, z * 3, 4) + 0.3 * Math.max(0, ny[i]!) + 0.25 * smooth(0.12, 0.42, fbm(x * 1.8, y * 1.8 + k, z * 1.8, 3));
       else if (kind === 'scroll') { const f = fbm(x * 1.5 + k, y * 1.5, 2, 4), dot = smooth(0.42, 0.62, noise(x * 9 + k, y * 9, 1) * 0.6 + f * 0.9); d = clamp01(0.1 + smooth(0.02, 0.4, f) * 0.6 + dot * 0.7 + 0.35 * smooth(0.8, 1.15, Math.abs(x)) * (0.5 + f)); }
+      else if (kind === 'screen') { const f = fbm(x * 1.2 + k, y * 1.4, 2, 4); d = clamp01(0.08 + smooth(-0.02, 0.4, f) * 0.55 + smooth(0.55, 0.05, y) * 0.35 + smooth(0.42, 0.62, noise(x * 6 + k, y * 6, 1) * 0.6 + f * 0.9) * 0.6); }
       else if (kind === 'lacquer') d = 0.72 + 0.4 * fbm(x * 2.4 + k, y * 2.4, z * 2.4, 3);
       else d = smooth(0.0, 0.22, fbm(x * 2.1 + k, y * 2.3 + 7, z * 2.1, 4) + 0.1 * noise(x * 11, y * 11, z * 11)) * (0.75 + 0.25 * noise(x * 20, y * 20, z * 20));
       m[i * 4] = 255 * clamp01(d);
@@ -124,8 +130,8 @@ export class Session {
   }
   /** 見本用に、名人が仕上げた状態を直接作る。線の太さは筆の抑揚で揺れる */
   private perfect() {
-    const m = this.mask, { px, py, pz } = this.atlas, w = this.kind === 'scroll' ? 0.09 : 0.03;
-    for (let i = 0; i < N * N; i++) { const k = i * 4; m[k] = 0; m[k + 2] = 255; m[k + 3] = 0; const d = this.near[i]!; if (d < 1) m[k + 1] = 255 * smooth(w * (1.5 + 0.35 * fbm(px[i]! * 5, py[i]! * 5, pz[i]! * 5, 2)), w * 0.15, d); }
+    const m = this.mask, { px, py, pz } = this.atlas, w = this.kind === 'scroll' || this.kind === 'screen' ? 0.09 : 0.03, burnt = this.kind === 'screen';
+    for (let i = 0; i < N * N; i++) { const k = i * 4; m[k] = burnt && this.map[k + 2]! > 60 ? 255 : 0; m[k + 2] = 255; m[k + 3] = 0; const d = this.near[i]!; if (d < 1) m[k + 1] = 255 * smooth(w * (1.5 + 0.35 * fbm(px[i]! * 5, py[i]! * 5, pz[i]! * 5, 2)), w * 0.15, d); }
   }
   private sum(c: number): number { const { area } = this.atlas, m = this.mask; let s = 0; for (let i = 0; i < N * N; i++) s += m[i * 4 + c]! * area[i]!; return s / 255; }
 
@@ -170,6 +176,8 @@ export class Session {
         // 研ぎは線の上を均し、はみ出した漆を削る。釉に当て続けると肌が曇る
         case 'togi': { const on = near[i]! < 0.045; if (on) out.laid += add(i, 2, 0.2 * e); else { out.removed += cut(i, 1, 0.22 * e); wear(i, 0.007 * e); } break; }
         case 'maki': if (m[i * 4 + 1]! > 70) out.laid += add(i, 2, 0.2 * e * (0.4 + 1.2 * Math.abs(noise(i * 0.71, this.version, 3)))); break;
+        // 焦げの手当て。筆で細かく、粉筒で広く。焦げのない所に置いた箔は、はみ出しになる
+        case 'haku': { const got = add(i, 0, (tool === 'powder' ? 0.16 : 0.3) * e); out.laid += got; break; }
         case 'press': case 'tea': out.laid += add(i, 2, 0.17 * e); break;
         // 漆は粘る。速く引くほど掠れる
         case 'coat': out.laid += add(i, 2, 0.24 * e * Math.max(0.25, 1.25 - speed * 0.28)); break;
@@ -192,11 +200,13 @@ export class Session {
       case 'togi': return clamp01(this.along((k) => m[k + 2]! > 120) / 0.97);
       case 'maki': return clamp01(this.along((k) => m[k + 2]! > 120 || m[k + 1]! < 70) / 0.97);
       case 'press': case 'coat': case 'tea': { let s = 0; for (let i = 0; i < N * N; i++) s += Math.min(1, m[i * 4 + 2]! / 200) * a.area[i]!; return clamp01(s / a.total / 0.97); }
+      case 'haku': { let on = 0, all = 0; for (let i = 0; i < N * N; i++) { const b = this.map[i * 4 + 2]!; if (b < 60) continue; all += a.area[i]!; if (m[i * 4]! > 120) on += a.area[i]!; } return clamp01(on / (all || 1) / 0.97); }
       case null: return 1;
     }
   }
   /** はみ出した線の面積と、線そのものの面積の比 */
   spill(): number {
+    if (this.now === 'haku') { let off = 0, on = 0; const { area } = this.atlas; for (let i = 0; i < N * N; i++) { if (this.mask[i * 4]! < 110) continue; if (this.map[i * 4 + 2]! < 8) off += area[i]!; else on += area[i]!; } return on ? off / on : 0; }
     const tol = TOL[this.now ?? 'urushi'] ?? 0.03, m = this.mask, a = this.atlas.area;
     let off = 0, on = 0;
     for (let i = 0; i < N * N; i++) { if (m[i * 4 + 1]! < 90) continue; if (this.near[i]! > tol) off += a[i]!; else on += a[i]!; }
@@ -212,8 +222,11 @@ export class Session {
       case 'stain': case 'polish': return { clean, precise: clean, patina: pct(1 - this.worn() * 3.4) };
       case 'rust': return { clean, precise: clean, patina: pct(1 - this.worn() * 3) };
       case 'fit': case 'jiku': { const e = this.shards.reduce((s, x) => s + x.off, 0) / this.shards.length; return { clean: 100, precise: pct(1 - e * 0.55), patina: 100 }; }
-      case 'urushi': case 'makie': case 'lining': return { clean: 100, precise: pct(p ** 1.6 * (1 - Math.min(0.7, this.spill() * (step === 'lining' ? 0.8 : 0.55)))), patina: pct(1 - this.spill() * 0.4) };
-      case 'togi': return { clean: pct(1 - this.spill() * 0.8), precise: clean, patina: pct(1 - this.worn() * 9) };
+      case 'urushi': case 'makie': case 'lining': return { clean: 100, precise: pct(p ** 1.6 * (1 - Math.min(0.7, this.spill() * (step === 'lining' ? 0.8 : 0.7)))), patina: pct(1 - this.spill() * 0.4) };
+      case 'haku': return { clean, precise: pct(p ** 1.4 * (1 - Math.min(0.7, this.spill() * 0.42))), patina: pct(1 - this.spill() * 0.35) };
+      case 'togi': return { clean: pct(1 - this.spill() * 1.1), precise: clean, patina: pct(1 - this.worn() * 9) };
+      // 研ぎ残した漆には、金もはみ出して付く
+      case 'maki': return { clean, precise: Math.min(clean, pct(1 - this.spill() * 0.9)), patina: 100 };
       default: return { clean, precise: clean, patina: 100 };
     }
   }
@@ -224,6 +237,8 @@ export class Session {
       if (step === 'dust' || step === 'stain' || step === 'polish' || step === 'rust') m[i * 4] = 0;
       if (step === 'press' || step === 'coat' || step === 'tea' || step === 'maki' || step === 'togi') m[i * 4 + 2] = 255;
     }
+    // 屏風は、この先 R を箔の置き場に使う
+    if (this.kind === 'screen' && step === 'press') for (let i = 0; i < m.length; i += 4) m[i] = 0;
     if (step === 'dust' || step === 'togi') for (let i = 2; i < m.length; i += 4) m[i] = 0;
     this.step++; this.version++; this.last = null;
     return pack(m);

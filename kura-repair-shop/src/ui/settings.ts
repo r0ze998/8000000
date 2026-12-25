@@ -2,9 +2,9 @@
 import { useSyncExternalStore } from 'react';
 
 export type Lang = 'ja' | 'en';
-export interface Settings { lang: Lang; sfx: number; ambient: number; ambientOn: boolean; quality: 'high' | 'medium' | 'low'; motion: boolean; text: 1 | 1.15 }
+export interface Settings { lang: Lang; sfx: number; ambient: number; ambientOn: boolean; quality: 'high' | 'medium' | 'low'; motion: boolean; text: 1 | 1.15; /** 道具を当てる操作。長押しか、押して始めて押して終える切り替えか */ hold: 'press' | 'toggle' }
 const KEY = 'kura.settings';
-const base: Settings = { lang: 'ja', sfx: 0.85, ambient: 0.6, ambientOn: true, quality: 'high', motion: true, text: 1 };
+const base: Settings = { lang: 'ja', sfx: 0.85, ambient: 0.6, ambientOn: true, quality: 'high', motion: true, text: 1, hold: 'press' };
 let cur: Settings = base;
 try { cur = { ...base, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) }; } catch { /* 初期値で遊べる */ }
 const subs = new Set<() => void>();

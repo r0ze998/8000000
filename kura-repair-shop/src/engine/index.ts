@@ -1,16 +1,19 @@
 /** エンジンの入口。UI も自動プレイもここだけを使う */
-import { CLIENTS, CLIENT_IDS, FINISHES, FINISH_STEP, FORMS, FORM_IDS, GOAL_DAY, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
+import { LAST_DAY, dayOf } from './calendar';
+import { ROWS } from './clues';
+import { CLIENTS, CLIENT_IDS, FINISHES, FINISH_STEP, FORMS, GOODS, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
 import { chance, int, pick, shuffle, weighted } from './rng';
 import { appraise } from './score';
-import type { ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Tier } from './types';
+import { CASES, CASE_IDS, endOf } from './story';
+import type { CaseId, ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Tier, Truth, Way } from './types';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 class UserError extends Error { constructor(readonly text: L) { super(text.ja); } }
 const fail = (ja: string, en: string): never => { throw new UserError({ ja, en }); };
 interface Ctx { s: GameState; ev: GameEvent[] }
 
 export const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
-const round = (n: number, to = 500) => Math.round(n / to) * to;
+const round = (n: number, to = 50) => Math.round(n / to) * to;
 export const handsOf = (s: GameState) => 2 + (s.upgrades.includes('andon') ? 1 : 0);
 export const shelfSize = (s: GameState) => (s.upgrades.includes('shelf') ? SHELF_MORE : SHELF_BASE);
 export const onShelf = (s: GameState) => s.items.filter((i) => i.shelf);
@@ -35,8 +38,10 @@ export function saleOdds(s: GameState, i: Item, tier: Tier): number {
   return clamp(p, 0.02, 0.95);
 }
 
+/** 素性は、市ごとに混ざり方が違う */
+const truthOf = (s: GameState, fakes = 0.2): Truth => { const r = int(s, 0, 99) / 100; return { origin: r < fakes ? 'fake' : r < fakes + 0.24 ? 'copy' : 'true', cause: pick(s, ['blow', 'fire', 'time'] as const), past: pick(s, ['none', 'urushi', 'glue'] as const) }; };
 const freshItem = (s: GameState, form: FormId, p: Partial<Item>): Item => ({
-  id: s.nextId++, form, seed: int(s, 1, 1e6), name: int(s, 0, FORMS[form].names.length - 1), mark: chance(s, 0.35), found: false, order: null, cost: 0,
+  id: s.nextId++, form, seed: int(s, 1, 1e6), name: int(s, 0, FORMS[form].names.length - 1), mark: chance(s, 0.35), found: false, truth: truthOf(s, 0), seen: [], read: {}, order: null, cost: 0,
   step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null, ...p,
 });
 const pay = (s: GameState, kind: Entry['kind'], label: L, yen: number) => { s.yen += yen; s.ledger.push({ kind, label, yen }); };
@@ -44,39 +49,49 @@ const pay = (s: GameState, kind: Entry['kind'], label: L, yen: number) => { s.ye
 function morning(x: Ctx) {
   const { s } = x;
   s.phase = 'morning'; s.hands = handsOf(s); s.visits = []; s.ledger = [];
-  const n = s.rep >= 25 ? 4 : 3;
-  const forms = shuffle(s, FORM_IDS).slice(0, n);
+  const fair = dayOf(s.day).fair, n = fair ? 5 : s.rep >= 25 ? 3 : 2;
+  const forms = shuffle(s, GOODS).slice(0, n);
   // 初日は、種類の違う品が並ぶようにする
-  if (s.day === 1) forms.splice(0, 3, 'shino', 'tetsubin', 'natsume');
-  s.offers = forms.map((form): Offer => {
-    const mark = chance(s, s.day === 1 && form === 'tetsubin' ? 1 : 0.38);
-    return { id: s.nextId++, form, seed: int(s, 1, 1e6), name: int(s, 0, FORMS[form].names.length - 1), mark, found: false, price: round(FORMS[form].value * (0.28 + int(s, 0, 18) / 100)), sold: false };
+  if (s.day === 1) forms.splice(0, 5, 'shino', 'tetsubin', 'natsume', 'kenzan', 'sho');
+  s.offers = forms.map((form, i): Offer => {
+    const mark = chance(s, s.day === 1 && form === 'tetsubin' ? 1 : 0.38), truth = truthOf(s, fair ? 0.24 : 0.12);
+    if (s.day === 1) truth.origin = (['true', 'true', 'copy', 'fake', 'true'] as const)[i]!;
+    return { id: s.nextId++, form, seed: int(s, 1, 1e6), name: int(s, 0, FORMS[form].names.length - 1), mark: mark || (truth.origin === 'fake' && chance(s, 0.6)), found: false, truth, seen: [], talk: null, price: round(FORMS[form].value * (0.44 + int(s, 0, 20) / 100)), sold: false };
   });
 }
-function callClient(x: Ctx) {
-  const { s } = x;
+const place = (s: GameState, it: Item, o: Omit<Order, 'id' | 'item' | 'asked' | 'state'>) => { const id = s.nextId++; it.order = id; s.items.push(it); s.orders.push({ ...o, id, item: it.id, asked: [], state: 'waiting' }); };
+/** 今日、戸を叩く物語の客 */
+function caseToday(s: GameState): CaseId | null {
+  return CASE_IDS.find((id) => { const c = CASES[id], n = c.needs; return s.day >= c.from && s.day <= c.until && !s.orders.some((o) => o.story === id) && (n?.rep === undefined || s.rep >= n.rep) && (!n?.done || s.keeps.some((k) => k.story === n.done)); }) ?? null;
+}
+function callCase(s: GameState): boolean {
+  const id = caseToday(s); if (!id) return false;
+  const c = CASES[id];
+  place(s, freshItem(s, c.form, { seed: c.seed, name: c.name, mark: false, truth: { ...c.truth } }), { story: id, client: c.client, want: FORMS[c.form].suits, fee: c.fee, due: Math.min(s.day + c.days, s.day >= LAST_DAY ? 99 : LAST_DAY) });
+  return true;
+}
+function callClient(s: GameState) {
   const busy = new Set(s.orders.filter((o) => o.state === 'open' || o.state === 'waiting').map((o) => o.client));
   const free = CLIENT_IDS.filter((c) => CLIENTS[c].from <= s.day && !busy.has(c));
-  const client: ClientId | null = s.day === 1 ? 'osumi' : weighted(s, free, (c) => (s.orders.some((o) => o.client === c) ? 0.4 : 1) * (1 + (CLIENTS[c].purse - 0.75) * s.rep / 40));
+  const client = weighted(s, free, (c) => (s.orders.some((o) => o.client === c) ? 0.4 : 1) * Math.max(0.2, 1 + (CLIENTS[c].purse - 0.75) * s.rep / 40));
   if (!client) return;
-  const forms = FORM_IDS.filter((f) => CLIENTS[client].likes.includes(kindOf(f)));
-  const form: FormId = s.day === 1 ? 'raku' : pick(s, forms);
-  const it = freshItem(s, form, { mark: false });
-  const o: Order = { id: s.nextId++, client, item: it.id, want: wantOf(client, form), fee: round(FORMS[form].value * (0.3 + int(s, 0, 8) / 100) * CLIENTS[client].purse), due: s.day + (s.day === 1 ? 1 : 2), state: 'waiting' };
-  it.order = o.id;
-  s.items.push(it); s.orders.push(o);
+  const forms = GOODS.filter((f) => CLIENTS[client].ask[kindOf(f)]), form = pick(s, forms);
+  place(s, freshItem(s, form, { mark: false, truth: truthOf(s, 0.06) }), { story: null, client, want: wantOf(client, form), fee: round(FORMS[form].value * (0.18 + int(s, 0, 7) / 100) * CLIENTS[client].purse), due: s.day + 2 });
 }
 function noon(x: Ctx) {
   const { s } = x;
   s.phase = 'noon';
-  callClient(x);
-  if (s.day > 1 && s.rep >= 14 && chance(s, 0.45)) callClient(x);
+  const told = callCase(s);
+  if (!told) callClient(s);
+  else if (s.day > 1 && s.rep >= 14 && chance(s, 0.4)) callClient(s);
 }
 function evening(x: Ctx) {
   const { s } = x;
   s.phase = 'evening';
   // 返事をしないまま夕方になった依頼は、客が持ち帰る
   for (const o of s.orders) if (o.state === 'waiting') decline(s, o);
+  // 宵山の夜は、店を開け放って町を見に行く
+  if (s.day === LAST_DAY) return;
   const goods = onShelf(s);
   const n = goods.length ? clamp(1 + Math.floor(s.rep / 22) + int(s, 0, 1) + (s.upgrades.includes('furin') ? 1 : 0), 1, 5) : 0;
   const crowd = shuffle(s, CLIENT_IDS.filter((c) => CLIENTS[c].from <= s.day + 1)).slice(0, n);
@@ -87,19 +102,25 @@ function evening(x: Ctx) {
     const it = weighted(s, left, likes)!;
     const tier = it.shelf!.tier, ask = priceOf(it, tier);
     const bought = chance(s, clamp(saleOdds(s, it, tier) * (CLIENTS[client].likes.includes(kindOf(it.form)) ? 1.08 : 0.9), 0, 0.97));
-    s.visits.push({ client, item: it.id, ask, bought, line: bought ? pick(s, BUY_LINES) : tier === 'fair' ? pick(s, PASS_LINES) : pick(s, DEAR_LINES) });
+    const bid = !bought && tier !== 'fair' && chance(s, 0.6) ? round(Math.max(priceOf(it, 'fair'), ask * 0.72)) : null;
+    s.visits.push({ client, item: it.id, ask, bought, bid, line: bought ? CLIENTS[client].buy : bid ? BID_LINE : tier === 'fair' ? CLIENTS[client].pass : pick(s, DEAR_LINES) });
     if (!bought) continue;
-    it.shelf = null;
-    s.stats.sold++; s.stats.best = Math.max(s.stats.best, ask);
-    s.rep = clamp(s.rep + (it.result!.grade === 'S' ? 2 : it.result!.grade === 'A' ? 1 : 0), 0, 100);
-    pay(s, 'sale', titleOf(it), ask);
-    x.ev.push({ t: 'sold', item: it.id, yen: ask });
+    sell(x, it, ask);
   }
 }
-const BUY_LINES: L[] = [{ ja: '目が合ってしまった。連れて帰ります。', en: 'Our eyes met. It is coming home with me.' }, { ja: 'この景色、いただきましょう。', en: 'I will take this little landscape.' }, { ja: '直した跡が、いちばんいい。', en: 'The mend is the best part.' }];
-const PASS_LINES: L[] = [{ ja: '少し、考えさせてください。', en: 'Let me think on it a while.' }, { ja: 'いいお店ですね。また来ます。', en: 'A lovely shop. I will be back.' }];
-const DEAR_LINES: L[] = [{ ja: 'うーん、少しお高いですね。', en: 'Hmm, a little dear for me.' }, { ja: 'この値なら、もう一段の仕上げが見たい。', en: 'At that price, I would expect a finer finish.' }];
+function sell(x: Ctx, it: Item, yen: number) {
+  const { s } = x;
+  it.shelf = null;
+  s.stats.sold++; s.stats.best = Math.max(s.stats.best, yen);
+  s.rep = clamp(s.rep + (it.result!.grade === 'S' ? 1 : 0), 0, 100);
+  pay(s, 'sale', titleOf(it), yen);
+  x.ev.push({ t: 'sold', item: it.id, yen });
+}
+const BID_LINE: L = { ja: 'ええ品やけど、もう少し、勉強してもらえませんやろか。', en: 'It is a fine piece. Could you come down just a little?' };
+const DEAR_LINES: L[] = [{ ja: 'うーん、ちょっとお高いなあ。', en: 'Hmm, a little dear for me.' }, { ja: 'この値ぇやったら、もう一段の仕上げが見たいな。', en: 'At that price, I would expect a finer finish.' }];
 
+/** 縁を深める。離れることもある */
+const tie = (s: GameState, c: ClientId, n: number) => { s.bond[c] = clamp((s.bond[c] ?? 0) + n, -3, 9); };
 function decline(s: GameState, o: Order) { o.state = 'declined'; s.items = s.items.filter((i) => i.id !== o.item); }
 function night(x: Ctx) {
   const { s } = x;
@@ -107,7 +128,7 @@ function night(x: Ctx) {
   for (const o of s.orders) {
     if (o.state !== 'open' || o.due > s.day) continue;
     o.state = 'failed'; s.items = s.items.filter((i) => i.id !== o.item);
-    s.rep = clamp(s.rep - 8, 0, 100);
+    s.rep = clamp(s.rep - 8, 0, 100); tie(s, o.client, -2);
     x.ev.push({ t: 'note', tone: 'bad', text: { ja: `${CLIENTS[o.client].name.ja}の依頼は、期日に間に合わなかった。`, en: `${CLIENTS[o.client].name.en}'s order missed its date.` } });
   }
   pay(s, 'rent', { ja: '店の掛かり', en: 'Shop upkeep' }, -Math.min(s.yen, RENT));
@@ -120,13 +141,31 @@ function night(x: Ctx) {
 
 export function createGame(seed: number): GameState {
   const s: GameState = {
-    version: STATE_VERSION, seed: seed | 0, rng: seed | 0, day: 1, phase: 'morning', yen: START_YEN, rep: 0, hands: 2, items: [], offers: [], orders: [], visits: [], upgrades: [],
-    ledger: [], history: [], nextId: 1, stats: { repaired: 0, sold: 0, delivered: 0, best: 0, marks: 0, s: 0 }, opened: false,
+    version: STATE_VERSION, seed: seed | 0, rng: seed | 0, day: 1, phase: 'morning', yen: START_YEN, rep: 0, hands: 2, items: [], offers: [], orders: [], visits: [], bond: {}, keeps: [], upgrades: [],
+    ledger: [], history: [], nextId: 1, stats: { repaired: 0, sold: 0, delivered: 0, best: 0, marks: 0, s: 0 }, under: false, opened: false,
   };
   morning({ s, ev: [] });
   return s;
 }
 
+/** ルーペで見つけた所を書き留める。初めてなら true */
+function reveal(s: GameState, r: { mark: boolean; found: boolean; seen: Item['seen'] }, what: 'mark' | Item['seen'][number]): boolean {
+  if (what === 'mark') { if (!r.mark || r.found) return false; r.found = true; s.stats.marks++; return true; }
+  if (r.seen.includes(what)) return false;
+  r.seen.push(what); return true;
+}
+const allRead = (i: Item) => ROWS.every((k) => i.read[k] === i.truth[k]);
+/** 品を客に渡す。代金・評判・縁が動き、物語の品は控えに残る */
+function handOver(x: Ctx, o: Order, i: Item, way: Way) {
+  const { s } = x, g: Grade | null = i.result?.grade ?? null, fee = g ? feeOf(o, g) : round(o.fee * 0.3), rep = g ? GRADE_REP[g] : 1, end = o.story ? endOf(o.story, way) : null, c = CLIENTS[o.client];
+  o.state = 'done'; s.items = s.items.filter((k) => k.id !== i.id);
+  s.rep = clamp(s.rep + rep, 0, 100); s.stats.delivered++;
+  const bond = (end?.bond ?? 0) + (g === 'S' ? 1 : g === 'C' ? -1 : 0) + (o.story && allRead(i) ? 1 : 0); tie(s, o.client, bond);
+  if (o.story) s.keeps.push({ story: o.story, way, grade: g, day: s.day, told: false, form: i.form, seed: i.seed, step: i.step, mask: i.mask, finish: i.finish });
+  if (o.story === 'byobu' && i.seen.includes('past')) s.under = true;
+  pay(s, 'fee', { ja: `${c.name.ja} 修理代`, en: `Repair for ${c.name.en}` }, fee);
+  x.ev.push({ t: 'delivered', order: o.id, fee, rep, bond, way, line: g === 'C' ? c.meh : end ? end.line : g === null ? { ja: '……そうですか。では、このままで。', en: '...I see. As it is, then.' } : g === 'B' ? c.meh : c.thanks });
+}
 const okCraft = (c: Craft) => [c.clean, c.precise, c.patina].every((n) => Number.isFinite(n) && n >= 0 && n <= 100);
 function dispatch(x: Ctx, cmd: Command) {
   const { s } = x;
@@ -134,9 +173,17 @@ function dispatch(x: Ctx, cmd: Command) {
   switch (cmd.c) {
     case 'find': {
       const o = need(s.offers.find((f) => f.id === cmd.offer && !f.sold));
-      if (!o.mark || o.found) return;
-      o.found = true; s.stats.marks++;
-      x.ev.push({ t: 'found', form: o.form });
+      if (!reveal(s, o, cmd.what)) return;
+      x.ev.push({ t: 'found', form: o.form, what: cmd.what });
+      return;
+    }
+    // 値の交渉は一度きり。素性の手がかりを見つけていないと、言い出せない
+    case 'haggle': {
+      const o = need(s.offers.find((f) => f.id === cmd.offer && !f.sold));
+      if (o.talk) fail('値の話は、もう済んだ。', 'The price is settled.');
+      if (!o.seen.includes('origin')) fail('見て確かめた根拠がない。', 'You have nothing to point to.');
+      const won = o.truth.origin === cmd.claim; o.talk = won ? 'won' : 'lost'; o.price = round(o.price * (won ? (cmd.claim === 'fake' ? 0.2 : 0.55) : 1.12));
+      x.ev.push({ t: 'haggled', won, price: o.price });
       return;
     }
     case 'buy': {
@@ -144,7 +191,7 @@ function dispatch(x: Ctx, cmd: Command) {
       const o = need(s.offers.find((f) => f.id === cmd.offer && !f.sold));
       if (s.yen < o.price) fail('持ち合わせが足りない。', 'Not enough yen.');
       o.sold = true;
-      const it: Item = { ...freshItem(s, o.form, {}), seed: o.seed, name: o.name, mark: o.mark, found: o.found, cost: o.price };
+      const it: Item = { ...freshItem(s, o.form, {}), seed: o.seed, name: o.name, mark: o.mark, found: o.found, truth: { ...o.truth }, seen: [...o.seen], cost: o.price };
       s.items.push(it);
       pay(s, 'buy', titleOf(it), -o.price);
       x.ev.push({ t: 'bought', item: it.id });
@@ -152,9 +199,22 @@ function dispatch(x: Ctx, cmd: Command) {
     }
     case 'discover': {
       const i = need(itemOf(s, cmd.item));
-      if (!i.mark || i.found || i.result) return;
-      i.found = true; s.stats.marks++;
-      x.ev.push({ t: 'found', form: i.form });
+      if (i.result || !reveal(s, i, cmd.what)) return;
+      x.ev.push({ t: 'found', form: i.form, what: cmd.what });
+      return;
+    }
+    case 'read': {
+      const i = need(itemOf(s, cmd.item));
+      if (i.result) return;
+      if (!i.seen.includes(cmd.row)) fail('まだ、手がかりを見つけていない。', 'You have not found the sign yet.');
+      Object.assign(i.read, { [cmd.row]: cmd.as });
+      return;
+    }
+    // 尋ねられるのは二つまで。残りは、品に訊く
+    case 'ask': {
+      const o = need(s.orders.find((r) => r.id === cmd.order && r.state === 'waiting'));
+      if (o.asked.length >= 2) fail('これ以上は、野暮になる。', 'Any more would be prying.');
+      if (!o.asked.includes(cmd.q)) o.asked.push(cmd.q);
       return;
     }
     case 'answer': {
@@ -178,7 +238,7 @@ function dispatch(x: Ctx, cmd: Command) {
       i.marks[cmd.step] = cmd.marks; i.mask = cmd.mask; i.step++;
       if (i.step < steps.length) return;
       const o = orderOf(s, i.order);
-      i.result = appraise(i, i.finish!, { want: o?.want ?? null, weigh: o ? CLIENTS[o.client].weigh : null, richGold: s.upgrades.includes('gold') });
+      i.result = appraise(i, i.finish!, { taste: o?.story ? endOf(o.story, i.finish!).taste : undefined, read: true, want: o?.want ?? null, weigh: o ? CLIENTS[o.client].weigh : null, richGold: s.upgrades.includes('gold') });
       s.stats.repaired++; if (i.result.grade === 'S') s.stats.s++;
       x.ev.push({ t: 'finished', item: i.id });
       return;
@@ -189,13 +249,23 @@ function dispatch(x: Ctx, cmd: Command) {
       const o = need(s.orders.find((r) => r.id === cmd.order && r.state === 'open'));
       const i = need(itemOf(s, o.item));
       if (!i.result) return fail('まだ直っていない。', 'It is not finished yet.');
-      const g = i.result.grade;
-      const fee = feeOf(o, g);
-      o.state = 'done'; s.items = s.items.filter((k) => k.id !== i.id);
-      const rep = GRADE_REP[g];
-      s.rep = clamp(s.rep + rep, 0, 100); s.stats.delivered++;
-      pay(s, 'fee', { ja: `${CLIENTS[o.client].name.ja} 修理代`, en: `Repair for ${CLIENTS[o.client].name.en}` }, fee);
-      x.ev.push({ t: 'delivered', order: o.id, fee, rep });
+      handOver(x, o, i, i.finish!);
+      return;
+    }
+    // 直さずに返すのも、直し方のうち
+    case 'leave': {
+      const o = need(s.orders.find((r) => r.id === cmd.order && r.state === 'open'));
+      const i = need(itemOf(s, o.item));
+      if (i.result) return fail('もう直してしまった。', 'It is already mended.');
+      if (!i.seen.length) fail('まだ、ろくに見てもいない。', 'You have hardly looked at it.');
+      handOver(x, o, i, 'leave');
+      return;
+    }
+    case 'told': { const k = s.keeps.find((q) => q.story === cmd.story); if (k) k.told = true; return; }
+    case 'bargain': {
+      const v = need(s.visits[cmd.visit]), i = need(itemOf(s, v.item));
+      if (v.bought || !v.bid || !i.shelf) return;
+      v.bought = true; v.ask = v.bid; v.line = CLIENTS[v.client].buy; sell(x, i, v.bid);
       return;
     }
     case 'shelve': {
@@ -234,9 +304,16 @@ export function apply(state: GameState, cmd: Command): Outcome {
   }
   return { state: x.s, events: x.ev };
 }
-/** 七日目の夜に、蔵開きの評価を見せる */
-export const kuraReady = (s: GameState) => s.day >= GOAL_DAY && s.phase === 'night' && !s.opened;
+/** 宵山の夕方。町へ出て、七月を締めくくる */
+export const kuraReady = (s: GameState) => s.day === LAST_DAY && s.phase === 'evening' && !s.opened;
+/** 今朝届く便り。納めて二日あとから、一日に一通 */
+export const letterOf = (s: GameState) => (s.phase === 'morning' ? s.keeps.find((k) => !k.told && k.story !== 'byobu' && s.day >= k.day + 2) : undefined);
+/** 見立てが三つとも当たっていたか */
+export const fullyRead = (i: Item) => allRead(i);
 
 export * from './types';
 export * from './data';
+export * from './calendar';
+export * from './clues';
+export * from './story';
 export { appraise, gather, gradeOf } from './score';

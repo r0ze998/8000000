@@ -23,9 +23,9 @@ export function Lens() {
     const g = root.current; if (!g) return; const show = on && hand.inside; g.visible = false; if (!show) return;
     const c = camera as THREE.PerspectiveCamera, r = gl.domElement.getBoundingClientRect(), y = hand.y - (hand.touch ? 90 : 0), px = Math.min(210, Math.min(size.width, size.height) * 0.24), zoom = fine ? 3.6 : 2.3, x = hand.x - r.left, yy = y - r.top;
     cam.copy(c, false); cam.setViewOffset(size.width, size.height, x - px / zoom, yy - px / zoom, (px * 2) / zoom, (px * 2) / zoom); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const m = hand.parts?.material.u, was = m?.uMarkOn.value as number | undefined, ring = m?.uHandR.value as number | undefined; if (m) { m.uMarkOn.value = lensMark.on; m.uHandR.value = 0; }
+    const m = hand.parts?.material.u, was = m?.uMarkOn.value as number | undefined, ring = m?.uHandR.value as number | undefined; if (m) m.uClueGlow.value = lensMark.clue; if (m) { m.uMarkOn.value = lensMark.on; m.uHandR.value = 0; }
     const shadow = gl.shadowMap.autoUpdate, prev = gl.getRenderTarget(); gl.shadowMap.autoUpdate = false; if (settings().quality !== 'low') gl.setRenderTarget(rt); else gl.setRenderTarget(rt); gl.clear(); gl.render(scene, cam); gl.setRenderTarget(prev); gl.shadowMap.autoUpdate = shadow;
-    if (m) { m.uMarkOn.value = was!; m.uHandR.value = ring!; }
+    if (m) { m.uMarkOn.value = was!; m.uHandR.value = ring!; m.uClueGlow.value = 0; }
     // カメラのすぐ前に、指した位置へ合わせて置く
     const d = 1, h = Math.tan((c.fov * Math.PI) / 360) * d, sx = (x / size.width) * 2 - 1, sy = 1 - (yy / size.height) * 2; g.position.set(sx * h * c.aspect, sy * h, -d).applyMatrix4(c.matrixWorld); g.quaternion.copy(c.quaternion); g.scale.setScalar((px / size.height) * 2 * h); g.visible = true;
   });

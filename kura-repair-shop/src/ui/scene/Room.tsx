@@ -2,10 +2,11 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { summerRoom } from '../../engine';
 import { settings } from '../settings';
 import { useSel } from '../store';
-import { DESK, HOURS, MARKET, ROOM, SLOTS, mixHour, sky, type P3 } from './places';
-import { bambooTex, board, canvasTex, norenTex, paperTag, softDot, tile } from './textures';
+import { DESK, HOURS, MARKET, ROOM, SLOTS, air, mixHour, sky, type P3 } from './places';
+import { bambooTex, norenTex, paperTag, softDot, tile } from './textures';
 import type { TileId } from '../../craft/paint';
 
 /** 板や柱。木目が長い辺に沿うように、テクスチャの向きと細かさを合わせる */
@@ -61,28 +62,20 @@ function Shoji({ p, w, h, turn = 0, cols, rows, paper }: { p: P3; w: number; h: 
   );
 }
 
-/** 戸口の向こうの通り。向かいの町家と空を一枚の絵で */
-const streetTex = () => canvasTex(board(1024, 1024, (g) => {
-  const s = g.createLinearGradient(0, 0, 0, 520); s.addColorStop(0, '#cfdceb'); s.addColorStop(1, '#fbf1df'); g.fillStyle = s; g.fillRect(0, 0, 1024, 1024);
-  g.filter = 'blur(3px)'; g.fillStyle = '#7d8691'; g.beginPath(); g.moveTo(0, 330); g.quadraticCurveTo(260, 210, 520, 300); g.quadraticCurveTo(800, 220, 1024, 330); g.lineTo(1024, 500); g.lineTo(0, 500); g.fill();
-  g.filter = 'blur(2px)'; for (let i = 0; i < 3; i++) { const x = i * 360 - 40; g.fillStyle = '#4b4f58'; g.beginPath(); g.moveTo(x - 20, 470); g.lineTo(x + 50, 385); g.lineTo(x + 320, 385); g.lineTo(x + 385, 470); g.fill(); g.fillStyle = '#b8a98d'; g.fillRect(x + 6, 470, 350, 120); g.fillStyle = '#4a3a2e'; g.fillRect(x, 590, 362, 26); for (let k = 0; k < 24; k++) g.fillRect(x + 14 + k * 14.4, 616, 6, 210); g.fillStyle = 'rgba(80,60,40,.5)'; g.fillRect(x + 6, 616, 350, 210); }
-  g.filter = 'blur(5px)'; g.fillStyle = '#a79c8b'; g.fillRect(0, 826, 1024, 200); g.fillStyle = 'rgba(255,240,215,.5)'; g.fillRect(0, 850, 1024, 60);
-}));
-
 function Front({ paper }: { paper: THREE.Material }) {
   const wood = mat('beam', { env: 0.6 }), pl = mat('plaster'), z = ROOM.front;
-  const noren = useMemo(() => { const t = norenTex(); return [0, 1, 2, 3].map((i) => { const m = new THREE.MeshStandardMaterial({ map: t.clone(), side: THREE.DoubleSide, roughness: 0.95, normalMap: tile('silk').normal, emissive: 0x9db4ea, emissiveMap: t, emissiveIntensity: 0 }); m.map!.repeat.set(0.25, 1); m.map!.offset.set(i * 0.25, 0); m.emissiveMap = m.map; return m; }); }, []);
+  const noren = useMemo(() => { const t = norenTex(); return [0, 1, 2, 3].map((i) => { const m = new THREE.MeshStandardMaterial({ map: t.clone(), side: THREE.DoubleSide, roughness: 0.95, normalMap: tile('silk').normal, emissive: 0x9db4ea, emissiveMap: t, emissiveIntensity: 0 }); m.map!.repeat.set(0.25, 1); m.map!.offset.set(i * 0.25, 0); m.emissiveMap = m.map;
+    // 裏表のどちらから見ても、屋号が読めるようにする
+    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec2 nuv=gl_FrontFacing?vMapUv:vec2(1.-vMapUv.x,vMapUv.y); diffuseColor*=texture2D(map,nuv);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=texture2D(emissiveMap,nuv).rgb;'); }; return m; }); }, []);
   const cloth = useMemo(() => [0, 1, 2, 3].map(() => new THREE.PlaneGeometry(4.05, 6.2, 8, 12)), []), base = useMemo(() => cloth[0]!.attributes.position!.array.slice(), [cloth]);
-  const far = useMemo(() => new THREE.MeshBasicMaterial({ map: streetTex(), toneMapped: true }), []);
   const bars = useMemo(() => { const a: P3[] = []; for (let x = 0.7; x < 9; x += 0.74) a.push([x, 4.6, z + 0.35]); return a; }, [z]), rails = useMemo((): P3[] => [-3.4, 0.6, 4.6, 8.6, 12.6].map((y) => [4.6, y, z + 0.35]), [z]);
   useFrame(({ clock }) => {
-    const t = clock.elapsedTime * (settings().motion ? 1 : 0); far.color.setRGB(mixHour((h) => h.street[0]), mixHour((h) => h.street[1]), mixHour((h) => h.street[2]));
+    const t = clock.elapsedTime * (settings().motion ? 1 : 0);
     cloth.forEach((g, k) => { const a = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const x = base[i * 3]!, y = base[i * 3 + 1]!, d = (3.1 - y) / 6.2; a.setZ(i, d * d * (0.75 * Math.sin(t * 0.8 + k * 0.9) + 0.35 * Math.sin(t * 1.7 + x + k * 2)) + 0.14 * Math.sin(x * 3.2 + k) * d); } a.needsUpdate = true; g.computeVertexNormals(); });
     noren.forEach((m) => { m.emissiveIntensity = 0.16 * mixHour((h) => h.street[2]); });
   });
   return (
     <group>
-      <mesh position={[0, 8, z - 34]} material={far}><planeGeometry args={[110, 62]} /></mesh>
       {/* 上の壁と、左右の腰板 */}
       <Slab s={[54, 11, 1]} p={[0, 18.5, z]} m={pl} per={16} />
       {[-1, 1].map((k) => <group key={k}><Slab s={[17.4, 4, 0.8]} p={[k * 18.3, -2, z]} m={wood} /><Shoji p={[k * 18.2, 6.4, z + 0.3]} w={16} h={12.6} cols={8} rows={5} paper={paper} /><Slab s={[1.5, 28, 1.6]} p={[k * 9.8, 10, z + 0.3]} m={wood} /><Slab s={[1.5, 28, 1.6]} p={[k * 26.4, 10, z + 0.3]} m={wood} /></group>)}
@@ -191,15 +184,15 @@ function Shafts() {
   const bg = useMemo(() => { const p: number[] = [], ix: number[] = []; const xs = [...Array.from({ length: 11 }, (_, i) => 1.07 + i * 0.74), -1, -2.4, -3.8, -5.2, -6.6, -8]; xs.forEach((x, k) => { p.push(x, 0, 0, x, 1, 0, x, 0, 1, x, 1, 1); const b = k * 4; ix.push(b, b + 1, b + 3, b, b + 3, b + 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); return g; }, []);
   useFrame(({ clock, gl }) => {
     const c = new THREE.Color(HOURS[sky.from].sunColor).lerp(new THREE.Color(HOURS[sky.to].sunColor), sky.k), t = settings().motion ? clock.elapsedTime : 3;
-    for (const m of [dm, beam]) { m.uniforms.dir!.value.set(mixHour((h) => h.sun[0]), mixHour((h) => h.sun[1]), mixHour((h) => h.sun[2])); m.uniforms.tint!.value.copy(c); m.uniforms.power!.value = mixHour((h) => h.shaft); m.uniforms.time!.value = t; }
+    for (const m of [dm, beam]) { m.uniforms.dir!.value.set(mixHour((h) => h.sun[0]), mixHour((h) => h.sun[1]), mixHour((h) => h.sun[2])); m.uniforms.tint!.value.copy(c); m.uniforms.power!.value = mixHour((h) => h.shaft) * air.sun ** 1.5; m.uniforms.time!.value = t; }
     dm.uniforms.px!.value = gl.getPixelRatio();
   });
   return <><points geometry={dust} material={dm} frustumCulled={false} /><mesh geometry={bg} material={beam} frustumCulled={false} /></>;
 }
 
 export function Room() {
-  const andon = useSel((s) => s.has('andon')), furin = useSel((s) => s.has('furin')), wood = mat('beam', { env: 0.6 }), paper = usePaper(), earth = mat('earth'), pl = mat('plaster');
-  useFrame(({ clock }) => { paper.uniforms.time!.value = clock.elapsedTime; paper.uniforms.sway!.value = settings().motion ? 1 : 0; paper.uniforms.tint!.value.set(mixHour((h) => h.paper[0]), mixHour((h) => h.paper[1]), mixHour((h) => h.paper[2])); });
+  const summer = useSel((s) => summerRoom(s.dayNo)), andon = useSel((s) => s.has('andon')), furin = useSel((s) => s.has('furin')), wood = mat('beam', { env: 0.6 }), paper = usePaper(), earth = mat('earth'), pl = mat('plaster');
+  useFrame(({ clock }) => { paper.uniforms.time!.value = clock.elapsedTime; paper.uniforms.sway!.value = settings().motion ? 1 : 0; const w = air.rain, d = 1 - 0.5 * w, k = air.glow * 0.7; paper.uniforms.tint!.value.set(mixHour((h) => h.paper[0]) * (1 - 0.56 * w) + k, mixHour((h) => h.paper[1]) * d + k * 0.5, mixHour((h) => h.paper[2]) * (1 - 0.34 * w) + k * 0.17); });
   const jar = useMemo(() => LATHE([[0, 0], [1.6, 0], [1.9, 0.4], [3.1, 3], [3.2, 4.6], [2.2, 6.4], [1.6, 6.9], [1.75, 7.3], [1.5, 7.3], [1.4, 6.8]]), []), jarM = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('earth').map, normalMap: tile('earth').normal, color: 0xc07a52, roughness: 0.7 }), []);
   const { x, front, step, back, top } = ROOM;
   return (
@@ -212,8 +205,9 @@ export function Room() {
       <mesh position={[-3.5, -3, -16.5]} receiveShadow castShadow material={earth} scale={[1, 0.3, 0.45]}><sphereGeometry args={[5, 40, 20]} /></mesh>
       {/* 左右と奥の壁 */}
       <Slab s={[1, 28, 58]} p={[-x - 0.5, 10, -5]} m={pl} per={16} cast={false} />
-      <Slab s={[1, 28, 26]} p={[x + 0.5, 10, -21]} m={pl} per={16} cast={false} /><Slab s={[1, 28, 12]} p={[x + 0.5, 10, 18]} m={pl} per={16} cast={false} /><Slab s={[1, 9, 20]} p={[x + 0.5, 19.5, 2]} m={pl} per={16} cast={false} /><Slab s={[1, 4, 20]} p={[x + 0.5, 0, 2]} m={pl} per={16} cast={false} />
-      <Shoji p={[x - 0.2, 8.4, 2]} w={19.6} h={12.8} turn={-Math.PI / 2} cols={8} rows={5} paper={paper} />
+      <Slab s={[1, 28, 21]} p={[x + 0.5, 10, -23.5]} m={pl} per={16} cast={false} /><Slab s={[1, 28, 16]} p={[x + 0.5, 10, 16]} m={pl} per={16} cast={false} /><Slab s={[1, 9, 21]} p={[x + 0.5, 19.5, -2.5]} m={pl} per={16} cast={false} /><Slab s={[1, 2, 21]} p={[x + 0.5, -0.9, -2.5]} m={wood} per={16} cast={false} />
+      {/* 梅雨のあいだは障子を立て、夏越を過ぎたら簀戸に替えて坪庭を見せる */}
+      {!summer && <><Shoji p={[x - 0.2, 7.4, 4.2]} w={7.6} h={14.6} turn={-Math.PI / 2} cols={4} rows={6} paper={paper} /><Shoji p={[x - 0.5, 7.4, -9]} w={7.6} h={14.6} turn={-Math.PI / 2} cols={4} rows={6} paper={paper} /></>}
       <Slab s={[54, 28, 1]} p={[0, 10, back + 0.5]} m={pl} per={16} cast={false} />
       <Front paper={paper} />
       {/* 柱・長押・梁・天井 */}
@@ -222,8 +216,8 @@ export function Room() {
       {[-26, -13.6, -1, 11].map((z) => <Slab key={z} s={[55, 2.3, 2]} p={[0, 20.4, z]} m={wood} per={14} cast={false} />)}<Slab s={[2.4, 2.6, 58]} p={[3, 22.4, -5]} m={wood} per={14} cast={false} />
       <Slab s={[56, 0.5, 60]} p={[0, top + 0.2, -5]} m={mat('floor', { tint: 0x9a8a80 })} per={20} cast={false} />
       <Tansu /><Desk /><Shelves />
-      <mesh geometry={jar} material={jarM} position={[-23, -4, -29]} castShadow receiveShadow />
-      <mesh geometry={jar} material={jarM} position={[-18.6, -4, -30.4]} scale={0.62} castShadow receiveShadow />
+      <mesh geometry={jar} material={jarM} position={[-15.4, -4, -30.6]} castShadow receiveShadow />
+      <mesh geometry={jar} material={jarM} position={[-12.4, -4, -31.4]} scale={0.62} castShadow receiveShadow />
       {/* 朝市の荷を広げる縁台 */}
       <group position={MARKET as [number, number, number]}><Slab s={[17, 0.4, 5.6]} p={[0, -0.35, 0]} m={mat('bench', { tint: 0xa07858 })} /><Slab s={[15.6, 0.12, 6]} p={[0, -0.08, 0]} m={mat('felt', { env: 0.4 })} per={3.5} /><Slab s={[15.6, 1.4, 0.1]} p={[0, -0.76, 3]} m={mat('felt', { env: 0.4 })} per={3.5} />{[-7.6, 7.6].map((k) => <Slab key={k} s={[0.6, 3, 4.6]} p={[k, -2, 0]} m={wood} />)}</group>
       <Lamp p={[15.6, 0.1, 2.4]} /><Lamp p={[-19.4, 0.1, -9.4]} power={0.8} /><Lamp p={[6, 12.6, -25]} kind="chochin" power={0.9} /><Lamp p={[-12.6, 12.6, -25]} kind="chochin" power={0.9} light={false} />

@@ -1,10 +1,11 @@
 /** 質感の置き場。計算は worker、描き込みは Canvas。外の画像ファイルは一つも使わない */
 import * as THREE from 'three';
-import type { ClientId, FormId } from '../../engine';
+import type { ClientId, FormId, Kind } from '../../engine';
 import type { Maps, TileId } from '../../craft/paint';
 import { Session, type Raw } from '../../craft/session';
 import { fbm } from '../../craft/noise';
 import type { Job, Reply } from '../../craft/worker';
+import { clueSheet, gionScreen } from './art';
 
 const MINCHO = "'Shippori Mincho', 'Hiragino Mincho ProN', serif";
 
@@ -46,18 +47,28 @@ function skin(m: Maps, wrap: THREE.Wrapping, over?: (g: CanvasRenderingContext2D
   const c = lay(m, m.color); if (over) over(c.getContext('2d')!, m.w, m.h);
   return { map: canvasTex(c, true, wrap), normal: canvasTex(lay(m, m.normal), false, wrap), orm: canvasTex(lay(m, m.orm), false, wrap) };
 }
+/** 屏風は横に長いので、下地を引き伸ばしてから絵を置く。絵の具の下では、箔が光らない */
+function screenSkin(m: Maps): Skin {
+  const W = 2048, H = 1024, art = board(W, H, (g) => gionScreen(g, W, H)), matte = board(W, H, (g) => { g.drawImage(art, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(255,205,0)'; g.fillRect(0, 0, W, H); });
+  // 縁と裂を隠さないよう、絵は本紙の内だけに置く
+  const inner = (g: CanvasRenderingContext2D, c: HTMLCanvasElement, a: number) => { g.save(); g.beginPath(); g.rect(W * 0.025, H * 0.052, W * 0.95, H * 0.896); g.clip(); g.globalAlpha = a; g.drawImage(c, 0, 0); g.restore(); };
+  const lay2 = (d: Uint8ClampedArray, c: HTMLCanvasElement | null, a = 1) => board(W, H, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(lay(m, d), 0, 0, W, H); if (c) inner(g, c, a); });
+  return { map: canvasTex(lay2(m.color, art, 0.96)), normal: canvasTex(lay2(m.normal, null), false), orm: canvasTex(lay2(m.orm, matte), false) };
+}
+const clues = new Map<Kind, THREE.Texture>();
+export function clueTex(k: Kind): THREE.Texture { let t = clues.get(k); if (!t) { t = canvasTex(board(768, 768, (g) => clueSheet(g, k, 768))); clues.set(k, t); } return t; }
 const skins = new Map<string, Skin>();
 export const glaze = (f: FormId) => skins.get(f);
 export const tile = (t: TileId) => skins.get(`t:${t}`)!;
 const TILES: TileId[] = ['floor', 'beam', 'tatami', 'plaster', 'washi', 'earth', 'felt', 'bench', 'detail', 'silk', 'kiri'];
-const FORMS: FormId[] = ['raku', 'shino', 'tetsubin', 'natsume', 'seiji', 'imari', 'bizen', 'sansui', 'sho', 'kinrinji', 'wan', 'kodo'];
+const FORMS: FormId[] = ['raku', 'shino', 'tetsubin', 'natsume', 'seiji', 'imari', 'bizen', 'sansui', 'sho', 'kinrinji', 'wan', 'kodo', 'ninsei', 'kenzan', 'byobu'];
 /** 店を開ける前に、すべての質感を用意する */
 export async function loadAll(progress: (p: number) => void) {
   await Promise.all([document.fonts.load(`700 40px ${MINCHO}`, '蔵日是好修理屋'), document.fonts.load(`500 40px ${MINCHO}`, '楽大銘')]).catch(() => undefined);
   let n = 0; const all = TILES.length + FORMS.length, tick = () => progress(++n / all);
   await Promise.all([
     ...TILES.map(async (t) => { const r = (await ask({ t: 'tile', tile: t })) as { maps: Maps }; skins.set(`t:${t}`, skin(r.maps, THREE.RepeatWrapping)); tick(); }),
-    ...FORMS.map(async (f) => { const r = (await ask({ t: 'glaze', form: f })) as { maps: Maps }; const over = f === 'sansui' ? drawSansui : f === 'sho' ? drawSho : undefined; const s = skin(r.maps, THREE.ClampToEdgeWrapping, over); for (const x of [s.map, s.normal, s.orm]) x.wrapS = THREE.RepeatWrapping; skins.set(f, s); tick(); }),
+    ...FORMS.map(async (f) => { const r = (await ask({ t: 'glaze', form: f })) as { maps: Maps }; const over = f === 'sansui' ? drawSansui : f === 'sho' ? drawSho : undefined; const s = f === 'byobu' ? screenSkin(r.maps) : skin(r.maps, THREE.ClampToEdgeWrapping, over); for (const x of [s.map, s.normal, s.orm]) x.wrapS = THREE.RepeatWrapping; skins.set(f, s); tick(); }),
   ]);
 }
 
@@ -118,7 +129,7 @@ function drawSho(g: CanvasRenderingContext2D, W: number, H: number) {
 }
 
 /* ---- 隠れた銘 ---- */
-const MARK: Record<FormId, string> = { raku: '楽', shino: '大', seiji: '大明', imari: '福', bizen: '〇', sansui: '雪村', sho: '花押', natsume: '宗哲', kinrinji: '花押', wan: '寺', tetsubin: '浄清', kodo: '南' };
+const MARK: Record<FormId, string> = { raku: '楽', shino: '大', seiji: '大明', imari: '福', bizen: '〇', sansui: '雪村', sho: '花押', natsume: '宗哲', kinrinji: '花押', wan: '寺', tetsubin: '浄清', kodo: '南', ninsei: '仁清', kenzan: '乾山', byobu: '壺' };
 const marks = new Map<FormId, THREE.Texture>();
 export function markTex(f: FormId): THREE.Texture {
   let t = marks.get(f);
@@ -158,6 +169,7 @@ export const LOOKS: Record<ClientId, Look> = {
   whitlock: { base: '#3b4250', accent: '#737b8c', obi: '#8a2f2a', pattern: 'suit', hair: 'short', hairColor: '#a7793f', skin: '#f0c9ae', face: 'moustache' },
   jakuen: { base: '#2b2622', accent: '#b8863a', obi: '#b8863a', pattern: 'robe', hair: 'bald', hairColor: '#d8b48e', skin: '#ddb78f', face: 'round' },
   kuramochi: { base: '#5c4a33', accent: '#3b2e1e', obi: '#1d2a3a', pattern: 'stripe', hair: 'grey', hairColor: '#8f8b84', skin: '#dbb48d', face: 'moustache' },
+  matsui: { base: '#3a3f52', accent: '#c9c2b0', obi: '#7a6a48', pattern: 'plain', hair: 'updo', hairColor: '#b9b4ac', skin: '#f3e3cf', face: 'old' },
   mio: { base: '#d9d2c2', accent: '#d5482f', obi: '#2f5f6d', pattern: 'paint', hair: 'bob', hairColor: '#3a2320', skin: '#f2d2b3', face: 'smile' },
   laurent: { base: '#1f2126', accent: '#b9b4a8', obi: '#6d2230', pattern: 'suit', hair: 'short', hairColor: '#4a3a30', skin: '#e9c3a4', face: 'calm' },
 };
@@ -173,7 +185,8 @@ export const kimonoTex = (l: Look) => canvasTex(board(1024, 512, (g) => {
   g.globalAlpha = 1; if (l.pattern !== 'suit') { g.fillStyle = l.obi; g.fillRect(0, 205, 1024, 78); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 238, 1024, 8); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 205, 1024, 4); g.fillRect(0, 279, 1024, 5); }
 }), true, THREE.RepeatWrapping);
 export const faceTex = (l: Look) => canvasTex(board(1024, 512, (g) => {
-  g.fillStyle = l.skin; g.fillRect(0, 0, 1024, 512); const x = 768, y = 268; g.strokeStyle = g.fillStyle = '#241512'; g.lineCap = 'round';
+  // 胡粉の白に、その人の肌をほんの少し
+  g.fillStyle = '#fbf3e8'; g.fillRect(0, 0, 1024, 512); g.globalAlpha = 0.24; g.fillStyle = l.skin; g.fillRect(0, 0, 1024, 512); g.globalAlpha = 1; const x = 768, y = 282; g.strokeStyle = g.fillStyle = '#241512'; g.lineCap = 'round';
   for (const s of [-1, 1]) { // こけしの一筆目
     g.lineWidth = 6.5; g.beginPath(); if (l.face === 'smile' || l.face === 'round') { g.arc(x + s * 48, y + 8, 21, Math.PI * 1.16, Math.PI * 1.84); } else { g.moveTo(x + s * 28, y); g.quadraticCurveTo(x + s * 50, y - 9, x + s * 72, y + 1); } g.stroke(); if (l.face === 'calm') { g.beginPath(); g.arc(x + s * 49, y + 2, 6, 0, 7); g.fill(); }
     g.lineWidth = 5; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x + s * 29, y - 36); g.quadraticCurveTo(x + s * 50, y - (l.face === 'old' ? 40 : 49), x + s * 74, y - 34); g.stroke(); g.globalAlpha = 1;

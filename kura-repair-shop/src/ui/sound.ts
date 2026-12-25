@@ -4,7 +4,7 @@
  * こする音は、道具を動かす速さに合わせて鳴り続ける。
  */
 import modal from '@audio/synth-modal';
-import type { ToolId } from '../engine';
+import { hayashiOf, type ToolId } from '../engine';
 import { onSettings, settings } from './settings';
 
 let ctx: AudioContext | null = null;
@@ -138,33 +138,71 @@ export function rubStop() { if (!voice || !ctx) return; voice.g.gain.setTargetAt
 
 /* ---- 京都の町家の環境音 ---- */
 export type Hour = 'morning' | 'noon' | 'evening' | 'night';
-let hour: Hour = 'morning', beds: { wind: GainNode; town: GainNode; insect: GainNode } | null = null, timer = 0, beat = 0;
+let hour: Hour = 'morning', beds: { wind: GainNode; town: GainNode; insect: GainNode; rain: GainNode; drip: GainNode } | null = null, timer = 0, beat = 0;
 const DAY: Record<Hour, [number, number, number]> = { morning: [0.1, 0.05, 0], noon: [0.07, 0.09, 0.012], evening: [0.09, 0.05, 0.02], night: [0.06, 0.015, 0.05] };
+/** 空模様・日付・外にいるか。雨脚と囃子の近さを決める */
+let scene = { rain: false, day: 1, open: false };
+export function setScene(s: typeof scene) { scene = s; if (!beds || !ctx) return; const t = ctx.currentTime, k = s.rain ? (s.open ? 1 : 0.6) : 0; beds.rain.gain.setTargetAtTime(0.12 * k, t, 1.2); beds.drip.gain.setTargetAtTime(0.05 * k, t, 1.2); }
 export function setHour(h: Hour) { hour = h; if (!beds || !ctx) return; const [w, m, i] = DAY[h], t = ctx.currentTime; beds.wind.gain.setTargetAtTime(w, t, 1.5); beds.town.gain.setTargetAtTime(m, t, 1.5); beds.insect.gain.setTargetAtTime(i, t, 1.5); }
-/** 鶯：すっと伸びる笛のあとに、ほけきょ */
-function uguisu(pan: number) { const c = ac(), p = c.createStereoPanner(); p.pan.value = pan; p.connect(amBus); tone(1480, 0.95, { gain: 0.05, to: 1500, bus: p, attack: 0.6 }); tone(2500, 0.09, { gain: 0.07, to: 3300, at: 0.98, bus: p }); tone(3400, 0.08, { gain: 0.07, to: 2300, at: 1.09, bus: p }); tone(2050, 0.24, { gain: 0.07, to: 2700, at: 1.2, bus: p }); }
+/** にいにい蝉。細く続いて、ふっとやむ。七月に入ってから鳴く */
+function cicada(pan: number) { const c = ac(), p = c.createStereoPanner(), g = c.createGain(), o = c.createOscillator(), k = c.createGain(); p.pan.value = pan; o.frequency.value = 46; k.gain.value = 0.45; g.gain.value = 0.5; o.connect(k).connect(g.gain); g.connect(p).connect(amBus); o.start(); o.stop(c.currentTime + 6); puff(5.6, { gain: 0.05, freq: 5600, to: 5200, q: 9, attack: 2.2, bus: g }); }
+/** 市電。遠くで唸り、継ぎ目を踏んで、鐘を二つ */
+function tram() { const c = ac(), p = c.createStereoPanner(), t = c.currentTime; p.pan.setValueAtTime(-0.8, t); p.pan.linearRampToValueAtTime(0.8, t + 6); p.connect(amBus); tone(82, 6, { gain: 0.05, to: 104, bus: p, attack: 2.4, type: 'triangle' }); puff(6, { gain: 0.05, freq: 240, q: 0.7, attack: 2.6, bus: p }); for (let i = 0; i < 6; i++) for (const d of [0, 0.13]) ring('iron', { gain: 0.035, pitch: 0.34, at: 1.4 + i * 0.62 + d, bus: p }); for (const d of [0, 0.36]) ring('rin', { gain: 0.05, pitch: 1.7, at: 2.2 + d, bus: p }); }
 function sparrow(pan: number) { const c = ac(), p = c.createStereoPanner(); p.pan.value = pan; p.connect(amBus); const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(4200 * vary(), 0.06, { gain: 0.03, to: 3300 * vary(), at: i * 0.13 * vary(), bus: p }); }
 const shishi = () => { puff(0.5, { gain: 0.035, freq: 1500, to: 2600, at: 0, bus: amBus, attack: 0.3, pan: 0.6 }); ring('bamboo', { gain: 0.3, at: 0.62, bus: amBus, pan: 0.6 }); };
-/** 遠くの琴。都節の五音を、間を置いて爪弾く */
+/* ---- 撥弦と、囃子 ---- */
+const strings = new Map<number, AudioBuffer>();
+/** 弾いた弦（Karplus-Strong）。一周期ぶんの雑音を遅延線に回し、隣どうしの平均で高い音から減らす */
+function plucked(f: number): AudioBuffer {
+  let b = strings.get(f); if (b) return b;
+  const c = ac(), fs = c.sampleRate, n = Math.floor(fs * 2.8), P = fs / f - 0.5, N = Math.floor(P), frac = P - N, d = new Float32Array(n), line = new Float32Array(N + 1); let low = 0, i = 0;
+  // 爪が当たる所を弦の端寄りにして、琴らしい硬さを残す
+  const raw = Array.from({ length: N + 1 }, () => { low += (Math.random() * 2 - 1 - low) * 0.62; return low; }), at = Math.max(1, Math.round(N * 0.13)); for (let k = 0; k <= N; k++) line[k] = raw[k]! - raw[(k + at) % (N + 1)]!;
+  const keep = 0.5 ** (1 / (f * 0.62)); let old = 0; for (let k = 0; k < n; k++) { const j = (i + 1) % (N + 1), v = line[i]! * frac + line[j]! * (1 - frac); d[k] = v; line[i] = keep * (0.5 * v + 0.5 * old); old = v; i = j; }
+  let top = 1e-6; for (const v of d) top = Math.max(top, Math.abs(v)); for (let k = 0; k < n; k++) d[k] = (d[k]! / top) * Math.min(1, (n - k) / 6000);
+  b = c.createBuffer(1, n, fs); b.copyToChannel(d as Float32Array<ArrayBuffer>, 0); strings.set(f, b); return b;
+}
+/** 琴。都節の五音を、間を置いて爪弾く */
 const KOTO = [146.8, 155.6, 196, 220, 233.1, 293.7, 311.1, 392];
-function koto(i: number, at = 0, gain = 0.05) { const f = KOTO[Math.max(0, Math.min(KOTO.length - 1, i))]!; [[1, 1, 2.1], [2.002, 0.45, 1.3], [3.006, 0.24, 0.7], [4.02, 0.12, 0.4]].forEach(([m, g, d]) => tone(f * m!, d!, { gain: gain * g!, at, bus: amBus, type: m === 1 ? 'triangle' : 'sine' })); }
+function koto(i: number, at = 0, gain = 0.05) { const c = ac(), s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); s.buffer = plucked(KOTO[Math.max(0, Math.min(KOTO.length - 1, i))]!); f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = gain * 2.4; s.connect(f).connect(g).connect(amBus); s.start(c.currentTime + at); }
+/** 句。雨の日は低く、間も長い。毎回同じ順には並ばない */
+const PHRASES: readonly (readonly (readonly [number, number])[])[] = [[[5, 0], [4, 0.6], [3, 1.2], [1, 2.4], [0, 3.6]], [[0, 0], [2, 0.6], [3, 1.2], [4, 1.8], [3, 3]], [[3, 0], [5, 0.9], [6, 1.2], [5, 1.8], [3, 3], [2, 3.6]], [[7, 0], [6, 0.45], [5, 0.9], [3, 2.1], [4, 2.7], [3, 3.6]], [[0, 0], [5, 0.12], [4, 1.8], [2, 3]]];
+let phrase = 0;
+function song() { const next = (phrase + 1 + Math.floor(Math.random() * (PHRASES.length - 1))) % PHRASES.length, slow = scene.rain ? 1.3 : 1.05; phrase = next; for (const [n, t] of PHRASES[next]!) koto(scene.rain ? Math.max(0, n - 1) : n, t * slow * vary(0.02), 0.055 * vary(0.2)); }
+/** 祇園囃子の気配。鉦・笛・太鼓で組んだ創作で、実在の曲の写しではない */
+let hayBus: { g: GainNode; f: BiquadFilterNode } | null = null, bar = 0, hayAt = 0;
+const FUE = [[1174, 1174, 1318, 1174], [987, 1174, 987, 880], [1318, 1568, 1318, 1174], [1174, 987, 880, 987]] as const;
+function hayashi(c: AudioContext) {
+  // 山鉾の囃子は、吉符入りのころから夕方に稽古が聞こえ、宵山に近づくほど寄ってくる
+  const near = hayashiOf(scene.day) * (scene.open ? 1 : hour === 'evening' || hour === 'night' ? 0.55 : 0); if (near <= 0.02) { hayAt = 0; return; }
+  if (!hayBus) { const g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.connect(g).connect(amBus); hayBus = { g, f }; } hayBus.g.gain.setTargetAtTime(near, c.currentTime, 0.8); hayBus.f.frequency.setTargetAtTime(700 + 6800 * near * near, c.currentTime, 0.8);
+  if (hayAt < c.currentTime) hayAt = c.currentTime + 0.1; const bus = hayBus.f, S = 0.42;
+  while (hayAt < c.currentTime + 1.1) {
+    const t = hayAt - c.currentTime, b = bar % 8; // コン・チキ・チン
+    ring('rin', { gain: 0.15, pitch: 1.62, at: t, bus, pan: 0.2 }); ring('coin', { gain: 0.05, pitch: 0.62, at: t + S, bus, pan: 0.2 }); ring('coin', { gain: 0.04, pitch: 0.66, at: t + S * 1.5, bus, pan: 0.2 }); ring('rin', { gain: 0.1, pitch: 2.02, at: t + S * 2, bus, pan: 0.2 });
+    tone(118, 0.34, { gain: 0.26, to: 74, at: t, bus }); if (b % 2) tone(150, 0.2, { gain: 0.14, to: 96, at: t + S * 2.5, bus });
+    if (b !== 3 && b !== 7) FUE[b % 4]!.forEach((f, i) => { tone(f * (1 + 0.004 * Math.random()), S * 0.98, { gain: 0.034, at: t + i * S, bus, attack: 0.07 }); puff(S * 0.8, { gain: 0.006, freq: f * 2, q: 3, at: t + i * S, attack: 0.05, bus }); });
+    hayAt += S * 4; bar++;
+  }
+}
 export function startAmbient() {
   if (timer) return;
   const c = ac(), bed = (type: BiquadFilterType, f: number, q: number) => { const s = c.createBufferSource(); s.buffer = white(); s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(amBus); s.start(0, Math.random() * 2); return { b, g }; };
-  const wind = bed('lowpass', 360, 0.4), town = bed('bandpass', 170, 0.7), insect = bed('bandpass', 4600, 16);
+  const wind = bed('lowpass', 360, 0.4), town = bed('bandpass', 170, 0.7), insect = bed('bandpass', 4600, 16), rain = bed('highpass', 1500, 0.3), drip = bed('bandpass', 480, 0.6);
   const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 130; lfo.connect(lg).connect(wind.b.frequency); lfo.start();
   // 虫の声は細かく震える
   const tr = c.createOscillator(), tg = c.createGain(), am = c.createGain(); tr.frequency.value = 17; tg.gain.value = 0.5; am.gain.value = 0.5; tr.connect(tg).connect(am.gain); insect.g.disconnect(); insect.g.connect(am).connect(amBus); tr.start();
-  beds = { wind: wind.g, town: town.g, insect: insect.g }; setHour(hour);
+  beds = { wind: wind.g, town: town.g, insect: insect.g, rain: rain.g, drip: drip.g }; setHour(hour); setScene(scene);
   timer = window.setInterval(() => {
     if (document.hidden || !settings().ambientOn || settings().ambient === 0) return;
-    beat++; const r = Math.random();
-    if (hour === 'morning' && beat % 13 === 4) uguisu(Math.random() * 1.4 - 0.7);
-    if ((hour === 'morning' || hour === 'noon') && r < 0.13) sparrow(Math.random() * 1.6 - 0.8);
+    beat++; const r = Math.random(), july = scene.day >= 3; hayashi(c); if (scene.rain) for (let i = 0; i < 2; i++) { const f = 700 + Math.random() * 900; tone(f, 0.07, { gain: 0.02, to: f * 1.9, at: Math.random() * 0.8, bus: amBus }); } // 軒の雫
+    if (july && !scene.rain && (hour === 'morning' || hour === 'noon') && beat % 12 === 4) cicada(Math.random() * 1.4 - 0.7);
+    if (hour !== 'night' && beat % 37 === 15) tram();
+    if (!scene.rain && (hour === 'morning' || hour === 'noon') && r < 0.13) sparrow(Math.random() * 1.6 - 0.8);
     if (beat % 23 === 9) shishi();
     if (r > 0.95) ring('furin', { gain: 0.05, bus: amBus, pan: 0.4, pitch: vary(0.02) });
     if (hour === 'evening' && beat % 31 === 6) ring('rin', { gain: 0.16, pitch: 0.24, bus: amBus, pan: -0.5 }); // 遠い寺の鐘
-    if (beat % 9 === 0 && Math.random() < 0.75) { const i = Math.floor(Math.random() * 6); koto(i, 0); if (Math.random() < 0.6) koto(i + 1, 0.42, 0.035); if (Math.random() < 0.35) koto(i + 3, 1.1, 0.03); }
+    if (beat % 10 === 0 && !(scene.open && hayashiOf(scene.day) > 0.3) && Math.random() < 0.8) song();
   }, 900);
 }
 /** 開発時の確認用。すべての効果音の名前 */

@@ -1,4 +1,4 @@
-/** 客。こけしの姿で、戸口から歩いて来る */
+/** 客。御所人形に倣い、胡粉の白い肌と大きな頭、短い体で作る。戸口から歩いて来る */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -26,7 +26,8 @@ function Hair({ l }: { l: Look }) {
 function Person({ id, leaving, gone }: { id: ClientId; leaving: boolean; gone: () => void }) {
   const l = LOOKS[id], root = useRef<THREE.Group>(null), head = useRef<THREE.Group>(null), k = useRef(0), tall = 0.92 + ((id.charCodeAt(0) * 7) % 5) * 0.03;
   const body = useMemo(() => lathe([[0, 0], [1.9, 0], [2.02, 0.2], [2.08, 1.4], [1.96, 3.6], [1.78, 5.2], [1.86, 6.4], [1.94, 7.4], [1.72, 8.2], [1.1, 8.72], [0.6, 8.95], [0, 9]]), []);
-  const cloth = useMemo(() => new THREE.MeshPhysicalMaterial({ map: kimonoTex(l), roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.35 }), [l]), skin = useMemo(() => new THREE.MeshPhysicalMaterial({ map: faceTex(l), roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.3 }), [l]);
+  const cloth = useMemo(() => new THREE.MeshPhysicalMaterial({ map: kimonoTex(l), roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.35 }), [l]), skin = useMemo(() => new THREE.MeshPhysicalMaterial({ map: faceTex(l), emissive: 0xf3dcc4, emissiveIntensity: 0.07, roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.3 }), [l]);
+  const sleeve = useMemo(() => new THREE.MeshPhysicalMaterial({ color: l.base, roughness: 0.5, clearcoat: 0.25 }), [l]), gofun = useMemo(() => new THREE.MeshPhysicalMaterial({ color: 0xf6ecdf, roughness: 0.38, clearcoat: 0.4 }), []);
   useEffect(() => () => { cloth.map!.dispose(); cloth.dispose(); skin.map!.dispose(); skin.dispose(); }, [cloth, skin]);
   useFrame(({ clock }, dt) => {
     k.current += (leaving ? -1 : 1) * Math.min(0.05, dt) * (settings().motion ? 0.55 : 9); if (k.current < 0 && leaving) { gone(); return; } k.current = Math.min(1, k.current);
@@ -35,8 +36,10 @@ function Person({ id, leaving, gone }: { id: ClientId; leaving: boolean; gone: (
   });
   return (
     <group ref={root} scale={tall}>
-      <mesh geometry={body} material={cloth} rotation-y={BODY} castShadow receiveShadow />
-      <group ref={head} position-y={10.6}><mesh material={skin} rotation-y={FACE} castShadow><sphereGeometry args={[2.05, 48, 32]} /></mesh><Hair l={l} /></group>
+      <mesh geometry={body} material={cloth} rotation-y={BODY} scale={[1.08, 0.8, 1]} castShadow receiveShadow />
+      {/* 袖と、膝の前で重ねた手 */}
+      {[-1, 1].map((s) => <group key={s} position={[s * 1.72, 5.2, 0.5]} rotation={[-0.42, s * -0.5, s * 0.26]}><mesh material={sleeve} scale={[0.72, 1.55, 0.98]} castShadow><sphereGeometry args={[1.05, 28, 20]} /></mesh></group>)}<mesh material={gofun} position={[0, 3.85, 1.98]} scale={[1.15, 0.72, 0.7]} castShadow><sphereGeometry args={[0.52, 24, 16]} /></mesh>
+      <group ref={head} position-y={9.5} scale={1.32}><mesh material={skin} rotation-y={FACE} castShadow><sphereGeometry args={[2.05, 48, 32]} /></mesh><Hair l={l} /></group>
     </group>
   );
 }

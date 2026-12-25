@@ -71,6 +71,13 @@ const pair = (outer: readonly Pt[], inner: readonly Pt[], wob = 0, seed = 0, row
 
 /** 掛け軸の寸法（幅・高さ）。本紙は中央に、上下左右は表装の裂 */
 export const SHEET = { w: 2.3, h: 3.9 };
+/** 屏風の寸法。六曲を、山と谷に折って立てる */
+export const SCREEN = { w: 5.4, h: 2.55, panels: 6, fold: 0.36 };
+/** 屏風の面。s を六つに割り、折り目ごとに向きを変える */
+const foldedAt: Patch['pos'] = (s, t, o) => {
+  const u = Math.min(1, Math.max(0, s)) * SCREEN.panels, i = Math.min(SCREEN.panels - 1, Math.floor(u)), f = u - i, one = (SCREEN.w / SCREEN.panels) / Math.cos(SCREEN.fold), dz = one * Math.sin(SCREEN.fold);
+  o[0] = (s - 0.5) * SCREEN.w; o[1] = t * SCREEN.h; o[2] = (i & 1 ? 1 - f : f) * dz - dz / 2;
+};
 const FOOT: Pt[] = [[0, 0.05], [0.19, 0.045], [0.215, 0.004], [0.225, 0], [0.275, 0], [0.285, 0.01], [0.305, 0.07]];
 
 const RAW: Record<FormId, () => Omit<Shape, 'form'>> = {
@@ -102,6 +109,9 @@ const RAW: Record<FormId, () => Omit<Shape, 'form'>> = {
       twin: false, height: 1.53, radius: 0.45, mark: [0, 0.2, 0.45, 0.11],
     };
   },
+  ninsei: () => ({ patches: pair([...FOOT, [0.4, 0.1], [0.53, 0.2], [0.585, 0.36], [0.6, 0.55], [0.615, 0.74], [0.612, 0.768], [0.6, 0.775]], [[0, 0.115], [0.24, 0.12], [0.41, 0.18], [0.525, 0.3], [0.56, 0.5], [0.578, 0.72], [0.588, 0.768], [0.6, 0.775]], 0.008, 17), twin: true, height: 0.78, radius: 0.62, mark: [0, 0.2, 0.36, 0.09] }),
+  kenzan: () => ({ patches: pair([[0, 0.04], [0.42, 0.04], [0.45, 0], [0.49, 0], [0.505, 0.045], [0.7, 0.07], [0.86, 0.13], [0.905, 0.2], [0.905, 0.225], [0.89, 0.232]], [[0, 0.08], [0.4, 0.082], [0.68, 0.105], [0.82, 0.155], [0.865, 0.215], [0.875, 0.23], [0.89, 0.232]], 0.014, 29), twin: true, height: 0.24, radius: 0.92, mark: [0, 0.2, 0.2, 0.15] }),
+  byobu: () => ({ patches: [{ id: 'sheet', rect: [0, 0, 1, 1], pos: foldedAt, closed: false, sign: 1, cols: 180, rows: 90, scored: true }], twin: false, height: SCREEN.h, radius: SCREEN.w / 2, mark: [0, 0.04, 0.13, 0.09] }),
   sansui: () => sheet([0, 0.62, 0.3, 0.12]),
   sho: () => sheet([0, 0.27, 0.27, 0.12]),
 };

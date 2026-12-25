@@ -2,7 +2,7 @@
  * 割れ方。先に割れ線を曲面の座標 (s, t) の上で引き、器の面も破片も割れ口もその線から組み立てる。
  * だから、なぞるべき線と見えている割れ目が必ず一致する。
  */
-import type { FormId, Kind } from '../engine';
+import type { FormId, Kind, Row } from '../engine';
 import { kindOf } from '../engine/data';
 import { int, rnd, type HasRng } from '../engine/rng';
 import { fbm, lerp } from './noise';
@@ -15,7 +15,7 @@ export interface Broken { shape: Shape; kind: Kind; body: Mesh; pieces: Piece[];
 
 const TAU = Math.PI * 2;
 /** 縁の近くを割る高さ。形ごとに、割れて自然な範囲 */
-const LOW: Partial<Record<FormId, readonly [number, number]>> = { raku: [0.42, 0.6], shino: [0.42, 0.6], seiji: [0.6, 0.72], imari: [0.45, 0.66], bizen: [0.6, 0.74] };
+const LOW: Partial<Record<FormId, readonly [number, number]>> = { raku: [0.42, 0.6], shino: [0.42, 0.6], seiji: [0.6, 0.72], imari: [0.45, 0.66], bizen: [0.6, 0.74], ninsei: [0.42, 0.6], kenzan: [0.45, 0.66] };
 
 function whole(sh: Shape): Mesh {
   const b = new MeshBuilder();
@@ -85,6 +85,11 @@ function tears(sh: Shape, r: HasRng): Broken {
   };
 }
 
+/** 屏風の破れ。蝶番のそばの裂けと、火の粉の抜けた穴から走る裂け目 */
+function rips(sh: Shape, r: HasRng): Broken {
+  const k = rnd(r) * 50, run = (x0: number, y0: number, x1: number, y1: number, j: number): Path => ({ patch: 0, line: Array.from({ length: 48 }, (_, i) => { const t = i / 47; return [lerp(x0, x1, t) + fbm(t * 6, k, j, 3) * 0.012, lerp(y0, y1, t) + fbm(t * 7, k + 5, j, 3) * 0.03] as const; }) });
+  return { shape: sh, kind: 'screen', body: whole(sh), pieces: [], paths: [run(0.8, 0.86, 0.72, 0.56, 1), run(0.55, 0.12, 0.63, 0.34, 2), run(0.93, 0.5, 0.86, 0.3, 3)] };
+}
 /** 蒔絵の下絵。棗と茶入は月に薄、椀は流水 */
 function motif(sh: Shape, r: HasRng): Broken {
   const paths: Path[] = [], outer = sh.patches[0]!, a: V3 = [0, 0, 0], b: V3 = [0, 0, 0];
@@ -107,6 +112,19 @@ export function breakUp(form: FormId, seed: number): Broken {
   const sh = shapeOf(form), r: HasRng = { rng: (seed ^ 0x51ab) | 0 }, kind = kindOf(form);
   if (kind === 'ceramic') return shatter(sh, r);
   if (kind === 'scroll') return tears(sh, r);
+  if (kind === 'screen') return rips(sh, r);
   if (kind === 'lacquer') return motif(sh, r);
   return { shape: sh, kind, body: whole(sh), pieces: [], paths: [] };
 }
+
+/** 手がかりのある所 [面, s, t, 大きさ]。割れたわけは割れのそばに、素性は手の触れる縁に残る */
+export type Clue = readonly [patch: number, s: number, t: number, size: number];
+export function cluesOf(b: Broken): Record<Row, Clue> {
+  const { shape: sh, kind, paths } = b, [mp, ms, mt, size] = sh.mark, mid = (k: number, dt: number): readonly [number, number] => { const q = paths[k % paths.length]!.line; const [s, t] = q[q.length >> 1]!; return [s, clamp(t + dt)]; };
+  if (kind === 'ceramic') { const flat = sh.height < 0.4, [cs, ct] = mid(1, -0.055), [ps, pt] = mid(paths.length - 1, -0.02), z = flat ? 0.13 : 0.085; return { origin: [mp, ms + 0.52, mt, size * 1.1], cause: [0, cs, ct, z], past: [0, ps + 0.035, pt, z] }; }
+  if (kind === 'scroll') { const [cs, ct] = mid(0, 0.02), [ps, pt] = mid(1, 0.015); return { origin: [0, 0.74, 0.68, 0.2], cause: [0, cs, ct, 0.2], past: [0, ps, pt, 0.2] }; }
+  if (kind === 'screen') { const [ps, pt] = mid(0, 0); return { origin: [0, 0.22, 0.62, 0.2], cause: [0, 0.905, 0.72, 0.24], past: [0, ps, pt, 0.2] }; }
+  if (kind === 'lacquer') { const [cs] = mid(0, 0); return { origin: [0, ms + 0.45, 0.3, size], cause: [0, cs - 0.14, 0.56, 0.1], past: [0, cs + 0.16, sh.form === 'wan' ? 0.86 : 0.45, 0.09] }; }
+  return { origin: [0, ms + 0.5, 0.14, 0.12], cause: [0, 0.78, sh.form === 'kodo' ? 0.4 : 0.3, 0.12], past: [0, 0.6, 0.62, 0.11] };
+}
+const clamp = (t: number) => Math.min(0.97, Math.max(0.03, t));

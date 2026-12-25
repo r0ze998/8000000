@@ -6,7 +6,7 @@ import type { Phase } from '../../engine';
 import { useSettings } from '../settings';
 import { store, useSel, type Glow } from '../store';
 import { relight } from './Room';
-import { BENCH, HOURS, MARKET, ROOM, mixHour, sky } from './places';
+import { BENCH, HOURS, MARKET, ROOM, air, mixHour, sky } from './places';
 
 type Panel = [w: number, h: number, x: number, y: number, z: number, color: number, power: number];
 function bake(gl: THREE.WebGLRenderer, wall: number, floor: number, panels: Panel[]): THREE.Texture {
@@ -41,13 +41,16 @@ export function Lights() {
   const size = high === 'high' ? 2048 : 1024, tint = useMemo(() => [new THREE.Color(), new THREE.Color()] as const, []);
   useFrame((_, dt) => {
     if (sky.k < 1) sky.k = Math.min(1, sky.k + dt / 2.4);
+    const w = store.today.weather, goal = { rain: w === 'rain' ? 1 : 0, sun: w === 'rain' ? 0.1 : w === 'cloud' ? 0.5 : 1 }, ease = Math.min(1, dt * 1.6); air.rain += (goal.rain - air.rain) * ease; air.sun += (goal.sun - air.sun) * ease; air.glow = Math.min(1, Math.max(0, mixHour((h) => h.lamp) * 0.9 - 0.2) + air.rain * 0.22);
     const now = sky.k > 0.5 ? sky.to : sky.from;
-    scene.environment = photo ? env(`g:${glow}`, GLOW_ENV[glow]) : env(now, HOUR_ENV[now]);
-    scene.environmentIntensity = photo ? 1 : mixHour((h) => h.env) * (0.35 + 0.65 * Math.abs(sky.k * 2 - 1)); if (!photo) relight(scene.environment, scene.environmentIntensity);
+    // 雨の夕方は、西日の代わりに青い暮れ方の空を映す
+    const wet = air.rain > 0.5 && now === 'evening' ? 'night' : now;
+    scene.environment = photo ? env(`g:${glow}`, GLOW_ENV[glow]) : env(wet, HOUR_ENV[wet]);
+    scene.environmentIntensity = photo ? 1 : mixHour((h) => h.env) * (wet !== now ? 1.5 : 1) * (0.35 + 0.65 * Math.abs(sky.k * 2 - 1)); if (!photo) relight(scene.environment, scene.environmentIntensity);
     const s = sun.current!, d: [number, number, number] = [mixHour((h) => h.sun[0]), mixHour((h) => h.sun[1]), mixHour((h) => h.sun[2])], l = Math.hypot(...d);
     s.position.set(target.position.x - (d[0] / l) * 60, target.position.y - (d[1] / l) * 60, target.position.z - (d[2] / l) * 60);
-    s.color.copy(tint[0].set(HOURS[sky.from].sunColor)).lerp(tint[1].set(HOURS[sky.to].sunColor), sky.k); s.intensity = photo ? 0 : mixHour((h) => h.sunPower);
-    hemi.current!.color.copy(tint[0].set(HOURS[sky.from].sky)).lerp(tint[1].set(HOURS[sky.to].sky), sky.k); hemi.current!.intensity = photo ? 0 : mixHour((h) => h.skyPower) * 2.2;
+    s.color.copy(tint[0].set(HOURS[sky.from].sunColor)).lerp(tint[1].set(HOURS[sky.to].sunColor), sky.k); s.intensity = photo ? 0 : mixHour((h) => h.sunPower) * air.sun;
+    hemi.current!.color.copy(tint[0].set(HOURS[sky.from].sky)).lerp(tint[1].set(HOURS[sky.to].sky), sky.k).lerp(tint[1].set(0x6b86b4), air.rain * 0.7); hemi.current!.intensity = photo ? 0 : mixHour((h) => h.skyPower) * 2.2 * (1 + 0.25 * air.rain);
     const near = store.view === 'bench'; hand.current!.intensity += ((photo ? 0 : near ? 210 : 90) - hand.current!.intensity) * Math.min(1, dt * 3);
     fill.current!.intensity += ((store.view === 'market' && !photo ? 95 : 0) - fill.current!.intensity) * Math.min(1, dt * 3);
   });
@@ -64,7 +67,7 @@ export function Lights() {
       {/* 屋根と障子。姿は見せず、日の光だけを遮る */}
       <mesh castShadow material={block} position={[0, ROOM.top + 1, -5]} rotation-x={Math.PI / 2}><planeGeometry args={[60, 64]} /></mesh>
       {[-18.3, 18.3].map((x) => <mesh key={x} castShadow material={block} position={[x, 6, ROOM.front]}><planeGeometry args={[17.4, 16]} /></mesh>)}
-      {[-28, 28].map((x) => <mesh key={x} castShadow material={block} position={[x, 9, -5]} rotation-y={Math.PI / 2}><planeGeometry args={[60, 34]} /></mesh>)}
+      <mesh castShadow material={block} position={[-28, 9, -5]} rotation-y={Math.PI / 2}><planeGeometry args={[60, 34]} /></mesh><mesh castShadow material={block} position={[28, 9, -24]} rotation-y={Math.PI / 2}><planeGeometry args={[21, 34]} /></mesh>
       {photo && <group position={[0, 80, 0]}><Key p={[4.5, 5.4, 4]} c={key} k={kp} /><Key p={[-4.6, 3.4, -4.6]} c={rim} k={rp} /><Key p={[4.8, 2.8, -4.4]} c={rim} k={rp * 0.6} /></group>}
     </>
   );

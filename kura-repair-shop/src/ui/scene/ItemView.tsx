@@ -19,7 +19,7 @@ export interface Shown { form: FormId; seed: number; step: number; mask: string 
 export function useParts(it: Shown | null, bvh = false, richGold = false): Parts | null {
   const [parts, set] = useState<Parts | null>(null), { form, seed, step, mask, finish } = it ?? { form: null, seed: 0, step: 0, mask: null, finish: null };
   useEffect(() => { if (!form) { set(null); return; } let on = true, made: Parts | null = null; void fetchItem(form, seed, step, mask).then((r) => { if (!on) return; made = build(form, r.broken, r.mask, r.map, finish, bvh); set(made); }); return () => { on = false; set(null); made?.dispose(); }; }, [form, seed, step, mask, finish, bvh]);
-  useEffect(() => { if (parts && form) parts.material.dress(step, finish, true, richGold); }, [parts, form, step, finish, richGold]);
+  useEffect(() => { if (parts && form) parts.dress(step, finish, true, richGold); }, [parts, form, step, finish, richGold]);
   return parts;
 }
 /** 品物を置いたときの、破片の散らし方 */

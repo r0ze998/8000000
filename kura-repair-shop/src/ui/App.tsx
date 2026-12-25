@@ -4,7 +4,7 @@ import { FINISHES, FINISH_NAME, FORMS, FORM_IDS, kindOf } from '../engine';
 import { Icon } from './bits';
 import { Dialogs } from './Dialogs';
 import { Advance, Back, BenchHud, Guide, LangButton, MarketPanel, ShelfPanel, Toasts, TopBar } from './Hud';
-import { say, t, useLang } from './i18n';
+import { dateOf, say, t, useLang } from './i18n';
 import { canRecord, record, stopRecording } from './record';
 import { Stage } from './scene/Stage';
 import { loadAll } from './scene/textures';
@@ -21,7 +21,7 @@ function Title() {
   return (
     <main className="title">
       <div className="title-name"><h1 lang="ja">蔵の修理屋</h1><p>KURA REPAIR SHOP</p></div>
-      <nav><p className="tagline">{t('tagline')}</p>{save && <button type="button" className="first" data-start="resume" onClick={() => st.resume()}>{t('resume')}<small>{save.day}{t('day')}</small></button>}<button type="button" className={save ? '' : 'first'} data-start="fresh" onClick={fresh}>{t('fresh')}</button><button type="button" data-start="sandbox" onClick={() => st.practice()}>{t('sandbox')}</button><button type="button" data-start="photo" onClick={() => st.shoot(null)}>{t('showcase')}</button><button type="button" onClick={() => st.open('settings')}>{t('options')}</button></nav>
+      <nav><p className="tagline">{t('tagline')}</p>{save && <button type="button" className="first" data-start="resume" onClick={() => st.resume()}>{t('resume')}<small>{dateOf(save.day)}</small></button>}<button type="button" className={save ? '' : 'first'} data-start="fresh" onClick={fresh}>{t('fresh')}</button><button type="button" data-start="sandbox" onClick={() => st.practice()}>{t('sandbox')}</button><button type="button" data-start="photo" onClick={() => st.shoot(null)}>{t('showcase')}</button><button type="button" onClick={() => st.open('settings')}>{t('options')}</button></nav>
       <LangButton />
     </main>
   );
@@ -48,7 +48,7 @@ function Photo() {
 
 function Hud() {
   const st = useStore(); if (st.view === 'photo') return <Photo />; if (st.mode === 'title') return <Title />;
-  return <><TopBar />{st.view !== 'shop' && !st.modal && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && <ShelfPanel />}{!st.modal && (st.view === 'shop' || (st.view === 'counter' && st.phase !== 'noon')) && <><Guide /><Advance /></>}</>;
+  return <>{st.view !== 'street' && st.view !== 'letter' && <TopBar />}{st.view !== 'shop' && st.view !== 'street' && st.view !== 'letter' && !st.modal && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && <ShelfPanel />}{!st.modal && (st.view === 'shop' || (st.view === 'counter' && st.phase !== 'noon')) && <><Guide /><Advance /></>}</>;
 }
 
 export function App() {

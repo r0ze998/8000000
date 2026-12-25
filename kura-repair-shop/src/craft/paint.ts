@@ -21,6 +21,7 @@ type Brush = (o: Px, x: number, y: number, z: number, side: string, s: number, t
 const clay = (o: Px, x: number, y: number, z: number, t: number, r: number, g: number, b: number) => {
   const n = fbm(x * 9, y * 9, z * 9, 4), k = 0.85 + 0.3 * n; mix(o, r * k, g * k, b * k, t); o.ro = lerp(o.ro, 0.92, t); o.h += t * 0.006 * noise(x * 60, y * 60, z * 60);
 };
+const TAU = Math.PI * 2;
 const PAINT: Record<FormId, Brush> = {
   raku: (o, x, y, z, side, _s, t) => {
     const n = fbm(x * 2.2, y * 2.2, z * 2.2, 5), m = fbm(x * 6 + 4, y * 6, z * 6, 4);
@@ -92,6 +93,42 @@ const PAINT: Record<FormId, Brush> = {
       const u = (s * 26) % 1, v = (t - 0.38) / 0.16, a = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) * 2, k = smooth(0.35, 0.6, Math.abs(((a * 3.2 + (u > 0.5 ? 0.25 : 0)) % 1) - 0.5) * 2); o.h += 0.014 * k; mix(o, 0.04, 0.05, 0.035, (1 - k) * 0.6);
     }
   },
+  // 色絵：貫入の入った卵色の肌に、藤の房と金の霞
+  ninsei: (o, x, y, z, side, s, t) => {
+    const n = fbm(x * 2, y * 2, z * 2, 3); set(o, 0.74, 0.66, 0.5); mix(o, 0.64, 0.54, 0.38, smooth(-0.1, 0.5, n) * 0.6); o.ro = 0.14; o.h = 0.002 * n;
+    const c = cell(x * 9 + 0.3 * noise(x * 9, y * 9, z * 9), y * 9, z * 9), e = c.f2 - c.f1; mix(o, 0.34, 0.24, 0.14, smooth(0.04, 0.008, e) * 0.4);
+    if (side === 'outer') {
+      if (t > 0.4) for (let i = 0; i < 9; i++) { // 口縁から垂れる藤。房は下へ細る
+        const cx = i / 9 + 0.02 * Math.sin(i * 7.1), len = 0.26 + 0.12 * Math.abs(Math.sin(i * 2.7)), top = 0.93 - 0.05 * Math.abs(Math.sin(i * 1.3)), v = (top - t) / len; let u = s - cx; u -= Math.round(u); u += 0.008 * Math.sin(v * 5 + i);
+        if (v > 0 && v < 1) { const w = 0.03 * (1 - v * 0.8), row = Math.floor(v * 9), fx = (u / w + (row & 1) * 0.5) * 2.2, d = Math.hypot(fx - Math.round(fx), v * 9 - row - 0.5); if (Math.abs(u) < w && d < 0.44) { const pale = smooth(0.1, 0.44, d); set(o, lerp(0.16, 0.42, pale), lerp(0.06, 0.24, pale), lerp(0.34, 0.6, pale)); o.h += 0.006 * (1 - d); o.ro = 0.1; } }
+        const lx = Math.abs(u) - 0.034, ly = t - (top + 0.02); if (Math.hypot(lx / 0.022, ly / 0.028) < 1) { set(o, 0.05, 0.2, 0.09); if (Math.abs(ly) < 0.003) set(o, 0.6, 0.38, 0.09); o.h += 0.005; }
+      }
+      const mist = Math.sin(s * TAU * 3 + 1) * 0.02 + 0.47; if (Math.abs(t - mist) < 0.018 * smooth(-0.6, 0.6, Math.sin(s * TAU * 5))) { set(o, 0.72, 0.46, 0.14); o.me = 0.85; o.ro = 0.34; }
+      clay(o, x, y, z, smooth(0.36, 0.335, t + 0.012 * n), 0.48, 0.36, 0.24);
+    }
+    if (t > 0.985) { set(o, 0.7, 0.44, 0.13); o.me = 0.8; o.ro = 0.36; }
+  },
+  // 銹絵：刷毛目の白化粧に、鉄で梅を一枝
+  kenzan: (o, x, y, z, side, s, t) => {
+    const n = fbm(x * 2.4, y * 2.4, z * 2.4, 4), hake = noise(x * 2 + 5, z * 34 + 3 * n, 1); set(o, 0.44, 0.34, 0.23); mix(o, 0.76, 0.7, 0.58, clamp01(0.86 + 0.5 * hake)); mix(o, 0.6, 0.5, 0.36, smooth(0.1, 0.5, n) * 0.4); o.ro = 0.3; o.h = 0.003 * n + 0.002 * hake;
+    const iron = (k: number) => { mix(o, 0.055, 0.026, 0.014, clamp01(k * (0.8 + 0.5 * noise(x * 24, z * 24, 4)))); };
+    if (side === 'inner') {
+      const seg = (ax: number, az: number, bx: number, bz: number, w0: number, w1: number) => { const ex = bx - ax, ez = bz - az, g = clamp01(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)), d = Math.hypot(x - ax - ex * g + 0.018 * noise(g * 7, ax * 9, 2), z - az - ez * g + 0.018 * noise(g * 7, 4, az * 9)); return smooth(1.15, 0.7, d / lerp(w0, w1, g)); };
+      iron(Math.max(seg(-0.66, 0.44, -0.22, 0.12, 0.052, 0.036), seg(-0.22, 0.12, 0.2, 0.02, 0.036, 0.024), seg(0.2, 0.02, 0.6, -0.34, 0.024, 0.008), seg(-0.22, 0.12, -0.3, -0.42, 0.022, 0.007), seg(0.12, 0.03, 0.18, -0.46, 0.016, 0.005), seg(-0.46, 0.3, -0.62, -0.04, 0.017, 0.006)));
+      for (const [fx, fz, q] of [[-0.31, -0.3, 0.085], [0.16, -0.3, 0.1], [0.44, -0.2, 0.082], [-0.02, 0.0, 0.092], [-0.58, 0.08, 0.075], [0.36, 0.02, 0.062], [0.6, -0.38, 0.046], [-0.26, -0.47, 0.042]] as const) {
+        const dx = (x - fx) / q, dz = (z - fz) / q, r = Math.hypot(dx, dz), a = Math.atan2(dz, dx) + fx * 9, edge = 0.74 + 0.26 * Math.abs(Math.cos(a * 2.5)); if (r > 1.15) continue;
+        if (r < edge) { mix(o, 0.8, 0.75, 0.64, 0.9); if (q > 0.05 && r > 0.2 && r < 0.62 && Math.abs(((a * 1.75) % 1 + 1) % 1 - 0.5) < 0.09) iron(0.7); } iron(smooth(0.13, 0.05, Math.abs(r - edge)) * 0.95); if (r < 0.15) iron(0.9);
+      }
+      if (t > 0.955) iron(0.75);
+    } else { if (Math.abs(t - 0.44) < 0.014) clay(o, x, y, z, 1, 0.34, 0.24, 0.15); if (t > 0.965) iron(0.7); void s; }
+  },
+  // 屏風の下地：箔足の見える金箔。絵は Canvas で重ねる
+  byobu: (o, x, y, _z, _side, s, t) => {
+    const q = 0.225, i = Math.floor(x / q), j = Math.floor(y / q), fx = x / q - i, fy = y / q - j, tone = 0.86 + 0.22 * noise(i * 3.1, j * 2.7, 4), wear = fbm(x * 2.4, y * 2.4, 3, 5), lap = Math.min(fx, 1 - fx, fy, 1 - fy); set(o, 0.62 * tone, 0.4 * tone, 0.13 * tone); o.me = 0.72; o.ro = 0.44 + 0.12 * wear;
+    if (lap < 0.035) { set(o, 0.7 * tone, 0.47 * tone, 0.17 * tone); o.h += 0.002; } const rub = smooth(0.22, 0.5, wear + 0.25 * (lap < 0.06 ? 1 : 0)); if (rub > 0) { mix(o, 0.42, 0.27, 0.14, rub * 0.7); o.me *= 1 - rub * 0.8; o.ro = lerp(o.ro, 0.85, rub); }
+    // 黒漆の縁と、六つの折り目
+    const f = Math.abs(s * 6 - Math.round(s * 6)), edge = Math.min(s, 1 - s) * 5.4, ed = Math.min(edge, Math.min(t, 1 - t) * 2.55); if (ed < 0.05) { set(o, 0.012, 0.009, 0.009); o.me = 0; o.ro = 0.2; } else if (ed < 0.13) { const w = 0.5 + 0.5 * Math.sin(x * 60) * Math.sin(y * 60); set(o, lerp(0.09, 0.2, w), lerp(0.13, 0.2, w), lerp(0.12, 0.12, w)); o.me = 0; o.ro = 0.8; } else if (f < 0.008) { mix(o, 0.05, 0.03, 0.02, 0.8); o.me *= 0.3; }
+  },
   sansui: (o, x, y, z) => paper(o, x, y, z), sho: (o, x, y, z) => paper(o, x, y, z),
 };
 /** 和紙。長い楮の繊維が絡む */
@@ -136,7 +173,6 @@ export function paintItem(form: FormId, T = 1024): Maps {
 }
 
 /* ---- 店の壁や床。端がつながるように、ノイズを輪にして引く ---- */
-const TAU = Math.PI * 2;
 /** u, v が 0〜1 で一周するノイズ。k は細かさ（整数）。円環を4次元の代わりに2枚の重ねで近似する */
 function loop(u: number, v: number, kx: number, ky: number, seed: number, oct = 4): number {
   let a = 0.5, s = 0, n = 0;

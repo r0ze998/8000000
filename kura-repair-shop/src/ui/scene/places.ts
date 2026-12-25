@@ -12,12 +12,22 @@ export const GUEST: P3 = [-3.5, -4, -19];
 /** 棚の置き場所。下の段から埋める */
 export const SLOTS: readonly P3[] = [5.05, 10.45].flatMap((y) => [6, 12, 0].map((z) => [-24.4, y, z] as const));
 export const STAGE: P3 = [0, 80, 0];
+/** 通りの地面の高さと、向かいの家並の面 */
+export const STREET = { y: -4.4, far: -98 };
+/** 便りの場面を組む所 */
+export const FAR: P3 = [0, -90, 0];
 
 /** 立ち位置。目・見る先・画角・見回せる幅 */
-export const VIEWS: Record<Exclude<View, 'bench' | 'photo'>, { eye: P3; at: P3; fov: number; turn: number }> = {
-  shop: { eye: [3.5, 12.4, 22.4], at: [-1.6, 4.6, -14], fov: 54, turn: 0.72 },
+export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'screen' | 'close', { eye: P3; at: P3; fov: number; turn: number }> = {
+  shop: { eye: [-7, 12.2, 22.8], at: [5.4, 4.5, -13], fov: 55, turn: 0.8 },
   market: { eye: [14.6, 5.4, -12.2], at: [14.9, 0.1, -22], fov: 40, turn: 0.16 },
   shelf: { eye: [-8.6, 9, 2.2], at: [-26, 7.2, 2.6], fov: 47, turn: 0.18 },
+  // 外。表紙は雨の宵の店先、street は宵山の通り
+  title: { eye: [21, 3.4, -86], at: [10.5, 9.4, -36], fov: 46, turn: 0.2 },
+  street: { eye: [-30, 3.2, -76], at: [40, 20, -72], fov: 52, turn: 0.4 },
+  screen: { eye: [-4, 5.4, -60], at: [0, 3.6, -112], fov: 42, turn: 0.12 },
+  close: { eye: [9, 7, -84], at: [11, 4.4, -112], fov: 26, turn: 0.08 },
+  letter: { eye: [1.4, -84.6, 13.6], at: [0.2, -87.9, 0], fov: 31, turn: 0.12 },
   counter: { eye: [-3.4, 8.4, -1.6], at: [-0.2, 3.6, -19], fov: 45, turn: 0.22 },
 };
 /** 店の外から射す日の向き。戸口の格子を抜けて、畳の手前まで届く */
@@ -28,6 +38,8 @@ export const HOURS: Record<Phase, { sun: P3; sunColor: number; sunPower: number;
   night: { sun: [0.3, -0.7, 1], sunColor: 0x7f9fdc, sunPower: 0.9, sky: 0x26344f, skyPower: 0.2, paper: [0.1, 0.14, 0.24], street: [0.09, 0.12, 0.21], env: 0.24, lamp: 1.35, shaft: 0.16, exposure: 1.08 },
 };
 export const v3 = (p: P3) => new THREE.Vector3(p[0], p[1], p[2]);
+/** 空模様。rain は雨脚、sun は日差しの強さ、glow は灯りの目立つ暗さ（どれも 0〜1） */
+export const air = { rain: 0, sun: 1, glow: 0 };
 /** 時刻の移ろい。0→1 でなめらかに次の光へ */
 export const sky = { from: 'morning' as Phase, to: 'morning' as Phase, k: 1 };
 export const mixHour = (f: (h: (typeof HOURS)[Phase]) => number) => { const a = f(HOURS[sky.from]), b = f(HOURS[sky.to]); return a + (b - a) * sky.k; };

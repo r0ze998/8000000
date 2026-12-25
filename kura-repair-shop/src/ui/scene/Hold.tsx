@@ -2,10 +2,12 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { STEPS, kindOf, type StepId, type ToolId } from '../../engine';
+import { ROWS, STEPS, kindOf, type Row, type Spot, type StepId, type ToolId } from '../../engine';
+import { cluesOf } from '../../craft/fracture';
 import { TOOLS, radiusOf, type Session } from '../../craft/session';
-import { SHEET, shapeOf, type V3 } from '../../craft/surface';
+import { shapeOf, type V3 } from '../../craft/surface';
 import { rub, rubStop, sfx, type RubKind } from '../sound';
+import { settings } from '../settings';
 import { store, useSel } from '../store';
 import { hand, zoomBy } from './hand';
 import { build, type Parts } from './itemParts';
@@ -23,21 +25,23 @@ const isLoupe = () => store.loupe;
 
 export function Hold({ place, table, item, session, scale }: { place: P3; /** 台の高さ。破片を並べる */ table: number; item: Shown | null; session: Session | null; scale: number }) {
   const { gl, camera } = useThree(), finish = useSel((s) => s.finish), step = useSel((s) => s.session?.step ?? -1), tool = useSel((s) => s.tool), loupe = useSel((s) => s.loupe), fine = useSel((s) => s.has('loupe')), rich = useSel((s) => s.has('gold')), burst = useSel((s) => s.burst), found = useSel((s) => (s.offer !== null ? s.lot?.found : s.item?.found) ?? false), marked = useSel((s) => (s.offer !== null ? s.lot?.mark : s.item?.mark) ?? false);
-  const shown = useParts(session ? null : item, true), [made, setMade] = useState<Parts | null>(null), form = session?.form ?? item?.form ?? 'raku', kind = kindOf(form), flat = kind === 'scroll';
-  const parts = session ? made : shown, sh = shapeOf(form), mid = useMemo(() => new THREE.Vector3(0, flat ? SHEET.h / 2 : sh.height / 2, 0), [sh, flat]);
+  const shown = useParts(session ? null : item, true), [made, setMade] = useState<Parts | null>(null), form = session?.form ?? item?.form ?? 'raku', kind = kindOf(form), flat = kind === 'scroll', wide = kind === 'screen', relic = useSel((s) => (s.offer !== null ? s.lot : s.item)?.truth ?? null), seenRows = useSel((s) => (s.offer !== null ? s.lot : s.item)?.seen.join() ?? '');
+  const parts = session ? made : shown, sh = shapeOf(form), mid = useMemo(() => new THREE.Vector3(0, sh.height / 2, 0), [sh]);
   const spin = useRef<THREE.Group>(null), inner = useMemo(() => new THREE.Group(), []), bits = useMemo(() => new THREE.Group(), []), cursor = useRef<THREE.Group>(null), loose = useRef<Loose[]>([]), seen = useRef(-1), dwell = useRef(0);
 
   // 軸先の色は選んだ仕上げで変わるので、選び直したら組み直す
   const knob = flat ? finish : null;
   useEffect(() => { if (!session) { setMade(null); return; } const p = build(session.form, session.broken, session.mask, session.map, knob, true); setMade(p); return () => { setMade(null); p.dispose(); }; }, [session, knob]);
-  useEffect(() => { if (parts && session) { parts.material.dress(session.step, finish, true, rich && finish === 'gold'); seen.current = -1; } }, [parts, session, step, finish, rich]);
+  useEffect(() => { if (parts && session) { parts.dress(session.step, finish, true, rich && finish === 'gold'); seen.current = -1; } }, [parts, session, step, finish, rich]);
+
+  useEffect(() => { if (parts && relic) parts.sign(relic); }, [parts, relic]);
 
   // 器の本体と、外れている破片を並べる
   useEffect(() => {
     if (!parts) return; hand.parts = parts; inner.add(parts.body);
     const n = parts.pieces.length, r = sh.radius * scale;
     loose.current = parts.pieces.map((mesh, k) => {
-      const home = session ? new THREE.Vector3(...session.shards[k]!.home) : (() => { const c = V(); mesh.geometry.computeBoundingBox(); if (flat) c.set((k ? 1 : -1) * (SHEET.w / 2 + 0.13), -0.06, 0); else mesh.geometry.boundingBox!.getCenter(c); return c; })();
+      const home = session ? new THREE.Vector3(...session.shards[k]!.home) : (() => { const c = V(); mesh.geometry.computeBoundingBox(); if (flat) c.set((k ? 1 : -1) * (sh.radius + 0.13), -0.06, 0); else mesh.geometry.boundingBox!.getCenter(c); return c; })();
       const s = scatter(k, n, r), side = k % 2 ? 1 : -1, row = Math.floor(k / 2); if (session) s.p.set(side * (r + 0.5 + row * 0.16), 0.13, 0.62 - row * 0.85); if (flat) { s.p.set((k ? 1 : -1) * 1.75, 0.14, 0.95); s.q.setFromEuler(new THREE.Euler(0, k ? -0.4 : 0.4, 0)); } s.p.y += table - place[1];
       bits.add(mesh); return { mesh, home, mid: flat ? V() : home.clone(), p: s.p.clone(), q: s.q.clone(), restP: s.p, restQ: s.q, settle: 0 };
     });
@@ -45,16 +49,16 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
   }, [parts, inner, bits, session, sh, scale, flat, table, place]);
 
   // 工程が変わったら、直す所が正面に来るように回す
-  const front = useMemo(() => { if (!session || kind === 'scroll') return 0; const s = session.broken.paths; let x = 0, z = 0; const o: V3 = [0, 0, 0]; for (const p of s) for (const [a, b] of p.line) { session.shape.patches[p.patch]!.pos(a, b, o); x += o[0]; z += o[2]; } return Math.hypot(x, z) < 1 ? 0 : -Math.atan2(x, z); }, [session, kind]);
-  const base = flat ? -0.62 : sh.height > 1.2 ? 0.1 : sh.height < 0.4 ? 0.7 : 0.34;
-  useEffect(() => { const now = session?.now, p = now && POSE[now]; hand.pivot.set(...place); hand.reach = (flat ? 2.4 : Math.max(sh.radius * 1.16, sh.height * 0.62) * 1.5) * scale; if (p) hand.turn.face(base + p[0], p[1] + front); else hand.turn.face(base, front, !session || session.step === 0); }, [session, step, front, base, place, sh, flat, scale, item?.seed]);
+  const front = useMemo(() => { if (!session || kind === 'scroll' || kind === 'screen') return 0; const s = session.broken.paths; let x = 0, z = 0; const o: V3 = [0, 0, 0]; for (const p of s) for (const [a, b] of p.line) { session.shape.patches[p.patch]!.pos(a, b, o); x += o[0]; z += o[2]; } return Math.hypot(x, z) < 1 ? 0 : -Math.atan2(x, z); }, [session, kind]);
+  const base = wide ? -0.42 : flat ? -0.62 : sh.height > 1.2 ? 0.1 : sh.height < 0.4 ? 0.7 : 0.34;
+  useEffect(() => { const now = session?.now, p = now && POSE[now]; hand.pivot.set(...place); hand.reach = (wide ? 2.35 : flat ? 2.4 : Math.max(sh.radius * 1.16, sh.height * 0.62) * 1.5) * scale; if (p) hand.turn.face(base + p[0], p[1] + front); else hand.turn.face(base, front, !session || session.step === 0); }, [session, step, front, base, place, sh, flat, scale, item?.seed]);
   useEffect(() => { hand.zoom = 1.25; hand.want = 1; }, [session, item?.seed, item?.form]);
   useEffect(() => { if (burst && spin.current) for (let i = 0; i < 70; i++) { const a = Math.random() * 7, r = sh.radius * scale; emit('spark', V().set(place[0] + Math.cos(a) * r, place[1] + (Math.random() - 0.5) * r * 1.2, place[2] + Math.sin(a) * r), UP, 1, 0.1); } }, [burst]);
 
   /* ---- 指先 ---- */
   const act = useMemo(() => {
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), inv = new THREE.Matrix4(), a = V(), b = V(), nrm = V(), plane = new THREE.Plane(); ray.firstHitOnly = true;
-    let mode: 'none' | 'turn' | 'rub' | 'drag' = 'none', px = 0, py = 0, speed = 0, last = 0, grabbed = -1, near = 2, measured = 0; const at = V(), touches = new Map<number, { x: number; y: number }>(); let pinch = 0, hoverHit = false;
+    let mode: 'none' | 'turn' | 'rub' | 'drag' = 'none', stuck = false, fresh = false, px = 0, py = 0, speed = 0, last = 0, grabbed = -1, near = 2, measured = 0; const at = V(), touches = new Map<number, { x: number; y: number }>(); let pinch = 0, hoverHit = false;
     const aim = (x: number, y: number) => { const r = gl.domElement.getBoundingClientRect(); ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); };
     /** 触れられる面。洗う間は、外れた破片も拭ける */
     const solid = () => { const p = hand.parts; return p ? [p.body, ...loose.current.filter((_, k) => !session || session.now === 'dust' || session.shards[k]?.placed).filter(() => !item || !pieceGap(item) || !!session).map((l) => l.mesh)].filter((m) => m.geometry.attributes.wall) : []; };
@@ -93,6 +97,8 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
       if (touches.size === 2) { if (mode === 'rub') { session?.lift(); rubStop(); } if (mode === 'drag') drop(); mode = 'turn'; const [p, q] = [...touches.values()]; pinch = Math.hypot(p!.x - q!.x, p!.y - q!.y); return; }
       try { gl.domElement.setPointerCapture(e.pointerId); } catch { /* 合成された操作では捕まえられない */ }
       px = e.clientX; py = e.clientY; hand.busy = true; last = e.timeStamp / 1000;
+      // 切り替えの操作では、二度目に押したところで手を離す
+      if (stuck) { stuck = false; if (mode === 'drag') { drag(px, py); drop(); } session?.lift(); rubStop(); gauge(true); mode = 'none'; fresh = true; return; }
       if (e.button !== 0 || e.shiftKey || isLoupe()) { mode = 'turn'; return; }
       grabbed = pick(px, py); if (grabbed >= 0) { mode = 'drag'; sfx.lift(); drag(px, py); return; }
       const now = active(), h = now && TOOLS[now].length ? hit(px, py) : null;
@@ -111,7 +117,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
       else if (mode === 'rub') { const all = e.getCoalescedEvents?.() ?? [], use = all.length > 1 ? all.slice(-5) : [e]; for (const c of use) work(c.clientX, c.clientY, (c.timeStamp || e.timeStamp) / 1000); }
       else if (mode === 'drag') drag(e.clientX, e.clientY);
     };
-    const up = (e: PointerEvent) => { touches.delete(e.pointerId); if (touches.size) { mode = 'none'; return; } if (mode === 'drag') drop(); if (mode === 'rub') { session?.lift(); rubStop(); gauge(true); } mode = 'none'; hand.busy = false; if (e.pointerType === 'touch') hand.inside = isLoupe(); };
+    const up = (e: PointerEvent) => { touches.delete(e.pointerId); if (fresh) { fresh = false; hand.busy = false; return; } if (settings().hold === 'toggle' && !touches.size && (mode === 'drag' || mode === 'rub')) { stuck = true; return; } if (touches.size) { mode = 'none'; return; } if (mode === 'drag') drop(); if (mode === 'rub') { session?.lift(); rubStop(); gauge(true); } mode = 'none'; hand.busy = false; if (e.pointerType === 'touch') hand.inside = isLoupe(); };
     const wheel = (e: WheelEvent) => { if (e.target !== gl.domElement) return; e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0011)); };
     const key = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest?.('input, textarea, dialog')) return; const d = ({ ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] } as Record<string, [number, number]>)[e.key]; if (d) { e.preventDefault(); hand.turn.by(...d); } if (e.key === '+' || e.key === ';') zoomBy(0.88); if (e.key === '-') zoomBy(1.14); };
     const menu = (e: Event) => e.preventDefault(), out = () => { if (mode === 'none') hand.inside = false; };
@@ -128,7 +134,9 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
     return () => { el.removeEventListener('pointerdown', act.down); w.removeEventListener('pointermove', act.move); w.removeEventListener('pointerup', act.up); w.removeEventListener('pointercancel', act.up); el.removeEventListener('wheel', act.wheel); w.removeEventListener('keydown', act.key); el.removeEventListener('contextmenu', act.menu); el.removeEventListener('pointerleave', act.out); el.style.cursor = ''; hand.busy = hand.using = false; rubStop(); };
   }, [gl, act]);
 
-  const tmp = useMemo(() => ({ p: V(), q: new THREE.Quaternion(), n: V(), m: new THREE.Matrix4(), sweep: 0, dry: 0, mark: (() => { const [k, s, t] = sh.mark, o: V3 = [0, 0, 0]; sh.patches[k]!.pos(s, t, o); return new THREE.Vector3(...o); })() }), [sh]);
+  const tmp = useMemo(() => ({ p: V(), q: new THREE.Quaternion(), n: V(), m: new THREE.Matrix4(), sweep: 0, dry: 0, at: V(), last: null as Spot | null }), []);
+  /** ルーペで探す所。銘と、三つの手がかり */
+  const spots = useMemo(() => { const at = ([k, s, t]: readonly [number, number, number, number]) => { const o: V3 = [0, 0, 0]; sh.patches[k]!.pos(s, t, o); return new THREE.Vector3(...o); }, l: { what: Spot; at: THREE.Vector3; size: number }[] = marked ? [{ what: 'mark', at: at(sh.mark), size: sh.mark[3] * (flat ? 2 : 1) }] : []; if (parts && relic) { const c = cluesOf({ kind, shape: sh, paths: parts.paths, pieces: [], body: null as never }); for (const r of ROWS) l.push({ what: r, at: at(c[r]), size: c[r][3] }); } return l; }, [sh, marked, flat, parts, relic, kind]);
   useFrame(({ clock }, dt0) => {
     const dt = Math.min(0.05, dt0), t = clock.elapsedTime; if (!spin.current || !parts) return;
     hand.turn.step(dt, act.mode === 'turn'); spin.current.quaternion.copy(hand.turn.q); hand.zoom += (hand.want - hand.zoom) * (1 - Math.exp(-dt * 7)); spin.current.updateMatrixWorld(true);
@@ -151,17 +159,19 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
     c.visible = hand.using = hot; act.hover = hot;
     if (hot) { const right = tmp.p.setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1), lean = store.tool === 'cloth' || store.tool === 'stone' ? 0 : store.tool === 'powder' ? 0 : 0.85, dir = store.tool === 'powder' ? V().copy(UP).addScaledVector(right, 0.35).normalize() : V().copy(tmp.n).addScaledVector(right, lean).addScaledVector(up, lean * 0.55).normalize(); if (act.mode === 'rub' && store.tool === 'brush') dir.addScaledVector(right, 0.16 * Math.sin(t * 26)).normalize(); tmp.q.setFromUnitVectors(UP, dir); c.quaternion.slerp(tmp.q, 1 - Math.exp(-dt * 20)); }
     const r = now && TOOLS[now].length ? radiusOf(now, tool, store.gear) : 0; u.uHandR.value = hot && hand.inside && act.mode !== 'rub' ? r : 0;
-    u.uGuide.value = now === 'urushi' || now === 'lining' || now === 'makie' || now === 'togi' || now === 'maki' ? (store.meter.p < 0.985 ? 0.85 : 0) : 0;
+    u.uGuide.value = now === 'urushi' || now === 'lining' || now === 'makie' || now === 'togi' || now === 'maki' || now === 'haku' ? (store.meter.p < 0.985 ? 0.85 : 0) : 0;
     gl.domElement.style.cursor = act.mode === 'turn' ? 'grabbing' : act.mode === 'drag' ? 'grabbing' : loupe && hand.inside ? 'none' : hot && hand.inside && r > 0.05 ? 'none' : hot && hand.inside ? 'crosshair' : 'grab';
 
     // 次にはめる破片から器の口まで、金の粒が道を示す
     if (session && (now === 'fit' || now === 'jiku') && act.mode !== 'drag' && Math.random() < dt * 34) { const k = session.shards.findIndex((s) => !s.placed), l = loose.current[k]; if (l) { const a = tmp.p.copy(l.p).add(tmp.n.set(...place)), b = act.homeOf(l, V()), f = (t * 0.55) % 1; a.lerp(b, f); a.y += Math.sin(f * Math.PI) * 0.35 * scale; emit('gold', a, null, 1, 0.012); } }
 
-    // 銘：ルーペの下にとどまると見つかる
-    const lens = loupe && hand.inside; let warm = 0;
-    if (marked && !found && lens) { const h = act.hit(hand.x, hand.y - (hand.touch ? 90 : 0)); if (h) { const d = act.local(h.point).distanceTo(tmp.mark), size = sh.mark[3] * (flat ? 2 : 1); warm = d < size * 2.4 ? 1 : 0; if (d < size * 1.5) dwell.current += dt; else dwell.current = 0; } }
-    if (dwell.current > 0.55) { dwell.current = -9; store.spot(); emit('spark', tmp.p.copy(tmp.mark).applyMatrix4(inner.matrixWorld), null, 40, 0.06); } if (!lens) dwell.current = 0;
-    u.uMarkOn.value = found ? 0.5 : 0; lensMark.on = marked ? (found ? 0.95 : fine || warm ? 0.9 : 0.42) : 0;
+    // 銘と手がかり：ルーペの下にとどまると見つかる
+    const lens = loupe && hand.inside, known = (w: Spot) => (w === 'mark' ? found : seenRows.includes(w)); let warm = 0, here: (typeof spots)[number] | null = null;
+    if (lens) { const h = act.hit(hand.x, hand.y - (hand.touch ? 90 : 0)); if (h && h.object === parts.body) { const l = act.local(h.point, h.object); let best = 1.25; for (const s of spots) { if (known(s.what)) continue; const d = l.distanceTo(s.at) / s.size; if (s.what === 'mark' && d < 2.4) warm = 1; if (d < best) { best = d; here = s; } } } }
+    if (here && here.what === tmp.last) dwell.current += dt; else { dwell.current = 0; tmp.last = here?.what ?? null; }
+    if (here && dwell.current > 0.5) { dwell.current = 0; tmp.last = null; store.spot(here.what); emit('spark', tmp.p.copy(here.at).applyMatrix4(inner.matrixWorld), null, 34, 0.06); }
+    u.uMarkOn.value = found ? 0.5 : 0; lensMark.on = marked ? (found ? 0.95 : fine || warm ? 0.9 : 0.42) : 0; lensMark.clue = fine ? 1.3 : 0.85;
+    (u.uClueSeen.value as THREE.Vector3).set(...(ROWS.map((r: Row) => (known(r) ? 1 : 0)) as [number, number, number])); if (session) { const past = session.now ? 1 : 0; (u.uClueOn.value as THREE.Vector3).set(1, past, past); }
 
     if (session) {
       tmp.dry += dt; if (tmp.dry > 0.25 && session.now === 'dust' && act.mode !== 'rub') { session.dry(tmp.dry * 0.5); tmp.dry = 0; }
@@ -177,4 +187,4 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** �
   );
 }
 /** レンズを描く間だけ、銘を浮かび上がらせる量 */
-export const lensMark = { on: 0 };
+export const lensMark = { on: 0, clue: 0 };
