@@ -10,14 +10,8 @@ appId: com.apple.springboard
           timeout: 5000
       - longPressOn:
           point: "50%,68%"
-      - waitForAnimationToEnd:
-          timeout: 4000
-      - takeScreenshot: 08-edit
-      # 開いた一覧は、もう一度押すと閉じてしまう
-      - tapOn:
-          text: "Edit|編集"
-          retryTapIfNoChange: false
-      - takeScreenshot: 08-menu
+      # 編集中は絵が揺れ続けるので、止まるのを待たずに押す。間を空けると、一覧が開かずに編集が終わる
+      - tapOn: "Edit|編集"
       - tapOn: "Add Widget|ウィジェットを追加"
       - extendedWaitUntil:
           visible: "Search Widgets|ウィジェットを検索"
