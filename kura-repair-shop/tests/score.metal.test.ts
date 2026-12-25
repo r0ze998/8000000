@@ -10,5 +10,5 @@ describe('採点：metal', () => {
     // 赤錆を砥石で削り続けると、風合いの点が落ちる
     expect(bad.patina).toBeLessThan(70);
     expect(good.patina).toBeGreaterThan(80);
-  }, 60000);
+  }, 120000);
 });

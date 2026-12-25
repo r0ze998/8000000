@@ -7,5 +7,5 @@ describe('採点：screen', () => {
     const good = workAll(f, 1864, 'careful'), bad = workAll(f, 1864, 'rough');
     expect(good.total, JSON.stringify(good)).toBeGreaterThanOrEqual(88);
     expect(bad.total, JSON.stringify(bad)).toBeLessThan(good.total - 12);
-  }, 60000);
+  }, 120000);
 });

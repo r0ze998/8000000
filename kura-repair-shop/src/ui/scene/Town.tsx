@@ -56,11 +56,11 @@ const texts = new Map<string, THREE.Texture>();
 const slip = (...a: Parameters<typeof slipTex>) => { const k = a.join('|'); let t = texts.get(k); if (!t) texts.set(k, (t = slipTex(...a))); return t; };
 
 /** 提灯。胴に字を入れ、日が落ちると灯る */
-export function Chochin({ p, text, s = 1, tint = '#efe3c8', ink = '#a3271c' }: { p: P3; text: string; s?: number; tint?: string; ink?: string }) {
+export function Chochin({ p, text, s = 1, tint = '#efe3c8', ink = '#a3271c', turn = Math.PI / 2 }: { p: P3; text: string; s?: number; /** 字を向ける角度 */ turn?: number; tint?: string; ink?: string }) {
   const m = useMemo(() => { const t = canvasTex(board(512, 256, (g) => { g.fillStyle = tint; g.fillRect(0, 0, 512, 256); for (let y = 0; y < 256; y += 13) { g.fillStyle = 'rgba(90,60,30,.22)'; g.fillRect(0, y, 512, 2); } g.fillStyle = ink; g.font = `800 ${text.length > 1 ? 86 : 120}px ${MINCHO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [128, 384]) [...text].forEach((c, i) => g.fillText(c, x, 128 + (i - (text.length - 1) / 2) * 92)); })); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffa95c, roughness: 0.9 }); }, [text, tint, ink]);
-  const g = useMemo(() => { const a: [number, number][] = []; for (let i = 0; i <= 24; i++) { const t = i / 24; a.push([1.3 * Math.sin(Math.PI * (0.16 + 0.68 * t)) ** 0.6 + 0.03 * Math.cos(i * Math.PI), t * 3.8]); } return lathe(a, 28); }, []), root = useRef<THREE.Group>(null);
+  const g = useMemo(() => { const a: [number, number][] = []; for (let i = 0; i <= 48; i++) { const t = i / 48; a.push([1.3 * Math.sin(Math.PI * (0.16 + 0.68 * t)) ** 0.6 + 0.022 * Math.cos(i * Math.PI * 0.5), t * 3.8]); } return lathe(a, 28); }, []), root = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { m.emissiveIntensity = 0.12 + 1.9 * air.glow; root.current!.rotation.z = settings().motion ? 0.03 * Math.sin(clock.elapsedTime * 1.1 + p[0]) : 0; });
-  return <group userData={LIVE} position={p as [number, number, number]} scale={s}><group ref={root}><group position-y={-4.4}><mesh geometry={g} material={m} />{[0, 3.8].map((y) => <mesh key={y} position-y={y} material={skin(0x15100e, 0.5)}><cylinderGeometry args={[0.68, 0.68, 0.24, 20]} /></mesh>)}</group></group></group>;
+  return <group userData={LIVE} position={p as [number, number, number]} scale={s}><group ref={root}><group position-y={-4.4}><mesh geometry={g} material={m} rotation-y={turn} />{[0, 3.8].map((y) => <mesh key={y} position-y={y} material={skin(0x15100e, 0.5)}><cylinderGeometry args={[0.68, 0.68, 0.24, 20]} /></mesh>)}</group></group></group>;
 }
 /** 虫籠窓。漆喰の縦桟 */
 const Mushiko = ({ x, y, z, w }: { x: number; y: number; z: number; w: number }) => <group position={[x, y, z]}><mesh material={skin(0x0e0b0a, 1, undefined, 0.2)}><boxGeometry args={[w, 6.4, 0.3]} /></mesh><Bits at={range(-w / 2 + 0.9, w / 2 - 0.8, 1.35).map((a) => ({ p: [a, 0, 0.3], s: [0.66, 6.4, 0.5] }))} m={skin(0xcdbf9f, 0.95)} /></group>;
@@ -151,7 +151,7 @@ function Parlour({ own }: { own: boolean }) {
       <Slab s={[52, 0.6, 26]} p={[0, 3.6, -13.5]} m={mat('tatami')} per={18} cast={false} /><Slab s={[52, 3.4, 0.8]} p={[0, 1.7, -0.6]} m={wood} cast={false} /><Slab s={[52, 18, 0.6]} p={[0, 12, -26]} m={wall} cast={false} />{[-1, 1].map((k) => <Slab key={k} s={[0.6, 18, 26]} p={[k * 26, 12, -13]} m={wall} cast={false} />)}<Slab s={[52, 0.5, 26]} p={[0, 20.6, -13]} m={wood} cast={false} />
       <Slab s={[44, 0.16, 13]} p={[0, 3.98, -13]} m={mat('felt', { env: 0.4 })} per={4} cast={false} /><group position={[0, 4.1, -17]}><ItemView item={it} scale={5.4} /></group>
       <Layer n={UNMIRRORED}><ParlourTrim own={own} /></Layer>
-      <pointLight position={[-7, 17, -4]} color={0xffb469} intensity={560} distance={46} decay={2} /><pointLight position={[15, 15, -6]} color={0xffb469} intensity={620} distance={46} decay={2} />{[-22.6, 22.6].map((x) => <Chochin key={x} p={[x, 19, 1.6]} text="松居" s={1.2} ink="#1d1712" />)}
+      <pointLight position={[-7, 17, -4]} color={0xffb469} intensity={560} distance={46} decay={2} /><pointLight position={[15, 15, -6]} color={0xffb469} intensity={620} distance={46} decay={2} />{[-22.6, 22.6].map((x) => <Chochin key={x} p={[x, 19, 1.6]} text="松居" s={1.2} ink="#1d1712" turn={Math.PI / 2 - Math.sign(x) * 0.35} />)}
     </group>
   );
 }

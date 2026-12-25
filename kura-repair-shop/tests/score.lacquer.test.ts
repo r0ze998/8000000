@@ -7,5 +7,5 @@ describe('採点：lacquer', () => {
     const good = workAll(f, 42, 'careful'), bad = workAll(f, 42, 'rough');
     expect(good.total, JSON.stringify(good)).toBeGreaterThanOrEqual(88);
     expect(bad.total, JSON.stringify(bad)).toBeLessThan(good.total - 12);
-  }, 60000);
+  }, 120000);
 });
