@@ -2,11 +2,7 @@
 // Application Constants
 // =============================================================================
 
-export const APP_NAME = '神社参拝';
-export const APP_VERSION = '1.0.0';
-
-// Session configuration
-export const SESSION_DURATION = 24 * 60 * 60 * 1000; // 24 hours
+export const APP_VERSION = '3.0.0';
 
 // Prayer durations (in seconds)
 export const PRAYER_DURATIONS = [
@@ -18,44 +14,16 @@ export const PRAYER_DURATIONS = [
   { label: '30分', value: 1800 }
 ];
 
-// NFT rarity levels
-export const NFT_RARITIES = {
-  COMMON: 'common',
-  RARE: 'rare', 
-  EPIC: 'epic',
-  LEGENDARY: 'legendary'
-} as const;
-
-// Prayer types
-export const PRAYER_TYPES = {
-  MEDITATION: 'meditation',
-  GRATITUDE: 'gratitude',
-  BREATHING: 'breathing',
-  REFLECTION: 'reflection'
-} as const;
-
-// Canvas dimensions
-export const CANVAS_SIZE = {
-  WIDTH: 16,
-  HEIGHT: 16,
-  PIXEL_SIZE: 20
-} as const;
-
-// Animation types
-export const ANIMATIONS = {
-  NONE: 'none',
-  PULSE: 'pulse',
-  GLOW: 'glow',
-  SPARKLE: 'sparkle'
-} as const;
+// 呼吸ガイドの1区切り (in seconds)
+export const BREATH_SECONDS = 4;
 
 // Local storage keys
 export const STORAGE_KEYS = {
-  USER_PROFILE: 'shrine_user_profile',
-  PRAYER_HISTORY: 'shrine_prayer_history',
-  NFT_COLLECTION: 'shrine_nft_collection',
-  SHRINE_CANVAS: 'shrine_canvas',
-  SESSION: 'shrine_session',
-  SESSION_TIME: 'shrine_session_time',
-  ONBOARDING_COMPLETED: 'shrine_onboarding_completed'
+  GAME: 'shrineGame',
+  /** 読めなくなった保存データの退避先 */
+  GAME_BROKEN: 'shrineGame.broken',
+  SHRINE_NAME: 'shrineName',
+  /** v2 までに受け取った部品 */
+  LEGACY_DROPS: 'shrineNFTs',
+  ONBOARDING_COMPLETED: 'hasCompletedOnboarding'
 } as const;

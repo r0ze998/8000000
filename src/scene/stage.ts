@@ -1,0 +1,395 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { PartId, Season, Sky } from '../types';
+import { ModelBuilder } from './modelBuilder';
+import { buildPart } from './models';
+import { createRandom } from './noise';
+import { buildIslet } from './terrain';
+
+/** 画面の部品で隠れる幅。島が見える範囲の中央に来るようにずらす */
+export interface Inset {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+interface SkyLight {
+  hemiSky: string;
+  hemiGround: string;
+  hemi: number;
+  sun: string;
+  sunPower: number;
+  sunFrom: [number, number, number];
+  cloud: string;
+  /** 灯りの強さ (0〜1) */
+  lamp: number;
+}
+
+const LIGHTS: Record<Sky, SkyLight> = {
+  dawn: { hemiSky: '#fff0f0', hemiGround: '#a7a3b8', hemi: 1.45, sun: '#ffdcc4', sunPower: 1.9, sunFrom: [9, 7, 5], cloud: '#fff3ee', lamp: 0.25 },
+  day: { hemiSky: '#f2faff', hemiGround: '#b9bf9c', hemi: 1.4, sun: '#fff1d6', sunPower: 2.05, sunFrom: [6, 12, 7], cloud: '#ffffff', lamp: 0 },
+  dusk: { hemiSky: '#ffd6cf', hemiGround: '#7d6a90', hemi: 1.25, sun: '#ffa56a', sunPower: 2.1, sunFrom: [-9, 6, 6], cloud: '#ffe4d6', lamp: 0.75 },
+  night: { hemiSky: '#8ea6e6', hemiGround: '#2b3560', hemi: 0.85, sun: '#a9beff', sunPower: 0.85, sunFrom: [-5, 11, 4], cloud: '#8496cc', lamp: 1 },
+};
+
+const DRIFT: Record<Season, { color: string; count: number; size: number; fall: number }> = {
+  spring: { color: '#fbc4d2', count: 46, size: 0.055, fall: 0.32 },
+  summer: { color: '#ffe27a', count: 16, size: 0.05, fall: -0.05 },
+  autumn: { color: '#e0672f', count: 36, size: 0.06, fall: 0.36 },
+  winter: { color: '#ffffff', count: 90, size: 0.034, fall: 0.42 },
+};
+
+/** 最初にカメラのある向き */
+const FRONT = Math.atan2(13, 9);
+
+export const prefersReducedMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const createGradient = () => {
+  const map = new THREE.DataTexture(new Uint8Array([40, 48, 60, 86, 176, 226, 246, 255]), 8, 1, THREE.RedFormat);
+  // 段の境目をにじませ、水彩のような陰にする
+  map.minFilter = THREE.LinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+};
+
+const createGlowTexture = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,186,96,1)');
+  gradient.addColorStop(0.35, 'rgba(255,140,48,0.4)');
+  gradient.addColorStop(1, 'rgba(255,110,30,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+};
+
+type Frame = (elapsed: number, delta: number) => void;
+
+/** 光・空気・カメラ・描画の繰り返しをまとめた舞台。中身は使う側が root に入れる */
+export class Stage {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(24, 1, 0.5, 200);
+  readonly root = new THREE.Group();
+  readonly renderer: THREE.WebGLRenderer;
+  readonly controls: OrbitControls;
+  readonly solid = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: createGradient() });
+  readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+  readonly calm = prefersReducedMotion();
+
+  private readonly hemi = new THREE.HemisphereLight();
+  private readonly sun = new THREE.DirectionalLight();
+  private readonly glowMap = createGlowTexture();
+  private readonly halo = new THREE.SpriteMaterial({ map: this.glowMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+  // 地面の灯りは加算せずに重ねる。青い夜の地面でも白くならず、暖かい色が残る
+  private readonly pool = new THREE.MeshBasicMaterial({ map: this.glowMap, depthWrite: false, transparent: true });
+  private readonly cloudMaterial = new THREE.MeshLambertMaterial();
+  private readonly clouds = new THREE.Group();
+  /** 遠くに浮かぶ小島 */
+  private readonly islets = new THREE.Group();
+  private season: Season = 'spring';
+  private drift: { mesh: THREE.InstancedMesh; fall: number; seeds: number[][] } | null = null;
+  private readonly frames = new Set<Frame>();
+  private readonly observer: ResizeObserver;
+  private readonly clock = new THREE.Clock();
+  private frameId = 0;
+  private lastDraw = 0;
+  private elapsed = 0;
+  private inset: Inset = { top: 0, bottom: 0, left: 0, right: 0 };
+  private fitRadius = 3;
+  private userMoved = false;
+
+  constructor(private readonly container: HTMLElement, interactive: boolean) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(this.renderer.domElement);
+
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.03;
+    this.scene.add(this.root, this.hemi, this.sun, this.sun.target, this.clouds, this.islets);
+
+    this.camera.position.set(9, 9.4, 13);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.enabled = interactive;
+    this.controls.minPolarAngle = 0.35;
+    this.controls.maxPolarAngle = 1.35;
+    this.controls.addEventListener('start', () => {
+      this.userMoved = true;
+      this.controls.autoRotate = false;
+    });
+    this.controls.addEventListener('change', () => {
+      const { target } = this.controls;
+      target.clamp(
+        new THREE.Vector3(-this.fitRadius, 0, -this.fitRadius),
+        new THREE.Vector3(this.fitRadius, 0.5, this.fitRadius)
+      );
+    });
+    // 操作しない背景では、ページのスクロールを妨げない
+    if (!interactive) this.renderer.domElement.style.touchAction = 'auto';
+
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(container);
+    document.addEventListener('visibilitychange', this.handleVisibility);
+    this.resize();
+    this.loop();
+  }
+
+  onFrame(frame: Frame): () => void {
+    this.frames.add(frame);
+    return () => this.frames.delete(frame);
+  }
+
+  setAtmosphere(sky: Sky, season: Season) {
+    const light = LIGHTS[sky];
+    this.hemi.color.set(light.hemiSky);
+    this.hemi.groundColor.set(light.hemiGround);
+    this.hemi.intensity = light.hemi;
+    this.sun.color.set(light.sun);
+    this.sun.intensity = light.sunPower;
+    this.sun.position.set(...light.sunFrom);
+    this.cloudMaterial.color.set(light.cloud);
+    this.glow.color.setScalar(0.82 + light.lamp * 0.5);
+    this.halo.opacity = light.lamp * 0.5;
+    this.pool.opacity = light.lamp * 0.62;
+    this.halo.visible = light.lamp > 0;
+    this.pool.visible = light.lamp > 0;
+    this.buildDrift(season);
+    if (season !== this.season) {
+      this.season = season;
+      if (this.islets.children.length) this.buildIslets(this.fitRadius);
+    }
+  }
+
+  /** 島の半径に合わせて引き、隠れない範囲の中央に置く */
+  fit(radius: number, inset: Inset) {
+    const changed = radius !== this.fitRadius;
+    this.fitRadius = radius;
+    this.inset = inset;
+    if (changed) this.userMoved = false;
+    this.buildClouds(radius);
+    if (changed || !this.islets.children.length) this.buildIslets(radius);
+
+    const { camera } = this.sun.shadow;
+    const reach = radius * 1.5 + 1;
+    Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 60 });
+    camera.updateProjectionMatrix();
+    this.resize();
+  }
+
+  /** 形を登録して、影と灯りつきの物として返す */
+  createObject(builder: ModelBuilder, castShadow = true, lamps = true): THREE.Group {
+    const group = new THREE.Group();
+    const { solid, glow } = builder.merge();
+    if (solid) {
+      const mesh = new THREE.Mesh(solid, this.solid);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    if (glow) group.add(new THREE.Mesh(glow, this.glow));
+    if (lamps) this.addLamps(group, builder.lights);
+    return group;
+  }
+
+  private addLamps(group: THREE.Group, lights: THREE.Vector3[]) {
+    lights.forEach(position => {
+      const halo = new THREE.Sprite(this.halo);
+      halo.position.copy(position);
+      halo.scale.setScalar(1.1);
+      halo.raycast = () => undefined;
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), this.pool);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(position.x, 0.07, position.z);
+      pool.raycast = () => undefined;
+      group.add(halo, pool);
+    });
+  }
+
+  /** 底の平らな、もくもくした雲 */
+  private buildClouds(radius: number) {
+    disposeObject(this.clouds);
+    this.clouds.clear();
+    const random = createRandom(42);
+    const count = 9;
+    for (let i = 0; i < count; i += 1) {
+      const cloud = new THREE.Group();
+      const puffs = 6 + Math.floor(random() * 4);
+      for (let k = 0; k < puffs; k += 1) {
+        const t = k / (puffs - 1) - 0.5;
+        const size = (0.62 - Math.abs(t) * 0.7) * (0.75 + random() * 0.4);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(size, 14, 10), this.cloudMaterial);
+        puff.position.set(t * 2.4, size * 0.42, (random() - 0.5) * 0.7);
+        puff.scale.y = 0.8;
+        cloud.add(puff);
+      }
+      // 手前には置かず、画面の下の文字にかからないようにする
+      const angle = FRONT + Math.PI * (0.42 + ((i + random() * 0.6) / count) * 1.16);
+      const distance = radius * 1.3 + 1.8 + random() * 2.4;
+      cloud.position.set(Math.cos(angle) * distance, -1.6 - random() * radius * 0.8, Math.sin(angle) * distance);
+      cloud.scale.setScalar((0.5 + radius * 0.13) * (0.7 + random() * 0.5));
+      cloud.rotation.y = random() * Math.PI;
+      cloud.userData.home = cloud.position.x;
+      cloud.userData.speed = 0.08 + random() * 0.08;
+      this.clouds.add(cloud);
+    }
+  }
+
+  private buildIslets(radius: number) {
+    disposeObject(this.islets);
+    this.islets.clear();
+    const places: Array<[number, number, number, number, PartId]> = [
+      [-1.75, 0.1, -1.15, 0.11, 'sakura-1'],
+      [-0.1, 0.4, -2.0, 0.12, 'torii-1'],
+      [-2.0, -0.75, 0.3, 0.1, 'pine-1'],
+    ];
+    places.forEach(([x, y, z, scale, partId], i) => {
+      const islet = this.createObject(buildIslet(this.season), false);
+      const part = this.createObject(buildPart(partId, this.season), false, false);
+      part.scale.setScalar(1.35);
+      islet.add(part);
+      islet.position.set(x * radius, y * radius, z * radius);
+      islet.scale.setScalar(scale * (radius + 1.2));
+      islet.rotation.y = i * 2;
+      islet.userData.height = y * radius;
+      this.islets.add(islet);
+    });
+  }
+
+  private buildDrift(season: Season) {
+    if (this.drift) {
+      this.scene.remove(this.drift.mesh);
+      disposeObject(this.drift.mesh);
+      (this.drift.mesh.material as THREE.Material).dispose();
+      this.drift.mesh.dispose();
+      this.drift = null;
+    }
+    if (this.calm) return;
+    const { color, count, size, fall } = DRIFT[season];
+    const random = createRandom(9);
+    const mesh = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(size, 6).scale(0.68, 1, 1),
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
+      count
+    );
+    mesh.frustumCulled = false;
+    this.drift = { mesh, fall, seeds: Array.from({ length: count }, () => [random(), random(), random(), random()]) };
+    this.scene.add(mesh);
+  }
+
+  private updateDrift() {
+    if (!this.drift) return;
+    const { mesh, fall, seeds } = this.drift;
+    const matrix = new THREE.Matrix4();
+    const rotation = new THREE.Euler();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const height = 3.2 + this.fitRadius * 0.5;
+    const spread = this.fitRadius * 2 + 2;
+    seeds.forEach(([a, b, c, d], i) => {
+      const t = ((((b as number) - (this.elapsed * fall * (0.7 + (d as number) * 0.6)) / height) % 1) + 1) % 1;
+      rotation.set(this.elapsed * (0.6 + (d as number)), this.elapsed * 0.7 + i, 0);
+      matrix.makeRotationFromEuler(rotation);
+      position.set(
+        ((a as number) - 0.5) * spread + Math.sin(this.elapsed * 0.6 + i) * 0.35,
+        t * height,
+        ((c as number) - 0.5) * spread + Math.cos(this.elapsed * 0.5 + i) * 0.25
+      );
+      // カメラのすぐ前を横切るものは、大きな破片に見えるので隠す
+      const near = position.distanceTo(this.camera.position);
+      matrix.scale(scale.setScalar(THREE.MathUtils.smoothstep(near, 4, 9)));
+      matrix.setPosition(position);
+      mesh.setMatrixAt(i, matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private resize() {
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    if (!width || !height) return;
+    this.renderer.setSize(width, height);
+
+    const { top, bottom, left, right } = this.inset;
+    const freeWidth = Math.max(120, width - left - right);
+    const freeHeight = Math.max(120, height - top - bottom);
+    this.camera.aspect = width / height;
+    this.camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
+
+    // 斜めから見た島の幅と高さが、空いている範囲に収まる距離
+    const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const needWidth = (this.fitRadius + 0.5) * 1.28 + 0.2;
+    const needHeight = (this.fitRadius + 0.5) * 0.95 + 1;
+    const distance = Math.max((needWidth * height) / (freeWidth * half), (needHeight * height) / (freeHeight * half));
+    this.controls.minDistance = Math.min(distance * 0.35, 9);
+    this.controls.maxDistance = distance * 1.3;
+    this.camera.far = distance * 3;
+    if (!this.userMoved) {
+      const direction = this.camera.position.clone().sub(this.controls.target).normalize();
+      this.controls.target.set(0, 0, 0);
+      this.camera.position.copy(direction.multiplyScalar(distance));
+    }
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+  }
+
+  private handleVisibility = () => {
+    cancelAnimationFrame(this.frameId);
+    if (!document.hidden) {
+      this.clock.getDelta();
+      this.loop();
+    }
+  };
+
+  private loop = () => {
+    this.frameId = requestAnimationFrame(this.loop);
+    // 電池を食わないよう、毎秒およそ40回までに抑える
+    const now = performance.now();
+    if (now - this.lastDraw < 22) return;
+    this.lastDraw = now;
+
+    const delta = Math.min(this.clock.getDelta(), 0.1);
+    this.elapsed += delta;
+    if (!this.calm) {
+      this.clouds.children.forEach(cloud => {
+        cloud.position.x = cloud.userData.home + Math.sin(this.elapsed * cloud.userData.speed) * 0.8;
+      });
+      this.islets.children.forEach((islet, i) => {
+        islet.position.y = islet.userData.height + Math.sin(this.elapsed * 0.5 + i * 2) * 0.09;
+      });
+    }
+    this.updateDrift();
+    this.frames.forEach(frame => frame(this.elapsed, delta));
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  dispose() {
+    cancelAnimationFrame(this.frameId);
+    this.observer.disconnect();
+    document.removeEventListener('visibilitychange', this.handleVisibility);
+    this.controls.dispose();
+    disposeObject(this.scene);
+    [this.solid, this.glow, this.halo, this.pool, this.cloudMaterial].forEach(m => m.dispose());
+    this.solid.gradientMap?.dispose();
+    this.glowMap.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+}
+
+export const disposeObject = (object: THREE.Object3D) => {
+  object.traverse(child => {
+    if (child instanceof THREE.Mesh) child.geometry.dispose();
+  });
+};

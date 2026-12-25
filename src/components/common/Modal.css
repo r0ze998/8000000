@@ -1,0 +1,44 @@
+.modal {
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  box-shadow: 0 24px 60px rgba(12, 20, 48, 0.35);
+  overflow-y: auto;
+}
+
+.modal[open] {
+  animation: modal-rise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.modal::backdrop {
+  background: rgba(14, 22, 48, 0.5);
+}
+
+.modal-body {
+  position: relative;
+  padding: 32px 24px 24px;
+}
+
+.modal-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--surface-sub);
+}
+
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}

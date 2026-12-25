@@ -1,268 +1,139 @@
 // Core type definitions
 
-// NFT related types
-export interface NFTMetadata {
-  id: string;
+// =============================================================================
+// 部品と境内
+// =============================================================================
+
+export type PartId =
+  | 'path-1'
+  | 'water-1'
+  | 'sakura-1'
+  | 'maple-1'
+  | 'pine-1'
+  | 'cedar-1'
+  | 'bamboo-1'
+  | 'lantern-stone'
+  | 'lantern-1'
+  | 'flag-1'
+  | 'rock-1'
+  | 'flower-1'
+  | 'ema-1'
+  | 'musubi-1'
+  | 'torii-1'
+  | 'temizu-1'
+  | 'komainu-1'
+  | 'bridge-1'
+  | 'fox-1'
+  | 'kagura-1'
+  | 'senbon-1'
+  | 'goshinboku-1';
+
+export type PartGroup = 'ground' | 'tree' | 'ornament' | 'building';
+
+export interface Part {
+  id: PartId;
   name: string;
-  type: string;
-  rarity: NFTRarity;
+  group: PartGroup;
   description: string;
-  emoji: string;
-  color: string;
-  timestamp: number;
-  shrineId: string;
-  prayerType: string;
-  attributes: Record<string, any>;
-}
-export interface NFTTemplate {
-  id: string;
-  name: string;
-  type: NFTType;
-  emoji: string;
-  rarity: NFTRarity;
 }
 
-export type NFTRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+/** 本殿を (0, 0) とした位置。境内が広がっても置いた物は動かない */
+export interface PlacedPart {
+  x: number;
+  y: number;
+  partId: PartId;
+  /** 90度単位の向き */
+  rotation: 0 | 1 | 2 | 3;
+}
 
-export type NFTType = 
-  | 'goshuin'
-  | 'omikuji' 
-  | 'spirit'
-  | 'blessing'
-  | 'protection'
-  | 'wisdom'
-  | 'fortune'
-  | 'terrain'
-  | 'structure'
-  | 'nature'
-  | 'decoration'
-  | 'guardian'
-  | 'sacred'
-  | 'omamori'
-  | 'offering'
-  | 'ema'
-  | 'bell'
-  | 'special'
-  | 'statue'
-  | 'morning_visit'
-  | 'discover_new_shrine';
-
-// NFT type alias for backwards compatibility
-export type NFT = NFTItem;
+// =============================================================================
+// 神社
+// =============================================================================
 
 export interface Shrine {
   id: string;
   name: string;
-  description: string;
+  kana?: string;
   location: {
     lat: number;
     lng: number;
     address: string;
-    prefecture: string;
   };
-  rarity: 'common' | 'rare' | 'epic' | 'legendary';
-  visitCount: number;
-  lastVisit?: Date;
-  image?: string;
-  history?: string;
-  deity?: string;
-  festivals?: string[];
-  benefits?: string[];
-  distance?: number;
-  isVisitedToday?: boolean;
+  /** 自分で地図に加えた神社 */
+  isCustom?: boolean;
 }
 
-export interface UserProfile {
-  id: string;
-  name: string;
-  level: number;
-  experience: number;
-  culturalCapital: number;
-  streak: number;
-  lastVisit?: Date;
-  belt: string;
-  achievements: Achievement[];
-  nftCollection: NFTItem[];
-  preferences: UserPreferences;
-}
-
-export interface User {
-  id: string;
-  name: string;
-  email?: string;
-  profile: UserProfile;
-}
-
-export interface UserStats {
-  level: number;
-  experience: number;
-  culturalCapital: number;
-  streak: number;
-  totalVisits: number;
-  nftCount: number;
-  totalNFTs: number;
-  meditationStreak: number;
-  totalWorshipSessions: number;
-}
-
-export interface UserPreferences {
-  notifications: boolean;
-  soundEnabled: boolean;
-  preferredPrayerDuration: number;
-  favoriteDeities: string[];
-  theme: 'light' | 'dark' | 'auto';
-}
-
-export interface Achievement {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  unlockedAt: Date;
-  rarity: 'common' | 'rare' | 'epic' | 'legendary';
-}
-
-export interface NFTItem {
-  id: string;
-  name: string;
-  type: NFTType;
-  rarity: NFTRarity;
-  power?: number;
-  description: string;
-  emoji: string;
-  color: string;
-  timestamp: number;
-  obtainedAt?: string;
-  shrineId?: string;
-  attributes: Record<string, any>;
-  // 神社建設用の追加プロパティ
-  pixelData?: string;
-  animation?: 'none' | 'pulse' | 'glow' | 'float' | 'swing' | 'sparkle';
-  isOwned?: boolean;
-}
-
-export interface Mission {
-  id: string;
-  title: string;
-  description: string;
-  type: 'daily' | 'weekly' | 'special';
-  progress: number;
-  total: number;
-  reward: number;
-  icon: string;
-  completed: boolean;
-  requirements: Array<{
-    type: string;
-    target: number;
-    current: number;
-  }>;
-  rewards: Array<{
-    type: string;
-    amount: number;
-  }>;
-  isCompleted: boolean;
-  maxProgress: number;
-}
-
-export interface PrayerSession {
-  id: string;
-  type: string;
-  duration: number;
-  startTime: number;
-  endTime: number;
-  shrineId: string;
-  rewards: {
-    culturalCapital: number;
-    experience: number;
-    specialBonus?: {
-      type: string;
-      value: number;
-      description: string;
-    };
-  };
-  nftDrops?: NFTItem[];
-}
-
-export interface OmikujiResult {
-  id: string;
-  result: '大吉' | '中吉' | '吉' | '小吉' | '末吉' | '凶';
-  message: string;
-  advice: string;
-  timestamp: number;
-  shrineId: string;
-  nftDrop?: NFTItem;
-}
+// =============================================================================
+// 記録
+// =============================================================================
 
 export interface VisitRecord {
   id: string;
   shrineId: string;
+  shrineName: string;
+  address: string;
   timestamp: number;
-  duration?: number;
-  prayerType?: string;
-  rewards: {
-    culturalCapital: number;
-    experience: number;
-  };
-  weather?: string;
-  timeOfDay: 'morning' | 'afternoon' | 'evening' | 'night';
+}
+
+export interface PrayerRecord {
+  id: string;
+  prayerType: string;
+  /** 秒 */
+  duration: number;
+  timestamp: number;
+  /** 遥拝した神社の名前 */
+  shrineName?: string;
+}
+
+/** 終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
+export interface ActivePrayer {
+  prayerType: string;
+  duration: number;
+  endsAt: number;
+  shrineName?: string;
+}
+
+export type OmikujiRank = '大吉' | '中吉' | '吉' | '小吉' | '末吉' | '凶';
+
+export interface OmikujiResult {
+  rank: OmikujiRank;
+  message: string;
+  timestamp: number;
+}
+
+export type SkySetting = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
+export type Sky = Exclude<SkySetting, 'auto'>;
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export interface GameSettings {
+  sound: boolean;
+  sky: SkySetting;
 }
 
 export interface GameState {
-  userProfile: UserProfile;
-  visitHistory: VisitRecord[];
-  omikujiHistory: OmikujiResult[];
-  currentStreak: number;
-  seasonalEvents: Array<{
-    name: string;
-    bonus: number;
-    icon?: string;
-    description?: string;
-  }>;
+  version: 1;
+  culturalCapital: number;
+  inventory: Partial<Record<PartId, number>>;
+  placed: PlacedPart[];
+  visits: VisitRecord[];
+  prayers: PrayerRecord[];
+  omikuji: OmikujiResult | null;
+  customShrines: Shrine[];
+  activePrayer: ActivePrayer | null;
+  settings: GameSettings;
 }
 
-// StarkNet related types
-export interface StarkNetConfig {
-  rpcUrl: string;
-  chainId: string;
-  contractAddress?: string;
+/** 祈りや参拝で受け取ったもの */
+export interface Reward {
+  culturalCapital: number;
+  parts: PartId[];
+  /** 境内が広がったとき、新しい段階 */
+  grownTo: LandStage | null;
 }
 
-export interface ContractInteraction {
-  functionName: string;
-  parameters: any[];
-  gasLimit?: number;
-}
-
-// Component prop types
-export interface ModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  title?: string;
-  children: React.ReactNode;
-}
-
-export interface ButtonProps {
-  variant?: 'primary' | 'secondary' | 'danger';
-  size?: 'small' | 'medium' | 'large';
-  disabled?: boolean;
-  loading?: boolean;
-  onClick?: () => void;
-  children: React.ReactNode;
-}
-
-// API response types
-export interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  message?: string;
-}
-
-export interface GeolocationPosition {
-  coords: {
-    latitude: number;
-    longitude: number;
-    accuracy: number;
-  };
-  timestamp: number;
+export interface LandStage {
+  name: string;
+  /** 本殿から端までのマス数 */
+  radius: number;
+  requiredCapital: number;
 }

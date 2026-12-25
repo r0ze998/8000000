@@ -1,146 +1,233 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import './App.css';
-import './styles/constants.css';
 
 // Components
 import {
-  StarkNetDebug,
-  WelcomeOnboarding,
-  AccountStatus,
-  Explore,
-  Worship,
+  Backdrop,
+  CompletionModal,
+  Icon,
+  Modal,
+  MyShrine,
+  PrayerSession,
   Profile,
-  MyShrine
+  Welcome,
+  Worship
 } from './components';
+import { IconName } from './components/common/Icon';
+import { Completion } from './components/features/worship/CompletionModal';
+
+// Constants
+import { PRAYER_TYPES } from './constants/prayerTypes';
+import { getPart } from './constants/shrineParts';
 
 // Hooks
-import { useOnboarding, useShrineName } from './hooks';
+import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 
-// Types (unused imports removed)
+// Types
+import { PartId, Shrine } from './types';
 
 // Utils
-import { debugLog } from './utils';
+import { getSeason, getSky } from './utils/skyUtils';
+import { playBell } from './utils/soundUtils';
+
+const Explore = React.lazy(() => import('./components/features/explore/Explore'));
 
 // =============================================================================
 // Types & Constants
 // =============================================================================
 
-type TabType = 'worship' | 'explore' | 'myshrine' | 'profile';
+type TabType = 'myshrine' | 'worship' | 'explore' | 'profile';
 
-interface TabConfig {
-  id: TabType;
-  icon: string;
-  label: string;
-  component: React.ComponentType;
-}
+const TABS: Array<{ id: TabType; icon: IconName; label: string }> = [
+  { id: 'myshrine', icon: 'shrine', label: '境内' },
+  { id: 'worship', icon: 'pray', label: '祈る' },
+  { id: 'explore', icon: 'map', label: '参拝' },
+  { id: 'profile', icon: 'book', label: '参拝帳' }
+];
 
-const useTabs = (): TabConfig[] => {
-  const { shrineName } = useShrineName();
-  
-  return React.useMemo(() => [
-    { id: 'worship' as TabType, icon: '🙏', label: shrineName, component: Worship },
-    { id: 'explore' as TabType, icon: '🗺️', label: '探索', component: Explore },
-    { id: 'myshrine' as TabType, icon: '⛩️', label: 'マイ神社', component: MyShrine },
-    { id: 'profile' as TabType, icon: '👤', label: 'プロフィール', component: Profile }
-  ], [shrineName]);
-};
+// 空の上端の色。スマートフォンの画面上部の帯に使う
+const THEME_COLORS = { dawn: '#bfd0ee', day: '#8fcfe8', dusk: '#54568f', night: '#0c1533' };
 
 // =============================================================================
 // Main Component
 // =============================================================================
 
 const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabType>('worship');
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [hasError, setHasError] = useState(false);
-  
+  const [activeTab, setActiveTab] = useState<TabType>('myshrine');
+  const [selectedPart, setSelectedPart] = useState<PartId | null>(null);
+  const [distantShrine, setDistantShrine] = useState<string | null>(null);
+  const [completion, setCompletion] = useState<Completion | null>(null);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [isAlertClosed, setIsAlertClosed] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
   const { needsOnboarding, isLoading, completeOnboarding } = useOnboarding();
-  const tabs = useTabs();
-  
-  const handleTabChange = React.useCallback((tab: TabType) => {
+  const { shrineName, updateShrineName } = useShrineName();
+  const game = useShrineGame();
+  const { state, completePrayer, recordVisit } = game;
+
+  const sky = getSky(state.settings.sky, now);
+  const season = getSeason(now);
+
+  // 時刻に合わせて空を変える
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.sky = sky;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[sky]);
+  }, [sky]);
+
+  const openTab = useCallback((tab: TabType) => {
+    setSelectedPart(null);
     setActiveTab(tab);
   }, []);
 
-  // Initialize application
-  useEffect(() => {
-    const initializeApp = async () => {
-      try {
-        debugLog('Initializing application...');
-        
-        // Initialize user data (will be loaded from context/state management later)
-        setIsInitialized(true);
-        
-        debugLog('Application initialized successfully');
-      } catch (error) {
-        console.error('アプリケーション初期化エラー:', error);
-        setHasError(true);
-        setIsInitialized(true); // Continue even with errors
-      }
-    };
+  const handlePrayerFinish = useCallback(() => {
+    const result = completePrayer();
+    if (!result) return;
+    const { prayers, settings } = result.state;
+    const type = PRAYER_TYPES.find(item => item.id === prayers[prayers.length - 1]?.prayerType);
+    if (settings.sound) playBell();
+    if (type) setCompletion({ title: `${getPart(type.partId).name}が育ちました`, reward: result.reward });
+  }, [completePrayer]);
 
-    initializeApp();
-  }, []);
-
-  // Get active component
-  const ActiveComponent = React.useMemo(() => 
-    tabs.find(tab => tab.id === activeTab)?.component || Worship, 
-    [tabs, activeTab]
+  const handleVisited = useCallback(
+    (shrine: Shrine) => {
+      const result = recordVisit(shrine);
+      if (!result) return;
+      setCompletion({
+        title: 'ようこそお参りくださいました',
+        reward: result.reward,
+        visit: result.state.visits[result.state.visits.length - 1]
+      });
+    },
+    [recordVisit]
   );
 
-  // Loading state during onboarding check
-  if (isLoading) {
-    return <LoadingScreen message="神社アプリを準備中..." />;
-  }
+  const handlePrayFromAfar = useCallback(
+    (shrine: Shrine) => {
+      setDistantShrine(shrine.name);
+      openTab('worship');
+    },
+    [openTab]
+  );
 
-  // Show onboarding for new users
+  if (isLoading) return <div className="app" data-sky={sky} />;
+
   if (needsOnboarding) {
-    return <WelcomeOnboarding onComplete={completeOnboarding} />;
-  }
-
-  // Loading state during app initialization
-  if (!isInitialized) {
-    return <LoadingScreen message="アカウントを準備中..." />;
-  }
-
-  // Error state
-  if (hasError) {
     return (
-      <div className="app-error">
-        <div className="error-container">
-          <h2>⚠️ エラーが発生しました</h2>
-          <p>アプリケーションの読み込み中にエラーが発生しました。</p>
-          <button onClick={() => window.location.reload()}>
-            🔄 再読み込み
-          </button>
-        </div>
+      <div className="app" data-sky={sky}>
+        <Backdrop />
+        <Welcome
+          sky={sky}
+          season={season}
+          onStart={name => {
+            updateShrineName(name);
+            completeOnboarding();
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (state.activePrayer) {
+    return (
+      <div className="app" data-sky={sky}>
+        <Backdrop />
+        <PrayerSession
+          prayer={state.activePrayer}
+          sky={sky}
+          season={season}
+          onFinish={handlePrayerFinish}
+          onCancel={game.cancelPrayer}
+        />
       </div>
     );
   }
 
   return (
-    <div className="app">
-      {/* Debug panel (development only) */}
-      {process.env.NODE_ENV === 'development' && <StarkNetDebug />}
-      
-      <div className="app-container">
-        {/* Header */}
-        <AppHeader />
-        
-        {/* Tab Navigation */}
-        <TabNavigation 
-          tabs={tabs}
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
+    <div className="app" data-sky={sky}>
+      <Backdrop />
+      <main className="app-main">
+        {activeTab === 'myshrine' && (
+          <MyShrine
+            game={game}
+            shrineName={shrineName}
+            sky={sky}
+            season={season}
+            selectedPart={selectedPart}
+            onSelectPart={setSelectedPart}
+            onRename={() => setIsRenaming(true)}
+            onPray={() => openTab('worship')}
+            onExplore={() => openTab('explore')}
+          />
+        )}
+        {activeTab === 'worship' && (
+          <Worship
+            game={game}
+            sky={sky}
+            season={season}
+            distantShrine={distantShrine}
+            onClearDistantShrine={() => setDistantShrine(null)}
+          />
+        )}
+        {activeTab === 'explore' && (
+          <Suspense fallback={<p className="app-loading" role="status">地図を読み込み中...</p>}>
+            <Explore game={game} onVisited={handleVisited} onPrayFromAfar={handlePrayFromAfar} />
+          </Suspense>
+        )}
+        {activeTab === 'profile' && (
+          <Profile
+            game={game}
+            shrineName={shrineName}
+            onRename={() => setIsRenaming(true)}
+            onRestoreName={updateShrineName}
+            onExplore={() => openTab('explore')}
+          />
+        )}
+      </main>
+
+      <TabNavigation activeTab={activeTab} onTabChange={openTab} />
+
+      {(game.saveFailed || game.wasBroken) && !isAlertClosed && (
+        <div className="app-alert" role="alert">
+          <p>
+            {game.saveFailed
+              ? 'この端末に記録を保存できませんでした。空き容量や、プライベートブラウズでないかを確かめてください'
+              : '前の記録を読めなかったため、新しい境内で始めました'}
+          </p>
+          <button type="button" aria-label="閉じる" onClick={() => setIsAlertClosed(true)}>
+            <Icon name="close" size={20} />
+          </button>
+        </div>
+      )}
+
+      {completion && (
+        <CompletionModal
+          completion={completion}
+          game={game}
+          onPlace={id => {
+            setCompletion(null);
+            openTab('myshrine');
+            setSelectedPart(id);
+          }}
+          onClose={() => setCompletion(null)}
         />
-        
-        {/* Main Content */}
-        <main className="app-main">
-          <div className="tab-content">
-            <ActiveComponent />
-          </div>
-        </main>
-      </div>
+      )}
+
+      {isRenaming && (
+        <RenameModal
+          initialName={shrineName}
+          onSave={name => {
+            updateShrineName(name);
+            setIsRenaming(false);
+          }}
+          onClose={() => setIsRenaming(false)}
+        />
+      )}
     </div>
   );
 };
@@ -149,56 +236,60 @@ const App: React.FC = () => {
 // Sub Components
 // =============================================================================
 
-const LoadingScreen: React.FC<{ message: string }> = ({ message }) => (
-  <div className="app-loading">
-    <div className="loading-container">
-      <div className="shrine-loader">
-        <div className="torii-gate">⛩️</div>
-        <div className="loading-text">{message}</div>
-      </div>
-    </div>
-  </div>
-);
-
-const AppHeader: React.FC = () => (
-  <header className="app-header">
-    <div className="header-content">
-      <div className="app-title">
-        <span className="title-icon">⛩️</span>
-        <h1>神社参拝</h1>
-      </div>
-      <div className="header-account">
-        <AccountStatus showDetails={false} />
-      </div>
-    </div>
-  </header>
-);
-
 interface TabNavigationProps {
-  tabs: TabConfig[];
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
 }
 
-const TabNavigation = React.memo<TabNavigationProps>(({ 
-  tabs, 
-  activeTab, 
-  onTabChange 
-}) => (
-  <nav className="tab-navigation">
-    <div className="tab-bar">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
-          onClick={() => onTabChange(tab.id)}
-        >
-          <span className="tab-icon">{tab.icon}</span>
-          <span className="tab-label">{tab.label}</span>
-        </button>
-      ))}
-    </div>
+const TabNavigation = React.memo<TabNavigationProps>(({ activeTab, onTabChange }) => (
+  <nav className="tab-navigation" aria-label="画面の切り替え">
+    {TABS.map(tab => (
+      <button
+        key={tab.id}
+        type="button"
+        className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
+        aria-current={activeTab === tab.id ? 'page' : undefined}
+        onClick={() => onTabChange(tab.id)}
+      >
+        <Icon name={tab.icon} />
+        <span>{tab.label}</span>
+      </button>
+    ))}
   </nav>
 ));
+
+interface RenameModalProps {
+  initialName: string;
+  onSave: (name: string) => void;
+  onClose: () => void;
+}
+
+const RenameModal: React.FC<RenameModalProps> = ({ initialName, onSave, onClose }) => {
+  const [name, setName] = useState(initialName);
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (name.trim()) onSave(name);
+  };
+
+  return (
+    <Modal title="神社の名前" onClose={onClose}>
+      <form className="modal-form" onSubmit={handleSubmit}>
+        <h2>神社の名前</h2>
+        <input
+          className="text-input"
+          aria-label="神社の名前"
+          value={name}
+          maxLength={10}
+          autoComplete="off"
+          onChange={event => setName(event.target.value)}
+        />
+        <button type="submit" className="button button-primary" disabled={!name.trim()}>
+          保存
+        </button>
+      </form>
+    </Modal>
+  );
+};
 
 export default App;

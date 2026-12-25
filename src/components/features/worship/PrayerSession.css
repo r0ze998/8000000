@@ -1,0 +1,41 @@
+.prayer-session,
+.prayer-session-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.prayer-session-head,
+.prayer-session-foot {
+  position: absolute;
+  right: 24px;
+  left: 24px;
+  text-align: center;
+}
+
+.prayer-session-head {
+  top: calc(48px + env(safe-area-inset-top));
+}
+
+.prayer-session-head h1 {
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.prayer-session-foot {
+  bottom: calc(28px + env(safe-area-inset-bottom));
+}
+
+.prayer-session-breath {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.prayer-session-time {
+  margin-bottom: 16px;
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}

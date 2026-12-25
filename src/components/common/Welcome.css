@@ -1,0 +1,54 @@
+.welcome,
+.welcome-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.welcome-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  gap: 12px;
+  padding: 24px 24px calc(20px + env(safe-area-inset-bottom));
+}
+
+.welcome-panel h1 {
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: clamp(19px, 5.8vw, 30px);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.welcome-label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.welcome-note {
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (min-width: 900px) {
+  .welcome-panel {
+    top: 50%;
+    right: clamp(32px, 6vw, 110px);
+    bottom: auto;
+    left: auto;
+    width: 400px;
+    padding: 0;
+    transform: translateY(-50%);
+  }
+
+  .welcome-panel h1 {
+    margin-bottom: 24px;
+    font-size: 30px;
+  }
+
+  .welcome-note {
+    text-align: left;
+  }
+}

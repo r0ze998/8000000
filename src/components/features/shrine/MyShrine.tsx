@@ -1,606 +1,266 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getPart, PARTS } from '../../../constants/shrineParts';
+import { useMediaQuery } from '../../../hooks/useMediaQuery';
+import { ShrineGame } from '../../../hooks/useShrineGame';
+import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
+import { PartId, Season, Sky } from '../../../types';
+import { playPlace, unlockSound } from '../../../utils/soundUtils';
+import {
+  canPlaceAt,
+  countInventory,
+  countVisitedShrines,
+  getLandStage,
+  getNextLandStage,
+  getNextMilestone,
+  getPlacedAt
+} from '../../../utils/shrineGame';
+import Icon from '../../common/Icon';
+import { PartThumb } from '../../common/PartList';
 import './MyShrine.css';
-import { NFTItem } from '../../../types';
-import { getRarityColor } from '../../../utils/nftUtils';
-import { ENHANCED_NFT_PARTS } from '../../../data/nftParts';
 
-interface ShrinePixel {
-  x: number;
-  y: number;
-  color: string;
-  nftId?: string;
-  timestamp: number;
+interface MyShrineProps {
+  game: ShrineGame;
+  shrineName: string;
+  sky: Sky;
+  season: Season;
+  selectedPart: PartId | null;
+  onSelectPart: (id: PartId | null) => void;
+  onRename: () => void;
+  onPray: () => void;
+  onExplore: () => void;
 }
 
-const MyShrine: React.FC = () => {
-  const [nftCollection, setNftCollection] = useState<NFTItem[]>([]);
-  const [selectedNFT, setSelectedNFT] = useState<NFTItem | null>(null);
-  const [shrineCanvas, setShrineCanvas] = useState<ShrinePixel[]>([]);
-  const [isBuilding, setIsBuilding] = useState(false);
-  const [shrineLevel, setShrineLevel] = useState(1);
-  const [showSuccessAnimation, setShowSuccessAnimation] = useState(false);
-  const [viewMode, setViewMode] = useState<'build' | 'collection' | 'stats'>('build');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+const ARROWS: Record<string, [number, number]> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0]
+};
 
-  const [showPixelNFTModal, setShowPixelNFTModal] = useState(false);
-  const [selectedPixelCoord, setSelectedPixelCoord] = useState<{x: number, y: number} | null>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
+const MyShrine: React.FC<MyShrineProps> = ({
+  game,
+  shrineName,
+  sky,
+  season,
+  selectedPart,
+  onSelectPart,
+  onRename,
+  onPray,
+  onExplore
+}) => {
+  const { state } = game;
+  const [focusCell, setFocusCell] = useState<Cell | null>(null);
+  const isWide = useMediaQuery('(min-width: 900px)');
 
+  const stage = getLandStage(state.culturalCapital);
+  const nextStage = getNextLandStage(state.culturalCapital);
+  const milestone = getNextMilestone(state);
+  const owned = PARTS.filter(part => (state.inventory[part.id] ?? 0) > 0);
+  const focused = focusCell ? getPlacedAt(state, focusCell.x, focusCell.y) : undefined;
+
+  // 使い切った部品は選択から外す
+  const activePart = selectedPart && (state.inventory[selectedPart] ?? 0) > 0 ? selectedPart : null;
   useEffect(() => {
-    // 初期NFTとローカルストレージのNFTを結合
-    const loadNFTCollection = () => {
-      try {
-        const savedNFTs = JSON.parse(localStorage.getItem('shrineNFTs') || '[]');
-        const combinedNFTs = [...ENHANCED_NFT_PARTS, ...savedNFTs];
-        setNftCollection(combinedNFTs);
-      } catch (error) {
-        console.error('NFT読み込みエラー:', error);
-        setNftCollection(ENHANCED_NFT_PARTS);
+    if (selectedPart && !activePart) onSelectPart(null);
+  }, [selectedPart, activePart, onSelectPart]);
+
+  const openCells = useMemo(() => {
+    if (!activePart) return [];
+    const cells: Cell[] = [];
+    for (let x = -stage.radius; x <= stage.radius; x += 1) {
+      for (let y = -stage.radius; y <= stage.radius; y += 1) {
+        if (canPlaceAt(state, x, y)) cells.push({ x, y });
       }
-    };
+    }
+    return cells;
+  }, [activePart, stage.radius, state]);
 
-    // 神社キャンバスを読み込み
-    const loadShrineCanvas = () => {
-      try {
-        const savedCanvas = JSON.parse(localStorage.getItem('shrineCanvas') || '[]');
-        setShrineCanvas(savedCanvas);
-      } catch (error) {
-        console.error('神社キャンバス読み込みエラー:', error);
-        setShrineCanvas([]);
+  const placeAt = useCallback(
+    (cell: Cell) => {
+      if (!activePart || !game.placePart(activePart, cell.x, cell.y)) return;
+      if (game.state.settings.sound) {
+        unlockSound();
+        playPlace();
       }
-    };
+    },
+    [activePart, game]
+  );
 
-    loadNFTCollection();
-    loadShrineCanvas();
+  const handleCellTap = (cell: Cell, partCell: Cell | null) => {
+    if (activePart) {
+      placeAt(cell);
+      return;
+    }
+    const target = partCell ?? (getPlacedAt(state, cell.x, cell.y) ? cell : null);
+    setFocusCell(target);
+  };
 
-    // 新しいNFTドロップのイベントリスナー
-    const handleNewNFTDrop = (event: CustomEvent) => {
-      const newNFT = event.detail;
-      setNftCollection(prev => [...prev, newNFT]);
+  const { containerRef, status } = useShrineScene({
+    radius: stage.radius,
+    placed: state.placed,
+    sky,
+    season,
+    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: 262, left: 0, right: 0 },
+    openCells,
+    focusCell,
+    onCellTap: handleCellTap
+  });
 
-      // 新しいNFTドロップのアニメーション表示
-      setShowSuccessAnimation(true);
-      setTimeout(() => setShowSuccessAnimation(false), 3000);
-    };
-
-    window.addEventListener('newNFTDropped', handleNewNFTDrop as EventListener);
-
-    return () => {
-      window.removeEventListener('newNFTDropped', handleNewNFTDrop as EventListener);
-    };
-  }, []);
-
-  const handlePixelPlace = (x: number, y: number) => {
-    if (isBuilding && selectedNFT) {
-      // Focus Tree風の配置制限チェック
-      if (!canPlaceTile(x, y, selectedNFT)) {
-        setShowSuccessAnimation(true);
-        setTimeout(() => setShowSuccessAnimation(false), 2000);
-        return;
-      }
-
-      // 建設モードでNFTが選択されている場合は直接配置
-      const newPixel: ShrinePixel = {
-        x,
-        y,
-        color: selectedNFT.color,
-        nftId: selectedNFT.id,
-        timestamp: Date.now()
-      };
-
-      setShrineCanvas(prev => {
-        const filtered = prev.filter(pixel => !(pixel.x === x && pixel.y === y));
-        const newCanvas = [...filtered, newPixel];
-        
-        // 自動保存
-        localStorage.setItem('shrineCanvas', JSON.stringify(newCanvas));
-        
-        return newCanvas;
-      });
-
-      triggerPlaceAnimation(x, y);
-
-      // Focus Tree風のエネルギー消費
-      consumeTileEnergy(selectedNFT);
-    } else {
-      // 通常モードではNFT選択モーダルを表示
-      setSelectedPixelCoord({x, y});
-      setShowPixelNFTModal(true);
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    const arrow = ARROWS[event.key];
+    if (arrow) {
+      event.preventDefault();
+      const limit = (n: number) => Math.max(-stage.radius, Math.min(stage.radius, n));
+      setFocusCell(cell => ({
+        x: limit((cell?.x ?? 0) + arrow[0]),
+        y: limit((cell?.y ?? 0) + arrow[1])
+      }));
+    } else if ((event.key === 'Enter' || event.key === ' ') && focusCell) {
+      event.preventDefault();
+      placeAt(focusCell);
+    } else if (event.key === 'Escape') {
+      onSelectPart(null);
+      setFocusCell(null);
     }
   };
 
-  const canPlaceTile = (x: number, y: number, nft: NFTItem): boolean => {
-    // 隣接配置ルール（Focus Tree風）
-    if (shrineCanvas.length === 0) return true; // 最初のタイルは自由配置
-
-    const hasAdjacentTile = shrineCanvas.some(pixel => {
-      const dx = Math.abs(pixel.x - x);
-      const dy = Math.abs(pixel.y - y);
-      return (dx === 1 && dy === 0) || (dx === 0 && dy === 1);
-    });
-
-    return hasAdjacentTile;
+  const selectPart = (id: PartId) => {
+    setFocusCell(null);
+    onSelectPart(id === activePart ? null : id);
   };
 
-  const consumeTileEnergy = (nft: NFTItem) => {
-    // タイル配置時のエネルギー消費（デモ版）
-    console.log(`${nft.name}のエネルギーを消費しました`);
+  const describeCell = () => {
+    if (!focusCell) return '';
+    if (focusCell.x === 0 && focusCell.y === 0) return '本殿';
+    if (focused) return getPart(focused.partId).name;
+    if (activePart) return canPlaceAt(state, focusCell.x, focusCell.y) ? '置けます' : 'ここには置けません';
+    return '空いています';
   };
 
-  const handleNFTPlaceFromModal = (nft: NFTItem) => {
-    if (!selectedPixelCoord) return;
-
-    const newPixel: ShrinePixel = {
-      x: selectedPixelCoord.x,
-      y: selectedPixelCoord.y,
-      color: nft.color,
-      nftId: nft.id,
-      timestamp: Date.now()
-    };
-
-    setShrineCanvas(prev => {
-      const filtered = prev.filter(pixel => !(pixel.x === selectedPixelCoord.x && pixel.y === selectedPixelCoord.y));
-      const newCanvas = [...filtered, newPixel];
-      
-      // 自動保存
-      localStorage.setItem('shrineCanvas', JSON.stringify(newCanvas));
-      
-      return newCanvas;
-    });
-
-    triggerPlaceAnimation(selectedPixelCoord.x, selectedPixelCoord.y);
-    setShowPixelNFTModal(false);
-    setSelectedPixelCoord(null);
-  };
-
-  const triggerPlaceAnimation = (x: number, y: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const pixelElement = canvas.querySelector(`[data-coord="${x}-${y}"]`) as HTMLElement;
-    if (pixelElement) {
-      pixelElement.classList.add('pixel-placed');
-      setTimeout(() => {
-        pixelElement.classList.remove('pixel-placed');
-      }, 600);
-    }
-  };
-
-  const clearCanvas = () => {
-    setShrineCanvas([]);
-    // 自動保存
-    localStorage.setItem('shrineCanvas', JSON.stringify([]));
-    setShowSuccessAnimation(true);
-    setTimeout(() => setShowSuccessAnimation(false), 2000);
-  };
-
-  
-
-  const levelUpShrine = () => {
-    if (shrineLevel < 10) {
-      setShrineLevel(prev => prev + 1);
-      setShowSuccessAnimation(true);
-      setTimeout(() => setShowSuccessAnimation(false), 2000);
-    }
-  };
-
-
-
-  const applyIslandPreset = () => {
-    const islandLayout: ShrinePixel[] = [
-      // 水辺の基盤
-      { x: 0, y: 8, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 1, y: 8, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 2, y: 8, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 0, y: 9, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 1, y: 9, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 2, y: 9, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 0, y: 10, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 1, y: 10, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 2, y: 10, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 0, y: 11, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 1, y: 11, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-      { x: 2, y: 11, color: '#4682B4', nftId: 'water-1', timestamp: Date.now() },
-
-      // 砂浜
-      { x: 3, y: 8, color: '#F4A460', nftId: 'sand-1', timestamp: Date.now() },
-      { x: 3, y: 9, color: '#F4A460', nftId: 'sand-1', timestamp: Date.now() },
-      { x: 3, y: 10, color: '#F4A460', nftId: 'sand-1', timestamp: Date.now() },
-      { x: 3, y: 11, color: '#F4A460', nftId: 'sand-1', timestamp: Date.now() },
-
-      // 草原メインエリア
-      { x: 4, y: 5, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 5, y: 5, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 6, y: 5, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 7, y: 5, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 4, y: 6, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 5, y: 6, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 6, y: 6, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 7, y: 6, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 4, y: 7, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 5, y: 7, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 6, y: 7, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-      { x: 7, y: 7, color: '#90EE90', nftId: 'grass-1', timestamp: Date.now() },
-
-      // 中央に神社
-      { x: 5, y: 4, color: '#FFD700', nftId: 'torii-1', timestamp: Date.now() },
-      { x: 6, y: 3, color: '#CD853F', nftId: 'shrine-1', timestamp: Date.now() },
-
-      // 装飾
-      { x: 4, y: 4, color: '#FF6B6B', nftId: 'lantern-1', timestamp: Date.now() },
-      { x: 7, y: 4, color: '#FF6B6B', nftId: 'lantern-1', timestamp: Date.now() },
-      { x: 3, y: 6, color: '#FFB6C1', nftId: 'sakura-1', timestamp: Date.now() },
-      { x: 8, y: 6, color: '#228B22', nftId: 'pine-1', timestamp: Date.now() },
-
-      // 守護動物
-      { x: 4, y: 8, color: '#FF8C00', nftId: 'fox-1', timestamp: Date.now() },
-      { x: 7, y: 8, color: '#FF8C00', nftId: 'fox-1', timestamp: Date.now() },
-
-      // 山と岩
-      { x: 2, y: 2, color: '#696969', nftId: 'mountain-1', timestamp: Date.now() },
-      { x: 9, y: 3, color: '#8B7355', nftId: 'rock-1', timestamp: Date.now() },
-      { x: 1, y: 7, color: '#8B7355', nftId: 'rock-1', timestamp: Date.now() }
-    ];
-
-    setShrineCanvas(islandLayout);
-    // 自動保存
-    localStorage.setItem('shrineCanvas', JSON.stringify(islandLayout));
-    setShowSuccessAnimation(true);
-    setTimeout(() => setShowSuccessAnimation(false), 2000);
-  };
-
-  const getFilteredNFTs = () => {
-    if (selectedCategory === 'all') {
-      return nftCollection.filter(nft => nft.isOwned);
-    }
-    return nftCollection.filter(nft => nft.isOwned && nft.type === selectedCategory);
-  };
-
-  const getUniqueCategories = (): string[] => {
-    const uniqueTypes = new Set(nftCollection.map(nft => nft.type).filter(Boolean) as string[]);
-    const categories: string[] = ['all', ...Array.from(uniqueTypes)];
-    return categories;
-  };
-
-  const getPixelData = (x: number, y: number) => {
-    const pixel = shrineCanvas.find(p => p.x === x && p.y === y);
-    if (!pixel) return null;
-
-    const nft = nftCollection.find(n => n.id === pixel.nftId);
-    return { pixel, nft };
-  };
+  const progress = nextStage
+    ? (state.culturalCapital - stage.requiredCapital) / (nextStage.requiredCapital - stage.requiredCapital)
+    : 1;
 
   return (
-    <div className="my-shrine mystical-entrance">
-      {/* 祈りの光演出 */}
-      <div className="prayer-light-effect"></div>
-
-      {/* 成功アニメーション */}
-      {showSuccessAnimation && (
-        <div className="success-overlay">
-          <div className="success-animation">
-            <div className="success-icon">🙏</div>
-            <div className="success-text">祈りが届きました</div>
-            <div className="success-subtext">神聖な力を感じます</div>
-          </div>
-        </div>
+    <div className="my-shrine">
+      <div
+        ref={containerRef}
+        className="my-shrine-scene"
+        role="application"
+        aria-label="境内。矢印キーでマスを選び、Enterで部品を置く"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+      />
+      <p className="visually-hidden" role="status">{describeCell()}</p>
+      {status === 'error' && (
+        <p className="my-shrine-error">
+          この端末では立体の境内を表示できません。祈りと参拝の記録は使えます。
+        </p>
       )}
 
+      <button
+        type="button"
+        className={`my-shrine-name ${shrineName.length > 6 ? 'long' : ''}`}
+        onClick={onRename}
+        aria-label={`${shrineName}。名前を変える`}
+      >
+        {shrineName}
+      </button>
 
-
-      {/* ヘッダー */}
-      <div className="shrine-header">
-        <div className="header-content">
-          <h2>⛩️ マイ神社</h2>
-          <div className="header-stats">
-            <div className="stat-bubble level">
-              <span className="stat-icon">⭐</span>
-              <span className="stat-value">Lv.{shrineLevel}</span>
-            </div>
-            <div className="stat-bubble power">
-              <span className="stat-icon">⚡</span>
-              <span className="stat-value">{shrineCanvas.length * 10}</span>
-            </div>
-          </div>
+      <div className="my-shrine-growth">
+        <p className="my-shrine-stage">{stage.name}</p>
+        <div className="progress" aria-hidden="true">
+          <span style={{ transform: `scaleX(${progress})` }} />
         </div>
+        <p>
+          {nextStage
+            ? `文化資本 あと${nextStage.requiredCapital - state.culturalCapital}で広がる`
+            : `文化資本 ${state.culturalCapital}`}
+        </p>
       </div>
 
-      {/* NFT選択モーダル */}
-      {showPixelNFTModal && (
-        <div className="nft-select-modal">
-          <div className="modal-overlay" onClick={() => setShowPixelNFTModal(false)} />
-          <div className="modal-content">
-            <div className="modal-header">
-              <h3>📦 NFTを選択</h3>
-              <button 
-                className="modal-close"
-                onClick={() => setShowPixelNFTModal(false)}
+      <section className="my-shrine-panel">
+        {activePart ? (
+          <div className="my-shrine-guide">
+            <p>
+              <b>{getPart(activePart).name}</b>
+              光っているマスを押すと置けます
+            </p>
+            <button type="button" className="button button-small" onClick={() => onSelectPart(null)}>
+              やめる
+            </button>
+          </div>
+        ) : focused && focusCell ? (
+          <div className="my-shrine-guide">
+            <p>
+              <b>{getPart(focused.partId).name}</b>
+              {getPart(focused.partId).description}
+            </p>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => game.rotatePart(focusCell.x, focusCell.y)}
+            >
+              <Icon name="rotate" size={18} />
+              回す
+            </button>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => {
+                game.storePart(focusCell.x, focusCell.y);
+                setFocusCell(null);
+              }}
+            >
+              <Icon name="store" size={18} />
+              しまう
+            </button>
+          </div>
+        ) : (
+          <div className="my-shrine-actions">
+            <button type="button" className="button button-primary" onClick={onPray}>
+              祈って木を育てる
+            </button>
+            <button type="button" className="button" onClick={onExplore}>
+              参拝に行く
+            </button>
+          </div>
+        )}
+
+        <h2 className="my-shrine-tray-title">
+          手もとの部品 <span>{countInventory(state)}</span>
+        </h2>
+        {owned.length > 0 ? (
+          <div className="my-shrine-tray">
+            {owned.map(part => (
+              <button
+                key={part.id}
+                type="button"
+                className={`my-shrine-part ${activePart === part.id ? 'active' : ''}`}
+                aria-pressed={activePart === part.id}
+                onClick={() => selectPart(part.id)}
               >
-                ✕
+                <PartThumb id={part.id} size={60} />
+                <span>{part.name}</span>
+                <b>{state.inventory[part.id]}</b>
               </button>
-            </div>
-            <div className="modal-body">
-              <div className="pixel-info">
-                位置: ({selectedPixelCoord?.x}, {selectedPixelCoord?.y})
-              </div>
-              <div className="nft-selection-grid">
-                {getFilteredNFTs().map(nft => (
-                  <div
-                    key={nft.id}
-                    className={`nft-selection-card ${nft.animation || ''}`}
-                    onClick={() => handleNFTPlaceFromModal(nft)}
-                  >
-                    <div 
-                      className="nft-preview-small"
-                      style={{ 
-                        backgroundColor: nft.color,
-                        borderColor: getRarityColor(nft.rarity)
-                      }}
-                    >
-                      <span className="nft-emoji-small">{nft.pixelData || nft.emoji}</span>
-                    </div>
-                    <div className="nft-name-small">{nft.name}</div>
-                    <div 
-                      className="nft-rarity-small"
-                      style={{ color: getRarityColor(nft.rarity) }}
-                    >
-                      ⭐ {nft.rarity}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            ))}
           </div>
-        </div>
-      )}
-
-      {/* モード切り替えタブ */}
-      <div className="mode-tabs">
-        <button 
-          className={`mode-tab ${viewMode === 'build' ? 'active' : ''}`}
-          onClick={() => setViewMode('build')}
-        >
-          <span className="tab-icon">🏗️</span>
-          <span className="tab-label">建設</span>
-        </button>
-        <button 
-          className={`mode-tab ${viewMode === 'collection' ? 'active' : ''}`}
-          onClick={() => setViewMode('collection')}
-        >
-          <span className="tab-icon">🎁</span>
-          <span className="tab-label">コレクション</span>
-        </button>
-        <button 
-          className={`mode-tab ${viewMode === 'stats' ? 'active' : ''}`}
-          onClick={() => setViewMode('stats')}
-        >
-          <span className="tab-icon">📊</span>
-          <span className="tab-label">統計</span>
-        </button>
-      </div>
-
-      {/* コンテンツ */}
-      <div className="shrine-content">
-        {viewMode === 'build' && (
-          <div className="build-view">
-            {/* ピクセルキャンバス */}
-            <div className="canvas-container">
-              <div className="canvas-header">
-                <h3>🎨 神社キャンバス</h3>
-                <div className="canvas-controls">
-                  <button 
-                    className={`control-btn build-btn ${isBuilding ? 'active' : ''}`}
-                    onClick={() => setIsBuilding(!isBuilding)}
-                  >
-                    <span className="btn-icon">{isBuilding ? '⏸️' : '▶️'}</span>
-                    <span className="btn-text">{isBuilding ? '停止' : '開始'}</span>
-                  </button>
-                  <button className="control-btn clear-btn" onClick={clearCanvas}>
-                    <span className="btn-icon">🗑️</span>
-                    <span className="btn-text">クリア</span>
-                  </button>
-                  
-                  <button className="control-btn preset-btn" onClick={applyIslandPreset}>
-                    <span className="btn-icon">🏝️</span>
-                    <span className="btn-text">島プリセット</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="pixel-canvas" ref={canvasRef}>
-                {Array.from({ length: 12 }, (_, y) => (
-                  <div key={y} className="pixel-row">
-                    {Array.from({ length: 12 }, (_, x) => {
-                      const data = getPixelData(x, y);
-                      return (
-                        <div
-                          key={`${x}-${y}`}
-                          data-coord={`${x}-${y}`}
-                          className={`pixel ${isBuilding ? 'buildable' : 'selectable'} ${data?.nft?.animation || ''}`}
-                          style={{ 
-                            backgroundColor: data?.pixel?.color || 'transparent',
-                            border: data?.pixel ? `1px solid ${getRarityColor(data?.nft?.rarity || 'common')}` : '1px solid rgba(255,255,255,0.1)'
-                          }}
-                          onClick={() => handlePixelPlace(x, y)}
-                        >
-                          {data?.nft?.pixelData && (
-                            <span className="pixel-emoji">{data.nft.pixelData}</span>
-                          )}
-                          {!isBuilding && !data?.pixel && (
-                            <div className="pixel-placeholder">+</div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* NFT選択 */}
-            {selectedNFT && (
-              <div className="selected-nft-info">
-                <div className="selected-nft-preview">
-                  <div 
-                    className="nft-icon"
-                    style={{ backgroundColor: selectedNFT.color }}
-                  >
-                    {selectedNFT.pixelData}
-                  </div>
-                  <div className="nft-details">
-                    <div className="nft-name">{selectedNFT.name}</div>
-                    <div 
-                      className="nft-rarity"
-                      style={{ color: getRarityColor(selectedNFT.rarity) }}
-                    >
-                      ⭐ {selectedNFT.rarity}
-                    </div>
-                  </div>
-                </div>
-                <button 
-                  className="deselect-btn"
-                  onClick={() => setSelectedNFT(null)}
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-          </div>
+        ) : (
+          <p className="my-shrine-empty">すべて置きました。祈ると木が、参拝すると建物が増えます。</p>
         )}
 
-        {viewMode === 'collection' && (
-          <div className="collection-view">
-            <div className="collection-header">
-              <h3>🎁 NFTコレクション</h3>
-              <div className="collection-stats">
-                {nftCollection.filter(nft => nft.isOwned).length}/{nftCollection.length} 所持
-              </div>
-            </div>
-
-            {/* カテゴリフィルター */}
-            <div className="category-filters">
-              {getUniqueCategories().map(category => (
-                <button
-                  key={category}
-                  className={`category-filter ${selectedCategory === category ? 'active' : ''}`}
-                  onClick={() => setSelectedCategory(category)}
-                >
-                  {category === 'all' ? '🌍 全て' : 
-                   category === 'terrain' ? '🌍 地形' :
-                   category === 'structure' ? '🏛️ 建物' :
-                   category === 'nature' ? '🌿 自然' :
-                   category === 'decoration' ? '🎨 装飾' :
-                   category === 'guardian' ? '🛡️ 守護' :
-                   category === 'sacred' ? '✨ 神聖' : category}
-                </button>
-              ))}
-            </div>
-
-            <div className="nft-grid">
-              {getFilteredNFTs().map(nft => (
-                <div
-                  key={nft.id}
-                  className={`nft-card ${selectedNFT?.id === nft.id ? 'selected' : ''} ${nft.animation || ''}`}
-                  onClick={() => setSelectedNFT(nft)}
-                >
-                  <div 
-                    className="nft-preview"
-                    style={{ 
-                      backgroundColor: nft.color,
-                      borderColor: getRarityColor(nft.rarity)
-                    }}
-                  >
-                    <span className="nft-emoji">{nft.pixelData}</span>
-                  </div>
-                  <div className="nft-info">
-                    <div className="nft-name">{nft.name}</div>
-                    <div 
-                      className="nft-rarity"
-                      style={{ color: getRarityColor(nft.rarity) }}
-                    >
-                      ⭐ {nft.rarity}
-                    </div>
-                    <div className="nft-type">{nft.type}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        {milestone && (
+          <button type="button" className="my-shrine-goal" onClick={onExplore}>
+            <PartThumb id={milestone.parts[0] as PartId} size={52} />
+            <span>
+              あと{milestone.shrines - countVisitedShrines(state)}社の参拝で
+              <b>{getPart(milestone.parts[0] as PartId).name}</b>
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
         )}
-
-        {viewMode === 'stats' && (
-          <div className="stats-view">
-            <div className="stats-header">
-              <h3>📊 神社統計</h3>
-            </div>
-
-            <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-icon">🏗️</div>
-                <div className="stat-content">
-                  <div className="stat-label">配置済みピクセル</div>
-                  <div className="stat-value">{shrineCanvas.length}</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">🎁</div>
-                <div className="stat-content">
-                  <div className="stat-label">所持NFT</div>
-                  <div className="stat-value">{nftCollection.filter(nft => nft.isOwned).length}</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">⭐</div>
-                <div className="stat-content">
-                  <div className="stat-label">神社レベル</div>
-                  <div className="stat-value">{shrineLevel}</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">⚡</div>
-                <div className="stat-content">
-                  <div className="stat-label">神力</div>
-                  <div className="stat-value">{shrineCanvas.length * 10}</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="level-up-section">
-              <button 
-                className="level-up-button"
-                onClick={levelUpShrine}
-                disabled={shrineLevel >= 10}
-              >
-                <span className="btn-icon">⬆️</span>
-                <span className="btn-text">
-                  {shrineLevel >= 10 ? '最大レベル達成！' : `レベル${shrineLevel + 1}にアップ`}
-                </span>
-              </button>
-            </div>
-
-            <div className="achievement-section">
-              <h4>🏆 実績</h4>
-              <div className="achievements">
-                <div className={`achievement ${shrineCanvas.length >= 10 ? 'unlocked' : ''}`}>
-                  <span className="achievement-icon">🎯</span>
-                  <span className="achievement-text">初心者建築家</span>
-                </div>
-                <div className={`achievement ${shrineLevel >= 5 ? 'unlocked' : ''}`}>
-                  <span className="achievement-icon">⭐</span>
-                  <span className="achievement-text">レベルマスター</span>
-                </div>
-                <div className={`achievement ${nftCollection.filter(n => n.isOwned).length >= 5 ? 'unlocked' : ''}`}>
-                  <span className="achievement-icon">🎁</span>
-                  <span className="achievement-text">コレクター</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      </section>
     </div>
   );
 };
