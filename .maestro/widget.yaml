@@ -16,7 +16,9 @@ appId: com.apple.springboard
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 09-gallery-search
-- tapOn: "8000000.*"
+# 文字で探すと検索欄を押してしまうので、結果の1行目を場所で押す
+- tapOn:
+    point: "40%,27%"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 10-gallery-preview
