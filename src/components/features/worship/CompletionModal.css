@@ -249,3 +249,68 @@
     margin-top: 16px;
   }
 }
+
+/* 境内の神さまの、今日の話 */
+.completion-kami {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 14px 8px 8px;
+  border-radius: 16px;
+  background: var(--field);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.completion-kami b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.completion-tie {
+  display: block;
+  font-weight: 700;
+}
+
+.completion-visit {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--field);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.completion-visit small {
+  color: var(--surface-sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.completion-visit .text-input {
+  background: var(--surface);
+}
+
+.completion-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.completion-words button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+}

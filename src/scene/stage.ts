@@ -93,6 +93,8 @@ export class Stage {
   private readonly clouds = new THREE.Group();
   /** 遠くに浮かぶ小島 */
   private readonly islets = new THREE.Group();
+  /** 鳥居の小島は、氏神さまを決めると、その社の小島に替わる */
+  private hasUjigami = false;
   private season: Season = 'spring';
   private drift: { mesh: THREE.InstancedMesh; look: Drift; seeds: number[][] } | null = null;
   private readonly frames = new Set<Frame>();
@@ -197,6 +199,13 @@ export class Stage {
     this.islets.visible = false;
   }
 
+  setUjigami(isChosen: boolean) {
+    this.hasUjigami = isChosen;
+    this.islets.children.forEach(islet => {
+      if (islet.userData.partId === 'torii-1') islet.visible = !isChosen;
+    });
+  }
+
   /** その場所へ寄る。null なら島全体に戻る */
   focus(point: THREE.Vector3 | null) {
     const target = point ? point.clone().setY(Math.min(point.y, 0.5)) : new THREE.Vector3();
@@ -292,6 +301,8 @@ export class Stage {
       islet.scale.setScalar(scale * (radius + 1.2));
       islet.rotation.y = i * 2;
       islet.userData.height = y * radius;
+      islet.userData.partId = partId;
+      islet.visible = !(partId === 'torii-1' && this.hasUjigami);
       this.islets.add(islet);
     });
   }

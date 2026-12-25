@@ -39,3 +39,23 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
+
+.prayer-session-kami {
+  max-width: 420px;
+  margin: 0 auto;
+  text-wrap: balance;
+  animation: prayer-kami 1.8s ease both;
+}
+
+.prayer-session-kami small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@keyframes prayer-kami {
+  from {
+    opacity: 0;
+  }
+}

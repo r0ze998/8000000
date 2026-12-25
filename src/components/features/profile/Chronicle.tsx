@@ -80,7 +80,8 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
         return {
           picture: <VisitSeal visit={visit} size={64} />,
           title: `${visit.shrineName}に参拝`,
-          note: [count ? `${count}社目` : 'ふたたび', waited > 0 && `心に留めてから${waited}日`].filter(Boolean).join('。'),
+          note: [count ? `${count}社目` : 'ふたたび', waited > 0 && `心に留めてから${waited}日`, visit.word && visit.question].filter(Boolean).join('。'),
+          word: visit.word,
           onOpen: () => onOpenShrine(visit.shrineId)
         };
       }

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { getKami } from '../../../constants/kami';
 import { PRAYER_TYPES } from '../../../constants/prayerTypes';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BreathPhase, usePrayerClock } from '../../../hooks/usePrayerClock';
@@ -7,6 +8,7 @@ import { useWakeLock } from '../../../hooks/useWakeLock';
 import { ActivePrayer, GameState, Season, Sky } from '../../../types';
 import { formatTime } from '../../../utils/formatUtils';
 import { getQuietTree, getTreeLabel } from '../../../utils/shrineGame';
+import { describeReading, getTale } from '../../../utils/ujigami';
 import './PrayerSession.css';
 
 const BREATH_TEXT: Record<BreathPhase, string> = { inhale: '息を吸って', exhale: '息を吐いて' };
@@ -27,6 +29,11 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const treeId = useMemo(() => getQuietTree(state, prayer), [prayer]);
   const known = prayer.treeId;
+  const { ujigami } = state;
+  const kami = ujigami && getKami(ujigami.kamiId);
+  const reading = ujigami && describeReading(ujigami.kamiName, ujigami.kamiId);
+  // 息が落ちついた、なかばを過ぎたころに現れる
+  const isKamiShown = kami !== null && progress >= 0.5;
   const isWide = useMediaQuery('(min-width: 900px)');
   useWakeLock();
 
@@ -40,6 +47,8 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
     isStanding: known !== undefined,
     progress: known && progress >= 0.9 ? 0 : progress,
     breath,
+    kamiId: ujigami?.kamiId,
+    isKamiShown,
     sky,
     season,
     inset: { top: isWide ? 150 : 190, bottom: isWide ? 190 : 210, left: 0, right: 0 }
@@ -49,8 +58,20 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
     <div className="prayer-session">
       <div ref={containerRef} className="prayer-session-scene" />
       <div className="prayer-session-head">
-        <h1>{type.title}</h1>
-        <p>{type.message}</p>
+        {ujigami && kami && isKamiShown ? (
+          <div key="kami" className="prayer-session-kami" role="status">
+            <h1>
+              {ujigami.kamiName}
+              {reading && <small>{reading}</small>}
+            </h1>
+            <p>{getTale(kami, state.prayers.length)}</p>
+          </div>
+        ) : (
+          <>
+            <h1>{type.title}</h1>
+            <p>{type.message}</p>
+          </>
+        )}
       </div>
       <div className="prayer-session-foot">
         <p className="prayer-session-breath">{BREATH_TEXT[phase]}</p>

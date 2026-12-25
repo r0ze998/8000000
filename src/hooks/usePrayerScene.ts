@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { parseTree } from '../constants/trees';
+import { buildKami } from '../scene/kami';
 import { buildPart } from '../scene/models';
 import { createRandom } from '../scene/noise';
 import { disposeObject, Inset, Stage } from '../scene/stage';
 import { buildIslet } from '../scene/terrain';
-import { PartId, Season, Sky } from '../types';
+import { KamiId, PartId, Season, Sky } from '../types';
 
 interface PrayerSceneOptions {
   /** 見せる木。まだ決まっていなければ null で、光る種だけが見える */
@@ -20,6 +21,9 @@ interface PrayerSceneOptions {
   stretch?: number;
   /** 変わるたびに、根元から光の輪が走り、花びらが舞う */
   pulse?: number;
+  /** 木の前に現れる神さま。組み立てておき、isKamiShown で降りてくる */
+  kamiId?: KamiId | null;
+  isKamiShown?: boolean;
   sky: Sky;
   season: Season;
   inset: Inset;
@@ -38,18 +42,23 @@ const SPARK_SECONDS = 2.6;
 /** 小島に収まる木の高さと幅。育った木は、これに合わせて縮める */
 const ROOM = { height: 2.7, width: 2.35 };
 const FULL_SIZE = 1.5;
+/** 神さまの立つ場所。木の手前に、少し浮かぶ */
+const KAMI_AT = [0.32, 0.1, 1.0] as const;
+const KAMI_SECONDS = 1.9;
+/** 空ごとの、神さま自身の明るさ */
+const KAMI_GLOW: Record<Sky, number> = { dawn: 0.2, day: 0.06, dusk: 0.3, night: 0.62 };
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /** 舞い上がるひとひらの色 */
 const SPARK_COLORS: Record<string, string> = { sakura: '#ffd9e3', maple: '#f6a25a', pine: '#a8d08a', cedar: '#a8d08a', bamboo: '#d3ec94' };
 
 /** 祈っているあいだ、小島に木が育っていく立体 */
-export function usePrayerScene({ partId, isStanding = false, progress, breath, stretch = 1, pulse = 0, sky, season, inset, radius = 1.5 }: PrayerSceneOptions) {
+export function usePrayerScene({ partId, isStanding = false, progress, breath, stretch = 1, pulse = 0, kamiId = null, isKamiShown = false, sky, season, inset, radius = 1.5 }: PrayerSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [status, setStatus] = useState<'ready' | 'error'>('ready');
-  const targetRef = useRef({ progress, breath, stretch, isStanding });
-  targetRef.current = { progress, breath, stretch, isStanding };
+  const targetRef = useRef({ progress, breath, stretch, isStanding, isKamiShown });
+  targetRef.current = { progress, breath, stretch, isStanding, isKamiShown };
   const treeRef = useRef<{
     group: THREE.Group;
     chunks: TreeChunk[];
@@ -238,11 +247,76 @@ export function usePrayerScene({ partId, isStanding = false, progress, breath, s
     };
   }, [stage, partId, season]);
 
+  const glowRef = useRef({ value: 0 });
+  // 神さま。光が先に満ち、上から静かに降りてくる
+  useEffect(() => {
+    if (!stage || !kamiId) return undefined;
+    const group = new THREE.Group();
+    const figure = stage.createObject(buildKami(kamiId), true, false);
+    const materials = [stage.solid, stage.glow].map(source => {
+      const material = source.clone();
+      material.transparent = true;
+      if (material instanceof THREE.MeshToonMaterial) {
+        // 夜や夕方でも沈まないよう、姿そのものが自分の色で淡く光る
+        material.onBeforeCompile = shader => {
+          shader.uniforms.kamiGlow = glowRef.current;
+          shader.fragmentShader = shader.fragmentShader
+            .replace('void main() {', 'uniform float kamiGlow;\nvoid main() {')
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * kamiGlow;');
+        };
+      }
+      figure.traverse(child => {
+        if (child instanceof THREE.Mesh && child.material === source) child.material = material;
+      });
+      return material;
+    });
+    const light = createHalo();
+    light.mesh.position.set(0, 1.15, -0.5);
+    group.add(figure, light.mesh);
+    group.rotation.y = 0.24;
+    group.visible = false;
+    stage.root.add(group);
+
+    let shown = 0;
+    const stopFrame = stage.onFrame((elapsed, delta) => {
+      const goal = targetRef.current.isKamiShown ? 1 : 0;
+      shown = stage.calm ? goal : THREE.MathUtils.clamp(shown + (goal > shown ? delta : -delta) / KAMI_SECONDS, 0, 1);
+      group.visible = shown > 0;
+      if (!group.visible) return;
+      const glow = Math.min(1, shown * 2.2);
+      const body = THREE.MathUtils.smoothstep(shown, 0.28, 1);
+      const isWhole = body >= 1;
+      figure.visible = body > 0;
+      materials.forEach(material => {
+        material.opacity = body;
+        // 半透明のままだと、奥の腕や髪が透けて重なる
+        if (material.transparent === isWhole) {
+          material.transparent = !isWhole;
+          material.needsUpdate = true;
+        }
+      });
+      const float = stage.calm ? 0 : Math.sin(elapsed * 1.1) * 0.035;
+      group.position.set(KAMI_AT[0], KAMI_AT[1] + (1 - easeOut(body)) * 0.7 + float, KAMI_AT[2]);
+      figure.scale.setScalar(0.86 + body * 0.14);
+      light.mesh.scale.setScalar(0.4 + easeOut(glow) * 0.6);
+      light.setOpacity(glow * (0.85 + (stage.calm ? 0 : Math.sin(elapsed * 1.7) * 0.07)));
+      light.rays.rotation.z = stage.calm ? 0 : elapsed * 0.06;
+    });
+    return () => {
+      stopFrame();
+      stage.root.remove(group);
+      disposeObject(group);
+      materials.forEach(material => material.dispose());
+      light.dispose();
+    };
+  }, [stage, kamiId]);
+
   useEffect(() => {
     if (pulse > 0) pulseRef.current();
   }, [pulse]);
 
   useEffect(() => {
+    glowRef.current.value = KAMI_GLOW[sky];
     stage?.setAtmosphere(sky, season);
   }, [stage, sky, season]);
 
@@ -253,5 +327,51 @@ export function usePrayerScene({ partId, isStanding = false, progress, breath, s
 
   return { containerRef, status };
 }
+
+/** 神さまの後ろに満ちる、やわらかい光と光の筋 */
+const createHalo = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+  [[0, 0.95], [0.35, 0.78], [0.62, 0.32], [1, 0]].forEach(([at, alpha]) => gradient.addColorStop(at as number, `rgba(255, 244, 205, ${alpha})`));
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+  const map = new THREE.CanvasTexture(canvas);
+  const glow = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), glow);
+
+  const shape = new THREE.BufferGeometry();
+  const points: number[] = [];
+  const colors: number[] = [];
+  const COUNT = 18;
+  for (let i = 0; i < COUNT; i += 1) {
+    const a = (i / COUNT) * Math.PI * 2;
+    const half = i % 2 ? 0.05 : 0.085;
+    const long = i % 2 ? 1.75 : 2.2;
+    points.push(0, 0, 0, Math.cos(a - half) * long, Math.sin(a - half) * long, 0, Math.cos(a + half) * long, Math.sin(a + half) * long, 0);
+    // 先へ行くほど消える
+    colors.push(1, 0.9, 0.6, 0.75, 1, 0.9, 0.6, 0, 1, 0.9, 0.6, 0);
+  }
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  shape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  const beam = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
+  const rays = new THREE.Mesh(shape, beam);
+  rays.position.z = 0.02;
+  mesh.add(rays);
+  return {
+    mesh,
+    rays,
+    setOpacity: (opacity: number) => {
+      glow.opacity = opacity;
+      beam.opacity = opacity;
+    },
+    dispose: () => {
+      map.dispose();
+      glow.dispose();
+      beam.dispose();
+    }
+  };
+};
 
 export default usePrayerScene;

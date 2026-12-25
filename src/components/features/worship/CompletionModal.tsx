@@ -1,16 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getGreatShrine } from '../../../constants/greatShrines';
 import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../../constants/goen';
+import { getKami } from '../../../constants/kami';
 import { getGuest } from '../../../constants/guests';
 import { WORD_LENGTH } from '../../../constants/questions';
 import { findSlip } from '../../../constants/omikuji';
+import { getVisitQuestion } from '../../../constants/ujigami';
 import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord } from '../../../types';
-import { toKanjiNumber } from '../../../utils/formatUtils';
+import { formatDate, toKanjiNumber } from '../../../utils/formatUtils';
 import { getPresentGuests } from '../../../utils/guests';
 import { canDrawOmikuji, findTreePrayers, getNextLandStage } from '../../../utils/shrineGame';
+import { getSeason } from '../../../utils/skyUtils';
+import { countVisitDays, getTale, getTie, listVisitWords } from '../../../utils/ujigami';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
 import Phrase from '../../common/Phrase';
@@ -39,9 +43,11 @@ interface CompletionModalProps {
 }
 
 const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onClose }) => {
-  const { title, reward, visit } = completion;
+  const { title, reward } = completion;
   // 言葉を書き足せるので、いまの記録を読む
   const prayer = completion.prayer && game.state.prayers.find(item => item.id === completion.prayer?.id);
+  const visit = completion.visit && game.state.visits.find(item => item.id === completion.visit?.id);
+  const { ujigami } = game.state;
   const [isWriting, setIsWriting] = useState(false);
   const [omikuji, setOmikuji] = useState<{ result: OmikujiResult; parts: PartId[] } | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -151,6 +157,17 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
               }}
             />
           )}
+          {prayer && ujigami && (
+            <div className="completion-kami">
+              <PartThumb id={`kami-${ujigami.kamiId}`} size={64} />
+              <p>
+                <b>{ujigami.kamiName}</b>
+                {getTale(getKami(ujigami.kamiId), game.state.prayers.length - 1)}
+              </p>
+            </div>
+          )}
+          {visit && ujigami?.shrineId === visit.shrineId && <TieNote days={countVisitDays(game.state.visits, visit.shrineId)} />}
+          {visit && <VisitWord key={visit.id} visit={visit} game={game} />}
           {waited > 0 && <p className="completion-lead">心に留めてから{waited}日目の参拝です</p>}
           {reward.goen && <GoenNote goen={reward.goen} />}
           {!firstPart && <p className="completion-lead">参拝帳に記録しました</p>}
@@ -189,6 +206,56 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
         </button>
       </div>
     </Modal>
+  );
+};
+
+/** 氏神さまへ通った日の数と、小島に起きたこと */
+const TieNote: React.FC<{ days: number }> = ({ days }) => {
+  const { stage, next } = getTie(days);
+  const isReached = stage.days === days;
+  return (
+    <p className="completion-yashiro">
+      <b>氏神さまへ、{days}日目の参拝</b>
+      {isReached && <span className="completion-tie">{stage.gain}</span>}
+      {next && <small>あと{next.days - days}日で、{next.gain}</small>}
+    </p>
+  );
+};
+
+/** 参拝して気づいたことを、ひとこと残す。前に来たときの言葉も見せる */
+const VisitWord: React.FC<{ visit: VisitRecord; game: ShrineGame }> = ({ visit, game }) => {
+  const [isOwn, setIsOwn] = useState(false);
+  const { visits } = game.state;
+  const before = listVisitWords(visits, visit.shrineId).find(item => item.id !== visit.id);
+  const question = getVisitQuestion(countVisitDays(visits, visit.shrineId), getSeason(new Date(visit.timestamp)));
+  const save = (word: string) => {
+    game.writeVisitWord(visit.id, word, question.text);
+    setIsOwn(false);
+  };
+  return (
+    <div className="completion-visit">
+      {visit.word ? (
+        <>
+          <p>{visit.question}</p>
+          <p className="completion-word">{visit.word}</p>
+        </>
+      ) : (
+        <>
+          <p><Phrase>{question.text}</Phrase></p>
+          {isOwn ? (
+            <TextForm label="ひとこと" initial="" maxLength={WORD_LENGTH} onSave={save} />
+          ) : (
+            <div className="completion-words">
+              {question.words.map(word => (
+                <button key={word} type="button" onClick={() => save(word)}>{word}</button>
+              ))}
+              <button type="button" onClick={() => setIsOwn(true)}>自分の言葉で</button>
+            </div>
+          )}
+        </>
+      )}
+      {before && <small>前は「{before.word}」（{formatDate(before.timestamp)}）</small>}
+    </div>
   );
 };
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { findGoen, getGoenLevel, getNextGoenLevel, Goen, toGoenPart } from '../../../constants/goen';
 import { describeShrine, findGreatShrine, toYashiroId } from '../../../constants/greatShrines';
+import { findEnshrined } from '../../../constants/kami';
 import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
@@ -9,8 +10,10 @@ import { formatDate, formatDistance } from '../../../utils/formatUtils';
 import { isNative } from '../../../utils/native';
 import { checkArrival, getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
 import { countGoen, countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
+import { canBeUjigami, countVisitDays, listVisitWords } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import UjigamiModal from '../ujigami/UjigamiModal';
 import './ShrineDetail.css';
 
 interface ShrineDetailProps {
@@ -38,6 +41,9 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const isMemorial = isMemorialShrine(shrine.name);
   const milestone = getNextMilestone(game.state);
   const goen = findGoen(shrine.name);
+  const isUjigami = game.state.ujigami?.shrineId === shrine.id;
+  const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
+  const lastWord = listVisitWords(game.state.visits, shrine.id)[0];
   const isMarked = game.state.bookmarks.some(item => item.shrineId === shrine.id);
 
   const handleVisit = async () => {
@@ -94,7 +100,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       {(lastVisit || (!great && (isMemorial || milestone))) && (
         <p className="shrine-detail-gift">
           {lastVisit
-            ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）`
+            ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）${lastWord ? `。前の言葉は「${lastWord.word}」` : ''}`
             : isMemorial
             ? '参拝帳に記録できます。戦没者を慰霊する神社のため、部品や文化資本は授かりません'
             : milestone && milestone.shrines === countRewardedShrines(game.state) + 1
@@ -128,6 +134,23 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
           経路を見る
         </a>
       </div>
+      {canBeUjigami(shrine.name) && (
+        <button type="button" className={`shrine-detail-ujigami ${isUjigami ? 'chosen' : ''}`} onClick={() => setIsUjigamiOpen(true)}>
+          <PartThumb id={`kami-${isUjigami && game.state.ujigami ? game.state.ujigami.kamiId : findEnshrined(shrine.id, shrine.name)[0]?.id ?? 'ubusuna'}`} size={52} />
+          <span>
+            <b>{isUjigami ? 'いまの氏神さまです' : '氏神さまにする'}</b>
+            {isUjigami ? `${countVisitDays(game.state.visits, shrine.id)}日お参りしました` : 'この社の神さまを、境内へお迎えします'}
+          </span>
+          <Icon name="chevron" size={20} />
+        </button>
+      )}
+      {isUjigamiOpen && (
+        <UjigamiModal
+          game={game}
+          place={isUjigami ? undefined : { shrineId: shrine.id, shrineName: shrine.name }}
+          onClose={() => setIsUjigamiOpen(false)}
+        />
+      )}
       <p className="shrine-detail-note">
         位置は参拝の確認にだけ使い、保存しません。神前では画面を閉じて、ゆっくりお参りください。
         非公式のアプリで、神社との提携はありません。{goen && 'ご縁は神社の名前から見分けています。'}{great && '写しはアプリの中の絵で、神社の授与品ではありません。'}

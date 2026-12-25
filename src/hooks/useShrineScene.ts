@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { isTreeId } from '../constants/trees';
+import { TIE_STAGES } from '../constants/ujigami';
 import { buildFind, buildGlint } from '../scene/finds';
 import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
 import { getAir } from '../scene/air';
 import { createLand, createPlaced } from '../scene/precinct';
 import { buildSign, SignId } from '../scene/signs';
 import { disposeObject, Inset, Stage } from '../scene/stage';
-import { GuestId, PartId, PlacedPart, Season, Sky, Trace } from '../types';
+import { buildUjigami } from '../scene/ujigami';
+import { GuestId, PartId, PlacedPart, Season, Sky, Trace, Ujigami } from '../types';
 import { PresentGuest } from '../utils/guests';
 
 export interface Cell {
@@ -30,6 +32,9 @@ interface ShrineSceneOptions {
   /** 手前に浮かぶ、暦の小島の景色 */
   sign?: SignId | null;
   onSignTap?: () => void;
+  /** 向こうに浮かぶ、氏神さまの小島 */
+  ujigami?: UjigamiView | null;
+  onUjigamiTap?: () => void;
   onCellTap?: (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => void;
   guests?: PresentGuest[];
   /** 近くに寄って見せる来客 */
@@ -41,6 +46,13 @@ interface ShrineSceneOptions {
   autoRotate?: boolean;
 }
 
+export interface UjigamiView extends Pick<Ujigami, 'shrineId' | 'shrineName'> {
+  /** TIE_STAGES の番号 */
+  stage: number;
+  /** 今日参拝して、灯りがともっている */
+  isLit: boolean;
+}
+
 type SceneStatus = 'ready' | 'error';
 
 /** 風に揺れるもの */
@@ -48,6 +60,11 @@ const isSwaying = (id: PartId) => isTreeId(id) || id === 'flag-1' || id === 'gos
 /** 暦の小島のある向きと、土地の縁からの間 */
 const SIGN_AT = [-0.117, 0.992] as const;
 const SIGN_GAP = 1.95;
+/** 氏神さまの小島の場所と大きさ。土地の半径の何倍か。通うほど、はじめから終わりへ近づく */
+const UJIGAMI_FROM = { at: [-0.22, 0.3, -1.98], scale: 0.15 } as const;
+/** 押せる範囲の半径。小島の土台とほぼ同じ */
+const UJIGAMI_TAP = 1.45;
+const UJIGAMI_TO = { at: [0.1, 0.16, -1.62], scale: 0.3 } as const;
 const NO_CELLS: Cell[] = [];
 const NO_GUESTS: PresentGuest[] = [];
 const NO_TRACES: Trace[] = [];
@@ -65,6 +82,8 @@ export function useShrineScene({
   kou,
   sign = null,
   onSignTap,
+  ujigami = null,
+  onUjigamiTap,
   onCellTap,
   guests = NO_GUESTS,
   focusGuest = null,
@@ -83,13 +102,18 @@ export function useShrineScene({
   const focusRef = useRef<THREE.Mesh | null>(null);
   const signRef = useRef<THREE.Group | null>(null);
   const onCellTapRef = useRef(onCellTap);
+  const ujigamiRef = useRef<THREE.Group | null>(null);
   const onSignTapRef = useRef(onSignTap);
+  const onUjigamiTapRef = useRef(onUjigamiTap);
+  const radiusRef = useRef(radius);
+  radiusRef.current = radius;
   const [status, setStatus] = useState<SceneStatus>('ready');
 
   useEffect(() => {
     onCellTapRef.current = onCellTap;
     onSignTapRef.current = onSignTap;
-  }, [onCellTap, onSignTap]);
+    onUjigamiTapRef.current = onUjigamiTap;
+  }, [onCellTap, onSignTap, onUjigamiTap]);
 
   // 舞台
   useEffect(() => {
@@ -130,6 +154,8 @@ export function useShrineScene({
       });
       const islet = signRef.current;
       if (islet && !stage.calm) islet.position.y = (islet.userData.y as number) + Math.sin(elapsed * 0.8) * 0.05;
+      const home = ujigamiRef.current;
+      if (home && !stage.calm) home.position.y = (home.userData.y as number) + Math.sin(elapsed * 0.5 + 2) * 0.06;
       if (!stage.calm) visitors.forEach(object => moveGuest(object, elapsed));
       if (!stage.calm) {
         finds.forEach(object => {
@@ -185,6 +211,16 @@ export function useShrineScene({
         onSignTapRef.current?.();
         return;
       }
+      // 氏神さまの小島は奥にあるので、手前の物に当たったときは譲る
+      const home = ujigamiRef.current;
+      if (home && nearest === Infinity && raycaster.ray.distanceToPoint(home.localToWorld(new THREE.Vector3(0, 0.25, 0))) < home.scale.x * UJIGAMI_TAP) {
+        const ground = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+        const isLand = ground && Math.max(Math.abs(ground.x), Math.abs(ground.z)) <= radiusRef.current + 0.5;
+        if (!isLand) {
+          onUjigamiTapRef.current?.();
+          return;
+        }
+      }
       // 小さくて押しにくいので、姿の少し外側でも応える
       let guest: GuestId | null = null;
       visitors.forEach((object, id) => {
@@ -216,6 +252,7 @@ export function useShrineScene({
       stageRef.current = null;
       landRef.current = null;
       signRef.current = null;
+      ujigamiRef.current = null;
     };
     // autoRotate と interactive は表示中に変わらない
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,7 +289,9 @@ export function useShrineScene({
     const islet = stage.createObject(buildSign(sign));
     const scale = 0.46 + radius * 0.08;
     islet.scale.setScalar(scale);
-    const [x, y, z] = [SIGN_AT[0] * (radius + SIGN_GAP), -0.3, SIGN_AT[1] * (radius + SIGN_GAP)];
+    // 狭い土地では寄って見るので、画面の左で切れないよう内側へ寄せる
+    const inward = Math.max(0, 4 - radius) * 0.17;
+    const [x, y, z] = [SIGN_AT[0] * (radius + SIGN_GAP) + inward * 0.82, -0.3, SIGN_AT[1] * (radius + SIGN_GAP) - inward * 0.57];
     islet.position.set(x, y, z);
     islet.userData.y = y;
     // 景色の正面を、はじめの視点に向ける
@@ -265,6 +304,31 @@ export function useShrineScene({
       disposeObject(islet);
     };
   }, [sign, radius]);
+
+  // 氏神さまの小島
+  const ujigamiKey = JSON.stringify(ujigami);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    const view = JSON.parse(ujigamiKey) as UjigamiView | null;
+    stage.setUjigami(view !== null);
+    if (!view) return undefined;
+    const islet = stage.createObject(buildUjigami(view, view.stage, view.isLit, season));
+    const t = view.stage / (TIE_STAGES.length - 1);
+    const [x, y, z] = UJIGAMI_FROM.at.map((from, i) => THREE.MathUtils.lerp(from, UJIGAMI_TO.at[i] as number, t) * radius) as [number, number, number];
+    islet.position.set(x, y, z);
+    islet.userData.y = y;
+    islet.scale.setScalar(THREE.MathUtils.lerp(UJIGAMI_FROM.scale, UJIGAMI_TO.scale, t) * (radius + 1.2));
+    // 社の正面を、境内のほうへ少し開いて向ける
+    islet.rotation.y = 0.3;
+    ujigamiRef.current = islet;
+    stage.root.add(islet);
+    return () => {
+      ujigamiRef.current = null;
+      stage.root.remove(islet);
+      disposeObject(islet);
+    };
+  }, [ujigamiKey, radius, season]);
 
   // 置いた部品。変わったものだけ作り直す
   useEffect(() => {

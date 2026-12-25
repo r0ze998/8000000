@@ -69,6 +69,58 @@ export type GoenLevel = 1 | 2 | 3;
 /** ご縁の社。参拝した社の数で、祠、社、宮と育つ。読み方は constants/goen.ts */
 export type GoenPartId = `goen-${string}`;
 
+/** 祈りの場に現れる神さま。中身は constants/kami.ts */
+export type KamiId =
+  | 'amaterasu'
+  | 'tsukuyomi'
+  | 'susanoo'
+  | 'kushinada'
+  | 'izanagi'
+  | 'izanami'
+  | 'kagutsuchi'
+  | 'sumiyoshi'
+  | 'watatsumi'
+  | 'munakata'
+  | 'ukanomitama'
+  | 'toyouke'
+  | 'okuninushi'
+  | 'sukunabikona'
+  | 'kotoshironushi'
+  | 'ebisu'
+  | 'takeminakata'
+  | 'omononushi'
+  | 'takemikazuchi'
+  | 'futsunushi'
+  | 'kasuga'
+  | 'ninigi'
+  | 'sakuya'
+  | 'oyamatsumi'
+  | 'yamasachi'
+  | 'toyotama'
+  | 'tamayori'
+  | 'sarutahiko'
+  | 'uzume'
+  | 'tajikarao'
+  | 'omoikane'
+  | 'kukurihime'
+  | 'oyamakui'
+  | 'takaokami'
+  | 'mizuhanome'
+  | 'wakeikazuchi'
+  | 'itakeru'
+  | 'yamatotakeru'
+  | 'hachiman'
+  | 'jingu'
+  | 'kumano'
+  | 'michizane'
+  | 'kibitsuhiko'
+  | 'minakanushi'
+  | 'shiotsuchi'
+  | 'kanayamahiko'
+  | 'takeiwatatsu'
+  | 'ubusuna'
+  | 'hikari';
+
 export type PartId = BasicPartId | YashiroId | TreeId | GoenPartId;
 
 /** 境内を訪れる生きもの */
@@ -174,6 +226,20 @@ export interface VisitRecord {
   timestamp: number;
   /** 心に留めた時刻。留めていた社に参拝したときだけ */
   wishedAt?: number;
+  /** 参拝したあとに尋ねた問いと、残した言葉 */
+  question?: string;
+  word?: string;
+}
+
+/** 氏神さまに決めた社と、そこからお迎えした神さま */
+export interface Ujigami {
+  shrineId: string;
+  shrineName: string;
+  kamiId: KamiId;
+  /** その社での呼び名 */
+  kamiName: string;
+  /** 決めた時刻 */
+  since: number;
 }
 
 /** 次に行く社として、心に留めた神社 */
@@ -305,6 +371,7 @@ export interface GameState {
   photos: AwayPhoto[];
   omikuji: OmikujiResult | null;
   memory: ShownMemory | null;
+  ujigami: Ujigami | null;
   customShrines: Shrine[];
   activePrayer: ActivePrayer | null;
   settings: GameSettings;

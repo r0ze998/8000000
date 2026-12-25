@@ -357,6 +357,7 @@ const App: React.FC = () => {
             view={profileView}
             onChangeView={setProfileView}
             onOpenShrine={openShrine}
+            onExplore={() => openTab('explore')}
             onPlace={placePart}
             onFind={findPart}
             onPray={pray}

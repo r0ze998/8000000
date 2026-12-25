@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { parseFind } from '../constants/finds';
 import { isGuestId } from '../constants/guests';
-import { FindId, GuestId, PartId } from '../types';
+import { isKamiId } from '../constants/kami';
+import type { PictureId } from '../hooks/usePartThumbnails';
+import { PartId } from '../types';
 import { buildFind } from './finds';
 import { buildGuest } from './guests';
+import { buildKami } from './kami';
 import { buildPart } from './models';
-import { buildSign, isSignId, SignId } from './signs';
+import { buildSign, isSignId } from './signs';
 import { disposeObject, Stage } from './stage';
 
 const SIZE = 352;
@@ -60,7 +63,9 @@ const closeStudio = () => {
   studio = null;
 };
 
-const build = (id: PartId | GuestId | FindId | SignId) => {
+const build = (id: PictureId) => {
+  const kamiId = id.replace(/^kami-/, '');
+  if (kamiId !== id && isKamiId(kamiId)) return buildKami(kamiId);
   if (isSignId(id)) return buildSign(id);
   const find = parseFind(id);
   if (find) return buildFind(find);
@@ -68,7 +73,7 @@ const build = (id: PartId | GuestId | FindId | SignId) => {
 };
 
 /** 境内と同じ立体から、一覧に並べる小さな絵を作る */
-export const renderThumbnail = (id: PartId | GuestId | FindId | SignId): string => {
+export const renderThumbnail = (id: PictureId): string => {
   clearTimeout(idleTimer);
   if (!studio || studio.stage.renderer.getContext().isContextLost()) {
     closeStudio();
@@ -78,11 +83,13 @@ export const renderThumbnail = (id: PartId | GuestId | FindId | SignId): string 
 
   const { stage, camera } = studio;
   const object = stage.createObject(build(id), true, false);
+  // 神さまは、正面に近い向きから
+  const isKami = id.startsWith('kami-');
   stage.root.add(object);
   try {
     const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
     const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(10));
-    camera.position.copy(sphere.center).add(new THREE.Vector3(0.55, 0.5, 1).normalize().multiplyScalar(distance));
+    camera.position.copy(sphere.center).add((isKami ? new THREE.Vector3(0.16, 0.12, 1) : new THREE.Vector3(0.55, 0.5, 1)).normalize().multiplyScalar(distance));
     camera.lookAt(sphere.center);
     frame(camera, object);
     stage.renderer.render(stage.scene, camera);

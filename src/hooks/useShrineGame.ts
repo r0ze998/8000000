@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId } from '../types';
+import { GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
 import * as away from '../utils/away';
 import { meetGuests } from '../utils/guests';
 import * as rules from '../utils/shrineGame';
+import * as ujigami from '../utils/ujigami';
 
 /** 境内と記録の状態。変わるたびに端末へ保存する。App で1度だけ使い、props で配る */
 export function useShrineGame() {
@@ -54,6 +55,10 @@ export function useShrineGame() {
       storePart: (x: number, y: number) => commit(rules.storePart(current(), x, y)),
       nameTree: (id: TreeId, name: string) => commit(rules.nameTree(current(), id, name)),
       writeWord: (prayerId: string, word: string) => commit(rules.writeWord(current(), prayerId, word)),
+      writeVisitWord: (visitId: string, word: string, question: string) =>
+        commit(ujigami.writeVisitWord(current(), visitId, word, question)),
+      chooseUjigami: (shrine: { shrineId: string; shrineName: string }, kami?: Pick<Ujigami, 'kamiId' | 'kamiName'>) =>
+        commit(ujigami.chooseUjigami(current(), shrine, Date.now(), kami)),
       meetGuests: (ids: GuestId[]) => commit(meetGuests(current(), ids, Date.now())),
       returnHome: () => commit(away.returnHome(current(), Date.now())),
       pickTrace: (id: GuestId) => commit(away.pickTrace(current(), id, Date.now())),

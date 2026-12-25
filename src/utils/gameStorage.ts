@@ -4,6 +4,7 @@ import { STORAGE_KEYS } from '../constants';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
+import { isKamiId } from '../constants/kami';
 import { isGuestId } from '../constants/guests';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { findSlip, OMIKUJI } from '../constants/omikuji';
@@ -23,8 +24,10 @@ import {
   ShownMemory,
   SkySetting,
   Trace,
+  Ujigami,
   VisitRecord
 } from '../types';
+import { canBeUjigami } from './ujigami';
 import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
 const SKIES: SkySetting[] = ['auto', 'dawn', 'day', 'dusk', 'night'];
@@ -54,6 +57,18 @@ const isVisit = (value: unknown): value is VisitRecord =>
   [value.id, value.shrineId, value.shrineName, value.address].every(isText) &&
   isTime(value.timestamp) &&
   (value.wishedAt === undefined || isTime(value.wishedAt));
+
+const cleanVisit = ({ question, word, ...visit }: VisitRecord): VisitRecord => ({
+  ...visit,
+  ...(isText(word) && word.length > 0 && { ...(isText(question) && { question }), word: word.slice(0, WORD_LENGTH) })
+});
+
+const isUjigami = (value: unknown): value is Ujigami =>
+  isObject(value) &&
+  [value.shrineId, value.shrineName, value.kamiName].every(isText) &&
+  canBeUjigami(value.shrineName) &&
+  isKamiId(value.kamiId) &&
+  isTime(value.since);
 
 const isPrayer = (value: unknown): value is PrayerRecord =>
   isObject(value) &&
@@ -140,7 +155,7 @@ export const parseGameState = (value: unknown): GameState | null => {
         taken.add(key);
         return true;
       }),
-    visits: list(value.visits).filter(isVisit),
+    visits: list(value.visits).filter(isVisit).map(cleanVisit),
     prayers: list(value.prayers).filter(isPrayer).map(cleanPrayer),
     treeNames: Object.fromEntries(
       Object.entries(isObject(value.treeNames) ? value.treeNames : {}).filter(
@@ -175,6 +190,15 @@ export const parseGameState = (value: unknown): GameState | null => {
         : null,
     customShrines: list(value.customShrines).filter(isShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
+    ujigami: isUjigami(value.ujigami)
+      ? {
+          shrineId: value.ujigami.shrineId,
+          shrineName: value.ujigami.shrineName,
+          kamiId: value.ujigami.kamiId,
+          kamiName: value.ujigami.kamiName,
+          since: value.ujigami.since
+        }
+      : null,
     activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Festival } from '../../../constants/festivals';
+import { getKami } from '../../../constants/kami';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
 import { parseTree } from '../../../constants/trees';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
@@ -10,6 +11,7 @@ import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../..
 import { tapLightly } from '../../../utils/native';
 import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
+import { describeReading, getTale } from '../../../utils/ujigami';
 import Phrase from '../../common/Phrase';
 import FestivalStep from './FestivalStep';
 import WashStep from './WashStep';
@@ -91,6 +93,8 @@ interface SanctuaryProps extends Omit<RitualProps, 'festival' | 'onFinish' | 'on
 /** 小島の前。問いから納めるまで、同じ木の前で過ごす */
 const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId, question, state, sky, season, onFinish }) => {
   const { sound } = state.settings;
+  const { ujigami } = state;
+  const [isKamiShown, setIsKamiShown] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
   const isShort = useMediaQuery('(max-height: 640px)');
   const [answer, setAnswer] = useState<{ word: string; startedAt: number } | null>(null);
@@ -127,13 +131,15 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
     breath: step === 'breathe' ? depth : 0.35,
     stretch,
     pulse,
+    kamiId: ujigami?.kamiId,
+    isKamiShown,
     radius: step === 'ask' || isShort ? 1.5 : 1.12,
     sky,
     season,
     inset:
       step === 'ask'
         ? { top: isShort ? 300 : 400, bottom: 20, left: 0, right: 0 }
-        : { top: isWide || isShort ? 130 : 170, bottom: isWide || isShort ? 150 : 200, left: 0, right: 0 }
+        : { top: isWide || isShort ? 130 : 170, bottom: (isWide || isShort ? 150 : 200) + (step === 'offer' && ujigami ? (isShort ? 50 : 40) : 0), left: 0, right: 0 }
   });
 
   const handleAnswer = (word: string) => {
@@ -165,6 +171,11 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
         <Offer
           sound={sound}
           onBow={setBow}
+          kami={ujigami && { name: ujigami.kamiName, reading: describeReading(ujigami.kamiName, ujigami.kamiId), tale: getTale(getKami(ujigami.kamiId), state.prayers.length) }}
+          onAppear={() => {
+            setPulse(value => value + 1);
+            setIsKamiShown(true);
+          }}
           onClap={() => setPulse(value => value + 1)}
           onDone={() => onFinish({ prayerType, ...(treeId && { treeId }), question: question.text, breaths: count, ...answer })}
         />
@@ -310,12 +321,15 @@ const CLAP_MS = 260;
 
 interface OfferProps {
   sound: boolean;
+  /** 二拍手のあとに現れる神さま */
+  kami: { name: string; reading: string; tale: string } | null;
+  onAppear: () => void;
   onBow: (depth: number) => void;
   onClap: () => void;
   onDone: () => void;
 }
 
-const Offer: React.FC<OfferProps> = ({ sound, onBow, onClap, onDone }) => {
+const Offer: React.FC<OfferProps> = ({ sound, kami, onAppear, onBow, onClap, onDone }) => {
   const [index, setIndex] = useState(0);
   const downY = useRef<number | null>(null);
   const isBusy = useRef(false);
@@ -323,13 +337,16 @@ const Offer: React.FC<OfferProps> = ({ sound, onBow, onClap, onDone }) => {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const gesture = GESTURES[index];
+  // 最後の一拝は、現れた神さまの前で
+  const isPresent = kami !== null && index >= GESTURES.length - 1;
   const [title, note] = gesture ? GESTURE_TEXT[gesture] : ['納めました', 'お祈りを、受け取りました'];
   const later = (task: () => void, ms: number) => timers.current.push(setTimeout(task, ms));
 
   const next = () => {
     isBusy.current = false;
     setIndex(value => value + 1);
-    if (index === GESTURES.length - 1) later(onDone, 900);
+    if (index === GESTURES.length - 2 && kami) onAppear();
+    if (index === GESTURES.length - 1) later(onDone, kami ? 1500 : 900);
   };
 
   const finishBow = () => {
@@ -393,9 +410,22 @@ const Offer: React.FC<OfferProps> = ({ sound, onBow, onClap, onDone }) => {
         }}
       />
       <div className="ritual-head ritual-through">
-        <h1 key={index}>{title}</h1>
-        <p>{note}</p>
+        {isPresent ? (
+          <>
+            <h1 key="kami" className="ritual-kami-name">
+              {kami.name}
+              {kami.reading && <small>{kami.reading}</small>}
+            </h1>
+            <p>{gesture ? 'おじぎをして、納めます' : title}</p>
+          </>
+        ) : (
+          <>
+            <h1 key={index}>{title}</h1>
+            <p>{note}</p>
+          </>
+        )}
       </div>
+      {isPresent && <p className="ritual-tale ritual-through" role="status"><Phrase>{kami.tale}</Phrase></p>}
       <ol className="ritual-gestures" aria-label="二拝二拍手一拝">
         {GESTURES.map((item, i) => (
           <li key={i} className={i < index ? 'done' : i === index ? 'now' : ''}>

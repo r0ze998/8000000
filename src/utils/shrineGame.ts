@@ -80,6 +80,7 @@ export const createInitialState = (): GameState => ({
   photos: [],
   omikuji: null,
   memory: null,
+  ujigami: null,
   customShrines: [],
   activePrayer: null,
   settings: { sound: true, sky: 'auto' }

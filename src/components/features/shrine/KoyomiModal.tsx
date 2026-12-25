@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { getKouByIndex, KOU, KOU_COUNT } from '../../../constants/koyomi';
+import { getKouByIndex, KOU_COUNT } from '../../../constants/koyomi';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { formatSpan } from '../../../utils/formatUtils';
 import { getComingFestivals, getFestival, getKou, getKouDate, getKouIndex } from '../../../utils/koyomi';
 import Icon from '../../common/Icon';
 import Modal from '../../common/Modal';
 import { PartThumb } from '../../common/PartList';
+import YearRing from '../../common/YearRing';
 import './KoyomiModal.css';
 
 interface KoyomiModalProps {
@@ -15,52 +16,9 @@ interface KoyomiModalProps {
   onClose: () => void;
 }
 
-const CENTER = 150;
-const RADIUS = 130;
 const DAY = 86400000;
 /** 一度に並べる、自分の言葉 */
 const WORDS_SHOWN = 5;
-
-/** 夏至を上、冬至を下にして、時計回りに一年を並べる。返すのは度 */
-const toAngle = (index: number) => 180 + 315 + index * 5;
-const toPoint = (degrees: number, radius: number): [number, number] => {
-  const a = (degrees * Math.PI) / 180;
-  return [CENTER + Math.cos(a) * radius, CENTER + Math.sin(a) * radius];
-};
-const SEASONS = [
-  { label: '春', index: 0 }, { label: '夏', index: 18 }, { label: '秋', index: 36 }, { label: '冬', index: 54 }
-];
-
-/** 一年の輪。72 の目盛りをなぞると、その候を選べる */
-const YearRing: React.FC<{ selected: number; today: number; prayed: Set<number>; onSelect: (index: number) => void }> = ({ selected, today, prayed, onSelect }) => {
-  const handlePointer = (event: React.PointerEvent<SVGCircleElement>) => {
-    if (event.type === 'pointermove' && !event.buttons) return;
-    if (event.type === 'pointerdown') event.currentTarget.setPointerCapture(event.pointerId);
-    const box = (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-    const angle = (Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2) * 180) / Math.PI;
-    onSelect((((Math.floor((angle - toAngle(0)) / 5) % KOU_COUNT) + KOU_COUNT) % KOU_COUNT));
-  };
-  const [markX, markY] = toPoint(toAngle(today) + 2.5, RADIUS + 14);
-
-  return (
-    <svg className="koyomi-ring" viewBox="0 0 300 300" aria-hidden="true">
-      {KOU.map(({ index }) => {
-        const angle = toAngle(index) + 2.5;
-        const isChosen = index === selected;
-        const [x1, y1] = toPoint(angle, RADIUS - (isChosen ? 14 : 7));
-        const [x2, y2] = toPoint(angle, RADIUS + (isChosen ? 8 : 5));
-        const state = isChosen ? 'chosen' : prayed.has(index) ? 'prayed' : '';
-        return <line key={index} className={state} data-season={Math.floor(index / 18)} x1={x1} y1={y1} x2={x2} y2={y2} />;
-      })}
-      {SEASONS.map(({ label, index }) => {
-        const [x, y] = toPoint(toAngle(index), RADIUS - 25);
-        return <text key={label} x={x} y={y}>{label}</text>;
-      })}
-      <circle className="koyomi-ring-today" cx={markX} cy={markY} r="3.5" />
-      <circle className="koyomi-ring-touch" cx={CENTER} cy={CENTER} r={RADIUS} onPointerDown={handlePointer} onPointerMove={handlePointer} />
-    </svg>
-  );
-};
 
 /** 暦。いまの候と、一年の景色をたどる */
 const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onClose }) => {
@@ -101,7 +59,7 @@ const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onClose })
         )}
 
         <div className="koyomi-wheel">
-          <YearRing selected={selected} today={today.index} prayed={prayed} onSelect={setSelected} />
+          <YearRing selected={selected} today={today.index} marked={prayed} onSelect={setSelected} />
           <PartThumb key={selected} id={`sign-${selected}`} size={174} />
         </div>
 

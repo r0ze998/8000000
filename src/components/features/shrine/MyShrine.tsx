@@ -9,6 +9,7 @@ import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree,
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { usePhotoImage } from '../../../hooks/usePhotoImage';
+import type { PictureId } from '../../../hooks/usePartThumbnails';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
 import type { SignId } from '../../../scene/signs';
 import { AwayPhoto, GoenId, GuestId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
@@ -31,13 +32,16 @@ import {
   getPlacedAt,
   getTreeLabel,
   hasGrownOn,
+  hasVisitedToday,
   listTrees
 } from '../../../utils/shrineGame';
+import { countVisitDays, getTie } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
 import GuestBook, { GuestBookView } from './GuestBook';
+import UjigamiModal from '../ujigami/UjigamiModal';
 import KoyomiModal from './KoyomiModal';
 import PhotoView from './PhotoView';
 import './MyShrine.css';
@@ -120,6 +124,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [picked, setPicked] = useState<GuestId | null>(null);
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [book, setBook] = useState<GuestBookView | null>(null);
+  const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
   const [isKoyomiOpen, setIsKoyomiOpen] = useState(false);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
@@ -161,7 +166,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const time = now.getTime();
   const kou = getKou(time);
   const festival = getFestival(time);
-  const { placed, prayers } = state;
+  const { placed, prayers, ujigami } = state;
   // 会った記録で state が変わっても、顔ぶれは数え直さない
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const guests = useMemo(() => getPresentGuests(state, time), [placed, prayers, time]);
@@ -234,6 +239,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
     kou: kou.index,
     sign: toSignId(now, kou.index, festival?.id),
     onSignTap: () => setIsKoyomiOpen(true),
+    ujigami: ujigami && {
+      shrineId: ujigami.shrineId,
+      shrineName: ujigami.shrineName,
+      stage: getTie(countVisitDays(state.visits, ujigami.shrineId)).index,
+      isLit: hasVisitedToday(state, ujigami.shrineId, time)
+    },
+    onUjigamiTap: () => setIsUjigamiOpen(true),
     onCellTap: handleCellTap,
     guests,
     focusGuest: shownGuest?.id ?? null,
@@ -315,7 +327,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const focusedOpener = focused && getCardOpener(focused.partId);
 
   // 次にすること。ひとつだけ見せる
-  const findGoal = (): { picture: PartId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
+  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
     const memory = findMemory(state, time);
     const treeId = memory?.prayer.treeId;
     if (memory && treeId) {
@@ -342,6 +354,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
         title: getTreeLabel(state, tending),
         onOpen: () => onPray(tending)
       };
+    }
+    // 祈りか参拝をはじめた人に、一度だけ決めてもらう
+    if (!ujigami && prayers.length + state.visits.length > 0) {
+      return { picture: 'kami-ubusuna', lead: '祈りに、神さまをお迎えする', title: '氏神さまを決める', onOpen: () => setIsUjigamiOpen(true) };
     }
     const wish = state.bookmarks[state.bookmarks.length - 1];
     if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
@@ -647,6 +663,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
           }}
           onClose={() => setPhotoId(null)}
         />
+      )}
+      {isUjigamiOpen && (
+        <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
       )}
       {isKoyomiOpen && (
         <KoyomiModal game={game} now={now} onPray={() => onPray()} onClose={() => setIsKoyomiOpen(false)} />

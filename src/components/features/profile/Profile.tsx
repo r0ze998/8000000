@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenId, PartId, TreeId } from '../../../types';
 import { calculateStreak, countGoen, countVisitedShrines } from '../../../utils/shrineGame';
+import { countVisitDays } from '../../../utils/ujigami';
+import Icon from '../../common/Icon';
+import { PartThumb } from '../../common/PartList';
+import UjigamiModal from '../ujigami/UjigamiModal';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
 import Chronicle from './Chronicle';
@@ -21,6 +25,7 @@ interface ProfileProps {
   onRestoreName: (name: string) => void;
   /** 地図でその神社を開く */
   onOpenShrine: (id: string) => void;
+  onExplore: () => void;
   /** 境内で、その部品を置き始める */
   /** その木に祈りにいく */
   onPray: (id: TreeId) => void;
@@ -44,6 +49,7 @@ const Profile: React.FC<ProfileProps> = ({
   onRename,
   onRestoreName,
   onOpenShrine,
+  onExplore,
   onPray,
   onPlace,
   onFind
@@ -51,6 +57,9 @@ const Profile: React.FC<ProfileProps> = ({
   const { state } = game;
   const [tree, setTree] = useState<{ id: TreeId; prayerId?: string } | null>(null);
   const [goen, setGoen] = useState<GoenId | null>(null);
+
+  const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
+  const { ujigami } = state;
 
   const stats = [
     { label: '祈り', value: state.prayers.length, unit: '回' },
@@ -83,6 +92,17 @@ const Profile: React.FC<ProfileProps> = ({
               </div>
             ))}
           </dl>
+          <button type="button" className="profile-ujigami" onClick={() => setIsUjigamiOpen(true)}>
+            <PartThumb id={`kami-${ujigami?.kamiId ?? 'ubusuna'}`} size={72} />
+            <span>
+              氏神さま
+              <b>{ujigami ? ujigami.shrineName : 'まだ決めていません'}</b>
+              {ujigami
+                ? `${ujigami.kamiName}。${countVisitDays(state.visits, ujigami.shrineId)}日お参りしました`
+                : '近くの1社を決めると、祈りに神さまが現れます'}
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
           <Chronicle
             game={game}
             shrineName={shrineName}
@@ -99,6 +119,9 @@ const Profile: React.FC<ProfileProps> = ({
         <Settings game={game} shrineName={shrineName} onRename={onRename} onRestoreName={onRestoreName} />
       )}
 
+      {isUjigamiOpen && (
+        <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
+      )}
       {tree && (
         <TreeCard {...tree} game={game} onPray={onPray} onPlace={onPlace} onFind={onFind} onClose={() => setTree(null)} />
       )}
