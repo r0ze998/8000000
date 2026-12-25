@@ -347,9 +347,23 @@ export type SkySetting = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
 export type Sky = Exclude<SkySetting, 'auto'>;
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
+/** 納めるときの作法の選び方 */
+export type MannerSetting = 'auto' | 'two' | 'four' | 'hush' | 'palms' | 'own';
+
+/** 自分で決めた作法。拍手が0なら合掌する */
+export interface OwnManner {
+  bows: number;
+  claps: number;
+  lastBows: number;
+  /** 拍手の音を立てない */
+  isHushed: boolean;
+}
+
 export interface GameSettings {
   sound: boolean;
   sky: SkySetting;
+  manner: MannerSetting;
+  ownManner: OwnManner;
 }
 
 export interface GameState {

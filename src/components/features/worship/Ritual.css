@@ -268,7 +268,7 @@
   animation: ritual-appear 1.2s 0.8s ease both;
 }
 
-/* 二拝二拍手一拝 */
+/* 納める所作の、いまの位置 */
 .ritual-gestures {
   position: absolute;
   right: 0;
@@ -292,6 +292,29 @@
   font-family: var(--font-display);
   font-size: 22px;
   transition: transform 0.3s, background 0.3s;
+}
+
+.ritual-gestures.some {
+  gap: 6px;
+}
+
+.ritual-gestures.some li {
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+}
+
+.ritual-gestures.many {
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 270px;
+  margin: 0 auto;
+}
+
+.ritual-gestures.many li {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
 }
 
 .ritual-gestures li.now {

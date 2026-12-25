@@ -27,7 +27,7 @@ test('壊れた項目だけを落とす', () => {
   expect(restored?.inventory).toEqual({ 'path-1': 2 });
   expect(restored?.placed).toHaveLength(1);
   expect(restored?.visits).toEqual([]);
-  expect(restored?.settings).toEqual({ sound: true, sky: 'auto' });
+  expect(restored?.settings).toEqual(createInitialState().settings);
 });
 
 test.each([null, 1, [], {}, { version: 2 }, { version: 1, culturalCapital: -1, inventory: {} }])(

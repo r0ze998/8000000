@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { APP_VERSION } from '../../../constants';
+import { getGestures, MANNER_OPTIONS, nameGestures, OWN_LIMITS } from '../../../constants/manner';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { SkySetting } from '../../../types';
+import { MannerSetting, SkySetting } from '../../../types';
 import { BACKUP_ACCEPT, exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
 import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
@@ -26,8 +27,15 @@ const SKY_OPTIONS: Array<{ value: SkySetting; label: string }> = [
   { value: 'night', label: '夜' }
 ];
 
+const OWN_ROWS: Array<{ key: keyof typeof OWN_LIMITS; label: string }> = [
+  { key: 'bows', label: 'はじめの拝' },
+  { key: 'claps', label: '拍手' },
+  { key: 'lastBows', label: 'おわりの拝' }
+];
+
 const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onRestoreName }) => {
   const { state } = game;
+  const { manner, ownManner } = state.settings;
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
   const [reminderHour, setHour] = useState(loadReminderHour);
@@ -106,6 +114,52 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
             ))}
           </select>
         </label>
+        <label className="profile-row profile-row-tall">
+          <span>
+            納めるときの作法
+            <small>{MANNER_OPTIONS.find(option => option.value === manner)?.note}</small>
+          </span>
+          <select
+            className="profile-select"
+            value={manner}
+            onChange={event => game.updateSettings({ manner: event.target.value as MannerSetting })}
+          >
+            {MANNER_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        {manner === 'own' && (
+          <div className="profile-manner" role="group" aria-label="自分で決めた作法">
+            {OWN_ROWS.map(({ key, label }) => (
+              <label key={key}>
+                {label}
+                <select
+                  className="profile-select"
+                  value={ownManner[key]}
+                  onChange={event => game.updateSettings({ ownManner: { ...ownManner, [key]: Number(event.target.value) } })}
+                >
+                  {Array.from({ length: OWN_LIMITS[key] + 1 }, (_, count) => (
+                    <option key={count} value={count}>{count ? `${count}回` : key === 'claps' ? '合掌' : 'なし'}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {ownManner.claps > 0 && (
+              <label>
+                音を立てない
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="profile-switch"
+                  checked={ownManner.isHushed}
+                  onChange={event => game.updateSettings({ ownManner: { ...ownManner, isHushed: event.target.checked } })}
+                />
+              </label>
+            )}
+            <p role="status">{nameGestures(getGestures(state.settings, state.ujigami))}</p>
+          </div>
+        )}
         {isNative() && (
           <label className="profile-row">
             <span>

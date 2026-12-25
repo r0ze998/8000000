@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Festival } from '../../../constants/festivals';
 import { getKami } from '../../../constants/kami';
+import { Gesture, getGestures, nameGestures } from '../../../constants/manner';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
 import { parseTree } from '../../../constants/trees';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
@@ -42,7 +43,7 @@ const STEPS: Array<{ id: Step[]; label: string }> = [
 /** 言葉が種へ届くまでの時間 */
 const FLY_MS = 1700;
 
-/** 所作で祈る。水で清め、問いに向き合い、息で木を育て、二拝二拍手一拝で納める */
+/** 所作で祈る。水で清め、問いに向き合い、息で木を育て、選んだ作法で納める */
 const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, festival, state, sky, season, onFinish, onCancel }) => {
   const [step, setStep] = useState<Step>('wash');
   const [openedAt] = useState(() => Date.now());
@@ -170,6 +171,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
       {step === 'offer' && answer && (
         <Offer
           sound={sound}
+          gestures={getGestures(state.settings, ujigami)}
           onBow={setBow}
           kami={ujigami && { name: ujigami.kamiName, reading: describeReading(ujigami.kamiName, ujigami.kamiId), tale: getTale(getKami(ujigami.kamiId), state.prayers.length) }}
           onAppear={() => {
@@ -307,21 +309,26 @@ const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; onDone: () => vo
 };
 
 // =============================================================================
-// 二拝二拍手一拝
+// 納める。拝、拍手、合掌の順と回数は、設定による
 // =============================================================================
 
-type Gesture = 'bow' | 'clap';
-const GESTURES: Gesture[] = ['bow', 'bow', 'clap', 'clap', 'bow'];
 const GESTURE_TEXT: Record<Gesture, [string, string]> = {
   bow: ['拝', '画面を下へなぞって、深くおじぎ'],
-  clap: ['拍手', '画面をたたいて、手を打つ']
+  clap: ['拍手', '画面をたたいて、手を打つ'],
+  hush: ['しのび手', '画面にふれて、音を立てずに手を打つ'],
+  palms: ['合掌', '画面にふれて、手を合わせる']
 };
+const GESTURE_MARK: Record<Gesture, string> = { bow: '拝', clap: '拍', hush: '拍', palms: '合' };
 const BOW_MS = 750;
 const CLAP_MS = 260;
+const PALMS_MS = 1800;
+/** 神さまが現れたあとに拝が無い作法では、話を読めるだけ待つ */
+const TALE_MS = 6000;
 
 interface OfferProps {
+  gestures: Gesture[];
   sound: boolean;
-  /** 二拍手のあとに現れる神さま */
+  /** 手を合わせたあとに現れる神さま */
   kami: { name: string; reading: string; tale: string } | null;
   onAppear: () => void;
   onBow: (depth: number) => void;
@@ -329,24 +336,27 @@ interface OfferProps {
   onDone: () => void;
 }
 
-const Offer: React.FC<OfferProps> = ({ sound, kami, onAppear, onBow, onClap, onDone }) => {
+const Offer: React.FC<OfferProps> = ({ gestures, sound, kami, onAppear, onBow, onClap, onDone }) => {
   const [index, setIndex] = useState(0);
   const downY = useRef<number | null>(null);
   const isBusy = useRef(false);
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  const gesture = GESTURES[index];
-  // 最後の一拝は、現れた神さまの前で
-  const isPresent = kami !== null && index >= GESTURES.length - 1;
+  const gesture = gestures[index];
+  // 手を合わせ終えると神さまが現れ、残りの拝はその前で行う
+  const lastHand = gestures.length - 1 - [...gestures].reverse().findIndex(item => item !== 'bow');
+  const isPresent = kami !== null && index > lastHand;
   const [title, note] = gesture ? GESTURE_TEXT[gesture] : ['納めました', 'お祈りを、受け取りました'];
   const later = (task: () => void, ms: number) => timers.current.push(setTimeout(task, ms));
 
   const next = () => {
     isBusy.current = false;
     setIndex(value => value + 1);
-    if (index === GESTURES.length - 2 && kami) onAppear();
-    if (index === GESTURES.length - 1) later(onDone, kami ? 1500 : 900);
+    if (index === lastHand && kami) onAppear();
+    if (index < gestures.length - 1) return;
+    if (!kami) later(onDone, 900);
+    else later(onDone, index === lastHand ? TALE_MS : 1500);
   };
 
   const finishBow = () => {
@@ -362,10 +372,10 @@ const Offer: React.FC<OfferProps> = ({ sound, kami, onAppear, onBow, onClap, onD
 
   const clap = () => {
     isBusy.current = true;
-    if (sound) playClap();
+    if (sound && gesture === 'clap') playClap();
     tapLightly();
     onClap();
-    later(next, CLAP_MS);
+    later(next, gesture === 'palms' ? PALMS_MS : CLAP_MS);
   };
 
   const reach = () => Math.min(260, window.innerHeight * 0.3);
@@ -389,7 +399,7 @@ const Offer: React.FC<OfferProps> = ({ sound, kami, onAppear, onBow, onClap, onD
         onPointerDown={event => {
           if (!event.isPrimary || isBusy.current) return;
           event.currentTarget.setPointerCapture(event.pointerId);
-          if (gesture === 'clap') clap();
+          if (gesture !== 'bow') clap();
           else downY.current = event.clientY;
         }}
         onPointerMove={event => {
@@ -405,7 +415,7 @@ const Offer: React.FC<OfferProps> = ({ sound, kami, onAppear, onBow, onClap, onD
         onKeyDown={event => {
           if ((event.key !== ' ' && event.key !== 'Enter') || event.repeat || isBusy.current) return;
           event.preventDefault();
-          if (gesture === 'clap') clap();
+          if (gesture !== 'bow') clap();
           else finishBow();
         }}
       />
@@ -426,10 +436,10 @@ const Offer: React.FC<OfferProps> = ({ sound, kami, onAppear, onBow, onClap, onD
         )}
       </div>
       {isPresent && <p className="ritual-tale ritual-through" role="status"><Phrase>{kami.tale}</Phrase></p>}
-      <ol className="ritual-gestures" aria-label="二拝二拍手一拝">
-        {GESTURES.map((item, i) => (
+      <ol className={`ritual-gestures ${gestures.length > 8 ? 'many' : gestures.length > 5 ? 'some' : ''}`} aria-label={nameGestures(gestures)}>
+        {gestures.map((item, i) => (
           <li key={i} className={i < index ? 'done' : i === index ? 'now' : ''}>
-            {item === 'bow' ? '拝' : '拍'}
+            {GESTURE_MARK[item]}
           </li>
         ))}
       </ol>

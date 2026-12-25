@@ -82,7 +82,7 @@ const Intro: React.FC<{ game: ShrineGame; onSelect: (place: Place) => void; onEx
     <>
       <PartThumb id="kami-ubusuna" size={170} />
       <h2>氏神さまを決める</h2>
-      <p className="ujigami-lead">通える近さの1社を選びます。祈りの柏手のあとに、その社の神さまが現れます。お参りを重ねるほど、社の小島が境内へ近づいてきます。</p>
+      <p className="ujigami-lead">通える近さの1社を選びます。祈りで手を合わせたあとに、その社の神さまが現れます。お参りを重ねるほど、社の小島が境内へ近づいてきます。</p>
       {visited.length > 0 && (
         <section>
           <h3>お参りした社から</h3>

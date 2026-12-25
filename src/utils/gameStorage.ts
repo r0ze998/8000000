@@ -4,6 +4,7 @@ import { STORAGE_KEYS } from '../constants';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
+import { DEFAULT_OWN, MANNER_OPTIONS, OWN_LIMITS } from '../constants/manner';
 import { isKamiId } from '../constants/kami';
 import { isGuestId } from '../constants/guests';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
@@ -57,6 +58,9 @@ const isVisit = (value: unknown): value is VisitRecord =>
   [value.id, value.shrineId, value.shrineName, value.address].every(isText) &&
   isTime(value.timestamp) &&
   (value.wishedAt === undefined || isTime(value.wishedAt));
+
+const cleanCount = (value: unknown, key: keyof typeof OWN_LIMITS): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(OWN_LIMITS[key], Math.round(value))) : DEFAULT_OWN[key];
 
 const cleanVisit = ({ question, word, ...visit }: VisitRecord): VisitRecord => ({
   ...visit,
@@ -202,7 +206,14 @@ export const parseGameState = (value: unknown): GameState | null => {
     activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,
-      sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto'
+      sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto',
+      manner: MANNER_OPTIONS.find(option => option.value === settings?.manner)?.value ?? 'auto',
+      ownManner: {
+        bows: cleanCount(settings?.ownManner?.bows, 'bows'),
+        claps: cleanCount(settings?.ownManner?.claps, 'claps'),
+        lastBows: cleanCount(settings?.ownManner?.lastBows, 'lastBows'),
+        isHushed: settings?.ownManner?.isHushed === true
+      }
     }
   };
   // 前の版の記録に、あとから加わったものを補う

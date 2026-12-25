@@ -83,7 +83,7 @@ export const createInitialState = (): GameState => ({
   ujigami: null,
   customShrines: [],
   activePrayer: null,
-  settings: { sound: true, sky: 'auto' }
+  settings: { sound: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false } }
 });
 
 // =============================================================================
