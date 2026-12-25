@@ -14,14 +14,14 @@ uniform vec3 uLine, uHand, uClay;
 uniform vec4 uMarkUv;
 varying vec3 vObj; varying vec3 vObjN; varying float vWall;
 float kLine, kDirt, kGloss, kCoatR; vec3 kGlow;
-vec3 kDet(float s){ vec3 w=pow(abs(normalize(vObjN)),vec3(4.)); w/=w.x+w.y+w.z; vec3 p=vObj*s; return texture2D(uDetail,p.zy).rgb*w.x+texture2D(uDetail,p.xz).rgb*w.y+texture2D(uDetail,p.xy).rgb*w.z; }
+vec3 kDet(float s){ vec3 w=pow(abs(vObjN)+.001,vec3(4.)); w/=w.x+w.y+w.z; vec3 p=vObj*s; return texture2D(uDetail,p.zy).rgb*w.x+texture2D(uDetail,p.xz).rgb*w.y+texture2D(uDetail,p.xy).rgb*w.z; }
 float kEdge(float g,float n){ return smoothstep(.33,.47,g+(n-.5)*.05); }
 /* 汚れの縁を、細かな粒で崩す。粗いマスクでも、際がぼけない */
 float kGrime(float d,float n){ return smoothstep(n*.5,n*.5+.28,d*1.12-.04); }
 float kH(vec2 uv,float n){
   vec4 m=texture2D(uMask,uv); vec4 s=texture2D(uMap2,uv);
   #if KIND==0
-    return kGrime(m.r,n)*(.006+.006*n)+.013*smoothstep(.2,.75,m.g)*(1.-vWall)-.004*smoothstep(.86,.97,s.r)*(1.-m.g);
+    return kGrime(m.r,n)*(.006+.006*n)+.011*smoothstep(.12,1.,m.g)*(1.-vWall)-.004*smoothstep(.86,.97,s.r)*(1.-m.g);
   #elif KIND==1
     return s.a*.055*(1.-m.b)-.006*smoothstep(.86,.95,s.r)*(1.-m.g)+.003*smoothstep(.2,.6,m.g);
   #elif KIND==2
@@ -30,7 +30,7 @@ float kH(vec2 uv,float n){
     return kGrime(m.r,n)*(.008+.02*n)+.006*s.g*(1.-m.a)*n;
   #endif
 }
-vec3 kBump(vec3 n,float hx,float hy,float face){ vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition); vec3 a=cross(dy,n),b=cross(n,dx); float d=dot(dx,a)*face; vec3 g=sign(d)*(hx*a+hy*b); return normalize(abs(d)*n-g); }
+vec3 kBump(vec3 n,float hx,float hy,float face){ vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition); vec3 a=cross(dy,n),b=cross(n,dx); float d=dot(dx,a)*face; vec3 g=sign(d)*(hx*a+hy*b); vec3 q=abs(d)*n-g; return dot(q,q)>1e-20?normalize(q):n; }
 `;
 /** 色と、後で使う値を決める */
 const COLOR = /* glsl */ `
@@ -93,7 +93,7 @@ float kMetal=0., kRough=-1.;
     float gilt=1.; kRough=.3;
   #endif
   vec3 lc=mix(ur,uLine,gilt); diffuseColor.rgb=mix(diffuseColor.rgb,lc,L); kLine=L;
-  if(uRich>=0.){ kMetal=gilt; kRough=mix(kRough,.2+.16*det2.b,gilt); } else kRough=mix(kRough,.12,gilt);
+  if(uRich>=0.){ kMetal=gilt*.88; kRough=mix(kRough,.3+.2*det2.b,gilt); } else kRough=mix(kRough,.12,gilt);
 }
 #endif
 if(vWall>.5){ diffuseColor.rgb=uClay*(.6+.8*grain); }
@@ -127,13 +127,13 @@ const NORMAL = /* glsl */ `
 { vec3 kn=normal; vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv); float h0=kH(vMapUv,grain); normal=mix(normal,nonPerturbedNormal,max(kLine,kDirt)*.8);
   if(vWall<.5) normal=kBump(normalize(normal),kH(vMapUv+ux,grain)-h0,kH(vMapUv+uy,grain)-h0,faceDirection);
   /* 金粉の粒が、角度によって別々に光る */
-  float sp=kLine*kMetal; if(sp>0.){ vec3 j=vec3(det2.b-.5,kDet(9.).b-.5,det2.r-.5); normal=normalize(normal+j*.38*sp); } }
+  float sp=kLine*kMetal; if(sp>0.){ vec3 j=vec3(det2.b-.5,kDet(9.).b-.5,det2.r-.5); normal=normalize(normal+j*.62*sp); } }
 `;
 
 export type ItemUniforms = Record<'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv', THREE.IUniform>;
 const COAT: Record<FormId, [number, number]> = { raku: [0.35, 0.3], shino: [0.45, 0.22], seiji: [0.85, 0.05], imari: [1, 0.03], bizen: [0, 0.5], sansui: [0, 1], sho: [0, 1], natsume: [1, 0.03], kinrinji: [1, 0.04], wan: [1, 0.05], tetsubin: [0, 1], kodo: [0, 1] };
 const CLAY: Partial<Record<FormId, number>> = { raku: 0x6b4a36, shino: 0xb59a78, seiji: 0x9b958a, imari: 0xe4e0d6, bizen: 0x6e4230 };
-export const LINE_COLOR: Partial<Record<FinishId, number>> = { gold: 0xf0b445, silver: 0xdedad2, red: 0x9c1d12 };
+export const LINE_COLOR: Partial<Record<FinishId, number>> = { gold: 0xf7bd4c, silver: 0xe6e2da, red: 0x9c1d12 };
 
 export function byteTex(d: Uint8Array): THREE.DataTexture {
   const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
@@ -157,6 +157,8 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
         .replace('#include <map_fragment>', `#include <map_fragment>\n${COLOR}`).replace('#include <metalnessmap_fragment>', SURFACE).replace('#include <normal_fragment_maps>', NORMAL)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=kGlow;')
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n material.clearcoat*=(1.-kDirt)*(1.-kLine)*(1.-step(.5,vWall));\n #if KIND==2\n material.clearcoat*=kGloss*(1.-smoothstep(.15,.8,mk.a));\n #endif\n#endif`);
+      // 極端に寝た面で計算が壊れた点を黒に留め、にじみの処理へ流さない
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif(!(dot(gl_FragColor.rgb,vec3(1.))<1e5)) gl_FragColor.rgb=vec3(0.); gl_FragColor.rgb=clamp(gl_FragColor.rgb,vec3(0.),vec3(40.));');
       // three が宣言する同名の変数を、先に宣言したものへ寄せる
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('vec3 nonPerturbedNormal = normal;', 'kNp = normal;'));
     };

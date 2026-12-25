@@ -38,6 +38,8 @@ class Store {
   loupe = false;
   offer: number | null = null;
   hover: string | null = null;
+  /** 棚で手に取っている品 */
+  chosen: number | null = null;
   visit = 0;
   photo: { form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null; from: 'title' | 'play' | 'sandbox' } | null = null;
   shot: Shot = 'turn';
@@ -82,13 +84,15 @@ class Store {
   go(v: View) {
     if (v === this.view && !(v === 'counter' && this.guest)) return;
     if (this.view === 'bench' && v !== 'bench') this.stash();
-    this.view = v; this.modal = null; this.loupe = false; this.offer = null; sfx.walk();
+    this.view = v; this.modal = null; this.loupe = false; this.offer = null; this.chosen = null; sfx.walk();
     if (v === 'counter' && this.guest) this.modal = 'guest';
     if (v === 'shop' && this.mode === 'sandbox') this.modal = 'sandbox';
     this.poke();
   }
   /** 作業台を選んだ。直す品が載っていなければ、選ぶ札を開く */
-  toBench() { if (this.item && this.session && this.item.result === null) { this.go('bench'); return; } this.modal = 'pick'; sfx.tap(); this.poke(); }
+  toBench() {
+    if (this.mode === 'play' && this.phase !== 'noon') { sfx.no(); this.toast(t('benchShut')); return; }
+    if (this.item && this.session && this.item.result === null) { this.go('bench'); return; } this.modal = 'pick'; sfx.tap(); this.poke(); }
   open(m: Modal) { this.modal = m; if (m) sfx.page(); this.poke(); }
   toast(text: string, tone: Toast['tone'] = 'plain') { const id = this.n++; this.toasts = [...this.toasts.slice(-2), { id, text, tone }]; window.setTimeout(() => { this.toasts = this.toasts.filter((x) => x.id !== id); this.poke(); }, 3600); this.poke(); }
   teach(k: string) { if (!this.taught.has(k)) { this.taught.add(k); this.poke(); } }
@@ -148,8 +152,10 @@ class Store {
   get choosing(): boolean { return !!this.session && !!this.item && this.session.now === FINISH_STEP[kindOf(this.item.form)] && !this.finish; }
   choose(f: FinishId) { this.finish = f; sfx.glint(); this.poke(); }
   get finishes() { return this.item ? FINISHES[kindOf(this.item.form)] : []; }
-  measure() { const s = this.session; if (!s) return; const p = s.progress(), j = s.judge(); this.meter = { p, spill: s.now === 'urushi' || s.now === 'makie' || s.now === 'lining' ? s.spill() : 0, worn: 100 - j.patina }; this.poke(); }
+  measure() { const s = this.session; if (!s) return; const p = s.progress(), j = s.judge(); this.meter = { p, spill: s.now === 'urushi' || s.now === 'makie' || s.now === 'lining' ? s.spill() : 0, worn: s.now === 'urushi' || s.now === 'makie' || s.now === 'lining' ? 0 : 100 - j.patina }; this.poke(); }
   private stash() { rubStop(); const s = this.session, i = this.item; if (this.mode === 'play' && s && i && !i.result && s.version > 0 && this.game?.phase === 'noon' && workable(this.game).some((w) => w.id === i.id)) this.send({ c: 'stash', item: i.id, mask: pack(s.mask) }); }
+  /** 画面を離れるときの控え。作業は続けられる */
+  hide() { this.stash(); }
   advance() {
     const s = this.session, i = this.item; if (!s || !i || !s.now || this.meter.p < 0.5) return;
     const step = s.now, marks = s.judge(), mask = s.close(), finish = this.finish ?? undefined; rubStop(); sfx.done(); this.burst++;
@@ -183,4 +189,6 @@ export const SAMPLE = (form: FormId) => ({ form, seed: 42, step: STEPS[kindOf(fo
 
 export const store = new Store();
 export function useStore() { useSyncExternalStore(store.subscribe, store.snapshot); return store; }
+/** 必要な値だけを見張る。変わらなければ描き直さない（返す値は数・文字・同じ参照に限る） */
+export const useSel = <T,>(f: (s: Store) => T): T => useSyncExternalStore(store.subscribe, () => f(store));
 export const calm = () => !settings().motion;

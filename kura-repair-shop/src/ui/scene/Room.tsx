@@ -1,9 +1,9 @@
 /** 京都の町家。土間・板の間・畳・格子戸・障子・梁・箪笥 */
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { settings } from '../settings';
-import { useStore } from '../store';
+import { useSel } from '../store';
 import { DESK, HOURS, MARKET, ROOM, SLOTS, mixHour, sky, type P3 } from './places';
 import { bambooTex, board, canvasTex, norenTex, paperTag, softDot, tile } from './textures';
 import type { TileId } from '../../craft/paint';
@@ -19,9 +19,11 @@ export function slab(w: number, h: number, d: number, per = 9): THREE.BoxGeometr
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 export function mat(t: TileId, o: { tint?: number; rough?: number; env?: number; normal?: number } = {}): THREE.MeshStandardMaterial {
   const key = t + JSON.stringify(o); let m = mats.get(key);
-  if (!m) { const s = tile(t); m = new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normal, roughnessMap: s.orm, roughness: o.rough ?? 1, metalness: 0, color: o.tint ?? 0xffffff, envMapIntensity: o.env ?? 1 }); m.normalScale.setScalar(o.normal ?? 1); mats.set(key, m); }
+  if (!m) { const s = tile(t); m = new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normal, roughnessMap: s.orm, roughness: o.rough ?? 1, metalness: 0, color: o.tint ?? 0xffffff }); if (o.env !== undefined) m.userData.env = o.env; m.normalScale.setScalar(o.normal ?? 1); mats.set(key, m); }
   return m;
 }
+/** three は、店全体の環境には素材ごとの強さを効かせない。映り込みを抑えたい素材にだけ、環境を直に持たせる */
+export function relight(env: THREE.Texture, power: number) { for (const m of mats.values()) if (m.userData.env !== undefined) { if (!m.envMap) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = power * (m.userData.env as number); } }
 export function Slab({ s, p, r, m, per, cast = true }: { s: P3; p: P3; r?: P3; m: THREE.Material; per?: number; cast?: boolean }) {
   return <mesh geometry={slab(s[0], s[1], s[2], per)} material={m} position={p as [number, number, number]} rotation={r as [number, number, number] | undefined} castShadow={cast} receiveShadow />;
 }
@@ -68,7 +70,7 @@ const streetTex = () => canvasTex(board(1024, 1024, (g) => {
 }));
 
 function Front({ paper }: { paper: THREE.Material }) {
-  const wood = mat('beam'), pl = mat('plaster'), z = ROOM.front;
+  const wood = mat('beam', { env: 0.6 }), pl = mat('plaster'), z = ROOM.front;
   const noren = useMemo(() => { const t = norenTex(); return [0, 1, 2, 3].map((i) => { const m = new THREE.MeshStandardMaterial({ map: t.clone(), side: THREE.DoubleSide, roughness: 0.95, normalMap: tile('silk').normal, emissive: 0x9db4ea, emissiveMap: t, emissiveIntensity: 0 }); m.map!.repeat.set(0.25, 1); m.map!.offset.set(i * 0.25, 0); m.emissiveMap = m.map; return m; }); }, []);
   const cloth = useMemo(() => [0, 1, 2, 3].map(() => new THREE.PlaneGeometry(4.05, 6.2, 8, 12)), []), base = useMemo(() => cloth[0]!.attributes.position!.array.slice(), [cloth]);
   const far = useMemo(() => new THREE.MeshBasicMaterial({ map: streetTex(), toneMapped: true }), []);
@@ -114,13 +116,13 @@ function Tansu() {
 }
 /** 帳場。結界・文机・大福帳・そろばん */
 function Desk() {
-  const st = useStore(), w = mat('bench', { tint: 0xb07a50, rough: 0.7 }), dark = mat('beam', { tint: 0xc09a80 });
+  const w = mat('bench', { tint: 0xb07a50, env: 0.35 }), dark = mat('beam', { tint: 0xc09a80 });
   const cover = useMemo(() => new THREE.MeshStandardMaterial({ map: paperTag(['大', '福', '帳'], { w: 256, h: 512, size: 118, bg: '#d9c69c' }), roughness: 0.95 }), []), paper = mat('washi');
   const beads = useMemo(() => { const a: P3[] = []; for (let i = 0; i < 13; i++) for (const y of [0.46, 0.05, -0.13, -0.31, -0.49]) a.push([-1.32 + i * 0.22, 0, -y + ((i * 7) % 3) * 0.03]); return a; }, []), bead = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => { const o = new THREE.Object3D(); beads.forEach((p, i) => { o.position.set(...p); o.updateMatrix(); bead.current!.setMatrixAt(i, o.matrix); }); bead.current!.instanceMatrix.needsUpdate = true; }, [beads]);
   const bars = useMemo(() => { const a: P3[] = []; for (let x = -5.4; x <= 5.4; x += 0.6) a.push([x, 1.9, -2.7]); return a; }, []);
   return (
-    <group position={DESK as [number, number, number]} onPointerOver={(e) => { e.stopPropagation(); if (st.view === 'shop') { st.hover = 'counter'; st.poke(); } }}>
+    <group position={DESK as [number, number, number]} >
       <Slab s={[8, 0.35, 4]} p={[0, 2.7, 0]} m={w} /><Slab s={[0.35, 2.6, 3.6]} p={[-3.6, 1.35, 0]} m={w} /><Slab s={[0.35, 2.6, 3.6]} p={[3.6, 1.35, 0]} m={w} />
       <Many size={[0.16, 3, 0.16]} at={bars} m={dark} /><Slab s={[11.4, 0.3, 0.36]} p={[0, 3.4, -2.7]} m={dark} /><Slab s={[11.4, 0.26, 0.36]} p={[0, 0.5, -2.7]} m={dark} />
       <group position={[-1.7, 2.9, 0.1]} rotation-y={0.12}><Slab s={[2.1, 0.34, 2.9]} p={[0, 0.16, 0]} m={paper} per={4} /><mesh material={cover} position={[0, 0.335, 0]} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[2.1, 2.9]} /></mesh></group>
@@ -131,7 +133,7 @@ function Desk() {
 }
 /** 陳列棚。拡張すると上の段が開く */
 function Shelves() {
-  const st = useStore(), w = mat('bench', { tint: 0x8c5d40, rough: 0.75 }), big = st.has('shelf');
+  const w = mat('bench', { tint: 0xb58060, env: 0.7 }), big = useSel((s) => s.has('shelf'));
   return (
     <group>
       {[4.7, ...(big ? [10.1] : [])].map((y) => <group key={y}><Slab s={[4.6, 0.34, 19]} p={[-24.5, y + 0.15, 6]} m={w} /><Slab s={[0.3, 0.6, 19]} p={[-22.3, y - 0.14, 6]} m={w} />{SLOTS.slice(0, 3).map((s) => <Slab key={s[2]} s={[3.1, 0.2, 3.3]} p={[-24.4, y + 0.42 - 0.02, s[2]]} m={mat('kiri', { tint: 0x5a4030 })} per={5} />)}</group>)}
@@ -147,7 +149,7 @@ const LATHE = (pts: [number, number][], n = 40) => new THREE.LatheGeometry(pts.m
 
 /** 和紙の灯り。夕方から夜にかけて灯る */
 export function Lamp({ p, kind = 'andon', power = 1, light = true }: { p: P3; kind?: 'andon' | 'chochin'; power?: number; light?: boolean }) {
-  const l = useRef<THREE.PointLight>(null), glow = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('washi').map, color: 0xf2dfc0, emissive: 0xffa04a, emissiveMap: tile('washi').map, roughness: 0.95, side: THREE.DoubleSide }), []), wood = mat('beam');
+  const l = useRef<THREE.PointLight>(null), glow = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('washi').map, color: 0xf2dfc0, emissive: 0xffa04a, emissiveMap: tile('washi').map, roughness: 0.95, side: THREE.DoubleSide }), []), wood = mat('beam', { env: 0.6 });
   const ball = useMemo(() => { const a: [number, number][] = []; for (let i = 0; i <= 40; i++) { const t = i / 40, r = 1.75 * Math.sin(Math.PI * (0.13 + 0.74 * t)) ** 0.62 + 0.045 * Math.cos(i * Math.PI); a.push([r, t * 4.4]); } return LATHE(a, 36); }, []);
   useFrame(({ clock }) => { const t = clock.elapsedTime, f = settings().motion ? 1 + 0.035 * Math.sin(t * 7.3 + p[0]) + 0.025 * Math.sin(t * 13.1 + p[2]) : 1, k = mixHour((h) => h.lamp) * f * power; glow.emissiveIntensity = 2.1 * k; if (l.current) l.current.intensity = 260 * k; });
   return (
@@ -196,17 +198,16 @@ function Shafts() {
 }
 
 export function Room() {
-  const st = useStore(), wood = mat('beam'), paper = usePaper(), earth = mat('earth'), pl = mat('plaster');
+  const andon = useSel((s) => s.has('andon')), furin = useSel((s) => s.has('furin')), wood = mat('beam', { env: 0.6 }), paper = usePaper(), earth = mat('earth'), pl = mat('plaster');
   useFrame(({ clock }) => { paper.uniforms.time!.value = clock.elapsedTime; paper.uniforms.sway!.value = settings().motion ? 1 : 0; paper.uniforms.tint!.value.set(mixHour((h) => h.paper[0]), mixHour((h) => h.paper[1]), mixHour((h) => h.paper[2])); });
   const jar = useMemo(() => LATHE([[0, 0], [1.6, 0], [1.9, 0.4], [3.1, 3], [3.2, 4.6], [2.2, 6.4], [1.6, 6.9], [1.75, 7.3], [1.5, 7.3], [1.4, 6.8]]), []), jarM = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('earth').map, normalMap: tile('earth').normal, color: 0xc07a52, roughness: 0.7 }), []);
-  useEffect(() => { document.body.style.cursor = ''; }, [st.view]);
   const { x, front, step, back, top } = ROOM;
   return (
     <group>
       {/* 床：土間・板の間・畳 */}
       <Slab s={[54, 1, 20.4]} p={[0, -4.5, -24.2]} m={earth} per={18} cast={false} />
-      <Slab s={[54, 0.5, 8.1]} p={[0, -0.18, -10]} m={mat('floor')} per={12} />
-      <Slab s={[54, 1.1, 0.9]} p={[0, -0.42, step]} m={wood} /><Slab s={[54, 3.4, 0.4]} p={[0, -2.4, step + 0.4]} m={mat('floor')} />
+      <Slab s={[54, 0.5, 8.1]} p={[0, -0.18, -10]} m={mat('floor', { env: 0.3, tint: 0xffcfa4 })} per={12} />
+      <Slab s={[54, 1.1, 0.9]} p={[0, -0.42, step]} m={wood} /><Slab s={[54, 3.4, 0.4]} p={[0, -2.4, step + 0.4]} m={mat('floor', { env: 0.3, tint: 0xffcfa4 })} />
       <Slab s={[54, 0.2, 31]} p={[0, -0.05, 9.6]} m={wood} cast={false} /><Tatami />
       <mesh position={[-3.5, -3, -16.5]} receiveShadow castShadow material={earth} scale={[1, 0.3, 0.45]}><sphereGeometry args={[5, 40, 20]} /></mesh>
       {/* 左右と奥の壁 */}
@@ -224,10 +225,10 @@ export function Room() {
       <mesh geometry={jar} material={jarM} position={[-23, -4, -29]} castShadow receiveShadow />
       <mesh geometry={jar} material={jarM} position={[-18.6, -4, -30.4]} scale={0.62} castShadow receiveShadow />
       {/* 朝市の荷を広げる縁台 */}
-      <group position={MARKET as [number, number, number]}><Slab s={[17, 0.4, 5.6]} p={[0, -0.35, 0]} m={mat('bench', { tint: 0xa07858 })} /><Slab s={[15.6, 0.12, 6]} p={[0, -0.08, 0]} m={mat('felt')} per={7} /><Slab s={[15.6, 1.4, 0.1]} p={[0, -0.76, 3]} m={mat('felt')} per={7} />{[-7.6, 7.6].map((k) => <Slab key={k} s={[0.6, 3, 4.6]} p={[k, -2, 0]} m={wood} />)}</group>
+      <group position={MARKET as [number, number, number]}><Slab s={[17, 0.4, 5.6]} p={[0, -0.35, 0]} m={mat('bench', { tint: 0xa07858 })} /><Slab s={[15.6, 0.12, 6]} p={[0, -0.08, 0]} m={mat('felt', { env: 0.4 })} per={3.5} /><Slab s={[15.6, 1.4, 0.1]} p={[0, -0.76, 3]} m={mat('felt', { env: 0.4 })} per={3.5} />{[-7.6, 7.6].map((k) => <Slab key={k} s={[0.6, 3, 4.6]} p={[k, -2, 0]} m={wood} />)}</group>
       <Lamp p={[15.6, 0.1, 2.4]} /><Lamp p={[-19.4, 0.1, -9.4]} power={0.8} /><Lamp p={[6, 12.6, -25]} kind="chochin" power={0.9} /><Lamp p={[-12.6, 12.6, -25]} kind="chochin" power={0.9} light={false} />
-      {st.has('andon') && <><Lamp p={[0.6, 0.1, 0.2]} power={0.8} light={false} /><Lamp p={[-20.4, 0.1, 18]} power={0.9} /></>}
-      {st.has('furin') && <Furin />}
+      {andon && <><Lamp p={[0.6, 0.1, 0.2]} power={0.8} light={false} /><Lamp p={[-20.4, 0.1, 18]} power={0.9} /></>}
+      {furin && <Furin />}
       <Shafts />
     </group>
   );
@@ -236,5 +237,5 @@ export function Room() {
 function Furin() {
   const g = useRef<THREE.Group>(null), strip = useMemo(() => paperTag(['風'], { w: 64, h: 256, size: 40, bg: '#e8dcc0', ink: '#a3271c' }), []);
   useFrame(({ clock }) => { const t = settings().motion ? clock.elapsedTime : 0; g.current!.rotation.z = 0.09 * Math.sin(t * 1.3) + 0.05 * Math.sin(t * 2.9); });
-  return <group ref={g} position={[-7.6, 13, -31.6]}><mesh position-y={-2}><sphereGeometry args={[0.95, 32, 20, 0, 7, 0, 2.2]} /><meshPhysicalMaterial color={0xbfe3ea} roughness={0.04} transparent opacity={0.42} side={THREE.DoubleSide} envMapIntensity={2.4} /></mesh><mesh position-y={-1}><cylinderGeometry args={[0.02, 0.02, 2.4, 4]} /><meshBasicMaterial color={0x443322} /></mesh><mesh position-y={-4.2}><planeGeometry args={[0.7, 2.2]} /><meshStandardMaterial map={strip} side={THREE.DoubleSide} roughness={0.9} /></mesh></group>;
+  return <group ref={g} position={[-7.6, 13, -31.6]}><mesh position-y={-2}><sphereGeometry args={[0.95, 32, 20, 0, 7, 0, 2.2]} /><meshPhysicalMaterial color={0xbfe3ea} roughness={0.04} transparent opacity={0.42} side={THREE.DoubleSide} /></mesh><mesh position-y={-1}><cylinderGeometry args={[0.02, 0.02, 2.4, 4]} /><meshBasicMaterial color={0x443322} /></mesh><mesh position-y={-4.2}><planeGeometry args={[0.7, 2.2]} /><meshStandardMaterial map={strip} side={THREE.DoubleSide} roughness={0.9} /></mesh></group>;
 }

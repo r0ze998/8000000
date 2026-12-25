@@ -29,7 +29,7 @@ const knob = (side: number) => { const g = new THREE.LatheGeometry([[0, 0], [0.0
 export function build(form: FormId, broken: Omit<Broken, 'shape'>, mask: Uint8Array, map: Uint8Array, finish: FinishId | null, bvh = false): Parts {
   const mt = byteTex(mask), m2 = byteTex(map), material = new ItemMaterial(form, mt, m2, markUv(form));
   const extra: { dispose: () => void }[] = [];
-  const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; if (bvh) { (g as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = new MeshBVH(g); o.raycast = acceleratedRaycast; } extra.push(g); return o; };
+  const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; if (bvh) { (g as unknown as { boundsTree: MeshBVH }).boundsTree = new MeshBVH(g); o.raycast = acceleratedRaycast; } extra.push(g); return o; };
   const body = mesh(toGeometry(broken.body), material);
   const pieces = broken.pieces.map((p) => { if (p.mesh) return mesh(toGeometry(p.mesh), material); const km = knobMaterial(finish); extra.push(km); return mesh(knob(p.side), km); });
   if (kindOf(form) === 'scroll') {

@@ -1,0 +1,75 @@
+/** 日の光・行灯・手元の灯り。映り込みに使う環境も、その場で組んで焼く */
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import type { Phase } from '../../engine';
+import { useSettings } from '../settings';
+import { store, useSel, type Glow } from '../store';
+import { relight } from './Room';
+import { BENCH, HOURS, MARKET, ROOM, mixHour, sky } from './places';
+
+type Panel = [w: number, h: number, x: number, y: number, z: number, color: number, power: number];
+function bake(gl: THREE.WebGLRenderer, wall: number, floor: number, panels: Panel[]): THREE.Texture {
+  const s = new THREE.Scene(), gen = new THREE.PMREMGenerator(gl), trash: { dispose: () => void }[] = [];
+  const box = (w: number, h: number, d: number, p: [number, number, number], m: THREE.Material) => { const g = new THREE.BoxGeometry(w, h, d), o = new THREE.Mesh(g, m); o.position.set(...p); s.add(o); trash.push(g, m); };
+  box(20, 14, 20, [0, 3, 0], new THREE.MeshBasicMaterial({ color: wall, side: THREE.BackSide })); box(20, 0.2, 20, [0, -3.4, 0], new THREE.MeshBasicMaterial({ color: floor }));
+  for (const [w, h, x, y, z, c, k] of panels) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) }), g = new THREE.PlaneGeometry(w, h), o = new THREE.Mesh(g, m); m.side = THREE.DoubleSide; o.position.set(x, y, z); o.lookAt(0, 0.5, 0); s.add(o); trash.push(g, m); }
+  const t = gen.fromScene(s, 0.035).texture; gen.dispose(); trash.forEach((x) => x.dispose()); return t;
+}
+/** 障子の桟で区切られた明かり。金や漆に、和室らしい映り込みを作る */
+function shoji(c: number, k: number, x: number, z: number, along: 'x' | 'z'): Panel[] { const a: Panel[] = []; for (let i = -2; i <= 2; i++) for (let j = 0; j < 2; j++) a.push([1.75, 2.5, along === 'x' ? x + i * 2 : x, 0.6 + j * 2.8, along === 'z' ? z + i * 2 : z, c, k]); return a; }
+const HOUR_ENV: Record<Phase, (gl: THREE.WebGLRenderer) => THREE.Texture> = {
+  morning: (gl) => bake(gl, 0x5a4c3f, 0x4c4128, [...shoji(0xfff0d8, 6, 0, -9.4, 'x'), ...shoji(0xffe9c8, 4, 9.4, 0, 'z'), [3, 3, -6, 6, 6, 0xffd9a8, 3]]),
+  noon: (gl) => bake(gl, 0x6b6052, 0x575035, [...shoji(0xffffff, 7, 0, -9.4, 'x'), ...shoji(0xfff6e2, 5, 9.4, 0, 'z'), [3, 3, -6, 6, 6, 0xfff0d8, 3]]),
+  evening: (gl) => bake(gl, 0x50301f, 0x40291a, [...shoji(0xff9a4a, 7, 0, -9.4, 'x'), ...shoji(0xff8a40, 4, 9.4, 0, 'z'), [2, 3, 6, 1, 6, 0xffa050, 9], [3, 3, -6, 6, 6, 0xffb070, 3]]),
+  night: (gl) => bake(gl, 0x1c1713, 0x1a130c, [[2, 3.2, 7, 1, 3, 0xff9a48, 26], [2, 3.2, -8, 1, -3, 0xff9a48, 18], [3, 3, 0, 7, -7, 0xffa65a, 9], ...shoji(0x4060a0, 0.7, 0, -9.4, 'x')]),
+};
+const GLOW_ENV: Record<Glow, (gl: THREE.WebGLRenderer) => THREE.Texture> = {
+  warm: (gl) => bake(gl, 0x100b08, 0x080605, [[2.2, 5, 7.5, 2.4, 3, 0xffb066, 26], [1.4, 5, -8, 2.5, 1, 0xff8c42, 12], [7, 1.2, 0, 8, -2, 0xfff0d8, 9], [5, 3, 0, 3, -9.4, 0x7a3c18, 3]]),
+  cool: (gl) => bake(gl, 0x070a10, 0x05070b, [[3, 6, -7.5, 3, 3, 0xbcd4ff, 18], [1, 6, 8, 2, -1, 0x6d92e6, 12], [6, 1.2, 0, 8, -2, 0xe4eeff, 8], [2, 2, 6, 0.5, 6, 0xffb878, 5]]),
+  rim: (gl) => bake(gl, 0x040404, 0x030303, [[1, 7, 8, 2.5, -5, 0xfff2dd, 40], [1, 7, -8, 2.5, -5, 0xfff2dd, 40], [5, 0.9, 0, 8, 0, 0xffe3ba, 11], [1.4, 1.4, 1, 3, 9, 0xffd9a6, 3]]),
+};
+const lamps: Record<Glow, [key: number, keyPower: number, rim: number, rimPower: number]> = { warm: [0xffc78e, 120, 0xffe9cf, 90], cool: [0xcfe0ff, 110, 0x88aaff, 130], rim: [0xffe6c8, 26, 0xfff4e2, 260] };
+
+export function Lights() {
+  const { gl, scene } = useThree(), photo = useSel((s) => s.view === 'photo'), glow = useSel((s) => s.glow), phase = useSel((s) => s.phase), high = useSettings().quality;
+  const sun = useRef<THREE.DirectionalLight>(null), hemi = useRef<THREE.HemisphereLight>(null), hand = useRef<THREE.SpotLight>(null), fill = useRef<THREE.PointLight>(null);
+  const envs = useMemo(() => new Map<string, THREE.Texture>(), []), target = useMemo(() => { const o = new THREE.Object3D(); o.position.set(0, 0, -8); return o; }, []), bench = useMemo(() => { const o = new THREE.Object3D(); o.position.set(BENCH[0], BENCH[1] + 0.3, BENCH[2]); return o; }, []);
+  const env = (k: string, f: (g: THREE.WebGLRenderer) => THREE.Texture) => { let t = envs.get(k); if (!t) envs.set(k, (t = f(gl))); return t; };
+  useEffect(() => { if (sky.to !== phase) { sky.from = sky.to; sky.to = phase; sky.k = 0; } }, [phase]);
+  useEffect(() => () => { envs.forEach((t) => t.dispose()); envs.clear(); }, [envs]);
+  const size = high === 'high' ? 2048 : 1024, tint = useMemo(() => [new THREE.Color(), new THREE.Color()] as const, []);
+  useFrame((_, dt) => {
+    if (sky.k < 1) sky.k = Math.min(1, sky.k + dt / 2.4);
+    const now = sky.k > 0.5 ? sky.to : sky.from;
+    scene.environment = photo ? env(`g:${glow}`, GLOW_ENV[glow]) : env(now, HOUR_ENV[now]);
+    scene.environmentIntensity = photo ? 1 : mixHour((h) => h.env) * (0.35 + 0.65 * Math.abs(sky.k * 2 - 1)); if (!photo) relight(scene.environment, scene.environmentIntensity);
+    const s = sun.current!, d: [number, number, number] = [mixHour((h) => h.sun[0]), mixHour((h) => h.sun[1]), mixHour((h) => h.sun[2])], l = Math.hypot(...d);
+    s.position.set(target.position.x - (d[0] / l) * 60, target.position.y - (d[1] / l) * 60, target.position.z - (d[2] / l) * 60);
+    s.color.copy(tint[0].set(HOURS[sky.from].sunColor)).lerp(tint[1].set(HOURS[sky.to].sunColor), sky.k); s.intensity = photo ? 0 : mixHour((h) => h.sunPower);
+    hemi.current!.color.copy(tint[0].set(HOURS[sky.from].sky)).lerp(tint[1].set(HOURS[sky.to].sky), sky.k); hemi.current!.intensity = photo ? 0 : mixHour((h) => h.skyPower) * 2.2;
+    const near = store.view === 'bench'; hand.current!.intensity += ((photo ? 0 : near ? 210 : 90) - hand.current!.intensity) * Math.min(1, dt * 3);
+    fill.current!.intensity += ((store.view === 'market' && !photo ? 95 : 0) - fill.current!.intensity) * Math.min(1, dt * 3);
+  });
+  const block = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), []);
+  const [key, kp, rim, rp] = lamps[glow];
+  return (
+    <>
+      <primitive object={target} /><primitive object={bench} />
+      <directionalLight ref={sun} target={target} castShadow shadow-mapSize={[size, size]} shadow-bias={-0.0006} shadow-normalBias={0.06} shadow-radius={3}><orthographicCamera attach="shadow-camera" args={[-34, 34, 34, -34, 10, 130]} /></directionalLight>
+      <hemisphereLight ref={hemi} groundColor={0x5a4632} />
+      {/* 手元の灯り */}
+      <spotLight ref={hand} target={bench} position={[BENCH[0] - 4.5, BENCH[1] + 9, BENCH[2] + 3.5]} color={0xffe2ba} angle={0.42} penumbra={0.9} distance={26} decay={2} castShadow={high !== 'low'} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.012} shadow-camera-near={4} shadow-camera-far={18} shadow-radius={4} />
+      <pointLight ref={fill} color={0xffe3c0} position={[MARKET[0] - 2, MARKET[1] + 7, MARKET[2] + 8]} distance={24} decay={2} intensity={0} />
+      {/* 屋根と障子。姿は見せず、日の光だけを遮る */}
+      <mesh castShadow material={block} position={[0, ROOM.top + 1, -5]} rotation-x={Math.PI / 2}><planeGeometry args={[60, 64]} /></mesh>
+      {[-18.3, 18.3].map((x) => <mesh key={x} castShadow material={block} position={[x, 6, ROOM.front]}><planeGeometry args={[17.4, 16]} /></mesh>)}
+      {[-28, 28].map((x) => <mesh key={x} castShadow material={block} position={[x, 9, -5]} rotation-y={Math.PI / 2}><planeGeometry args={[60, 34]} /></mesh>)}
+      {photo && <group position={[0, 80, 0]}><Key p={[4.5, 5.4, 4]} c={key} k={kp} /><Key p={[-4.6, 3.4, -4.6]} c={rim} k={rp} /><Key p={[4.8, 2.8, -4.4]} c={rim} k={rp * 0.6} /></group>}
+    </>
+  );
+}
+function Key({ p, c, k }: { p: [number, number, number]; c: number; k: number }) {
+  const at = useMemo(() => new THREE.Object3D(), []); at.position.set(0, 0.6, 0);
+  return <><primitive object={at} /><spotLight target={at} position={p} color={c} intensity={k} angle={0.4} penumbra={1} distance={18} decay={2} castShadow={p[2] > 0} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.012} shadow-camera-near={2} shadow-camera-far={14} shadow-radius={5} /></>;
+}

@@ -1,0 +1,53 @@
+/** カメラ。店を見渡す・近づく・手元に寄る・撮る */
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { settings } from '../settings';
+import { store, useSel } from '../store';
+import { hand } from './hand';
+import { STAGE, VIEWS, type P3 } from './places';
+
+interface Cam { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
+const cam = (): Cam => ({ eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 45 }), ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+/** 撮影の動き。0〜1 をくり返す */
+export const reel = { t: 0, spin: 0 };
+
+export function Rig() {
+  const { camera, gl, size } = useThree(), view = useSel((s) => s.view), offer = useSel((s) => s.offer), title = useSel((s) => s.mode === 'title'), bench = useSel((s) => s.session?.form ?? s.item?.form ?? ''), shot = useSel((s) => s.shot), form = useSel((s) => s.photo?.form ?? '');
+  const from = useMemo(cam, []), now = useMemo(cam, []), to = useMemo(cam, []), k = useRef(1), lower = useRef(0.3), look = useMemo(() => ({ x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, on: false, mx: 0, my: 0 }), []);
+  const near = view === 'bench' || (view === 'market' && offer !== null);
+  useEffect(() => { from.eye.copy(now.eye); from.at.copy(now.at); from.fov = now.fov; k.current = 0; look.tx = look.ty = 0; }, [view, near, bench === '', title, from, now, look]); // eslint-disable-line
+  useEffect(() => { if (view === 'photo') { reel.t = 0; k.current = 1; } }, [view, shot, form]);
+  useEffect(() => {
+    // 店を見回す。ドラッグで首を振る。手元にいる間は Hold が受け持つ
+    const el = gl.domElement, down = (e: PointerEvent) => { if (near || store.view === 'photo') return; look.on = true; look.px = e.clientX; look.py = e.clientY; }, up = () => { look.on = false; };
+    const move = (e: PointerEvent) => { look.mx = e.clientX / window.innerWidth - 0.5; look.my = e.clientY / window.innerHeight - 0.5; if (!look.on) return; look.tx += (e.clientX - look.px) * 0.0022; look.ty += (e.clientY - look.py) * 0.0018; look.px = e.clientX; look.py = e.clientY; };
+    el.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    return () => { el.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+  }, [gl, near, look]);
+
+  useFrame(({ clock }, dt0) => {
+    const dt = Math.min(0.05, dt0), t = clock.elapsedTime, c = camera as THREE.PerspectiveCamera, moving = settings().motion, tall = size.width / size.height;
+    if (view === 'photo') {
+      reel.t += dt; const g = reel.t, r = hand.reach * (tall < 1 ? 1 / Math.max(0.55, tall) : 1); lower.current += ((store.hud && !store.recording ? 0.42 : 0.04) - lower.current) * Math.min(1, dt * 4);
+      if (shot === 'turn') { now.eye.set(STAGE[0] + Math.sin(g * 0.11) * 0.35 * r, STAGE[1] + hand.pivot.y + r * (0.55 + 0.1 * Math.sin(g * 0.16)), STAGE[2] + r * 3.7); now.at.set(STAGE[0], STAGE[1] + hand.pivot.y - lower.current * r, STAGE[2]); now.fov = 31; }
+      else if (shot === 'drift') { const f = 0.5 - 0.5 * Math.cos((g / 30) * Math.PI * 2), a = -0.55 + 1.1 * f; now.eye.set(STAGE[0] + Math.sin(a) * r * (3.9 - 1.5 * f), STAGE[1] + hand.pivot.y + r * (1.05 - 0.55 * f), STAGE[2] + Math.cos(a) * r * (3.9 - 1.5 * f)); now.at.set(STAGE[0], STAGE[1] + hand.pivot.y - lower.current * r * (1 - f * 0.4), STAGE[2]); now.fov = 30; }
+      else { const a = Math.sin(g * 0.16) * 0.5, h = Math.sin(g * 0.23) * 0.3; now.eye.set(STAGE[0] + Math.sin(a) * r * 1.42, STAGE[1] + hand.pivot.y + r * (0.36 + h * 0.5), STAGE[2] + Math.cos(a) * r * 1.42); now.at.set(STAGE[0] + a * 0.2 * r, STAGE[1] + hand.pivot.y + r * (0.06 + h * 0.45), STAGE[2] + 0.2 * r); now.fov = 26; }
+    } else {
+      if (near) {
+        // 縦長の画面では、横幅に収まるまで下がる
+        const fov = 30, fit = Math.max(1, 0.98 / tall), d = (hand.reach / Math.tan((fov * Math.PI) / 360)) * 1.06 * hand.zoom * fit, up = view === 'bench' ? 0.5 : 0.22; to.at.copy(hand.pivot); to.eye.set(hand.pivot.x, hand.pivot.y + Math.sin(up) * d, hand.pivot.z + Math.cos(up) * d); to.fov = fov;
+        const shift = tall > 1.2 && view === 'market' ? hand.reach * 0.62 * hand.zoom : 0; to.eye.x += shift; to.at.x += shift; to.at.y -= view === 'bench' ? hand.reach * 0.07 : 0;
+      } else {
+        const v = VIEWS[view as Exclude<typeof view, 'bench'>], w = title ? 0.35 : 1; to.eye.set(...(v.eye as P3)); to.at.set(...(v.at as P3)); to.fov = v.fov * (tall < 1 ? 1.32 : tall < 1.4 ? 1.12 : 1);
+        if (title) { to.eye.x += Math.sin(t * 0.06) * 2.2 * (moving ? 1 : 0); to.eye.z -= 2 + Math.cos(t * 0.05) * 1.4 * (moving ? 1 : 0); to.eye.y -= 1.2; }
+        look.tx = Math.max(-v.turn, Math.min(v.turn, look.tx)); look.ty = Math.max(-0.22, Math.min(0.26, look.ty)); look.x += (look.tx + (moving ? -look.mx * 0.05 * w : 0) - look.x) * (1 - Math.exp(-dt * 7)); look.y += (look.ty + (moving ? -look.my * 0.03 * w : 0) - look.y) * (1 - Math.exp(-dt * 7));
+        const dx = to.at.x - to.eye.x, dy = to.at.y - to.eye.y, dz = to.at.z - to.eye.z, cy = Math.cos(look.x), sy = Math.sin(look.x), flat = Math.hypot(dx, dz); to.at.set(to.eye.x + dx * cy + dz * sy, to.eye.y + dy + Math.tan(look.y) * flat, to.eye.z - dx * sy + dz * cy);
+      }
+      k.current = moving ? Math.min(1, k.current + dt / 1.15) : 1; const e = ease(k.current);
+      now.eye.lerpVectors(from.eye, to.eye, e); now.at.lerpVectors(from.at, to.at, e); now.fov = from.fov + (to.fov - from.fov) * e; if (e < 1) now.eye.y += Math.sin(e * Math.PI) * 0.5;
+    }
+    c.position.copy(now.eye); c.up.set(0, 1, 0); c.lookAt(now.at); if (Math.abs(c.fov - now.fov) > 0.001) { c.fov = now.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+  });
+  return null;
+}

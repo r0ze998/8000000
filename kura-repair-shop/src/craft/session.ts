@@ -131,7 +131,7 @@ export class Session {
 
   lift() { this.last = null; }
   /** 道具を p に当てる。前の点から離れていれば、間を埋めて一筆につなぐ */
-  touch(tool: ToolId, p: V3, n: V3, uv: readonly [number, number], g: Gear, at: number, back = false): Touch {
+  touch(tool: ToolId, p: V3, n: V3, uv: readonly [number, number], g: Gear, at: number, back = false, /** 外れた破片は手の中で裏返しながら拭く。表に触れれば裏も同じだけ進む */ both = false): Touch {
     const step = this.now, out: Touch = { removed: 0, laid: 0, worn: 0 };
     if (!step) return out;
     const r = radiusOf(step, tool, g), prev = this.last;
@@ -145,10 +145,10 @@ export class Session {
       this.dab(step, tool, q, back ? [NaN, 0, 0] : n, r, speed, out);
     }
     // 漆は割れ目に滲みて裏へ抜ける。器の内と外は同じ筆で仕上がる
-    if (this.shape.twin && ['urushi', 'togi', 'maki'].includes(step)) {
+    if (this.shape.twin && (both || ['urushi', 'togi', 'maki'].includes(step))) {
       const [side, s, t] = locate(this.shape, uv[0], uv[1]), o: V3 = [0, 0, 0];
       this.shape.patches[side ? 0 : 1]!.pos(s, t, o);
-      this.dab(step, tool, o, [NaN, 0, 0], r, speed, { removed: 0, laid: 0, worn: 0 });
+      this.dab(step, tool, o, [NaN, 0, 0], both ? r * 1.25 : r, speed, { removed: 0, laid: 0, worn: 0 });
     }
     this.version++;
     return out;
@@ -163,8 +163,8 @@ export class Session {
       switch (step) {
         // 刷毛は乾いた埃だけ、布巾は固着した汚れまで。乾いた埃に濡れ布巾を当てると、泥になって落ちにくい
         case 'dust': if (tool === 'brush') out.removed += cut(i, 0, 0.17 * e, 0.12 + 0.32 * (map[i * 4 + 1]! / 255)); else { out.removed += cut(i, 0, (R > 0.55 ? 0.05 : 0.13) * e); add(i, 2, 0.5 * e); } break;
-        case 'stain': if (tool === 'brush') out.removed += cut(i, 0, 0.08 * e, 0.5); else { out.removed += cut(i, 0, 0.095 * e); if (R < 0.05) wear(i, 0.022 * e); } break;
-        case 'polish': if (tool === 'cloth') out.removed += cut(i, 0, 0.035 * e); else { out.removed += cut(i, 0, 0.13 * e); if (R < 0.05) wear(i, 0.026 * e); } break;
+        case 'stain': if (tool === 'brush') out.removed += cut(i, 0, 0.08 * e, 0.5); else { out.removed += cut(i, 0, 0.095 * e); if (R < 0.05) wear(i, 0.008 * e); } break;
+        case 'polish': if (tool === 'cloth') out.removed += cut(i, 0, 0.035 * e); else { out.removed += cut(i, 0, 0.13 * e); if (R < 0.05) wear(i, 0.01 * e); } break;
         case 'rust': if (tool === 'brush') { out.removed += cut(i, 0, 0.04 * e); if (R < 0.05) wear(i, 0.0012 * e); } else { out.removed += cut(i, 0, 0.15 * e); if (R < 0.06) wear(i, 0.06 * e); } break;
         case 'urushi': case 'makie': case 'lining': { const k = i * 4 + 1, v = 255 * Math.min(1, w * 1.7); if (v > m[k]!) { out.laid += (v - m[k]!) * area[i]!; m[k] = v; } break; }
         // 研ぎは線の上を均し、はみ出した漆を削る。釉に当て続けると肌が曇る
