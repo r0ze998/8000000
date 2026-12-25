@@ -7,7 +7,8 @@
 
 .completion h2 {
   font-family: var(--font-display);
-  font-size: 24px;
+  /* 「ようこそお参りくださいました」が、狭い画面でも1行に入る大きさ */
+  font-size: min(24px, 5.2vw);
   font-weight: 400;
 }
 

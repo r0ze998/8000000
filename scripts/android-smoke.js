@@ -101,8 +101,12 @@ const step = async (name, run) => {
     await select.selectOption('7');
     await sleep(1500);
     check('毎日のお知らせを予約する', adb('shell', 'dumpsys', 'alarm').includes(PKG) && (await select.inputValue()) === '7');
-    await select.scrollIntoViewIfNeeded();
+    await select.evaluate(element => element.scrollIntoView({ block: 'center' }));
     shot('04-settings');
+    await page.locator('.profile-row', { hasText: '空の色' }).locator('select').selectOption('night');
+    await sleep(1000);
+    shot('04-settings-night');
+    await page.locator('.profile-row', { hasText: '空の色' }).locator('select').selectOption('auto');
   });
 
   await step('控えを書き出す', async () => {

@@ -43,16 +43,23 @@ export const hideSplash = (): void => {
   if (isNative()) quietly(SplashScreen.hide());
 };
 
+/** 古い WebView では画面が上下の帯の下まで広がらず、帯はいつも明るい空の色になる */
+const hasPaleBars = (): boolean => {
+  const version = /Android.*Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
+  return version !== undefined && Number(version) < 140;
+};
+
 /** 画面上部の時計などを、空の色の上でも読めるようにする */
 export const setBarsForSky = (sky: Sky): void => {
   if (!isNative()) return;
-  const style = sky === 'dusk' || sky === 'night' ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
+  const isDark = (sky === 'dusk' || sky === 'night') && !hasPaleBars();
+  const style = isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
   quietly(SystemBars.setStyle({ style }));
 };
 
 /** 規約などのページへ移るときは、端末の明暗の設定に合わせる */
 export const resetBars = (): void => {
-  if (isNative()) quietly(SystemBars.setStyle({ style: SystemBarsStyle.Default }));
+  if (isNative()) quietly(SystemBars.setStyle({ style: hasPaleBars() ? SystemBarsStyle.Light : SystemBarsStyle.Default }));
 };
 
 export const tapLightly = (): void => {
