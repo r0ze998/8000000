@@ -10,7 +10,7 @@ import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import {
   canPlaceAt,
   countInventory,
-  countVisitedShrines,
+  countRewardedShrines,
   findYashiroVisit,
   getLandStage,
   getNextLandStage,
@@ -264,7 +264,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           <button type="button" className="my-shrine-goal" onClick={onExplore}>
             <PartThumb id={milestone.parts[0] as PartId} size={52} />
             <span>
-              あと{milestone.shrines - countVisitedShrines(state)}社の参拝で
+              あと{milestone.shrines - countRewardedShrines(state)}社の参拝で
               <b>{getPart(milestone.parts[0] as PartId).name}</b>
             </span>
             <Icon name="chevron" size={20} />

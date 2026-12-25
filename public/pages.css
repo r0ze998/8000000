@@ -1,0 +1,84 @@
+:root {
+  color-scheme: light dark;
+  --ground: #fcfdfe;
+  --ink: #1a2947;
+  --accent: #b93019;
+  --line: #e1e7ef;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #17234a;
+    --ink: #eef3ff;
+    --accent: #ff9c86;
+    --line: #2d3d6e;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px/1.85 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif;
+  -webkit-text-size-adjust: 100%;
+  word-break: auto-phrase;
+}
+
+main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 24px calc(48px + env(safe-area-inset-bottom));
+}
+
+h1 {
+  margin: 16px 0 24px;
+  font: 400 30px/1.4 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+}
+
+h2 {
+  margin: 40px 0 8px;
+  font-size: 18px;
+}
+
+p,
+ul {
+  margin: 0 0 16px;
+}
+
+ul {
+  padding-left: 1.3em;
+}
+
+li {
+  margin-bottom: 6px;
+}
+
+a {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+main > p:first-child a,
+footer a {
+  display: inline-block;
+  padding: 8px 0;
+}
+
+.button {
+  display: inline-block;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: #c93a22;
+  color: #fff;
+  text-decoration: none;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}

@@ -6,6 +6,7 @@ import { OmikujiResult, PartId, Reward, VisitRecord } from '../../../types';
 import { canDrawOmikuji } from '../../../utils/shrineGame';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
+import BackupPrompt from '../../common/BackupPrompt';
 import VisitSeal from '../profile/VisitSeal';
 import './CompletionModal.css';
 
@@ -19,16 +20,18 @@ export interface Completion {
 interface CompletionModalProps {
   completion: Completion;
   game: ShrineGame;
+  shrineName: string;
   onPlace: (id: PartId) => void;
   onClose: () => void;
 }
 
-const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, onPlace, onClose }) => {
+const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onClose }) => {
   const { title, reward, visit } = completion;
   const [omikuji, setOmikuji] = useState<{ result: OmikujiResult; parts: PartId[] } | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const firstPart = reward.parts[0] as PartId;
-  const yashiro = getGreatShrine(firstPart);
+  // 慰霊の神社では何も授からない
+  const firstPart: PartId | undefined = reward.parts[0];
+  const yashiro = firstPart && getGreatShrine(firstPart);
   const canDraw = canDrawOmikuji(game.state, Date.now());
 
   // 振っている間に閉じたら引かなかったことにして、あとで引けるようにする
@@ -41,7 +44,6 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, onP
     }, 900);
     return () => clearTimeout(timer);
   }, [isDrawing, drawOmikuji]);
-
 
   return (
     <Modal title={omikuji ? 'おみくじ' : title} onClose={onClose}>
@@ -61,19 +63,28 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, onP
         </div>
       ) : (
         <div className="completion">
-          <div className="completion-picture">
-            {yashiro ? <PartThumb id={firstPart} size={250} /> : visit ? <VisitSeal visit={visit} size={164} /> : <PartThumb id={firstPart} size={190} />}
+          <div className={`completion-picture ${firstPart ? '' : 'quiet'}`}>
+            {firstPart && yashiro ? (
+              <PartThumb id={firstPart} size={250} />
+            ) : visit ? (
+              <VisitSeal visit={visit} size={164} />
+            ) : (
+              firstPart && <PartThumb id={firstPart} size={190} />
+            )}
           </div>
           <h2>{title}</h2>
-          {yashiro && (
+          {firstPart && yashiro && (
             <p className="completion-yashiro">
               <b>{yashiro.name}</b>の写しを授かりました
               <small>{getPart(firstPart).description}</small>
             </p>
           )}
-          <p className="completion-lead">文化資本 +{reward.culturalCapital}</p>
+          <p className="completion-lead">
+            {firstPart ? `文化資本 +${reward.culturalCapital}` : '参拝帳に記録しました'}
+          </p>
           {reward.grownTo && <p className="completion-grown">境内が「{reward.grownTo.name}」に広がりました</p>}
           <PartList parts={yashiro ? reward.parts.slice(1) : reward.parts} />
+          {visit && <BackupPrompt state={game.state} shrineName={shrineName} />}
         </div>
       )}
 
@@ -85,9 +96,11 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, onP
             </span>
           </button>
         ) : (
-          <button type="button" className="button button-primary" onClick={() => onPlace(firstPart)}>
-            {yashiro ? 'この社' : getPart(firstPart).name}を境内に置く
-          </button>
+          firstPart && (
+            <button type="button" className="button button-primary" onClick={() => onPlace(firstPart)}>
+              {yashiro ? 'この社' : getPart(firstPart).name}を境内に置く
+            </button>
+          )
         )}
         <button type="button" className="button button-plain" onClick={onClose}>
           閉じる

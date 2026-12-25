@@ -27,6 +27,22 @@
   font-weight: 700;
 }
 
+/* 補足の文字を押す場所。見た目より広く押せるようにする */
+.welcome-restore {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.welcome-note a {
+  color: inherit;
+  font-weight: 700;
+}
+
 .welcome-note {
   font-size: 13px;
   text-align: center;

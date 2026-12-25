@@ -2,8 +2,11 @@ import React, { useRef, useState } from 'react';
 import { APP_VERSION } from '../../../constants';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { SkySetting } from '../../../types';
+import { exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
+import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
 import { calculateStreak, countVisitedShrines } from '../../../utils/shrineGame';
+import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
 import GreatShrineBook from './GreatShrineBook';
 import VisitSeal from './VisitSeal';
@@ -30,10 +33,11 @@ const SKY_OPTIONS: Array<{ value: SkySetting; label: string }> = [
 const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestoreName, onExplore, onOpenShrine }) => {
   const { state } = game;
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
-  const [pendingBackup, setPendingBackup] = useState<{ game: unknown; shrineName?: unknown } | null>(null);
+  const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
   const [isResetting, setIsResetting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const mark = loadBackupMark();
   const visits = [...state.visits].reverse();
   const prayedMinutes = Math.round(state.prayers.reduce((sum, prayer) => sum + prayer.duration, 0) / 60);
   const stats = [
@@ -43,13 +47,8 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
     { label: '文化資本', value: state.culturalCapital, unit: '' }
   ];
 
-  const handleExport = () => {
-    const blob = new Blob([JSON.stringify({ shrineName, game: state })], { type: 'application/json' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `8000000-${formatDate(Date.now()).replace(/\//g, '-')}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  const handleExport = async () => {
+    if (await exportBackup(state, shrineName)) setBackupMessage('記録の控えを書き出しました');
   };
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -57,19 +56,18 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
     event.target.value = '';
     if (!file) return;
     try {
-      const data = JSON.parse(await file.text());
-      if (!data?.game) throw new Error('記録が入っていません');
+      setPendingBackup(await readBackup(file));
       setBackupMessage(null);
-      setPendingBackup(data);
     } catch {
-      setBackupMessage('このファイルは読めませんでした。書き出したファイルを選んでください');
+      setBackupMessage(READ_ERROR);
     }
   };
 
   const handleRestore = () => {
-    const succeeded = game.restore(pendingBackup?.game);
-    if (succeeded && typeof pendingBackup?.shrineName === 'string') onRestoreName(pendingBackup.shrineName.slice(0, 10));
-    setBackupMessage(succeeded ? '記録を読み込みました' : 'このファイルは読めませんでした。書き出したファイルを選んでください');
+    const restored = game.restore(pendingBackup?.game);
+    if (restored) markBackedUp(restored);
+    if (restored && typeof pendingBackup?.shrineName === 'string') onRestoreName(pendingBackup.shrineName.slice(0, 10));
+    setBackupMessage(restored ? '記録を読み込みました' : READ_ERROR);
     setPendingBackup(null);
   };
 
@@ -142,7 +140,8 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
         <div className="profile-row profile-backup">
           <span>
             記録の控え
-            <small>記録はこの端末のブラウザにだけあります。ブラウザのデータを消すと失われるので、ときどき書き出してください。</small>
+            <small>記録はこの端末のブラウザにだけあります。ブラウザのデータを消すか、端末を替えると失われます。ときどき書き出し、新しい端末で読み込んでください。</small>
+            <small>{mark ? `前回の控え: ${formatDate(mark.timestamp)}` : 'まだ控えを書き出していません'}</small>
           </span>
           <div>
             <button type="button" className="button button-small" onClick={handleExport}>書き出す</button>
@@ -151,6 +150,14 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={handleFile} />
         </div>
         {backupMessage && <p className="profile-message" role="status">{backupMessage}</p>}
+        {mayLoseRecords() && (
+          <div className="profile-keep">
+            <b>iPhoneとiPadでは、ホーム画面から開いてください</b>
+            <p>ブラウザのままだと、7日ほど開かないうちに記録が消えることがあります。</p>
+            <KeepGuide />
+            <p>ホーム画面のアプリには、今の記録が引き継がれません。先に控えを書き出し、ホーム画面から開いたあとに読み込んでください。</p>
+          </div>
+        )}
         <div className="profile-row">
           <span>最初からやり直す</span>
           <button type="button" className="button button-small" onClick={() => setIsResetting(true)}>記録を消す</button>
@@ -161,6 +168,12 @@ const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestore
         8000000 バージョン{APP_VERSION}。非公式のアプリで、各神社との提携はありません。ブロックチェーンにはまだつながっておらず、記録は外に送りません。
         神社の名前と位置は Wikidata（CC0）、大社の様式と祭神はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
       </p>
+
+      <nav className="profile-links" aria-label="このアプリについて">
+        <a href="terms.html">利用規約</a>
+        <a href="privacy.html">プライバシーポリシー</a>
+        <a href="contact.html">お問い合わせ</a>
+      </nav>
 
       {pendingBackup && (
         <Modal title="記録を読み込む" onClose={() => setPendingBackup(null)}>

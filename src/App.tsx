@@ -21,12 +21,16 @@ import { PRAYER_TYPES } from './constants/prayerTypes';
 import { getPart } from './constants/shrineParts';
 
 // Hooks
+import { STORAGE_KEYS } from './constants';
 import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 
 // Types
 import { PartId, Shrine } from './types';
 
 // Utils
+import { loadFromLocalStorage, saveToLocalStorage } from './utils';
+import { markBackedUp } from './utils/backup';
+import { askToKeepRecords, mayLoseRecords } from './utils/deviceUtils';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell } from './utils/soundUtils';
 
@@ -60,6 +64,7 @@ const App: React.FC = () => {
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isAlertClosed, setIsAlertClosed] = useState(false);
+  const [isKeepNoticeClosed, setIsKeepNoticeClosed] = useState(() => loadFromLocalStorage(STORAGE_KEYS.KEEP_NOTICE_CLOSED, false));
   const [now, setNow] = useState(() => new Date());
 
   const { needsOnboarding, isLoading, completeOnboarding } = useOnboarding();
@@ -100,6 +105,7 @@ const App: React.FC = () => {
     (shrine: Shrine) => {
       const result = recordVisit(shrine);
       if (!result) return;
+      askToKeepRecords();
       setCompletion({
         title: 'ようこそお参りくださいました',
         reward: result.reward,
@@ -117,6 +123,12 @@ const App: React.FC = () => {
     [openTab]
   );
 
+  // はじめる前の案内と同じ内容なので、そこを通った人には出さない
+  const closeKeepNotice = () => {
+    setIsKeepNoticeClosed(true);
+    saveToLocalStorage(STORAGE_KEYS.KEEP_NOTICE_CLOSED, true);
+  };
+
   if (isLoading) return <div className="app" data-sky={sky} />;
 
   if (needsOnboarding) {
@@ -129,6 +141,18 @@ const App: React.FC = () => {
           onStart={name => {
             updateShrineName(name);
             completeOnboarding();
+            closeKeepNotice();
+            askToKeepRecords();
+          }}
+          onRestore={backup => {
+            const restored = game.restore(backup.game);
+            if (!restored) return false;
+            markBackedUp(restored);
+            if (typeof backup.shrineName === 'string') updateShrineName(backup.shrineName.slice(0, 10));
+            completeOnboarding();
+            closeKeepNotice();
+            askToKeepRecords();
+            return true;
           }}
         />
       </div>
@@ -216,10 +240,32 @@ const App: React.FC = () => {
         </div>
       )}
 
+      {mayLoseRecords() && !isKeepNoticeClosed && !completion && activeTab === 'myshrine' && (
+        <div className="app-alert" role="status">
+          <p>
+            iPhoneとiPadでは、7日ほど開かないと記録が消えることがあります
+            <button
+              type="button"
+              className="app-alert-action"
+              onClick={() => {
+                closeKeepNotice();
+                openTab('profile');
+              }}
+            >
+              残す方法を見る
+            </button>
+          </p>
+          <button type="button" aria-label="閉じる" onClick={closeKeepNotice}>
+            <Icon name="close" size={20} />
+          </button>
+        </div>
+      )}
+
       {completion && (
         <CompletionModal
           completion={completion}
           game={game}
+          shrineName={shrineName}
           onPlace={id => {
             setCompletion(null);
             openTab('myshrine');

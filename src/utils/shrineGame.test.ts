@@ -188,3 +188,23 @@ describe('大社の写し', () => {
     expect(visit(createInitialState(), 'a', at(5, 1)).reward.parts[0]).not.toMatch(/^yashiro-/);
   });
 });
+
+describe('慰霊の神社', () => {
+  const memorial: Shrine = { ...shrine('memorial'), name: '広島護国神社' };
+
+  test('参拝は記録するが、何も授からず、おみくじも引けない', () => {
+    const result = recordVisit(createInitialState(), memorial, at(5, 1), () => 0);
+    expect(result?.reward).toEqual({ culturalCapital: 0, parts: [], grownTo: null });
+    expect(result?.state.visits).toHaveLength(1);
+    expect(result?.state.inventory).toEqual(createInitialState().inventory);
+    expect(canDrawOmikuji(result!.state, at(5, 1))).toBe(false);
+    expect(recordVisit(result!.state, memorial, at(5, 1), () => 0)).toBeNull();
+  });
+
+  test('間に参拝しても、節目の建物を飛ばさない', () => {
+    const direct = visit(visit(createInitialState(), 'a', at(5, 1)).state, 'b', at(5, 2));
+    const first = visit(createInitialState(), 'a', at(5, 1)).state;
+    const between = recordVisit(first, memorial, at(5, 1), () => 0)!.state;
+    expect(visit(between, 'b', at(5, 2)).reward.parts).toEqual(direct.reward.parts);
+  });
+});

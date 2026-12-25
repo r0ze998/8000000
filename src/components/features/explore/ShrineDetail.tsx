@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { describeShrine, findGreatShrine, toYashiroId } from '../../../constants/greatShrines';
+import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Shrine } from '../../../types';
 import { formatDate, formatDistance } from '../../../utils/formatUtils';
 import { checkArrival, getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
-import { findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
+import { countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import './ShrineDetail.css';
@@ -34,6 +35,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const lastVisit = visits[visits.length - 1];
   const isDoneToday = hasVisitedToday(game.state, shrine.id, Date.now());
   const great = findGreatShrine(shrine.id);
+  const isMemorial = isMemorialShrine(shrine.name);
   const milestone = getNextMilestone(game.state);
 
   const handleVisit = async () => {
@@ -87,7 +89,9 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         <p className="shrine-detail-gift">
           {lastVisit
             ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）`
-            : milestone && milestone.shrines === new Set(game.state.visits.map(v => v.shrineId)).size + 1
+            : isMemorial
+            ? '参拝帳に記録できます。戦没者を慰霊する神社のため、部品や文化資本は授かりません'
+            : milestone && milestone.shrines === countRewardedShrines(game.state) + 1
             ? `はじめての参拝で「${milestone.parts.map(id => getPart(id).name)[0]}」を授かります`
             : 'はじめての参拝で「鳥居」を授かります'}
         </p>
@@ -104,10 +108,12 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         {isDoneToday ? '今日は参拝しました' : isChecking ? '位置を確かめています…' : '着いたので参拝する'}
       </button>
       <div className="shrine-detail-sub">
-        <button type="button" className="button" onClick={() => onPrayFromAfar(shrine)}>
-          <Icon name="pray" size={20} />
-          遠くから祈る
-        </button>
+        {!isMemorial && (
+          <button type="button" className="button" onClick={() => onPrayFromAfar(shrine)}>
+            <Icon name="pray" size={20} />
+            遠くから祈る
+          </button>
+        )}
         <a
           className="button"
           href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`}
@@ -120,6 +126,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       </div>
       <p className="shrine-detail-note">
         位置は参拝の確認にだけ使い、保存しません。神前では画面を閉じて、ゆっくりお参りください。
+        非公式のアプリで、神社との提携はありません。{great && '写しはアプリの中の絵で、神社の授与品ではありません。'}
       </p>
     </div>
   );
