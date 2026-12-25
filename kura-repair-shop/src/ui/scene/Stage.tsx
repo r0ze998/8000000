@@ -3,7 +3,7 @@ import { Html, MeshReflectorMaterial, PerformanceMonitor } from '@react-three/dr
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { kindOf, onShelf, priceOf, type FormId, type Item, type ToolId } from '../../engine';
+import { kindOf, onShelf, priceOf, summerRoom, type FormId, type Item, type ToolId } from '../../engine';
 import { TOOLS } from '../../craft/session';
 import { SHEET, shapeOf } from '../../craft/surface';
 import { t, yen, type Key } from '../i18n';
@@ -49,7 +49,7 @@ function Spot({ to, at, size, name, tip, on }: { to: View; at: P3; size: P3; nam
 }
 function Spots() {
   const st = useStore(), on = st.view === 'shop' && st.mode !== 'title' && !st.modal; useSettings();
-  return <><Spot on={on} to="bench" at={[BENCH[0], 3, BENCH[2]]} size={[9, 5, 5]} name="goBench" tip={[BENCH[0], 6.8, BENCH[2] - 1]} /><Spot on={on && st.mode === 'play'} to="shelf" at={[-24.4, 7, 6]} size={[5, 14, 19]} name="goShelf" tip={[-23, 10.6, 4]} /><Spot on={on && st.mode === 'play'} to="counter" at={[DESK[0] + 1, 2, DESK[2]]} size={[12, 5, 6]} name={st.guest ? 'goGuest' : 'goCounter'} tip={st.guest ? [GUEST[0], 11.6, GUEST[2]] : [DESK[0], 5.6, DESK[2]]} /><Spot on={on && st.phase === 'morning'} to="market" at={[MARKET[0], 1, MARKET[2]]} size={[17, 5, 7]} name="goMarket" tip={[MARKET[0], 4.4, MARKET[2]]} /></>;
+  return <><Spot on={on} to="bench" at={[BENCH[0], 3, BENCH[2]]} size={[9, 5, 5]} name="goBench" tip={[BENCH[0], 6.8, BENCH[2] - 1]} /><Spot on={on && st.mode === 'play'} to="shelf" at={[-24.4, 7, 6]} size={[5, 14, 19]} name="goShelf" tip={[-23, 10.6, 4]} /><Spot on={on && st.mode === 'play'} to="counter" at={[DESK[0] + 1, 2, DESK[2]]} size={[12, 5, 6]} name={st.guest ? 'goGuest' : 'goCounter'} tip={st.guest ? [GUEST[0], 11.6, GUEST[2]] : [DESK[0], 5.6, DESK[2]]} /><Spot on={on && st.mode === 'play' && summerRoom(st.dayNo)} to="garden" at={[29, 5, -3]} size={[3, 14, 16]} name="goGarden" tip={[29, 9.6, -6]} /><Spot on={on && st.phase === 'morning'} to="market" at={[MARKET[0], 1, MARKET[2]]} size={[17, 5, 7]} name="goMarket" tip={[MARKET[0], 4.4, MARKET[2]]} /></>;
 }
 
 const PIVOT: P3 = [BENCH[0], BENCH[1] + 1.05, BENCH[2]];

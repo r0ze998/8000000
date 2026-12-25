@@ -9,7 +9,7 @@ const T = {
   sandboxNote: ['好きな品を選んで、すぐに直せます。店の保存には影響しません。', 'Pick any piece and start mending. Your shop is not affected.'], shootIt: ['撮る', 'Film'],
   day: ['日目', 'Day'], morning: ['朝', 'Morning'], noon: ['昼', 'Midday'], evening: ['夕', 'Evening'], night: ['夜', 'Night'], rep: ['評判', 'Reputation'], hands: ['残りの手', 'Repairs left'], yen: ['手持ち', 'Purse'],
   toNoon: ['店を開ける', 'Open the shop'], toEvening: ['夕方まで待つ', 'Wait for evening'], toNight: ['店を閉める', 'Close up'], toMorning: ['灯りを消す', 'Put out the lamp'],
-  goMarket: ['古物市の荷', 'Market goods'], goBench: ['作業台', 'Workbench'], goShelf: ['陳列棚', 'Shelves'], goCounter: ['帳場', 'Counter'], goGuest: ['来客', 'Visitor'],
+  goMarket: ['古物市の荷', 'Market goods'], goBench: ['作業台', 'Workbench'], goShelf: ['陳列棚', 'Shelves'], goGarden: ['坪庭', 'Garden'], goCounter: ['帳場', 'Counter'], goGuest: ['来客', 'Visitor'],
   marketNote: ['ルーペを当てると、素性の分かる跡や、隠れた銘が見つかる。', 'Look through the loupe for signs of age, and hidden marks.'], buy: ['仕入れる', 'Buy'], sold: ['仕入れ済み', 'Bought'], found: ['銘あり', 'Signed'], loupe: ['ルーペ', 'Loupe'], loupeOn: ['ルーペを当てる', 'Use the loupe'], loupeOff: ['ルーペを置く', 'Put it down'],
   benchHead: ['どれを直しますか', 'What shall we mend?'], benchNone: ['いま直す品がない。朝の市で仕入れるか、依頼を引き受けよう。', 'Nothing to mend. Buy at the morning market, or accept an order.'], noHands: ['今日はもう手が回らない。', 'No strength left today.'], continueIt: ['続きから', 'Resume'], order: ['依頼品', 'Order'], own: ['店の品', 'Shop piece'], due: ['{n}まで', 'by {n}'], 
   next: ['次の工程へ', 'Next step'], finish: ['仕上げる', 'Finish'], chooseFinish: ['仕上げを選ぶ', 'Choose the finish'], wish: ['客の望み', "Client's wish"], suits: ['品に合う', 'Suits the piece'], spill: ['はみ出し', 'Spill'], wearing: ['削りすぎ', 'Overworked'], 

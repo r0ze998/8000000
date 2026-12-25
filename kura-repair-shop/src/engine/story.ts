@@ -163,10 +163,11 @@ export const INTRO: Partial<Record<ClientId, L>> = {
 };
 
 /* ---- 宵山の夜 ---- */
-export type Scene = 'street' | 'screen' | 'letter' | 'shop';
+export type Scene = 'street' | 'hoko' | 'screen' | 'letter' | 'shop';
 export interface Page { scene: Scene; who?: ClientId; text: L }
 const NIGHT = {
   open: l('日が落ちて、駒形提灯に灯が入った。鉾の上から、コンチキチンが降ってくる。旧家は格子を外し、通りから座敷が丸ごと見える。', 'The sun is down and the lanterns are lit. Kon-chiki-chin falls from the floats. The old houses have taken off their lattices, and from the street you see straight into the parlours.'),
+  hoko: l('近くで見上げる。柱も筋交いも、荒縄だけで締めてある。その上に、織物と金具と漆。ここにも、直しながら伝えてきた手がある。', 'Up close, posts and braces are bound with nothing but straw rope. Above them hang weavings, gilt and lacquer. Here too are hands that mended, and passed it on.'),
   none: l('松居の家の前は、格子が閉まったままだった。中で、誰かが灯りを消した。', "The lattice of the Matsui house was still shut. Inside, someone put out a light."),
   away: l('新町の家々に屏風が並ぶ。どれも、この店の知らない屏風だった。いつか、紹介してもらえる店になろう。', 'Screens stand in house after house along Shinmachi. None of them are known to you. One day, become a shop that people introduce.'),
   under: l('下張りの紙には、こうあった。「七月十九日、町内残らず焼け申し候。屏風のみ、濡れ布団にて守り候。右端の山、焼け落ち候。いつか戻り候折、これを手本にいたすべく候。」', 'The paper beneath read: "On the nineteenth of the seventh month our whole block burned. Only this screen we saved, under wet quilts. The float at the right was lost. Should it ever return, let this be its pattern."'),
@@ -191,7 +192,7 @@ const CLOSE = [
 ];
 /** 宵山の夜を、ここまでの縁と直し方から組み立てる */
 export function yoiyama(s: { bond: Partial<Record<ClientId, number>>; keeps: { story: CaseId; way: Way }[]; under: boolean }): Page[] {
-  const p: Page[] = [{ scene: 'street', text: NIGHT.open }], b = s.keeps.find((k) => k.story === 'byobu'), pair = b && SCREEN[b.way];
+  const p: Page[] = [{ scene: 'street', text: NIGHT.open }, { scene: 'hoko', text: NIGHT.hoko }], b = s.keeps.find((k) => k.story === 'byobu'), pair = b && SCREEN[b.way];
   if (pair) p.push({ scene: 'screen', text: pair[0] }, { scene: 'letter', text: s.under ? NIGHT.under : NIGHT.blind }, { scene: 'screen', who: 'matsui', text: pair[1] });
   else p.push({ scene: 'street', text: b ? NIGHT.none : NIGHT.away });
   const near = (Object.keys(CALL) as ClientId[]).filter((c) => (s.bond[c] ?? 0) >= 2); near.forEach((who) => p.push({ scene: 'shop', who, text: CALL[who]! }));

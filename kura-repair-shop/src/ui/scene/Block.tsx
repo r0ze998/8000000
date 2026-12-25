@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { settings, useSettings } from '../settings';
-import { useSel } from '../store';
+import { store, useSel } from '../store';
 import { HEAD_Y, around, faceGeo, faceTex, hairGeo, headGeo, mirror, onFace, type Face, type P } from './doll';
 import { FONT, Kit, build, discard, roll, tate, type P2 } from './kit';
 import { ROOM, STREET, air, type P3 } from './places';
@@ -53,13 +53,14 @@ function dress(k: Kit, v: number, trade: string, open: boolean) {
   if (v % 3 === 0) k.at([12 * f, 49, -14], [0, 0.4, 0], 1, () => { k.bar(tel, [0, -8, 0], [0, 6, 0], 0.13, 5); k.bar(tel, [-3, 5, 0], [3, 5, 0], 0.07, 4); for (let i = 0; i < 6; i++) k.bar(tel, [-2.8 + i * 1.1, 5, -1.6 + i * 0.12], [-2.8 + i * 1.1, 5, 1.6 - i * 0.12], 0.06, 4); });
 }
 /** 木の電柱。腕木・碍子・変圧器・足場釘・広告板・裸電球の街灯 */
-function pole(k: Kit, x: number, ad: string) {
+function pole(k: Kit, x: number, ad: string, side = false) {
   k.at([x, 0, -46.6], [0, 0, 0.008 * Math.sin(x)], 1, () => {
     const w = OLD(), g = WHITE(); k.rod(w, 1, 0.68, 58, [0, 29, 0], undefined, 14); k.rod(skin(0x1c1a19, 0.9), 1.04, 1.02, 6, [0, 3, 0], undefined, 14); for (let y = 15; y < 50; y += 2.6) k.bar(IRON(), [0, y, 0], [(Math.round(y / 2.6) % 2 ? 1 : -1) * 1.7, y, 0], 0.09, 5);
     for (const [y, l] of [[54, 11], [49, 9]] as const) { k.box(w, [0.5, 0.6, l], [0.8, y, 0]); for (const s of [-1, 1]) k.bar(IRON(), [0.8, y - 2.4, 0], [0.8, y, s * l * 0.36], 0.08, 4); for (const z of [-0.44, -0.2, 0.2, 0.44]) k.turn(g, [[0.12, 0.3], [0.36, 0.4], [0.24, 0.7], [0.34, 0.85], [0.2, 1.2], [0, 1.25]], [0.8, y, z * l], undefined, 1, 10); }
     k.rod(skin(0x5d6462, 0.6), 1.5, 1.5, 4, [-1.6, 43, 1.7], undefined, 16); k.rod(skin(0x5d6462, 0.6), 1.62, 1.4, 0.4, [-1.6, 45.2, 1.7], undefined, 16); for (let i = 0; i < 8; i++) { const a = i * 0.785; k.box(skin(0x5d6462, 0.6), [0.14, 3, 0.5], [-1.6 + Math.cos(a) * 1.6, 43, 1.7 + Math.sin(a) * 1.6], [0, -a, 0]); }
     k.box(skin(0x9a7650, 0.8), [2, 9, 0.16], [0, 11.6, -1.05]); k.face(pic(`ad${ad}`, 200, 900, (c) => { c.fillStyle = '#23406e'; c.fillRect(0, 0, 200, 900); c.strokeStyle = '#efe6d0'; c.lineWidth = 8; c.strokeRect(12, 12, 176, 876); tate(c, ad, 100, 430, 132, '#efe6d0', 800, 1.12); c.fillStyle = '#7a4a2c'; for (const [q, r, z] of [[20, 30, 16], [176, 860, 22], [160, 40, 9], [30, 700, 8]] as const) { c.beginPath(); c.arc(q, r, z, 0, 7); c.fill(); } }, 0.35), 1.9, 8.8, [0, 11.6, -1.16], [0, Math.PI, 0]);
-    k.line(IRON(), [[0, 27, -0.6], [0, 28.4, -3], [0, 28, -5], [0, 27, -5.4]], 0.1); k.turn(skin(0x2f5a4a, 0.4), [[0.2, 0.5], [0.6, 0.4], [1.9, -0.5], [2, -0.6]], [0, 26.8, -5.4], undefined, 1, 24); k.ball(lit, 0.6, [0, 26.2, -5.4], [1, 1.2, 1]);
+    // 鉾の前の一本だけは、灯を通りに沿わせる。見上げる視線を塞がない
+    k.at([0, 0, 0], [0, side ? Math.PI / 2 : 0, 0], 1, () => { k.line(IRON(), [[0, 27, -0.6], [0, 28.4, -3], [0, 28, -5], [0, 27, -5.4]], 0.1); k.turn(skin(0x2f5a4a, 0.4), [[0.2, 0.5], [0.6, 0.4], [1.9, -0.5], [2, -0.6]], [0, 26.8, -5.4], undefined, 1, 24); k.ball(lit, 0.6, [0, 26.2, -5.4], [1, 1.2, 1]); });
   });
 }
 /** 丸い郵便ポスト */
@@ -81,7 +82,7 @@ function whole(k: Kit) {
   const stone = pic('slab', 256, 256, (g) => { g.fillStyle = '#8a867d'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { g.fillStyle = ['rgba(255,255,255,.12)', 'rgba(0,0,0,.14)', 'rgba(120,96,70,.12)'][i % 3]!; g.fillRect((i * 97.3) % 256, (i * 61.7) % 256, 2, 2); } }), rnd = roll(12);
   // 敷石は一枚ずつ、わずかに高さと色が違う
   for (const z of [-47, STREET.far + 7]) for (let x = -130; x < 130; x += 4.3) k.box(rnd() > 0.45 ? stone : skin(rnd() > 0.5 ? 0x77736b : 0x8e897f, 0.92), [4.14, 0.3, 3.1], [x + 2.1, -0.06 + rnd() * 0.05, z], [0, (rnd() - 0.5) * 0.02, 0]);
-  [-88, -26, 37, 99].forEach((x, i) => pole(k, x, ['御仕立物', '質', '骨接ぎ', '活版印刷'][i]!));
+  [-88, -26, 37, 99].forEach((x, i) => pole(k, x, ['御仕立物', '質', '骨接ぎ', '活版印刷'][i]!, i === 2));
   const wire = skin(0x17181a, 0.8); for (const [y, l] of [[55.2, 11], [50.2, 9]] as const) for (const z of [-0.44, -0.2, 0.2, 0.44]) [[-151, -88], [-88, -26], [-26, 37], [37, 99], [99, 162]].forEach(([a, b], i) => k.sag(wire, [a! + 0.8, y, -46.6 + z * l], [b! + 0.8, y, -46.6 + z * l], 2 + 0.5 * Math.sin(i + z * 9), 0.055)); [[-26, -26, -38], [37, 30, -38], [37, 44, -97], [-26, -40, -97], [-88, -70, -97], [99, 84, -97]].forEach(([a, b, z]) => k.sag(wire, [a! + 0.8, 49, -46.6 + (z! < -60 ? -3 : 3)], [b!, 36, z!], 2.4, 0.055));
   post(k, [30.2, 0, -43]);
   for (const [x, z] of [[-9, -64], [46, -78], [-70, -60]] as const) { k.rod(IRON(), 3.1, 3.1, 0.12, [x, 0.02, z], undefined, 36); for (let r = 0.6; r < 3; r += 0.55) k.ring(skin(0x3a3c3f, 0.45), r, 0.09, [x, 0.08, z], [Math.PI / 2, 0, 0], undefined, 28); }
@@ -126,7 +127,7 @@ const LOOKS: readonly Look[] = [
 const umbrella = (k: Kit, tint: number) => { k.add(new THREE.ConeGeometry(4.7, 1.8, 28, 1, true), skin(tint, 0.5, undefined, 1.3), [0.5, 14, 0.8]); k.ring(skin(0x17120f, 0.5), 4.66, 0.07, [0.5, 13.12, 0.8], [Math.PI / 2, 0, 0], undefined, 28); for (let i = 0; i < 14; i++) { const a = i * 0.449; k.bar(STRAW(), [0.5, 14.7, 0.8], [0.5 + Math.cos(a) * 4.6, 13.1, 0.8 + Math.sin(a) * 4.6], 0.035, 3); } k.ball(skin(0x17120f, 0.4), 0.3, [0.5, 15, 0.8], 1, undefined, 8); k.rod(skin(0x8a6238, 0.6), 0.1, 0.1, 10, [0.5, 9.6, 0.8], undefined, 6); };
 interface Body { p: P3; dir: number; pace: number; look: number }
 /** 人出。ふだんは数人、宵山は通りが人で埋まる。座敷と鉾の前は、見る者のために空けておく */
-const cast = (n: number, fest: boolean): readonly Body[] => { const r = roll(fest ? 31 : 8); return Array.from({ length: n }, (_, i): Body => { const still = fest && i % 5 > 2, dir = r() > 0.5 ? 1 : -1; if (!still) return { p: [r() * 260, 0, -49.5 - (i % 4) * 2.6 - r()], dir, pace: 1.6 + r() * 1.5, look: i % LOOKS.length }; const far = i % 2; return { p: [far ? 26 + r() * 22 : 25 + r() * 26, 0, far ? -87 + r() * 6 : -61 - r() * 5], dir: r() * 0.9 - 0.45, pace: 0, look: (i * 3 + 1) % LOOKS.length }; }); };
+const cast = (n: number, fest: boolean): readonly Body[] => { const r = roll(fest ? 31 : 8); return Array.from({ length: n }, (_, i): Body => { const still = fest && i % 5 > 2, dir = r() > 0.5 ? 1 : -1; if (!still) return { p: [r() * 260, 0, -49.5 - (i % 4) * 2.6 - r()], dir, pace: 1.6 + r() * 1.5, look: i % LOOKS.length }; const far = i % 2; return { p: [far ? 26 + r() * 22 : 48 + r() * 26, 0, far ? -87 + r() * 6 : -50.4 - r() * 1.8], dir: (far ? 0 : Math.PI / 2) + r() * 0.9 - 0.45, pace: 0, look: (i * 3 + 1) % LOOKS.length }; }); };
 export function Crowd() {
   const q = useSettings().quality, night = useSel((s) => s.view === 'street'), title = useSel((s) => s.mode === 'title'), rainy = useSel((s) => s.today.weather === 'rain'), n = night ? (q === 'low' ? 14 : q === 'medium' ? 26 : 38) : title ? 6 : 3, bodies = useMemo(() => cast(n, night), [n, night]), root = useRef<THREE.Group>(null);
   const kinds = useMemo(() => LOOKS.map((l, i) => { const face = canvasFace(l, i), g = build((k) => { l.make(k); k.at([0, HEAD_Y, 0], [0, 0, 0], 1, () => { k.add(headGeo(l.old ?? 0, 26, 18), skin(l.tone, 0.6)); k.add(faceGeo(l.old ?? 0, 22, 20), face); }); }, false), u = build((k) => umbrella(k, [0xa3392c, 0xd8c493, 0x2d3a52, 0x1c1c20, 0xd8c493, 0xc2413a, 0x6b7f4a, 0x2d3a52][i]!), false); return { g, u, size: l.size }; }), []);
@@ -136,8 +137,8 @@ export function Crowd() {
   useLayoutEffect(() => { const g = root.current!; sets.forEach((s) => s.list.forEach((o) => g.add(o))); g.add(shade); return () => { sets.forEach((s) => s.list.forEach((o) => { g.remove(o); o.dispose(); })); g.remove(shade); shade.geometry.dispose(); (shade.material as THREE.Material).dispose(); shade.dispose(); }; }, [sets, shade]);
   const o = useMemo(() => new THREE.Object3D(), []);
   useFrame(({ clock }) => {
-    const t = settings().motion ? clock.elapsedTime : 12, wet = rainy && air.rain > 0.3;
-    for (const s of sets) { s.who.forEach(([b, j], i) => { const go = b.pace > 0, step = t * b.pace * 2.1 + j, x = go ? (((b.p[0] + b.dir * b.pace * t) % 260) + 260) % 260 - 130 : b.p[0]; o.position.set(x, STREET.y + (go ? 0.2 * Math.abs(Math.sin(step)) : 0.04 * Math.sin(t * 1.3 + j)), b.p[2]); o.rotation.set(0, go ? (b.dir * Math.PI) / 2 + 0.05 * Math.sin(step) : Math.PI / 2 + b.dir + 0.12 * Math.sin(t * 0.4 + j * 2), go ? 0.035 * Math.sin(step) : 0.012 * Math.sin(t * 0.9 + j)); o.scale.setScalar(s.size); o.updateMatrix(); for (const m of s.list) m.setMatrixAt(i, o.matrix); o.position.y = STREET.y + 0.32; o.rotation.set(0, o.rotation.y, 0); o.updateMatrix(); shade.setMatrixAt(j, o.matrix); }); for (const m of s.list) { m.instanceMatrix.needsUpdate = true; m.visible = m.count > 0 && (!m.userData.wet || wet); } } shade.instanceMatrix.needsUpdate = true;
+    const near = store.pages[store.page]?.scene === 'hoko', t = settings().motion ? clock.elapsedTime : 12, wet = rainy && air.rain > 0.3;
+    for (const s of sets) { s.who.forEach(([b, j], i) => { const go = b.pace > 0, step = t * b.pace * 2.1 + j, x = go ? (((b.p[0] + b.dir * b.pace * t) % 260) + 260) % 260 - 130 : b.p[0]; o.position.set(x, STREET.y + (go ? 0.2 * Math.abs(Math.sin(step)) : 0.04 * Math.sin(t * 1.3 + j)), b.p[2]); o.rotation.set(0, go ? (b.dir * Math.PI) / 2 + 0.05 * Math.sin(step) : Math.PI / 2 + b.dir + 0.12 * Math.sin(t * 0.4 + j * 2), go ? 0.035 * Math.sin(step) : 0.012 * Math.sin(t * 0.9 + j)); o.scale.setScalar(near && go && x < 46 ? 0.0001 : s.size); o.updateMatrix(); for (const m of s.list) m.setMatrixAt(i, o.matrix); o.position.y = STREET.y + 0.32; o.rotation.set(0, o.rotation.y, 0); o.updateMatrix(); shade.setMatrixAt(j, o.matrix); }); for (const m of s.list) { m.instanceMatrix.needsUpdate = true; m.visible = m.count > 0 && (!m.userData.wet || wet); } } shade.instanceMatrix.needsUpdate = true;
   });
   return <group ref={root} />;
 }

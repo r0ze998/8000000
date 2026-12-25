@@ -97,9 +97,9 @@ function Front({ paper }: { paper: THREE.Material }) {
 }
 
 function Tatami() {
-  const m = mat('tatami'), hem = mat('silk', { tint: 0x8fae95 }), at = useMemo(() => { const a: P3[] = []; for (let j = 0; j < 4; j++) for (let i = -2; i < 2; i++) { const x = i * 18 + 9 + (j & 1 ? 9 : 0); if (Math.abs(x) < 36) a.push([x, 0, -1.4 + j * 9.02]); } return a; }, []);
+  const m = mat('tatami'), hem = mat('silk', { tint: 0x8fae95 }), at = useMemo(() => { const a: P3[] = []; for (let j = 0; j < 4; j++) for (let i = -2; i < 2; i++) { const x = i * 18 + 9 + (j & 1 ? 9 : 0); if (Math.abs(x) < 36) a.push([Math.abs(x) > 26 ? Math.sign(x) * 22.5 : x, Math.abs(x) > 26 ? 0.5 : 1, -1.4 + j * 9.02]); } return a; }, []);
   const g = useMemo(() => { const p = new THREE.PlaneGeometry(17.96, 8.96); p.rotateX(-Math.PI / 2); const uv = p.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getY(i) * 1.5, uv.getX(i) * 3); return p; }, []);
-  return <group>{at.map((p, i) => <group key={i} position={p as [number, number, number]}><mesh geometry={g} material={m} position-y={0.12} receiveShadow /><Slab s={[17.96, 0.02, 0.42]} p={[0, 0.125, 4.26]} m={hem} per={3} cast={false} /><Slab s={[17.96, 0.02, 0.42]} p={[0, 0.125, -4.26]} m={hem} per={3} cast={false} /></group>)}</group>;
+  return <group>{at.map(([x, w, z], i) => <group key={i} position={[x, 0, z]} scale-x={w}><mesh geometry={g} material={m} position-y={0.12} receiveShadow /><Slab s={[17.96, 0.02, 0.42]} p={[0, 0.125, 4.26]} m={hem} per={3} cast={false} /><Slab s={[17.96, 0.02, 0.42]} p={[0, 0.125, -4.26]} m={hem} per={3} cast={false} /></group>)}</group>;
 }
 
 /** 階段箪笥。段ごとの引き出しに鉄の金具 */

@@ -158,7 +158,9 @@ function cicada(pan: number) { const c = ac(), p = c.createStereoPanner(), g = c
 /** 市電。遠くで唸り、継ぎ目を踏んで、鐘を二つ */
 function tram() { const c = ac(), p = c.createStereoPanner(), t = c.currentTime; p.pan.setValueAtTime(-0.8, t); p.pan.linearRampToValueAtTime(0.8, t + 6); p.connect(amBus); tone(82, 6, { gain: 0.05, to: 104, bus: p, attack: 2.4, type: 'triangle' }); puff(6, { gain: 0.05, freq: 240, q: 0.7, attack: 2.6, bus: p }); for (let i = 0; i < 6; i++) for (const d of [0, 0.13]) ring('iron', { gain: 0.035, pitch: 0.34, at: 1.4 + i * 0.62 + d, bus: p }); for (const d of [0, 0.36]) ring('rin', { gain: 0.05, pitch: 1.7, at: 2.2 + d, bus: p }); }
 function sparrow(pan: number) { const c = ac(), p = c.createStereoPanner(); p.pan.value = pan; p.connect(amBus); const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(4200 * vary(), 0.06, { gain: 0.03, to: 3300 * vary(), at: i * 0.13 * vary(), bus: p }); }
-const shishi = () => { puff(0.5, { gain: 0.035, freq: 1500, to: 2600, at: 0, bus: amBus, attack: 0.3, pan: 0.6 }); ring('bamboo', { gain: 0.3, at: 0.62, bus: amBus, pan: 0.6 }); };
+/** 鹿威しが頭を下げた時刻（秒）。庭の竹が、これに合わせて動く */
+export const tipped = { at: -99 };
+const shishi = () => { tipped.at = performance.now() / 1000; puff(0.5, { gain: 0.035, freq: 1500, to: 2600, at: 0, bus: amBus, attack: 0.3, pan: 0.6 }); ring('bamboo', { gain: 0.3, at: 0.62, bus: amBus, pan: 0.6 }); };
 /* ---- 撥弦と、囃子 ---- */
 const strings = new Map<number, AudioBuffer>();
 /** 弾いた弦（Karplus-Strong）。一周期ぶんの雑音を遅延線に回し、隣どうしの平均で高い音から減らす */

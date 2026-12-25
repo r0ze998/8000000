@@ -18,13 +18,15 @@ export const STREET = { y: -4.4, far: -98 };
 export const FAR: P3 = [0, -90, 0];
 
 /** 立ち位置。目・見る先・画角・見回せる幅 */
-export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'screen' | 'close', { eye: P3; at: P3; fov: number; turn: number }> = {
+export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'screen' | 'close' | 'hoko', { eye: P3; at: P3; fov: number; turn: number }> = {
   shop: { eye: [-7, 12.2, 22.8], at: [5.4, 4.5, -13], fov: 55, turn: 0.8 },
   market: { eye: [14.6, 5.4, -12.2], at: [14.9, 0.1, -22], fov: 40, turn: 0.16 },
   shelf: { eye: [-8.6, 9, 2.2], at: [-26, 7.2, 2.6], fov: 47, turn: 0.18 },
+  garden: { eye: [24.4, 8, 1.6], at: [46, 2.4, -3.6], fov: 62, turn: 0.5 },
   // 外。表紙は雨の宵の店先、street は宵山の通り
   title: { eye: [21, 3.4, -86], at: [10.5, 9.4, -36], fov: 46, turn: 0.2 },
   street: { eye: [-30, 3.2, -76], at: [40, 20, -72], fov: 52, turn: 0.4 },
+  hoko: { eye: [34, 6, -50.3], at: [58, 13, -66.4], fov: 76, turn: 0.4 },
   screen: { eye: [-4, 5.4, -60], at: [0, 3.6, -112], fov: 42, turn: 0.12 },
   close: { eye: [9, 7, -84], at: [11, 4.4, -112], fov: 26, turn: 0.08 },
   letter: { eye: [1.4, -84.6, 13.6], at: [0.2, -87.9, 0], fov: 31, turn: 0.12 },

@@ -164,6 +164,6 @@ export function Goods() {
     k.at([0.7, 0.1, -10.6], [0, 0.6, 0], 0.7, () => hibachi(k)); zabuton(k, [-12, 0.12, -4.4], 0x7f9fd0, 0.05); zabuton(k, [8, 0.12, 10.6], 0xd98a7c, 0.03); zabuton(k, [6.6, 0.1, -10.6], 0xf0cf90, 0.2); k.at([1, 0.12, 3.6], [0, 0.3, 0], 0.72, () => side(k)); k.at([-25.1, 0.12, 20], [0, 0, 0], 1, () => furo(k)); k.at([4.2, 0.12, -4.8], [0, -0.5, 0], 0.72, () => pig(k));
   }), []), goods = useMemo(() => build((k) => shelfGoods(k, big)), [big]), date = useMemo(() => build((k) => k.at([9.7, 9.8, ROOM.front + 1.75], [0, 0, 0], 0.92, () => calendar(k, day))), [day]), cushion = useMemo(() => build((k) => zabuton(k, [0, 0, 0], 0xb9cf8c)), []);
   useEffect(() => () => discard(all), [all]); useEffect(() => () => discard(goods), [goods]); useEffect(() => () => discard(date), [date]); useEffect(() => () => discard(cushion), [cushion]);
-  const at: P3 = summer ? [-4.4, -0.5, -10.6] : [-5.4, 0.12, -1.2], turn = summer ? 0.9 : 0.5;
+  const at: P3 = summer ? [12.6, -0.5, -11] : [-5.4, 0.12, -1.2], turn = summer ? 0.9 : 0.5;
   return <><group><primitive object={all} /><primitive object={goods} /><primitive object={date} /></group><group visible={night}><primitive object={cushion} visible={!summer} position={at} rotation-y={turn} /><Cat p={[at[0], at[1] + 0.62, at[2]]} r={turn} /></group><Bulb p={[8, 14.6, 1.6]} len={5} /><Bulb p={[-12, 13.4, -9]} len={6} /></>;
 }

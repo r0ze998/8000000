@@ -7,10 +7,12 @@ import { hayashiOf, summerRoom } from '../../engine';
 import { settings, useSettings } from '../settings';
 import { store, useSel } from '../store';
 import { Block } from './Block';
-import { HokoTrim, ParlourTrim } from './Fest';
+import { ParlourTrim } from './Fest';
+import { Hoko } from './Hoko';
 import { ItemView } from './ItemView';
 import { ROOM, STREET, air, mixHour, type P3 } from './places';
 import { Many, Slab, mat } from './Room';
+import { LAMP, Yard } from './Yard';
 import { board, canvasTex, softDot, tile } from './textures';
 
 const MINCHO = "'Shippori Mincho', 'Hiragino Mincho ProN', serif";
@@ -20,8 +22,8 @@ export function skin(color: number, rough = 0.85, map?: THREE.Texture, k = 1): T
   const key = `${color}/${rough}/${map?.uuid ?? ''}/${k}`; let m = out.get(key); if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: rough, map: map ?? null, emissive: color, emissiveMap: map ?? null, emissiveIntensity: 0 }); m.userData.k = k; out.set(key, m); } return m;
 }
 /** 色を頂点に持たせた、外の素材。無地の小物を何色でも一度に描ける */
-export function dyed(rough: number, k: number): THREE.MeshStandardMaterial {
-  const key = `dyed/${rough}/${k}`; let m = out.get(key); if (!m) { m = new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true, emissiveIntensity: 0 }); m.userData.k = k; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); }; m.customProgramCacheKey = () => 'dyed'; out.set(key, m); } return m;
+export function dyed(rough: number, k: number, both = false): THREE.MeshStandardMaterial {
+  const key = `dyed/${rough}/${k}/${both}`; let m = out.get(key); if (!m) { m = new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true, emissiveIntensity: 0, side: both ? THREE.DoubleSide : THREE.FrontSide }); m.userData.k = k; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); }; m.customProgramCacheKey = () => 'dyed'; out.set(key, m); } return m;
 }
 /** 空の色を、外の素材ぜんぶへ配る */
 export function Daylight() {
@@ -150,29 +152,6 @@ function Parlour({ own }: { own: boolean }) {
     </group>
   );
 }
-/** 鉾。大きな車と、胴懸と、囃子の座と、屋根。前に駒形提灯を組む */
-function Hoko({ p }: { p: P3 }) {
-  const wood = skin(0x5a3b25, 0.6), black = skin(0x15100e, 0.4), gold = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.9, roughness: 0.34 }), []), rug = useMemo(() => skin(0xffffff, 0.95, canvasTex(board(512, 512, (g) => { g.fillStyle = '#7d211b'; g.fillRect(0, 0, 512, 512); for (const [k, c] of [[14, '#d9b45a'], [30, '#24405f'], [70, '#d9b45a'], [82, '#8f2a22']] as const) { g.strokeStyle = c; g.lineWidth = 12; g.strokeRect(k, k, 512 - 2 * k, 512 - 2 * k); } for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const x = 128 + i * 64, y = 128 + j * 64; g.fillStyle = (i + j) % 2 ? '#d9b45a' : '#3c6a72'; g.beginPath(); for (let a = 0; a < 16; a++) { const q = a & 1 ? 12 : 27; g.lineTo(x + Math.cos((a / 16) * 6.283) * q, y + Math.sin((a / 16) * 6.283) * q); } g.fill(); } })), 0.8), []);
-  const paper = useMemo(() => { const t = canvasTex(board(256, 128, (g) => { g.fillStyle = '#fff3d6'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#b0301f'; for (const x of [64, 192]) { g.beginPath(); g.arc(x, 64, 24, 0, 7); g.fill(); g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(x, 64, 10, 0, 7); g.fill(); g.fillStyle = '#b0301f'; } })); return new THREE.MeshStandardMaterial({ color: 0xffe2ac, emissive: 0xffa040, emissiveMap: t, map: t, emissiveIntensity: 2.3, roughness: 1 }); }, []);
-  const lamp = useMemo(() => lathe([[0.7, -1.7], [1.25, -1.1], [1.42, 0], [1.25, 1.1], [0.7, 1.7]], 16), []);
-  // 駒形提灯。下ほど幅が広い、将棋の駒の形
-  const rows = useMemo(() => [3, 5, 6, 7, 7, 7].flatMap((n, j) => Array.from({ length: n }, (_, i): Bit => ({ p: [-21, 60 - j * 4.4, (i - (n - 1) / 2) * 3.3], s: [1, 1, 1] }))), []);
-  useFrame(({ clock }) => { paper.emissiveIntensity = settings().motion ? 2.2 + 0.12 * Math.sin(clock.elapsedTime * 5.3) : 2.2; });
-  return (
-    <group position={p as [number, number, number]}>
-      {[[-11, 12], [-11, -12], [11, 12], [11, -12]].map(([x, z]) => <group key={`${x}${z}`} position={[x!, 9.6, z!]}><mesh material={black}><torusGeometry args={[8.4, 1.1, 10, 40]} /></mesh>{range(0, 9, 1).map((i) => <mesh key={i} material={wood} rotation-z={(i / 10) * Math.PI}><boxGeometry args={[16, 0.7, 0.7]} /></mesh>)}<mesh material={gold} rotation-x={Math.PI / 2}><cylinderGeometry args={[1.8, 1.8, 2.6, 18]} /></mesh></group>)}
-      <mesh material={wood} position-y={15.5}><boxGeometry args={[36, 2.6, 20]} /></mesh><mesh position-y={27} material={rug}><boxGeometry args={[27, 19, 21]} /></mesh><mesh material={skin(0x8e2419, 0.4)} position-y={37.4}><boxGeometry args={[30, 1.4, 24]} /></mesh><mesh material={gold} position-y={38.4}><boxGeometry args={[30.4, 0.4, 24.4]} /></mesh>
-      {[-13.4, 13.4].flatMap((x) => [-10.6, 10.6].map((z) => <mesh key={`${x}${z}`} material={skin(0x8e2419, 0.4)} position={[x, 47, z]}><boxGeometry args={[1, 19, 1]} /></mesh>))}
-      <HokoTrim />
-      {/* 大屋根と真木 */}
-      {[-1, 1].map((k) => <mesh key={k} material={black} position={[0, 60.2, k * 6.6]} rotation-x={k * 0.5}><boxGeometry args={[37, 0.9, 17]} /></mesh>)}<mesh material={gold} position-y={64.4}><boxGeometry args={[38, 1, 1.4]} /></mesh>{[-18.4, 18.4].map((x) => <mesh key={x} material={gold} position={[x, 60.2, 0]} rotation-y={Math.PI / 2}><coneGeometry args={[7.4, 5.6, 3]} /></mesh>)}
-      <mesh material={skin(0x8e2419, 0.5)} position-y={118}><cylinderGeometry args={[0.35, 0.8, 112, 10]} /></mesh>{[92, 118, 140].map((y) => <mesh key={y} material={skin(0x2e5a3c, 0.9)} position-y={y} scale={[1, 1.4, 1]}><sphereGeometry args={[2.4, 14, 10]} /></mesh>)}<mesh material={gold} position-y={176} rotation-z={Math.PI}><torusGeometry args={[3.4, 0.6, 8, 28, Math.PI]} /></mesh>
-      <Bits at={rows} m={paper} geo={lamp} /><Bits at={[[62.6, 9], [58, 15], [53.4, 19], [49, 22], [44.6, 23], [40.2, 23]].map(([y, w]) => ({ p: [-21, y!, 0], s: [0.3, 0.3, w!] }))} m={wood} /><Bits at={[-8, 8].map((z) => ({ p: [-21, 40, z], s: [0.5, 50, 0.5] }))} m={wood} />
-      <pointLight position={[-28, 44, 0]} color={0xffa24a} intensity={3600} distance={110} decay={2} /><pointLight position={[0, 48, 0]} color={0xffb060} intensity={700} distance={40} decay={2} />
-    </group>
-  );
-}
-
 /* ---- 雨 ---- */
 const RAIN = { x: 150, y: 58, z0: -98, z1: -44 };
 export function Rain() {
@@ -197,32 +176,24 @@ export function Rain() {
 /* ---- 坪庭 ---- */
 /** 奥の坪庭。燈籠・手水鉢・飛石・苔・竹。夏は簀戸を引いて、風を通す */
 export function Garden() {
-  const summer = useSel((s) => summerRoom(s.dayNo)), moss = skin(0x5c7a3a, 1, tile('plaster').map), stone = skin(0x8b8980, 0.95), wall = skin(0xc6b48e, 0.95, tile('plaster').map), leaf = skin(0x5f8a3e, 0.6, undefined, 1.3), culm = skin(0x7d9a4a, 0.45, undefined, 1.2);
-  const stalks = useMemo(() => Array.from({ length: 13 }, (_, i): Bit => ({ p: [54 - (i % 3) * 2.2 + Math.sin(i * 3) * 0.8, 14, -16 + i * 1.6], s: [0.8, 34, 0.8], r: [0.03 * Math.sin(i * 2), 0, 0.05 * Math.cos(i * 5)] })), []), nodes = useMemo(() => stalks.flatMap((b, i) => range(1, 27, 4.2).map((y): Bit => ({ p: [b.p[0] - (y - 14) * b.r![2], y + (i % 4) * 0.7, b.p[2] + (y - 14) * b.r![0]], s: [0.96, 0.22, 0.96] }))), [stalks]), leaves = useMemo(() => Array.from({ length: 460 }, (_, i): Bit => { const h = (k: number) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1, b = stalks[i % 13]!; return { p: [b.p[0] - 2.4 + (h(1) - 0.6) * 9, 6 + h(2) * 20, b.p[2] + (h(3) - 0.5) * 7], s: [2.1 + h(4) * 1.4, 0.03, 0.42], r: [h(5) * 1.2 - 0.6, h(6) * 6.28, -0.5 - h(7) * 0.7] }; }), [stalks]);
-  const drop = useRef<THREE.Mesh>(null), light = useRef<THREE.PointLight>(null); useFrame(({ clock }) => { const t = clock.elapsedTime; drop.current!.position.y = 2.2 - ((t * 0.9) % 1) * 2.6; if (light.current) light.current.intensity = 190 * air.glow; });
+  const summer = useSel((s) => summerRoom(s.dayNo)), close = useSel((s) => s.view === 'garden'), wall = skin(0xc6b48e, 0.95, tile('plaster').map);
+  const light = useRef<THREE.PointLight>(null); useFrame(() => { if (light.current) light.current.intensity = 190 * air.glow; });
   const reed = useMemo(() => { const t = canvasTex(board(256, 512, (g) => { g.clearRect(0, 0, 256, 512); for (let x = 0; x < 256; x += 4) { g.fillStyle = `rgba(${150 + (x * 7) % 40},${118 + (x * 5) % 30},70,.9)`; g.fillRect(x, 0, 2.6, 512); } g.fillStyle = 'rgba(60,40,24,.9)'; for (let y = 40; y < 512; y += 96) g.fillRect(0, y, 256, 3); }), true, THREE.RepeatWrapping); return new THREE.MeshStandardMaterial({ map: t, transparent: true, side: THREE.DoubleSide, roughness: 0.8, alphaTest: 0.05, emissive: 0x6a5634, emissiveIntensity: 0.25 }); }, []);
   const frame = mat('kiri', { tint: 0x5a3c28 }), glowM = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa040, emissiveIntensity: 0 }), []); useFrame(() => { glowM.emissiveIntensity = 2.4 * air.glow; });
   const seen = useSel((s) => s.mode !== 'title' && s.view !== 'street' && s.view !== 'letter');
   return (
     <><group visible={seen}>
-      <mesh material={moss} position={[45, -2.4, -3]} receiveShadow><boxGeometry args={[36, 1, 40]} /></mesh>
+      <Yard /><mesh material={glowM} position={LAMP as [number, number, number]}><cylinderGeometry args={[1.12, 1.12, 1.8, 6]} /></mesh>
       <mesh material={wall} position={[62, 7, -3]}><boxGeometry args={[1, 20, 42]} /></mesh>{[-23, 17].map((z) => <mesh key={z} material={wall} position={[45, 7, z]}><boxGeometry args={[36, 20, 1]} /></mesh>)}<group position={[61, 17, -3]} rotation-y={-Math.PI / 2}><Roof w={42} y={0} z={-2} deep={4} slope={0.4} /></group>
-      <Bits at={stalks} m={culm} geo={pipe} /><Bits at={nodes} m={skin(0xb9bf83, 0.6)} geo={pipe} /><Bits at={leaves} m={leaf} />
-      {[[51, -12, 3.2], [55, 3, 4.2], [47, 10, 3], [44.6, -18, 3], [57, -6, 2.4]].map(([x, z, r]) => <mesh key={`${x}`} material={skin(0x44662f, 1, tile('plaster').map)} position={[x!, -2, z!]} scale={[1, 0.62, 1]}><icosahedronGeometry args={[r!, 3]} /></mesh>)}
-      {[[31, -2.6, 2.3], [35.6, -1.6, 1.9], [39.6, -4.6, 2.1], [43, -8.4, 2.4], [46, -12, 2]].map(([x, z, r], i) => <mesh key={i} material={stone} position={[x!, -1.86, z!]} scale={[1, 0.22, 0.86]} rotation-y={i} receiveShadow><icosahedronGeometry args={[r!, 2]} /></mesh>)}
-      {/* 石燈籠 */}
-      <group position={[38.6, -2, -15.6]}>{([[1.9, 1.9, 0.8, 0.4, 6], [0.85, 0.95, 5.6, 3.6, 12], [1.9, 1.3, 0.9, 6.8, 6], [2.9, 2.6, 0.6, 9.7, 6]] as const).map(([a, b, h, y, n], i) => <mesh key={i} material={stone} position-y={y} castShadow receiveShadow><cylinderGeometry args={[a, b, h, n]} /></mesh>)}<mesh material={glowM} position-y={8.3}><boxGeometry args={[1.5, 1.8, 1.5]} /></mesh><Bits at={[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ({ p: [a! * 1.05, 8.3, b! * 1.05], s: [0.5, 2.1, 0.5] }))} m={stone} /><mesh material={stone} position-y={10.8}><coneGeometry args={[3.1, 1.9, 6]} /></mesh><mesh material={stone} position-y={12.1}><sphereGeometry args={[0.66, 14, 12]} /></mesh></group>
-      {/* 手水鉢と筧 */}
-      <group position={[34.6, -2, -7.6]}><mesh material={stone} position-y={1.5} castShadow receiveShadow><cylinderGeometry args={[2.5, 2.1, 3, 18]} /></mesh><mesh position-y={3.02} rotation-x={-Math.PI / 2}><circleGeometry args={[1.8, 28]} /><meshPhysicalMaterial color={0x16241f} roughness={0.04} clearcoat={1} /></mesh><mesh material={culm} position={[2.4, 5.2, 0]} rotation-z={1.2}><cylinderGeometry args={[0.32, 0.32, 5.4, 12]} /></mesh><mesh material={culm} position={[4.6, 3, 0]}><cylinderGeometry args={[0.45, 0.45, 7, 12]} /></mesh><mesh ref={drop} position={[0.05, 4, 0]}><sphereGeometry args={[0.1, 8, 8]} /><meshStandardMaterial color={0xcfe4ee} roughness={0.05} emissive={0x9fc4d8} emissiveIntensity={0.4} /></mesh></group>
       {/* 濡れ縁 */}
       <Slab s={[5, 0.5, 21]} p={[30.2, -0.6, -2.5]} m={mat('floor', { env: 0.3, tint: 0xb98f6c })} per={12} cast={false} />
       {/* 夏の建具：葦の簀戸と、軒の簾 */}
-      {summer && <><mesh material={reed} position={[28.6, 12.6, -2.5]} rotation-y={-Math.PI / 2}><planeGeometry args={[20.6, 4.4]} /></mesh>{[5.1].map((z) => <group key={z} position={[ROOM.x - 0.2, 8.4, z]} rotation-y={-Math.PI / 2}><mesh material={reed}><planeGeometry args={[5.4, 12.6]} /></mesh><Many size={[0.4, 12.8, 0.4]} at={[[-2.7, 0, 0.1], [2.7, 0, 0.1]]} m={frame} cast={false} /><Many size={[5.6, 0.4, 0.4]} at={[[0, -6.2, 0.1], [0, 0, 0.1], [0, 6.2, 0.1]]} m={frame} cast={false} /></group>)}</>}
+      {summer && !close && <><mesh material={reed} position={[28.6, 12.6, -2.5]} rotation-y={-Math.PI / 2}><planeGeometry args={[20.6, 4.4]} /></mesh>{[5.1].map((z) => <group key={z} position={[ROOM.x - 0.2, 8.4, z]} rotation-y={-Math.PI / 2}><mesh material={reed}><planeGeometry args={[5.4, 12.6]} /></mesh><Many size={[0.4, 12.8, 0.4]} at={[[-2.7, 0, 0.1], [2.7, 0, 0.1]]} m={frame} cast={false} /><Many size={[5.6, 0.4, 0.4]} at={[[0, -6.2, 0.1], [0, 0, 0.1], [0, 6.2, 0.1]]} m={frame} cast={false} /></group>)}</>}
     </group>{/* 灯りの数が変わると描き方を作り直すので、灯りだけは消さない */}<pointLight ref={light} position={[36.2, 6.3, -14.6]} color={0xffa657} distance={30} decay={2} intensity={0} /><pointLight position={[44, 24, -4]} color={0xdfeccf} intensity={0} distance={60} decay={2} ref={(l) => { if (l) daylit.add(l); }} /></>
   );
 }
 const daylit = new Set<THREE.PointLight>();
-export function GardenSun() { useFrame(() => daylit.forEach((l) => { l.intensity = 900 * Math.max(0, mixHour((h) => h.street[1]) - 0.2) * (1 - 0.45 * air.rain); })); return null; }
+export function GardenSun() { useFrame(() => daylit.forEach((l) => { l.intensity = 620 * Math.max(0, mixHour((h) => h.street[1]) - 0.2) * (1 - 0.45 * air.rain); })); return null; }
 
 /* ---- 通り庭 ---- */
 /** 土間の左手。おくどさん・荒神棚の布袋さん・火の札・天窓 */

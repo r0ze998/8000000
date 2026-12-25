@@ -11,7 +11,7 @@ import { openSession } from './scene/textures';
 import { settings } from './settings';
 import { rubStop, setHour, setScene, sfx } from './sound';
 
-export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'photo' | 'street' | 'letter';
+export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'garden' | 'photo' | 'street' | 'letter';
 export type Modal = 'settings' | 'pick' | 'cert' | 'guest' | 'evening' | 'ledger' | 'kura' | 'notes' | 'thanks' | 'letter' | 'yoiyama' | 'sandbox' | 'wipe' | null;
 export type Shot = 'turn' | 'drift' | 'macro';
 export type Glow = 'warm' | 'cool' | 'rim';

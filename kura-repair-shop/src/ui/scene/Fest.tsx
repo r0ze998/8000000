@@ -1,47 +1,18 @@
-/** 宵山の細部。鉾の縄がらみと房と囃子方、旧家の座敷の襖・幔幕・燭台・檜扇 */
+/** 宵山の座敷の細部。襖・欄間・幔幕・燭台・檜扇と、客を迎える二人 */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { settings } from '../settings';
-import { faceGeo, headGeo } from './doll';
-import { faceOf, cut, wear } from './Block';
-import { Kit, build, discard, tate, type P2 } from './kit';
+import { Kit, build, discard, tate } from './kit';
 import type { P3 } from './places';
 import { skin } from './Town';
 import { board, canvasTex } from './textures';
 import { makeFolk } from './folk';
 
-const GOLD = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.85, roughness: 0.36, emissive: 0x5a3608, emissiveIntensity: 0.35 }), FLAME = new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffa040, emissiveIntensity: 4 });
-const ROPE = () => skin(0xc9ad70, 0.95), WOOD = () => skin(0x6a4a30, 0.7), RED = () => skin(0xa3271c, 0.6), VERM = () => skin(0x8e2419, 0.45);
+export const GOLD = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.85, roughness: 0.36, emissive: 0x5a3608, emissiveIntensity: 0.35 }), FLAME = new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffa040, emissiveIntensity: 4 });
+const RED = () => skin(0xa3271c, 0.6);
 /** 房。結び目と、裾の広がる糸 */
-const tassel = (k: Kit, p: P3, m: THREE.Material, s = 1) => k.at(p, [0, 0, 0], s, () => { k.bar(m, [0, 1.6, 0], [0, 0, 0], 0.1, 5); k.ball(GOLD, 0.32, [0, 0, 0], 1, undefined, 8); k.turn(m, [[0.24, -0.2], [0.42, -0.5], [0.36, -0.8], [0.55, -3], [0, -3.02]], undefined, undefined, 1, 12); });
-function hoko(k: Kit) {
-  // 縄がらみ。釘を使わず、荒縄で櫓を締める
-  for (const x of [-12.6, 12.6]) for (const z of [-8, 8]) { k.box(WOOD(), [1.5, 15, 1.5], [x, 9.6, z]); for (let i = 0; i < 13; i++) k.box(ROPE(), [1.86, 0.3, 1.86], [x, 4 + i * 0.36, z], [0, 0, (i % 2 ? 1 : -1) * 0.03]); for (let i = 0; i < 9; i++) k.box(ROPE(), [1.86, 0.3, 1.86], [x, 11 + i * 0.36, z], [0, 0, (i % 2 ? 1 : -1) * 0.03]); }
-  for (const z of [-8, 8]) { k.bar(WOOD(), [-12.6, 4, z], [12.6, 13, z], 0.6, 8); k.bar(WOOD(), [-12.6, 13, z], [12.6, 4, z], 0.6, 8); for (let i = -4; i <= 4; i++) k.bar(ROPE(), [i * 0.35 - 1, 7.4, z + 0.7], [i * 0.35 + 1, 9.6, z + 0.7], 0.14, 5); } for (const x of [-12.6, 12.6]) for (const y of [4.4, 12.4]) k.box(WOOD(), [1.1, 1.1, 18], [x, y, 0]);
-  // 車輪の金具
-  for (const x of [-11, 11]) for (const z of [-13.4, 13.4]) for (let i = 0; i < 7; i++) { const a = i * 0.898; k.box(GOLD, [2.2, 0.5, 0.24], [x + Math.cos(a) * 8.4, 9.6 + Math.sin(a) * 8.4, z], [0, 0, a + Math.PI / 2]); }
-  // 裾幕、水引、欄縁の飾り金具
-  const suso = skin(0xffffff, 0.9, mizuhiki(), 0.8); for (const z of [-10.7, 10.7]) k.face(suso, 28, 3.6, [0, 34.6, z], [0, z > 0 ? 0 : Math.PI, 0]); for (const x of [-13.8, 13.8]) k.face(suso, 21.4, 3.6, [x, 34.6, 0], [0, x > 0 ? Math.PI / 2 : -Math.PI / 2, 0]);
-  for (let i = -6; i <= 6; i++) for (const z of [-12.3, 12.3]) k.box(GOLD, [1.3, 1.1, 0.2], [i * 2.3, 37.5, z]); for (let i = -5; i <= 5; i++) for (const x of [-15.3, 15.3]) k.box(GOLD, [0.2, 1.1, 1.3], [x, 37.5, i * 2.2]);
-  for (const z of [-11, 11]) { for (let i = -2; i <= 2; i++) tassel(k, [i * 6, 35.4, z], RED(), 1.2); k.box(GOLD, [27.6, 0.4, 0.3], [0, 17.7, z * 0.97]); } for (const z of [-9, -4.5, 4.5, 9]) tassel(k, [-14.2, 35.4, z], RED(), 1.2); k.box(GOLD, [0.3, 0.4, 21], [-13.7, 17.7, 0]);
-  // 囃子の座の高欄と、鉦を吊る紐
-  for (const z of [-11.4, 11.4]) { for (const y of [40, 41.6]) k.box(VERM(), [29, 0.34, 0.34], [0, y, z]); for (let i = -4; i <= 4; i++) k.box(VERM(), [0.3, 3.2, 0.3], [i * 3.4, 40, z]); for (let i = -3; i <= 3; i++) { k.bar(RED(), [i * 3.6, 56, z * 0.92], [i * 3.6, 45.6, z * 0.98], 0.07, 4); k.rod(GOLD, 0.62, 0.62, 0.3, [i * 3.6, 45.2, z * 0.98], [Math.PI / 2, 0, 0], 14); tassel(k, [i * 3.6 + 1.7, 55, z * 0.98], skin(0x5a3a86, 0.6), 0.9); } }
-  // 屋根の破風と軒
-  for (const x of [-18.8, 18.8]) for (const s of [-1, 1]) k.box(GOLD, [0.3, 1, 16.4], [x, 60, s * 6.6], [s * 0.5, 0, 0]); for (const s of [-1, 1]) for (let i = 0; i < 13; i++) k.box(VERM(), [0.5, 0.6, 14], [-16.8 + i * 2.8, 59.4, s * 6.6], [s * 0.5, 0, 0]);
-  // 会所の二階から渡す橋
-  k.box(WOOD(), [5, 0.5, 18], [2, 38.6, -20.5]); for (const x of [-0.3, 4.3]) { for (const y of [40.4, 41.8]) k.bar(WOOD(), [x, y, -12], [x, y, -29], 0.2, 6); for (let z = -12; z >= -29; z -= 3.4) k.bar(WOOD(), [x, 38.6, z], [x, 42, z], 0.2, 6); }
-  // 曳き綱は、輪にして櫓の前に掛けてある
-  for (const z of [-4.4, 4.4]) { k.bar(WOOD(), [-13, 12.4, z], [-15.2, 12.9, z], 0.3, 6); for (let i = 0; i < 6; i++) k.at([-14 - (i % 3) * 0.4, 9.2 + Math.sin(i * 2) * 0.2, z], [0, Math.PI / 2, 0], [0.8, 1.15, 1], () => k.ring(ROPE(), 2.7 - (i % 2) * 0.35, 0.3, undefined, undefined, undefined, 28)); }
-  // 囃子方。揃いの浴衣に、鉢巻き
-  const yu = wear('hayashi', '#e9e4d6', '#23477f', 2), hair = skin(0x1c1310, 0.42), body: P2[] = [[0, 0], [2.4, 0], [2.5, 0.5], [1.9, 1.7], [1.7, 3.2], [1.4, 3.9], [0.7, 4.4]];
-  for (const z of [-1, 1]) for (let i = 0; i < 6; i++) k.at([-10.8 + i * 4.3, 38.8, z * 9.4], [0, z > 0 ? 0 : Math.PI, 0], 0.66, () => { k.turn(yu, body, undefined, undefined, [1.1, 1, 0.9], 16); k.turn(skin(0x23365e, 0.7), [[1.78, 1.9], [1.9, 2], [1.86, 2.5], [1.74, 2.6]], undefined, undefined, [1.1, 1, 0.9], 16); for (const s of [-1, 1]) { k.line(yu, [[s * 1.3, 3.7, 0.2], [s * 1.9, 2.7, 0.9], [s * 0.9, 3 + (i % 3) * 0.3, 2]], 0.44, 8, 7); k.ball(skin(0xe6c4a2, 0.65), 0.34, [s * 0.8, 3.1 + (i % 3) * 0.3, 2.2], 1, undefined, 7); } if (i % 3 === 1) k.bar(skin(0xb98a50), [-0.6, 3.7, 2.4], [2.6, 3.9, 2], 0.12, 5); else k.bar(skin(0xb98a50), [0.7, 3.2, 2.3], [0.9, 5, 3.2], 0.07, 4);
-    k.at([0, 6.2, 0.1], [0, (i - 2.5) * 0.12, 0], 0.96, () => { k.add(headGeo(0, 22, 14), skin(0xe6c4a2, 0.6)); k.add(faceGeo(0, 16, 14), faceOf(3)); k.add(cut([[0, 0.78], [0.8, 0.95], [1.3, 1.5], [2.2, 2], [3.15, 2.1]], 0.04), hair); k.ring(skin(0xe9e4d6), 2.24, 0.18, [0, 0.8, 0], [Math.PI / 2 - 0.12, 0, 0], undefined, 24); }); });
-}
-let miz: THREE.Texture | null = null;
-const mizuhiki = () => (miz ??= canvasTex(board(1024, 128, (g) => { g.fillStyle = '#23365e'; g.fillRect(0, 0, 1024, 128); g.strokeStyle = '#d9b45a'; g.lineWidth = 7; for (const y of [8, 120]) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); } for (let i = 0; i < 16; i++) { const x = 32 + i * 64; g.lineWidth = 4; for (let r = 8; r < 32; r += 8) { g.beginPath(); g.arc(x, 78, r, Math.PI, 0); g.stroke(); } g.fillStyle = i % 2 ? '#c2413a' : '#e9dfc4'; g.beginPath(); g.ellipse(x + 32, 44, 18, 10, 0, 0, 7); g.fill(); } })));
-export function HokoTrim() { const g = useMemo(() => build(hoko, false), []); useEffect(() => () => discard(g), [g]); return <primitive object={g} />; }
-
+export const tassel = (k: Kit, p: P3, m: THREE.Material, s = 1) => k.at(p, [0, 0, 0], s, () => { k.bar(m, [0, 1.6, 0], [0, 0, 0], 0.1, 5); k.ball(GOLD, 0.32, [0, 0, 0], 1, undefined, 8); k.turn(m, [[0.24, -0.2], [0.42, -0.5], [0.36, -0.8], [0.55, -3], [0, -3.02]], undefined, undefined, 1, 12); });
 /** 座敷の設え。+z が通り、床は 3.9 */
 function parlour(k: Kit) {
   const f = 3.92, black = skin(0x17120f, 0.35), beam = skin(0x5a3b26, 0.65), paper = skin(0xffffff, 0.8, fusumaTex(), 0.8), heri = skin(0x23302a, 0.9), bamboo = skin(0xa98f4f, 0.5);
