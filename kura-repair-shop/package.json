@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4330 --strictPort",
     "build": "npm run typecheck && vite build",
+    "build:page": "npm run build && node scripts/page.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4331 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

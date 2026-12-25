@@ -6,7 +6,7 @@ export interface Settings { lang: Lang; sfx: number; ambient: number; ambientOn:
 const KEY = 'kura.settings';
 const base: Settings = { lang: 'ja', sfx: 0.85, ambient: 0.6, ambientOn: true, quality: 'high', motion: true, text: 1, hold: 'press' };
 let cur: Settings = base;
-try { cur = { ...base, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) }; } catch { /* 初期値で遊べる */ }
+try { cur = { ...base, /* 電話や板は軽い画質から始める */ quality: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) }; } catch { /* 初期値で遊べる */ }
 const subs = new Set<() => void>();
 export const settings = () => cur;
 export function setSettings(p: Partial<Settings>) {
