@@ -20,8 +20,24 @@ const shot = name => {
   fs.writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
 };
 
+// 模擬端末のホーム画面などが固まると、その警告が操作を奪う。ほかのアプリの警告だけを閉じる
+const clearOtherAnr = async () => {
+  for (let i = 0; i < 5; i += 1) {
+    const stuck = [...adb('shell', 'dumpsys', 'window', 'windows').matchAll(/Application Not Responding: ([\w.]+)/g)]
+      .map(match => match[1])
+      .filter(name => name !== PKG);
+    if (!stuck.length) return;
+    [...new Set(stuck)].forEach(name => {
+      console.log(`     ${name} の警告を閉じる`);
+      adb('shell', 'am', 'force-stop', name);
+    });
+    await sleep(2000);
+  }
+};
+
 const step = async (name, run) => {
   try {
+    await clearOtherAnr();
     await run();
   } catch (error) {
     check(name, false, String(error.message).split('\n')[0]);
@@ -31,8 +47,6 @@ const step = async (name, run) => {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  // 模擬端末のホーム画面などが固まると、その警告が操作を奪う。自分のアプリの分は最後に記録で確かめる
-  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   adb('install', '-r', '-g', apk);
   adb('shell', 'pm', 'revoke', PKG, 'android.permission.POST_NOTIFICATIONS');
 
@@ -155,7 +169,8 @@ const step = async (name, run) => {
 
   const crashes = adb('logcat', '-d', '-b', 'crash');
   check('落ちた記録がない', !crashes.includes(PKG), crashes.split('\n').find(line => line.includes(PKG)) || '');
-  check('固まった記録がない', !adb('logcat', '-d', '-b', 'system', '-s', 'ActivityManager:E').includes(`ANR in ${PKG}`));
+  const anr = [...adb('logcat', '-d', '-b', 'system', '-s', 'ActivityManager:E').matchAll(/ANR in ([\w.]+)/g)].map(match => match[1]);
+  check('固まった記録がない', !anr.includes(PKG), anr.length ? `ほかのアプリ: ${[...new Set(anr)].filter(name => name !== PKG).join('、')}` : '');
   await device.close();
   console.log(failures ? `${failures}件の失敗` : 'すべて通りました');
   process.exit(failures ? 1 : 0);
