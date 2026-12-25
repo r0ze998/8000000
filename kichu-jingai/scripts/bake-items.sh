@@ -2,7 +2,7 @@
 # 手に取って調べる物証を焼く。出力は src/assets/items と、痕跡の位置 src/ui/marks.json。引数なしで全部
 cd "$(dirname "$0")/.." || exit 1
 T=$(mktemp -d); O=src/assets/items; mkdir -p "$O"
-ALL=(soichi-ledger soichi-forge hisako-affair hisako-insurance renji-debt renji-fake chiyo-child chiyo-sake hina-leak hina-expelled makabe-license makabe-double haitani-silver haitani-name empty-butsuma empty-kitchen empty-kura empty-garden empty-hanare empty-kyakuma empty-garage empty-bath empty-attic empty-chashitsu empty-cellar slip-taste slip-incense slip-clock slip-bath slip-cold slip-voice slip-koto slip-tea body-seconds body-heat body-tears body-fever money bead)
+ALL=(soichi-ledger soichi-forge hisako-affair hisako-insurance renji-debt renji-calls renji-fake chiyo-child chiyo-sake hina-leak hina-expelled makabe-license makabe-double haitani-silver haitani-name empty-butsuma empty-kitchen empty-kura empty-garden empty-hanare empty-kyakuma empty-garage empty-bath empty-attic empty-chashitsu empty-cellar slip-taste slip-incense slip-clock slip-bath slip-cold slip-voice slip-koto slip-tea body-seconds body-heat body-tears body-fever money bead gonchi)
 L=("$@"); [ $# = 0 ] && L=("${ALL[@]}")
 work() { for n in "$@"; do
   blender -b -P art/blender/items.py -- "$n" "$T" 72 1280 >"$T/$n.log" 2>&1

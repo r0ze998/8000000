@@ -442,3 +442,11 @@ html[lang=en] .pc .st{left:6px;right:auto;top:auto;bottom:6px;font-size:12px}
 html[lang=en] .envelope span{font-size:24px}
 html[lang=en] .topics header{display:block}html[lang=en] .topics header b{font-size:46px;white-space:normal}html[lang=en] .topics header small{display:block;margin-top:6px}
 html[lang=en] .vote .cap{font-size:16px;line-height:1.45}
+/* 読み返しと、続きから */
+.heard{flex:1;min-height:0;overflow-y:auto;padding:6px 26px 20px 6px;outline:none;user-select:text;-webkit-user-select:text}
+.heard p{display:grid;grid-template-columns:210px 1fr;gap:22px;font-family:var(--mincho);font-weight:800;font-size:24px;line-height:1.6;padding:5px 0}.heard p b{color:#a80a22;text-align:right}.heard p span{grid-column:2}
+.heard p.nar span{color:#6a4a4e}.heard p.mine span{color:#a80a22;border-left:4px solid #c40d28;padding-left:16px}.heard .none{display:block;color:#6a4a4e}
+.relog{position:absolute!important;right:40px;top:98px;z-index:60;transition:opacity .25s}
+.prologue:not(:has(.dialogue,.cap,.shade,.utter,.talkbox,.choose,.sins,.letter))~.relog{opacity:0;pointer-events:none}
+html[lang=en] .heard p{grid-template-columns:262px 1fr}
+.title nav .new{position:relative}.title .foot b{color:#ffe49a;font-weight:900}

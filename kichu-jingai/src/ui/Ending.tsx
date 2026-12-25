@@ -41,7 +41,7 @@ export function Won({ g, sin, kin, fate, fourth, onNext, onAgain, onTitle }: { g
           })}
             {(sin || kin) && <tr className="me"><td><b>{L('あなた', 'You')}</b>{kin && <small>{KIN[kin]}</small>}</td><td colSpan={c.slots.length}>{L('まだ、この屋敷にいなかった', 'Had not yet come to this house')}</td><td className="sin">{sin ?? L('書かなかった', 'Left unwritten')}</td></tr>}</tbody>
         </table>
-        <p className="sub">{L(`黒い列が、玄蔵の死んだ刻。人間は六人とも、別の場所で罪を犯していた。書斎にいたのは、罪を持たない${PEOPLE[c.ai].short}だけだった。……その刻、ひとつ作るまでは。`, `The black column is the hour Genzo died. All six humans were elsewhere, each committing a sin. Only ${PEOPLE[c.ai].short}, who had none, was in the study. ...Until making one, in that very hour.`)}</p>
+        <p className="sub">{L(`黒い列が、玄蔵に手がかけられた刻。人間は六人とも、別の場所で罪を犯していた。書斎にいたのは、罪を持たない${PEOPLE[c.ai].short}だけだった。……その刻、ひとつ作るまでは。`, `The black column is the hour the killer struck. All six humans were elsewhere, each committing a sin. Only ${PEOPLE[c.ai].short}, who had none, was in the study. ...Until making one, in that very hour.`)}</p>
         <figure className="gone"><Portrait id={c.ai} expr="blank" glitch={1} /><figcaption><small>{let_ ? L('四人目の子', 'The fourth child') : L('出棺', 'To the coffin')}</small><b>{let_ ? fourth ?? L('名は、まだない', 'Not yet named') : PEOPLE[c.ai].name}</b><q>{let_ ? L('……返さなくて、いいやつ？', '...I don’t have to give it back?') : PEOPLE[c.ai].farewell}</q></figcaption></figure>
       </section>
       <div className="act">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { newGame, retry, type GameState, type PersonId, type RoomId } from '../engine';
 import { Accuse } from './Accuse';
 import { setMusic, sfx } from './audio';
@@ -11,13 +11,21 @@ import { beforeDawn, blackout, epilogue, secondWill, type Said } from './acts';
 import { cleared, isMain, MAIN_SEED, markCleared } from './main';
 import { EPISODES, fortyNinth, MEMORY, riceBall, seasons } from './main/nights';
 import * as main from './main/script';
+import { recast } from './main/act1';
+import { Theory } from './main/Theory';
+import { TRIAL, TrialEnd, type Trial } from './main/TrialEnd';
 import { Vigil } from './main/Vigil';
+import { forget, place, restore, store, type Resumed } from './keep';
+import { clearLog, LogPanel } from './Log';
 import { Play, Prologue } from './Prologue';
 import { joined, SINS, type Beat } from './story';
+import { L } from './lang';
 import { preloadLayers } from './Relit';
 import { roomLayers } from './rooms';
 import { Notebook, SettingsPanel, type Marks } from './Panels';
 
+/** 入力を待っている、読み返しを開いてよい所 */
+const READABLE = '.dialogue,.brief,.vigil,.prologue :is(.cap,.shade,.utter,.talkbox,.choose,.sins,.letter)';
 const fixedSeed = (): number | null => {
   const s = new URLSearchParams(location.search).get('seed');
   return s && /^\d{1,9}$/.test(s) ? Number(s) : null;
@@ -40,36 +48,76 @@ export function App() {
   const [replay, setReplay] = useState(false);
   const [book, setBook] = useState(false);
   const [opt, setOpt] = useState(false);
+  const [log, setLog] = useState(false);
+  /** 前に閉じた所の記録。題字に戻るたびに読み直す */
+  const [saved, setSaved] = useState<Resumed | null>(() => (TRIAL || fixedSeed() !== null ? null : restore()));
   const [marks, setMarks] = useState<Marks>({});
+  /** 二つの一幕の遊び比べ。end は一幕を終えたときの、かかった時間 */
+  const [trial, setTrial] = useState<{ which: Trial; from: number; end: number | null; seen: boolean } | null>(null);
 
-  const begin = (seed: number, skipStory = false) => {
-    const fresh = newGame(seed);
+  const resume = (x: Resumed) => {
+    preloadLayers(roomLayers(x.g.case.acts[Math.min(x.g.act, 2)]!.rooms[0]!)); clearLog();
+    setG(x.g); setSaid(x.said); setNotes(x.notes); setTold(x.told); setPart(x.part); setReplay(x.replay); setMarks(x.marks);
+    setRun((r) => r + 1); setBook(false); setScreen('game');
+  };
+  const begin = (seed: number, skipStory = false, edit?: typeof recast) => {
+    const fresh = newGame(seed, edit);
     preloadLayers(roomLayers(fresh.case.acts[0]!.rooms[0]!)); // 序章のうちに、最初の部屋を取り寄せておく
-    setG(fresh); setMarks({}); setRun((r) => r + 1); setBook(false); setTold(skipStory && seed !== MAIN_SEED ? 4 : 0); setPart(0); setReplay(skipStory); setNotes([]);
+    clearLog(); setG(fresh); setMarks({}); setRun((r) => r + 1); setBook(false); setTold(skipStory && seed !== MAIN_SEED ? 4 : 0); setPart(0); setReplay(skipStory); setNotes([]);
     setSaid((s) => ({ sin: s.sin, pact: s.pact, pain: s.pain, kin: seed === MAIN_SEED ? undefined : s.kin, rice: s.rice, promise: s.promise }));
     setScreen(skipStory ? 'game' : 'story');
   };
-  const title = () => { setMusic('off'); setOpt(false); setBook(false); setG(null); setScreen('title'); };
+  const [played, setPlayed] = useState(false);
+  /** 二つめを遊ぶときは、序章を繰り返さない */
+  const startTrial = (which: Trial) => {
+    setSaid((s) => (played ? s : {})); begin(MAIN_SEED, played, which === 'b' ? recast : undefined); setReplay(false);
+    setTrial({ which, from: performance.now(), end: null, seen: false }); setPlayed(true);
+  };
+  const title = () => { setTrial(null); setMusic('off'); setOpt(false); setBook(false); setLog(false); setG(null); setScreen('title'); setSaved(TRIAL || fixedSeed() !== null ? null : restore()); };
   const mark = useCallback((p: PersonId) => setMarks((m) => ({ ...m, [p]: (((m[p] ?? 0) + 1) % 4) as 0 | 1 | 2 | 3 })), []);
   const closeBook = useCallback(() => setBook(false), []);
   const closeOpt = useCallback(() => setOpt(false), []);
 
   const chapter = !g || screen !== 'game' ? 0 : g.phase === 'investigate' ? g.act : g.phase === 'accuse' ? 3 : g.phase === 'won' ? 4 : 0;
   const telling = chapter > told;
+  const resting = !!trial && !trial.seen && chapter === 1 && telling;
+  useEffect(() => { if (resting) { setMusic('off'); setTrial((t) => t && { ...t, end: performance.now() - t.from }); } }, [resting]);
   const playing = screen === 'game' && g && !telling && g.phase !== 'won' && g.phase !== 'lost';
   useEffect(() => {
-    if (!playing || book || opt) return;
+    if (!playing || book || opt || log) return;
     const on = (e: KeyboardEvent) => {
       if (e.key === 'Tab') { e.preventDefault(); setBook(true); }
       if (e.key === 'Escape') setOpt(true);
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [playing, book, opt]);
+  }, [playing, book, opt, log]);
   useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __kichu: { g, setG } }); }, [g]);
 
   const over = g?.phase === 'won' && isMain(g) && !telling;
   useEffect(() => { if (over) markCleared(); }, [over]);
+
+  // 途中の記録。幕間は区切りごとに一度だけ残し、途中で閉じたら、その区切りの頭から見直せるようにする
+  const kept = useRef('');
+  useEffect(() => {
+    if (!g || screen !== 'game' || TRIAL || fixedSeed() !== null) return; // 番号を指定した夜は、本来の続きを上書きしない
+    if (g.phase === 'won' && !telling) { forget(); return; }
+    const at = telling ? `${run}-${chapter}-${part}` : '';
+    if (at && at === kept.current) return;
+    kept.current = at;
+    store({ g, said, notes, told, part, replay, marks }, telling);
+  }, [g, screen, telling, run, chapter, part, said, notes, told, replay, marks]);
+  // 読み返し。L か、ホイールを上へ。勝手に進む場面では開かない（読んでいる間に、先へ行ってしまうため）
+  const openLog = useCallback(() => { if (document.querySelector(READABLE)) setLog(true); }, []);
+  const closeLog = useCallback(() => setLog(false), []);
+  useEffect(() => {
+    if (screen === 'title' || book || opt || log) return;
+    const free = (t: EventTarget | null) => !(t as HTMLElement | null)?.closest?.('.panel,textarea,input');
+    const key = (e: KeyboardEvent) => { if (!e.repeat && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'l' && free(e.target)) openLog(); };
+    const wheel = (e: WheelEvent) => { if (e.deltaY < -24 && free(e.target)) openLog(); };
+    addEventListener('keydown', key); addEventListener('wheel', wheel, { passive: true });
+    return () => { removeEventListener('keydown', key); removeEventListener('wheel', wheel); };
+  }, [screen, book, opt, log, openLog]);
 
   const tell = (id: string, value: string) => setSaid((s) => ({ ...s, [id]: value }));
   /** 幕間の場面。'vigil' は寝ずの番 */
@@ -94,18 +142,22 @@ export function App() {
   }
   return (
     <Stage>
-      {screen === 'title' && <Title seed={fixedSeed()} onStart={() => { setSaid({}); begin(fixedSeed() ?? MAIN_SEED); }} onOther={cleared() ? () => { setSaid({}); begin(randomSeed()); } : undefined} />}
-      {screen === 'story' && g && <Prologue beats={isMain(g) ? main.prologue : undefined} onChoose={tell} time={g.case.slots[g.case.deathSlot]!} sin={said.sin} onSin={(sin) => setSaid((s) => ({ ...s, sin }))} onDone={() => setScreen('game')} />}
-      {screen === 'game' && g && act && (act === 'vigil' ? <Vigil key={`v${run}-${chapter}`} g={g} setG={setG} night={chapter as 1 | 2 | 3} onTell={tell} onDone={onward} />
+      {screen === 'title' && <Title saved={saved ? place(saved) : undefined} onResume={saved ? () => resume(saved) : undefined} onTrial={TRIAL ? startTrial : undefined} seed={fixedSeed()} onStart={() => { setSaid({}); begin(fixedSeed() ?? MAIN_SEED); }} onOther={cleared() ? () => { setSaid({}); begin(randomSeed()); } : undefined} />}
+      {screen === 'story' && g && <Prologue beats={isMain(g) ? main.prologue : undefined} onChoose={tell} time={g.case.slots[g.case.deathSlot]!} sin={said.sin} onSin={(sin) => setSaid((s) => ({ ...s, sin }))} onDone={() => { setScreen('game'); setTrial((t) => t && { ...t, from: performance.now() }); }} />}
+      {resting && trial.end !== null && <TrialEnd g={g!} which={trial.which} ms={trial.end} onNext={() => setTrial({ ...trial, seen: true })} onTitle={title} />}
+      {screen === 'game' && g && act && !resting && (act === 'vigil' ? <Vigil key={`v${run}-${chapter}`} g={g} setG={setG} night={chapter as 1 | 2 | 3} onTell={tell} onDone={onward} />
         : <Play key={`t${run}-${chapter}-${part}`} beats={act} known={said.name ? { name: said.name } : undefined} onChoose={tell} onDone={onward} />)}
       {screen === 'game' && g && common && !telling && <>
         {g.phase === 'investigate' && <Investigate key={`i${run}-${g.act}`} {...common} onNote={(r) => setNotes((n) => (n.includes(r) ? n : [...n, r]))} />}
-        {g.phase === 'debate' && <Debate key={`d${run}-${g.act}`} {...common} paused={book || opt} />}
+        {g.phase === 'debate' && <Debate key={`d${run}-${g.act}-${g.half}`} {...common} paused={book || opt || log} />}
+        {g.phase === 'theory' && <Theory key={`t${run}-${g.half}`} g={g} setG={setG} />}
         {(g.phase === 'accuse' || g.phase === 'proof' || g.phase === 'verdict') && <Accuse key={`a${run}`} {...common} marks={marks} said={said} onTell={tell} />}
-        {g.phase === 'won' && <Won g={g} sin={said.sin ? joined(said.sin.label) : undefined} kin={said.kin} fate={said.fate} fourth={said.name} onNext={() => begin(randomSeed(), true)} onAgain={() => begin(g.case.seed, true)} onTitle={title} />}
+        {g.phase === 'won' && <Won g={g} sin={said.sin ? joined(said.sin.label) : undefined} kin={said.kin} fate={said.fate} fourth={said.name} onNext={() => begin(randomSeed(), true)} onAgain={() => begin(g.case.seed, true, g.case.recast ? recast : undefined)} onTitle={title} />}
         {g.phase === 'lost' && <Lost g={g} onTitle={title} onRetry={() => { setRun((r) => r + 1); setG(retry(g)); }} />}
         {book && <Notebook g={g} notes={notes} marks={marks} onMark={mark} onClose={closeBook} />}
       </>}
+      {(screen === 'story' || telling) && <button type="button" className="btn sub relog" onClick={openLog}>{L('読み返す（L）', 'Log (L)')}</button>}
+      {log && <LogPanel onClose={closeLog} />}
       {opt && <SettingsPanel onClose={closeOpt} onTitle={title} />}
     </Stage>
   );

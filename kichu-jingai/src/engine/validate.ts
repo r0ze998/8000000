@@ -1,7 +1,7 @@
 import { PERSON_IDS } from './data/people';
 import { SECRETS } from './data/secrets';
-import { allFacts, candidates, contradicts } from './facts';
-import type { Card, CaseFile, Statement } from './types';
+import { allFacts, breaks, candidates } from './facts';
+import type { Card, CaseFile, Round, Statement } from './types';
 
 export function flatStatements(sts: readonly Statement[]): Statement[] {
   return sts.flatMap((s) => (s.next ? [s, s.next] : [s]));
@@ -35,15 +35,19 @@ export function validateCase(c: CaseFile): string[] {
 
   // 論戦
   const have = new Set(c.startCards);
-  c.rounds.forEach((r, i) => {
+  c.rounds.flatMap((r, i) => (r.second ? [[r, i], [r.second, i]] : [[r, i]]) as [Round, number][]).forEach(([r, i]) => {
     for (const s of c.acts[i]?.spots ?? []) if (s.kind === 'key') have.add(s.cardId);
     for (const id of r.hand) bad(!have.has(id), `第${i + 1}幕の手札 ${id} が未入手`);
-    const hand = r.hand.map((id) => c.cards[id] as Card);
+    if (r.second) for (const s of flatStatements(r.statements)) if (s.more?.gives) have.add(s.more.gives); // 前半で必ず取る言質は、後半の手札に入れてよい
+    // 言質は、その論戦の中で問い詰めれば取れるもの
+    const words = flatStatements(r.statements).flatMap((s) => (s.more?.gives ? [s.more.gives] : []));
+    const hand = [...r.hand, ...words].map((id) => c.cards[id] as Card);
     for (const st of flatStatements(r.statements)) {
-      const breakers = hand.filter((k) => contradicts(k.fact, st.claim));
+      const breakers = hand.filter((k) => breaks(k, st));
       if (st.lie) bad(breakers.length === 0, `嘘 ${st.id} を崩す札がない`);
       else bad(breakers.length > 0, `真実 ${st.id} が崩せてしまう`);
       if (st.claim.t === 'at') {
+        if (st.lie === 'dodge' || st.lie === 'error') continue;
         const isTrue = c.people[st.claim.person].log[st.claim.slot] === st.claim.room;
         bad(isTrue === !!st.lie, `${st.id} の真偽が行動ログと合わない`);
       }

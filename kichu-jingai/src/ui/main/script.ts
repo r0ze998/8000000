@@ -13,6 +13,8 @@ import { lastNote, parcel, riceEcho } from './nights';
  * - ひなの台詞は、初見では「人なつこい孫」、二度目には「人間のふり」として読めること
  * - ひなに涙を描いた顔（sad）は使わない。涙が出ないことが伏線なので
  * - 寒かった夜、声を潰した玄蔵、切れていた茶葉は、札と一致させる
+ * - 死因は寒さ。{T} は、火鉢の炭を抜かれ、灯りを消された刻。息が絶えたのは、もっとあと。戸は開いていたが、玄蔵は逃げなかった。体に傷はない。火鉢は、序章で鳴り、二幕で灰谷が炭を継いだと言い、三幕で空だったと分かる
+ * - 書斎にいたのは二人、息はひとつ（序章の白い息、停電の六つの息、蓮司の留守電）
  */
 
 // ================================================================ 序章
@@ -21,6 +23,7 @@ export const prologue: Beat[] = [
   // ── 昨夜。書斎
   { place: 'desk', cam: { z: 1.02 }, k: 'when', text: L('昨夜　{T}', 'Last night, {T}'), sub: L('黒椿邸　書斎', 'Kurotsubaki estate. The study'), on: () => { setMusic('off'); ambience('rain', 0.35); } },
   { k: 'cap', cam: { z: 1.14, y: 46, ms: 26000 }, text: L('寒い夜だった。白い息が、ひとつ。', 'It was a cold night. One breath, white in the air.') },
+  { k: 'cap', text: L('火鉢の炭が、小さく鳴った。', 'The coals in the brazier gave a small crack.') },
   { k: 'cap', text: L('部屋には、ふたりいた。', 'There were two in the room.'), on: sfx.heart },
   { k: 'shade', text: L('教えてください。人間の証明とは、なんですか', 'Please tell me. What proves that someone is human?') },
   { k: 'cap', text: L('声を潰した老人は、黙って筆をとった。', 'The old man had lost his voice. Silently, he took up his brush.'), on: () => ambience('rain', 0.16) },
@@ -165,6 +168,9 @@ export const secondWill = (): Beat[] => [
 
 export const beforeDawn = (): Beat[] => [
   { place: 'blue', cam: { z: 1.04 }, k: 'cap', text: L('障子の外が、わずかに白い。', 'Beyond the paper screens, the sky was turning pale.'), on: () => { setMusic('off'); ambience('rain', 0.12); } },
+  { k: 'say', who: 'renji', expr: 'shaken', text: L('……なあ。親父の留守電、もう一回、聞いたんだ', '...Hey. I listened to Dad’s voicemail again.') },
+  { k: 'cap', text: L('四十秒。震える息が、ひとつ。', 'Forty seconds. One breath, shivering.') },
+  { k: 'cap', lead: 500, text: L('書斎には、ふたり、いたはずなのに。', 'There should have been two people in that study.'), on: sfx.heart },
   { k: 'cap', cam: { z: 1.16, y: 56, ms: 20000 }, text: L('どこかで、焦げた匂いがする。', 'Somewhere, something was burning.'), on: sfx.heart },
   { k: 'say', who: 'haitani', text: L('受付で、お預かりした紙でございます。じきに、焼けます', 'These are the papers you left with me at the door. They will burn soon enough.') },
   { k: 'say', who: 'chiyo', text: L('どうせ焼けるんなら、読んでからにしようじゃないか', 'If they’re going to burn anyway, let’s read them first.') },
@@ -319,7 +325,7 @@ export const epilogue = (said: Said, notes: number): Beat[] => {
     ...(!let_ && said.rice ? parcel : []),
     { place: 'dawn', cam: { z: 1.5, y: 72 }, k: 'cap', text: let_ ? L('{name}は、真壁と並んで門を出た。振り返って、一度だけ、手を振った。', '{name} left through the gate at Makabe’s side, turned around, and waved, just once.') : L('残った者が、それぞれの靴で出ていく。もう、誰も走らなかった。', 'The others left, each in their own shoes. Nobody was running now.') },
     { k: 'cap', cam: { z: 2.2, y: 74, ms: 5000 }, text: L('受付の机に、封筒がひとつ残っている。消印は、三日前。', 'One envelope was left on the reception desk. Postmarked three days ago.') },
-    { k: 'letter', text: [L('罪がなければ人ではないと、', '“Without sin, you are not human.”'), L('教えたのは、わしだ。', 'I taught it that.'), L('わしを殺したのは、わしだ。', 'I am the one who killed me.')], sign: L('父', 'Your father'), on: sfx.page },
+    { k: 'letter', text: [L('罪が、人の証だと、', '“Sin is what makes us human.”'), L('教えたのは、わしだ。', 'I taught it that.'), L('わしを殺したのは、わしだ。', 'I am the one who killed me.')], sign: L('父', 'Your father'), on: sfx.page },
     { k: 'letter', text: [L('あれも、わしの子だ。', 'That one is my child too.'), L('お前が、見つけてくれ。', 'Find it for me.'), L('わしの代わりに。', 'In my place.')], sign: L('父', 'Your father'), on: sfx.page },
     ...(notes >= NOTES_FOR_LETTER ? [
       { k: 'cap', text: L(`屋敷で拾った紙が、${'〇一二三四五六七八九'[notes] ?? notes}枚。並べてみて、気づいた。どれも、あなたに宛てて書いてある。`, `You laid out the ${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][notes] ?? notes} notes you had found around the house. Only then did you see it. Every one was written to you.`) },

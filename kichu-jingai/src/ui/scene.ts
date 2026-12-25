@@ -86,6 +86,7 @@ export const ITEMS: Record<string, { place: string; at: UV; mark: string }> = {
   'hisako-affair': { place: L('東屋の軒下', 'Under the arbour'), at: [0.72, 0.6], mark: L('白檀の香り', 'Scent of sandalwood') },
   'hisako-insurance': { place: L('古い行李', 'Old wicker trunk'), at: [0.315, 0.68], mark: L('白檀の香り', 'Scent of sandalwood') },
   'renji-debt': { place: L('工具箱', 'Toolbox'), at: [0.785, 0.56], mark: L('競馬場のマッチ', 'Racetrack matches') },
+  'renji-calls': { place: L('電話台', 'Telephone stand'), at: [0.3, 0.69], mark: L('三度目の刻', 'The third call') },
   'renji-fake': { place: L('床の間', 'Alcove'), at: [0.335, 0.55], mark: L('競馬場のマッチ', 'Racetrack matches') },
   'chiyo-child': { place: L('仏壇の裏', 'Behind the altar'), at: [0.33, 0.69], mark: L('杖の丸い跡', 'Round cane marks') },
   'chiyo-sake': { place: L('酒棚', 'Bottle rack'), at: [0.5, 0.5], mark: L('杖の丸い跡', 'Round cane marks') },

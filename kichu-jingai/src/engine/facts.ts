@@ -1,8 +1,9 @@
-import type { CaseFile, Claim, Fact, PersonId, Testimony } from './types';
+import type { Card, CaseFile, Claim, Fact, PersonId, Statement, Testimony } from './types';
 import { PEOPLE, PERSON_IDS } from './data/people';
 
 /** 札の事実が、証言の主張と両立しないか。文面ではなく型の上で判定する */
 export function contradicts(fact: Fact, claim: Claim): boolean {
+  if (claim.t === 'say' || fact.t === 'word') return false;
   if (claim.t === 'experienced') return fact.t === 'world' && fact.key === claim.key;
   if (fact.t === 'empty') return fact.slot === claim.slot && fact.room === claim.room;
   if (fact.t === 'at') {
@@ -10,6 +11,9 @@ export function contradicts(fact: Fact, claim: Claim): boolean {
   }
   return false;
 }
+
+/** その札で、その発言が崩れるか */
+export const breaks = (card: Card, st: Statement): boolean => (st.breakers ? st.breakers.includes(card.id) : contradicts(card.fact, st.claim));
 
 /**
  * 「h が AI（＝死亡時刻に書斎にいた）」という仮説が、手元の事実と両立するか。

@@ -15,10 +15,9 @@ const GOOD = 165, PERFECT = 75, FLY = 3;
  * 木魚問答。最後の嘘を剥がされた者が、言い逃れを拍に乗せて投げてくる。
  * 輪が札に重なる拍で打てば、言葉が割れる。読み上げの速さではなく、間合いの勝負にする。
  */
-export function Mondo({ who, onDone }: { who: PersonId; onDone: (r: MondoRank) => void }) {
+export function Mondo({ who, onDone, words = VOICE[who].excuse }: { who: PersonId; words?: string[]; onDone: (r: MondoRank) => void }) {
   const { relaxed } = useSettings();
   const k = relaxed ? 1.45 : 1, beat = BEAT * k, good = GOOD * k;
-  const words = VOICE[who].excuse;
   const t0 = useRef(performance.now() + 700);
   const [, frame] = useState(0);
   const [res, setRes] = useState<(null | 'perfect' | 'good' | 'miss')[]>(() => NOTES.map(() => null));

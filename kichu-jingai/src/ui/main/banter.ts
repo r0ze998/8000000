@@ -57,6 +57,7 @@ const AFTER: Partial<Record<PersonId, Line[]>> = {
   haitani: [
     say('renji', 'shaken', L('六年、給金なし？　……それで毎朝、廊下磨いてたのかよ', 'Six years without pay? ...And you still polished that corridor every morning?')),
     say('haitani', 'normal', L('磨いておりますと、たまに、旦那様がお通りになりますので', 'When I polish it, every so often, the master walks by.')),
+    say('haitani', 'normal', L('昨夜も、夕餉のあとに、書斎の火鉢へ炭を継ぎました。……朝まで、もつほどに', 'Last night, too, I built up the brazier in the study after dinner. ...Enough to last until morning.')),
     say('chiyo', 'normal', L('……それじゃ、殺しやしないね。待ってるほうの人間は', '...Then it wasn’t you. People who wait for someone don’t kill them.')),
   ],
   soichi: [
@@ -84,7 +85,10 @@ const HINA_ACT1: Line[] = [
   say('renji', 'smirk', L('……ま、これでお前も、立派にうちの子だな', '...Well, that makes you a proper member of this family.')),
 ];
 const HINA_SLIP: Line[] = [
-  say('haitani', 'normal', L('……昨夜の仏間は、花瓶の水が凍っておりました。ひな様', '...Last night, Miss Hina, the water in the altar vase froze.')),
+  say('haitani', 'normal', L('……昨夜の仏間は、花瓶の水が凍っておりました', '...Last night, the water in the altar vase froze.')),
+  say('haitani', 'shaken', L('……書斎の火鉢も、今朝、空でございました。炭が、ひとつ残らず。……わたくしの落ち度かと、思っておりました', '...And this morning, the brazier in the study was empty. Not one coal left. ...I had thought it was my own failing.')),
+  say('makabe', 'normal', L('傷も、血もない。……凍える夜に、火を奪う。八十八の方には、それで足りたのです', 'No wound, no blood. ...On a freezing night, someone took away the fire. For a man of eighty-eight, that was enough.')),
+  say('makabe', 'normal', L('あの刻に奪われたのは、火です。息のほうは……もっと、あとまで', 'What was taken at that hour was the fire. His breath... went on for some time after.')),
   say('hina', 'normal', L('……どっちって言えば、よかったの。寒い？　暑い？', '...Which one was I supposed to say? Cold? Hot?')),
 ];
 const HINA_BODY: Line[] = [

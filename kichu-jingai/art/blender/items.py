@@ -171,6 +171,39 @@ def renji_debt():
     t_match(.72, -.36)
 
 
+def renji_calls():
+    """親機。三度の発信記録が、細長い紙に刷られて垂れている"""
+    ground('wood'); d = lacquer(); br = brass()
+    box((-.42, .22, .09), (.98, .80, .18), d, bevel=.05); box((-.42, .34, .23), (.80, .46, .14), d, (.18, 0, 0), .05)
+    for s in (-1, 1): box((-.42 + s * .20, .46, .36), (.07, .12, .12), d, bevel=.02)
+    tube([(-.93, .46, .43), (-.80, .46, .50), (-.42, .46, .52), (-.04, .46, .50), (.09, .46, .43)], .052, d)
+    for s in (-1, 1): lathe([(0, 0), (.10, 0), (.125, .03), (.115, .09), (.06, .12), (0, .12)], d, (-.42 + s * .50, .46, .35), 40)
+    cyl((-.42, .10, .245), .235, .022, br, (.30, 0, 0), 64); cyl((-.42, .095, .262), .085, .014, paper(), (.30, 0, 0), 48)
+    for i in range(10):
+        a = .9 + i * .50; cyl((-.42 + .162 * math.cos(a), .098 + .155 * math.sin(a), .258 + .048 * math.sin(a)), .031, .012, sumi(), (.30, 0, 0), 24)
+    tube([(-.92, .10, .08), (-1.10, -.02, .03), (-1.02, -.26, .03), (-1.22, -.40, .03), (-1.12, -.62, .03), (-1.36, -.74, .03)], .016, d)
+    box((.46, .42, .10), (.50, .34, .20), d, bevel=.03); box((.46, .245, .145), (.38, .02, .03), br, bevel=.004); ball((.63, .30, .205), .014, mat('iled', (.9, .05, .03), .3, emit=(1, .06, .03), strength=9))
+    N, W, H = 44, .56, 1.02; v, f = [], []
+    def Z(t): return .020 + .13 * max(0, 1 - t * 4.2) ** 2 + .045 * max(0, t - .80) * 5 * max(0, t - .80) * 5
+    for j in range(N + 1):
+        t = j / N
+        for i in (0, 1): v.append(((i - .5) * W, -t * H, Z(t)))
+    for j in range(N): f.append((j * 2, j * 2 + 1, j * 2 + 3, j * 2 + 2))
+    me = bpy.data.meshes.new('strip'); me.from_pydata(v, [], f); me.materials.append(paper())
+    for p in me.polygons: p.use_smooth = True
+    _obj_link(me, (.46, .23, 0), .05)
+    for i, (t, sz, m) in enumerate((('発信　書斎', .078, sumi()), ('宛先　蓮司', .078, sumi()), ('一　二十二時半', .064, sumi()), ('二　二十二時半', .064, sumi()), ('三　二十二時半', .064, shu()))):
+        y = -.02 - i * .138; flat(t, .47 + (.23 - y) * .05, y, .040, sz, m, .05)
+    o = lathe([(.150, 0), (.164, .004), (.150, .008)], shu(), (.500, -.565, .046), 48); o.scale = (1.72, .50, 1); mark(.500, -.565, .05)
+
+
+def gonchi():
+    """言質。口にした言葉を書き取った短冊"""
+    ground('indigo'); sheet(-.10, .06, .56, 1.38, .12, .014, ['言質'], .34, curl=.02, seed=4)
+    lathe([(0, 0), (.026, 0), (.030, .05), (.030, .95), (.018, 1.02), (0, 1.03)], mat('ifude', (.30, .13, .05), .35, coat=.6), (.86, -.42, .05), 24, (PI / 2, 0, PI + .32)); lathe([(0, 0), (.034, .02), (.030, .12), (0, .24)], sumi(), (.86, -.42, .05), 20, (PI / 2, 0, .32))
+    ball((.98, -.62, .012), .05, sumi(), (1.4, 1, .08)); lathe([(.10, 0), (.112, .004), (.10, .008)], shu(), (.02, -.42, .04), 40); flat('聴', .02, -.42, .044, .12, shu(), .12); mark(.02, -.42, .05)
+
+
 def renji_fake():
     ground('tatami'); box((-.1, .12, .02), (1.55, 1.0, .02), mat('brocade', (.10, .012, .03), .6, bump=.4, scale=60, vary=.4), (0, 0, .06), 0); sheet(-.1, .12, 1.32, .76, .06, .034, (), curl=.006)
     for i in range(3): tube([(-.7, .0 + .05 * i, .05), (-.4, .28 - .06 * i, .05), (-.15, .06 + .05 * i, .05), (.2, .34 - .08 * i, .05), (.48, .08, .05)], .022 - .006 * i, sumi(), True)
@@ -447,7 +480,7 @@ ITEMS = {n.replace('_', '-'): f for n, f in list(globals().items()) if n.split('
 ITEMS |= {'empty-' + n[2:]: f for n, f in list(globals().items()) if n.startswith('e_')}
 ITEMS |= {'slip-' + n[2:]: f for n, f in list(globals().items()) if n.startswith('s_')}
 ITEMS |= {'body-' + n[2:]: f for n, f in list(globals().items()) if n.startswith('b_')}
-ITEMS |= {'money': money, 'bead': bead}
+ITEMS |= {'money': money, 'bead': bead, 'gonchi': gonchi}
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]

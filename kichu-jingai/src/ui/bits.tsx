@@ -1,3 +1,4 @@
+import { hear } from './Log';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { PEOPLE, type Card, type PersonId } from '../engine';
 import { Shatter } from './Burst';
@@ -83,7 +84,7 @@ export function Portrait({ id, expr = 'normal', glitch = 0, className = '', talk
   );
 }
 
-const KIND = L({ sighting: '跡', empty: '空', slip: '実', body: '体' }, { sighting: 'TRACE', empty: 'NO ONE', slip: 'FACT', body: 'BODY' });
+const KIND = L({ sighting: '跡', empty: '空', slip: '実', body: '体', word: '言' }, { sighting: 'TRACE', empty: 'NO ONE', slip: 'FACT', body: 'BODY', word: 'WORDS' });
 export function CardView({ card, big, selected, onClick, hotkey, dim }: {
   card: Card; big?: boolean; selected?: boolean; onClick?: () => void; hotkey?: string; dim?: boolean;
 }) {
@@ -115,7 +116,7 @@ export function useAdvance(fn: () => void, active = true) {
     if (!active) return;
     const on = (e: KeyboardEvent) => {
       if (e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
-      if ((e.target as HTMLElement).closest?.('.skip,input,.panel')) return;
+      if ((e.target as HTMLElement).closest?.('.skip,.relog,input,.panel')) return;
       e.preventDefault();
       ref.current();
     };
@@ -184,7 +185,7 @@ export function Dialogue({ lines, onDone, big = true, onLine }: { lines: Line[];
   const tw = useTypewriter(text, line.loud ? L(56, 95) : L(38, 66), !!line.who);
   const told = useRef(onLine);
   told.current = onLine;
-  useEffect(() => { line.sound?.(); if (line.loud && line.who) bark(); told.current?.(line); }, [line]);
+  useEffect(() => { hear({ who: line.who && PEOPLE[line.who].name, text }); line.sound?.(); if (line.loud && line.who) bark(); told.current?.(line); }, [line]);
   const next = () => {
     if (!tw.done) return tw.finish();
     sfx.ok();

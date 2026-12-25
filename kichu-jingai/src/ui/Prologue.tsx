@@ -9,6 +9,7 @@ import { portraitUrl } from './portraits';
 import { roomUrl, stageUrl } from './rooms';
 import { broken, PEEL, SIGNATURE, SINS, STORY, UPROAR, type Beat, type Cam, type Enter, type Place, type Sin } from './story';
 import { L } from './lang';
+import { hear } from './Log';
 import { Bare, Breaths, camStyle, Hold, MainSet, Papers, staging, StrokeSin, Tear } from './main/Stagecraft';
 import './main/main.css';
 import './main/vigil.css';
@@ -170,6 +171,14 @@ export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, on
   const [picks, setPicks] = useState<Record<string, string>>(known ?? {});
   const b = run[i]!;
   const dir = staging(run, i), { place } = dir;
+  useEffect(() => { // 読み返せるように、聞いた言葉を控える
+    const say = (who: string | undefined, text: string) => hear({ who, text: called(text) });
+    if (answer) say(PEOPLE.haitani.name, answer.text);
+    else if (b.k === 'say') say(b.name ? called(b.name) : nameOf(b.who), b.text);
+    else if (b.k === 'line') say(nameOf(b.who), b.parts.map((p) => p[0]).join(''));
+    else if (b.k === 'cap' || b.k === 'shade') say(b.k === 'shade' ? L('？？？', '???') : undefined, b.text);
+    else if (b.k === 'letter') say(undefined, `${b.text.join(L('', ' '))}${b.sign ? L(`　――${b.sign}`, ` — ${b.sign}`) : ''}`);
+  }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { b.on?.(); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => ambience('off'), []);
   // 筆の字は初出で遅れて出ないよう、使う文字を先に読み込む
@@ -180,6 +189,7 @@ export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, on
   const choose = (n: number) => {
     if (b.k !== 'choose') return;
     const o = b.options[n]!;
+    hear({ text: o.label.replaceAll('/', L('', ' ')), mine: true });
     onChoose?.(b.id, o.value); setPicks((p) => ({ ...p, [b.id]: o.value }));
     setRun([...run.slice(0, i + 1), ...o.then, ...run.slice(i + 1)]); setI(i + 1);
   };
@@ -221,7 +231,7 @@ export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, on
       {b.k === 'ink' && <Still key={i} next={next} onAuto={drift} min={700} auto={2600} />}
       {b.k === 'out' && <Still key={i} next={next} onAuto={drift} min={1200} auto={2600} />}
       {b.k === 'letter' && <Still key={i} next={next} min={900}><div className="letter"><div style={{ '--fz': `${Math.min(L(78, 66), Math.floor(L(500, 1900) / Math.max(...b.text.map((t) => t.length))))}px` } as React.CSSProperties}>{b.text.map((t, n) => <p key={t} style={{ animationDelay: `${0.35 + n * 0.5}s` }}>{t}</p>)}<em style={{ animationDelay: `${0.35 + b.text.length * 0.5}s` }}>{b.sign}</em></div><i className="more on">▼</i></div></Still>}
-      {b.k === 'sin' && <WriteSin onPick={(s) => { onSin?.(s); next(); }} />}
+      {b.k === 'sin' && <WriteSin onPick={(s) => { hear({ text: s.label.replaceAll('/', L('', ' ')), mine: true }); onSin?.(s); next(); }} />}
       {b.k === 'choose' && <Choose key={i} b={b} onPick={choose} />}
       {b.k === 'peel' && <Peel next={next} />}
       {b.k === 'uproar' && <Still key={i} next={next} min={900}><div className="uproar">{UPROAR.map(([p, t], n) => <div key={p} style={{ animationDelay: `${n * 0.07}s` }}><Portrait id={p} expr="shaken" /><b>{t}</b></div>)}</div></Still>}

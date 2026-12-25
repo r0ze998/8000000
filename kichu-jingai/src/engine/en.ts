@@ -548,7 +548,7 @@ const sights: Record<string, string> = {
 
 const text: typeof TEXT = {
   rounds: [
-    { title: 'Where were you?', lead: 'Genzo died at {T}. Three of you are lying about where you were.' },
+    { title: 'Where were you?', lead: 'The killer struck at {T}. Three of you are lying about where you were.' },
     { title: 'Is that confession real?', lead: 'Even a confessed sin can turn out to be empty. There are three lies.' },
     { title: 'Are you human?', lead: 'Those who never lived it tell it best. There are four lies.' },
   ],

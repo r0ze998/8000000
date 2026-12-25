@@ -5,7 +5,7 @@ import { pct, Portrait, useAdvance } from './bits';
 import { Motes } from './fx';
 import { EN, L } from './lang';
 
-export interface CutData { who: PersonId; phrase: string; gained: number; ai: 0 | 1 | 2 | 3 }
+export interface CutData { who: PersonId; phrase: string; gained: number; ai: 0 | 1 | 2 | 3; /** 嘘ではなく、間違った推理を覆した */ flaw?: boolean }
 
 /** 無音 → 「剥」 → 紙が裂けて素顔が覗く。およそ 2.9 秒 */
 export function CutIn({ data, onDone, onImpact }: { data: Omit<CutData, 'who'> & { who: PersonId | 'genzo' }; onDone: () => void; onImpact: () => void }) {
@@ -27,7 +27,7 @@ export function CutIn({ data, onDone, onImpact }: { data: Omit<CutData, 'who'> &
   return (
     <div className={`cut ${data.ai > 1 ? 'ai' : ''}`} onClick={skip}>
       <div className="freeze" /><div className="bg" /><div className="rays" /><Motes kind="ember" n={70} />
-      <div className="hagu" aria-label={L('剥がした', 'Unmasked')}>剥{EN && <b>UNMASKED</b>}</div>
+      <div className="hagu" aria-label={data.flaw ? L('覆した', 'Overturned') : L('剥がした', 'Unmasked')}>{data.flaw ? '覆' : '剥'}{EN && <b>{data.flaw ? 'OVERTURNED' : 'UNMASKED'}</b>}</div>
       <div className="rip" />
       <Portrait id={data.who} expr={data.ai > 2 ? 'glitch' : 'panic'} glitch={data.ai} className="face" />
       <div className="by">{data.who === 'genzo' ? L('黒椿 玄蔵', 'Genzo Kurotsubaki') : PEOPLE[data.who].name}</div>

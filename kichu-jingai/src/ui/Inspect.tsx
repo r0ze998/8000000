@@ -13,6 +13,7 @@ const KIND: Record<Card['kind'], React.ReactNode> = {
   empty: L(<>その刻、その場所には<b>誰もいなかった</b>。いたと言い張る者がいれば、嘘だ。</>, <><b>No one was there</b> at that hour. Anyone who insists they were is lying.</>),
   slip: L(<>昨夜、<b>本当に起きたこと</b>。体験したふりをする者を、これで斬れる。</>, <><b>What really happened</b> last night. Use it to cut down anyone who only pretends to have been there.</>),
   body: L(<>人間の体なら、<b>必ず残るはずのもの</b>。残さなかった者がいる。</>, <>Something <b>every human body leaves behind</b>. Someone did not.</>),
+  word: L(<>その者が、<b>自分の口で言ったこと</b>。ほかの者の言葉と、食い違うかもしれない。</>, <><b>Something they said themselves</b>. It may not agree with what someone else says.</>),
 };
 const W = 1200, H = 900;
 

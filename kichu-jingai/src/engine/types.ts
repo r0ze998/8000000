@@ -21,13 +21,17 @@ export type WorldKey =
 export type Fact =
   | { t: 'at'; person: PersonId; slot: number; room: RoomId }
   | { t: 'empty'; room: RoomId; slot: number }
-  | { t: 'world'; key: WorldKey };
+  | { t: 'world'; key: WorldKey }
+  /** 誰かが口にした言葉。何と食い違うかは、発言の側（breakers）で決める */
+  | { t: 'word'; person: PersonId };
 
 export type Claim =
   | { t: 'at'; person: PersonId; slot: number; room: RoomId }
-  | { t: 'experienced'; key: WorldKey };
+  | { t: 'experienced'; key: WorldKey }
+  /** 居場所でも体験でもない言い分 */
+  | { t: 'say' };
 
-export type CardKind = 'sighting' | 'empty' | 'slip' | 'body';
+export type CardKind = 'sighting' | 'empty' | 'slip' | 'body' | 'word';
 
 export interface Card {
   id: string;
@@ -39,6 +43,8 @@ export interface Card {
   /** 物証の絵の名前 */
   art: string;
   fact: Fact;
+  /** 持ち主の疑いが晴れたあとに読めるようになる、残りの文 */
+  full?: string;
 }
 
 /** 影の証言。目撃者が AI でなければ真実 */
@@ -49,7 +55,8 @@ export interface Testimony {
   text: string;
 }
 
-export type LieStage = 'secret' | 'aiAlibi' | 'aiCover' | 'aiSlip' | 'aiBody';
+/** dodge は罪まで届かない小さな嘘、error は嘘ではなく、間違った推理 */
+export type LieStage = 'secret' | 'aiAlibi' | 'aiCover' | 'aiSlip' | 'aiBody' | 'dodge' | 'error';
 
 export interface Statement {
   id: string;
@@ -60,6 +67,14 @@ export interface Statement {
   lie: LieStage | null;
   /** 崩した後、同じ話者が言い直す発言 */
   next?: Statement;
+  /** 崩せる札。書けば、型による判定（contradicts）の代わりになる。二枚以上あってよい */
+  breakers?: string[];
+  /** 筋は通るが、まだ足りない札と、その返事。数珠は減らない */
+  near?: Record<string, string>;
+  /** 問い詰めたときに付け足す言葉。gives は、そこから取れる言質 */
+  more?: { text: string; gives?: string };
+  /** これを崩すと、別の者の疑いが晴れ、その者が罪を明かす */
+  frees?: PersonId;
 }
 
 export interface Round {
@@ -67,6 +82,8 @@ export interface Round {
   lead: string;
   statements: Statement[];
   hand: string[];
+  /** 幕の後半。ここで、前半に組み上がった間違いを崩す */
+  second?: Round;
 }
 
 export type Spot =
@@ -106,4 +123,6 @@ export interface CaseFile {
   scapegoat: PersonId;
   /** 自白と同時に本人が差し出す札 */
   confessionCard: Partial<Record<PersonId, string>>;
+  /** 一幕を試作の版に組み替えた事件 */
+  recast?: boolean;
 }

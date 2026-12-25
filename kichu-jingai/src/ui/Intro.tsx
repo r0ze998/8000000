@@ -6,6 +6,7 @@ import { Motes } from './fx';
 import { SettingsPanel } from './Panels';
 import { stageUrl } from './rooms';
 import { EN, L, setLang } from './lang';
+import { trialName, type Trial } from './main/TrialEnd';
 
 const CAST: [PersonId, number, number, number][] = [
   ['makabe', 70, 255, 560], ['haitani', 770, 176, 590], ['soichi', 330, 170, 640], ['chiyo', 775, -60, 560],
@@ -33,8 +34,10 @@ function Logo() {
   );
 }
 
-export function Title({ onStart, onOther, seed }: { onStart: () => void; onOther?: () => void; seed: number | null }) {
+export function Title({ onStart, onOther, onTrial, onResume, saved, seed }: { onStart: () => void; /** 前に閉じた所から */ onResume?: () => void; saved?: string; onTrial?: (t: Trial) => void; onOther?: () => void; seed: number | null }) {
   const [opt, setOpt] = useState(false);
+  /** 続きがあるときは、もう一度押すまで始めない */
+  const [sure, setSure] = useState<'' | 'new' | 'other'>('');
   return (
     <div className="title">
       <div className="key" style={{ backgroundImage: `url("${stageUrl('title')}")` }} />
@@ -47,12 +50,16 @@ export function Title({ onStart, onOther, seed }: { onStart: () => void; onOther
       <div className="paper"><h1 aria-label="GUILTY IS HUMAN"><Logo /></h1><i className="cord" /></div>
       <div className="tag">{L('罪だけが、お前の人間証明。', 'Only your sins prove you’re human.')}</div>
       <nav>
-        <button type="button" className="btn red" autoFocus onClick={() => { unlockAudio(); sfx.bigBell(); onStart(); }}>{L('通夜に参列する', 'Attend the Wake')}</button>
-        {onOther && <button type="button" className="btn sub" onClick={() => { unlockAudio(); sfx.bigBell(); onOther(); }}>{L('別の夜', 'Another Night')}</button>}
+        {onTrial ? (['a', 'b'] as const).map((t) => <button key={t} type="button" className={`btn red trial-${t}`} onClick={() => { unlockAudio(); sfx.bigBell(); onTrial(t); }}>{L(`一幕・${trialName(t)}`, `Act 1: ${trialName(t)}`)}</button>)
+          : onResume ? <>
+            <button type="button" className="btn red go" autoFocus onClick={() => { unlockAudio(); sfx.bigBell(); onResume(); }}>{L('続きから', 'Continue')}</button>
+            <button type="button" className={`btn new ${sure === 'new' ? 'red' : 'sub'}`} onBlur={() => setSure('')} onClick={() => { if (sure !== 'new') { sfx.pick(); setSure('new'); return; } unlockAudio(); sfx.bigBell(); onStart(); }}>{sure === 'new' ? L('続きを消して、始める', 'Erase and start over') : L('はじめから', 'New Game')}</button></>
+          : <button type="button" className="btn red" autoFocus onClick={() => { unlockAudio(); sfx.bigBell(); onStart(); }}>{L('通夜に参列する', 'Attend the Wake')}</button>}
+        {onOther && <button type="button" className={`btn other ${sure === 'other' ? 'red' : 'sub'}`} onBlur={() => setSure('')} onClick={() => { if (onResume && sure !== 'other') { sfx.pick(); setSure('other'); return; } unlockAudio(); sfx.bigBell(); onOther(); }}>{sure === 'other' ? L('続きを消して、別の夜へ', 'Erase and begin') : L('別の夜', 'Another Night')}</button>}
         <button type="button" className="btn sub" onClick={() => setOpt(true)}>{L('設定', 'Settings')}</button>
         <button type="button" className="btn sub lang" lang={EN ? 'ja' : 'en'} onClick={() => setLang(EN ? 'ja' : 'en')}>{EN ? '日本語' : 'English'}</button>
       </nav>
-      <div className="foot">{seed !== null ? L(`事件番号 ${seed}`, `Case no. ${seed}`) : onOther ? L('別の夜では、犯人も嘘も毎回変わる', 'On another night, the culprit and the lies change every time') : L('本編', 'The main story')}{L('　／　音が出ます', ' / Best with sound')}</div>
+      <div className="foot">{saved ? <><b>{L('続き　', 'Saved at: ')}{saved}</b></> : onTrial ? L('試遊版。二つの一幕を、好きなほうから', 'Playtest. Two versions of Act 1, in either order') : seed !== null ? L(`事件番号 ${seed}`, `Case no. ${seed}`) : onOther ? L('別の夜では、犯人も嘘も毎回変わる', 'On another night, the culprit and the lies change every time') : L('本編', 'The main story')}{L('　／　音が出ます', ' / Best with sound')}</div>
       {opt && <SettingsPanel onClose={() => setOpt(false)} />}
     </div>
   );

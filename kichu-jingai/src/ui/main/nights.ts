@@ -373,6 +373,8 @@ export const riceEcho = (rice: Said['rice']): Beat[] => (!rice ? [] : [
 
 /** 殺された玄蔵が、最後に書いた一枚 */
 export const lastNote: Beat[] = [
+  { k: 'say', who: 'hina', expr: 'blank', text: L('炭をぜんぶ抜いて、隣で、息を数えてた。じいじ、ずっと震えてた。……あれが「寒い」なんだって、さっき、わかった', 'I took out all the coals and sat beside him, counting his breaths. He was shivering the whole time. ...I only just learned that was “cold.”') },
+  { k: 'say', who: 'hina', expr: 'blank', text: L('戸、開いてたんだよ。……なのに、逃げなかったの', 'The door was open, you know. ...He didn’t run.') },
   { k: 'say', who: 'hina', expr: 'blank', text: L('じいじね、最後に、一枚だけ書いたの。……まだ、誰にも見せてないやつ', 'Gramps wrote one last note, at the very end. ...I haven’t shown it to anyone.') },
   { k: 'letter', text: [L('すまん', 'I’m sorry')], sign: '', on: sfx.page },
   { k: 'say', who: 'hina', expr: 'blank', text: L('……なんで？　殺してるの、うちだよ。謝るの、逆じゃん', '...Why? I’m the one killing him. Isn’t that backwards?') },

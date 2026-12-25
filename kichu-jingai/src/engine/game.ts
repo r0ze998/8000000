@@ -1,8 +1,8 @@
 import { PERSON_IDS } from './data/people';
 import { TEXT } from './data/texts';
-import { contradicts } from './facts';
+import { breaks, contradicts } from './facts';
 import { generateCase, RESERVE, SELF_SHARE } from './generate';
-import type { Card, CaseFile, PersonId, Statement, Testimony } from './types';
+import type { Card, CaseFile, PersonId, Round, Statement, Testimony } from './types';
 import { flatStatements } from './validate';
 
 export const TUNING = {
@@ -21,14 +21,23 @@ export const TUNING = {
 } as const;
 
 export type Stance = 'neutral' | 'hostile' | 'ally';
-export type Phase = 'investigate' | 'debate' | 'accuse' | 'proof' | 'verdict' | 'won' | 'lost';
+/** theory は、相手の筋書きを聞いて見立てを書くところ */
+export type Phase = 'investigate' | 'debate' | 'theory' | 'accuse' | 'proof' | 'verdict' | 'won' | 'lost';
 export type ProofStep = 0 | 1 | 2;
+
+/** 香典帳に書いた見立て。正しいかどうかは、書いた時点では言わない */
+export interface Guess { who: PersonId | null; why: string; card: string | null }
 
 export interface GameState {
   case: CaseFile;
   phase: Phase;
   /** 0..2 幕 */
   act: number;
+  /** 幕の後半にいるか */
+  half: 0 | 1;
+  /** 論戦で取った言質 */
+  words: string[];
+  guesses: Guess[];
   ap: number;
   beads: number;
   found: string[];
@@ -55,10 +64,11 @@ export interface GameState {
   checkpoint: GameState | null;
 }
 
-export function newGame(seed: number): GameState {
-  const c = generateCase(seed);
+/** edit は、生成した事件に脚本の側から手を入れるとき（試作の一幕）に使う */
+export function newGame(seed: number, edit: (c: CaseFile) => CaseFile = (c) => c): GameState {
+  const c = edit(generateCase(seed));
   return {
-    case: c, phase: 'investigate', act: 0, ap: c.acts[0]!.ap, beads: TUNING.startBeads,
+    case: c, phase: 'investigate', act: 0, half: 0, words: [], guesses: [], ap: c.acts[0]!.ap, beads: TUNING.startBeads,
     found: [...c.startCards], opened: [], broken: [],
     self: SELF_SHARE, reserve: RESERVE, pool: 0,
     shares: Object.fromEntries(PERSON_IDS.map((p) => [p, c.people[p].share])) as Record<PersonId, number>,
@@ -129,19 +139,25 @@ export function startDebate(g: GameState): { state: GameState; delivered: string
 
 // ---------------------------------------------------------------- 論戦
 
+/** いまの論戦。幕の後半なら、その後半 */
+export const roundOf = (g: GameState): Round | undefined => { const r = g.case.rounds[g.act]; return g.half ? r?.second : r; };
+/** 手札。言質は、取った順に末尾へ加わる */
+export const handOf = (g: GameState): string[] => [...(roundOf(g)?.hand ?? []), ...g.words];
+
 /** いま場に出ている発言。崩した発言は消え、言い直しがあれば差し替わる */
 export function liveStatements(g: GameState): Statement[] {
-  return (g.case.rounds[g.act]?.statements ?? []).flatMap((s) => {
+  return (roundOf(g)?.statements ?? []).flatMap((s) => {
     if (!g.broken.includes(s.id)) return [s];
     return s.next && !g.broken.includes(s.next.id) ? [s.next] : [];
   });
 }
 export const liesLeft = (g: GameState): number =>
-  flatStatements(g.case.rounds[g.act]?.statements ?? []).filter((s) => s.lie && !g.broken.includes(s.id)).length;
+  flatStatements(roundOf(g)?.statements ?? []).filter((s) => s.lie && !g.broken.includes(s.id)).length;
 
 export type StrikeResult =
   | { type: 'break'; statement: Statement; gained: number; confessionCard: Card | null }
   | { type: 'miss'; statement: Statement; dead: boolean }
+  | { type: 'near'; statement: Statement; text: string }
   | { type: 'none' };
 
 export function strike(
@@ -152,7 +168,9 @@ export function strike(
   if (g.phase !== 'debate' || g.pending || !st || !card || !g.found.includes(cardId)) {
     return { state: g, result: { type: 'none' } };
   }
-  if (!contradicts(card.fact, st.claim)) {
+  if (!breaks(card, st)) {
+    const text = st.near?.[cardId];
+    if (text) return { state: g, result: { type: 'near', statement: st, text } };
     const beads = g.beads - 1;
     return {
       state: { ...g, beads, misses: g.misses + 1, phase: beads <= 0 ? 'lost' : g.phase },
@@ -165,6 +183,10 @@ export function strike(
   const cc = st.lie === 'secret' ? g.case.confessionCard[st.speaker] : undefined;
   if (cc) s = addCard(s, cc);
   if (st.lie === 'secret' || st.lie === 'aiAlibi') s = { ...s, pending: st.speaker };
+  if (st.frees) {
+    const id = `sight-${st.frees}`, k = s.case.cards[id];
+    s = { ...s, pending: st.frees, case: k?.full ? { ...s.case, cards: { ...s.case.cards, [id]: { ...k, text: k.full } } } : s.case };
+  }
   return { state: s, result: { type: 'break', statement: st, gained, confessionCard: cc ? g.case.cards[cc]! : null } };
 }
 
@@ -176,6 +198,14 @@ export function press(g: GameState, statementId: string): PressHint {
   if (st.claim.t === 'experienced') return 'neverLived';
   const kinds = g.case.rounds[g.act]!.hand.map((id) => g.case.cards[id]!).filter((k) => contradicts(k.fact, st.claim));
   return kinds.some((k) => k.kind === 'sighting') ? 'elsewhere' : 'notThere';
+}
+
+/** 問い詰めて、言葉を足させる。取れる言質があれば手札に加える */
+export function question(g: GameState, statementId: string): { state: GameState; text: string; word: Card | null } | null {
+  const more = liveStatements(g).find((s) => s.id === statementId)?.more;
+  if (g.phase !== 'debate' || !more) return null;
+  const word = more.gives && !g.words.includes(more.gives) ? g.case.cards[more.gives]! : null;
+  return { state: word ? { ...addCard(g, word.id), words: [...g.words, word.id] } : g, text: more.text, word };
 }
 
 /** 線香が燃え尽きた */
@@ -215,11 +245,22 @@ export function resolveSecret(g: GameState, choice: 'expose' | 'deal'): GameStat
 
 export function endDebate(g: GameState): GameState {
   if (g.phase !== 'debate' || g.pending || liesLeft(g) > 0) return g;
+  if (roundOf(g)?.second || g.half) return { ...g, phase: 'theory' };
   const act = g.act + 1;
   const next = g.case.acts[act];
   if (next) return { ...g, act, phase: 'investigate', ap: next.ap };
   const s: GameState = { ...g, phase: 'accuse' };
   return { ...s, checkpoint: { ...s, checkpoint: null } };
+}
+
+/** 見立てを書いて、先へ進む。前半のあとなら後半の論戦へ、後半のあとなら次の幕へ */
+export function writeGuess(g: GameState, guess: Guess): GameState {
+  if (g.phase !== 'theory') return g;
+  const s: GameState = { ...g, guesses: [...g.guesses, guess], words: [] };
+  if (!g.half) { const x: GameState = { ...s, half: 1, phase: 'debate' }; return { ...x, checkpoint: { ...x, checkpoint: null } }; }
+  // 言質は幕の終わりに手放す。告発の札選びを、紛らわしくしないため
+  const act = g.act + 1;
+  return { ...s, half: 0, act, phase: 'investigate', ap: g.case.acts[act]!.ap, found: s.found.filter((id) => g.case.cards[id]!.kind !== 'word') };
 }
 
 // ---------------------------------------------------------------- 最終告発
