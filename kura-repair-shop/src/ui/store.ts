@@ -14,6 +14,9 @@ import { rubStop, setHour, setScene, sfx } from './sound';
 /** 朝の出先。弘法市と天神市の日は境内へ、ほかの日は寺町の道具屋へ */
 export type Outing = 'kobo' | 'tenjin' | 'tera';
 export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'garden' | 'photo' | 'street' | 'letter';
+/** 金継ぎの話。導入と、初めての節目 */
+export type TaleId = 'intro' | 'urushi' | 'keshiki' | 'yobi';
+const TOLD = 'kura.tales';
 export type Modal = 'settings' | 'pick' | 'cert' | 'guest' | 'evening' | 'ledger' | 'kura' | 'notes' | 'thanks' | 'letter' | 'yoiyama' | 'sandbox' | 'wipe' | null;
 export type Shot = 'turn' | 'drift' | 'macro';
 export type Glow = 'warm' | 'cool' | 'rim';
@@ -29,6 +32,8 @@ class Store {
   game: GameState | null = null;
   view: View = 'shop';
   modal: Modal = null;
+  /** 流している金継ぎの話 */
+  tale: TaleId | null = null; private then: (() => void) | null = null;
   /** 作業台の品 */
   item: Item | null = null;
   session: Session | null = null;
@@ -60,7 +65,7 @@ class Store {
   split: number | null = null;
   glow: Glow = 'warm';
   /** 出かける・帰る間の暗転 */
-  trip: 'out' | 'home' | null = null;
+  trip: 'out' | 'home' | 'sale' | null = null;
   hud = true;
   recording = 0;
   toasts: Toast[] = [];
@@ -93,11 +98,11 @@ class Store {
   private clear() { this.trip = null; this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.offer = null; this.loupe = false; this.photo = null; this.hud = true; this.finish = null; this.toasts = []; this.thanks = null; this.letter = null; this.pages = []; this.page = 0; rubStop(); }
   /** 空模様と囃子の遠さを、音に伝える */
   private air() { setHour(this.phase); setScene({ rain: this.today.weather === 'rain', day: this.dayNo, open: this.view === 'street' || this.view === 'market', fair: this.view === 'market' }); }
-  start(seed: number) { this.clear(); this.mode = 'play'; this.game = createGame(seed); this.taught.clear(); this.air(); sfx.door(); this.save(); this.poke(); }
+  start(seed: number) { this.clear(); this.mode = 'play'; this.game = createGame(seed); this.taught.clear(); this.air(); this.save(); this.tell('intro', () => sfx.door()); this.poke(); }
   resume() {
     const s = this.saved(); if (!s) return;
     this.clear(); this.mode = 'play'; this.game = s; if (s.day > 1) ['market', 'guest', 'bench', 'work'].forEach((k) => this.taught.add(k));
-    if (s.phase === 'evening') { this.visit = s.visits.length; this.modal = 'evening'; } if (kuraReady(s)) this.toYoiyama(); if (s.phase === 'night') this.modal = 'ledger'; if (s.phase === 'morning') this.post(); else if (!kuraReady(s)) this.view = s.phase === 'noon' ? 'shop' : 'counter';
+    if (s.phase === 'evening') { this.visit = s.visits.length; this.modal = 'evening'; } if (kuraReady(s)) this.toYoiyama(); if (s.phase === 'night') this.modal = 'ledger'; if (s.phase === 'morning') this.post(); else if (!kuraReady(s)) this.view = s.phase === 'noon' ? 'shop' : s.phase === 'evening' ? 'shelf' : 'counter';
     this.air(); sfx.door(); this.poke();
   }
   toTitle() { this.stash(); this.clear(); this.mode = 'title'; this.game = null; this.air(); this.poke(); }
@@ -106,18 +111,24 @@ class Store {
   /* ---- 店の中 ---- */
   go(v: View) {
     if (v === this.view && !(v === 'counter' && this.guest)) return;
-    if (v === 'market' || this.view === 'market') { this.travel(v); return; }
+    if (v === 'market' || v === 'shelf' || this.view === 'market' || this.view === 'shelf') { this.travel(v); return; }
     if (this.view === 'bench' && v !== 'bench') this.stash();
     this.view = v; this.modal = null; this.loupe = false; this.offer = null; this.chosen = null; sfx.walk();
     if (v === 'counter' && this.guest) this.modal = 'guest';
     if (v === 'shop' && this.mode === 'sandbox') this.modal = 'sandbox';
     this.poke();
   }
-  /** 市へ出かける、店へ帰る。暗くしてから場所を替え、描き終えてから明ける */
+  /** 市や店の間へ行く、作業場へ戻る。暗くしてから場所を替え、描き終えてから明ける */
   private travel(v: View) {
-    if (this.trip || (v === 'market' && this.phase !== 'morning')) return; const trip = (this.trip = v === 'market' ? 'out' : 'home'); this.modal = null; this.loupe = false; if (trip === 'out') sfx.door(); else sfx.walk(); this.poke();
-    window.setTimeout(() => { if (this.trip !== trip) return; this.view = v; this.offer = null; this.chosen = null; this.air(); if (trip === 'out') sfx.walk(); else sfx.door(); this.poke(); requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => { if (this.trip === trip) { this.trip = null; this.poke(); } }, 700))); }, 620);
+    if (this.trip || (v === 'market' && this.phase !== 'morning')) return; const trip = (this.trip = v === 'market' ? 'out' : v === 'shelf' ? 'sale' : 'home'); this.modal = null; this.loupe = false; if (trip === 'out') sfx.door(); else sfx.walk(); this.poke();
+    window.setTimeout(() => { if (this.trip !== trip) return; this.view = v; this.offer = null; this.chosen = null; this.air(); if (trip === 'home') sfx.door(); this.poke(); this.reveal(trip); }, 620);
   }
+  /** 新しい場所を描き終えてから、幕を上げる */
+  private reveal(trip: 'out' | 'home' | 'sale') { this.trip = trip; requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => { if (this.trip === trip) { this.trip = null; this.poke(); } }, 700))); }
+  /** 時が移って、その場で場所が替わる */
+  private cut(v: View) { const far = v === 'shelf' || this.view === 'shelf'; if (far && v !== this.view) this.reveal(v === 'shelf' ? 'sale' : 'home'); this.view = v; }
+  /** 夕方の客を迎えに、店の間へ */
+  toEvening() { this.cut('shelf'); this.modal = 'evening'; sfx.page(); this.poke(); }
   /** 作業台を選んだ。直す品が載っていなければ、選ぶ札を開く */
   toBench() {
     if (this.mode === 'play' && this.phase !== 'noon') { sfx.no(); this.toast(t('benchShut')); return; }
@@ -147,12 +158,12 @@ class Store {
   /** 時を進める */
   next() {
     this.stash(); if (!this.send({ c: 'next' })) return;
-    const s = this.game!; this.offer = null; this.loupe = false; this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.air();
+    const s = this.game!; this.offer = null; this.loupe = false; this.modal = null; this.item = null; this.session = null; const was = this.view; this.view = 'shop'; this.air();
     if (s.phase === 'morning') { this.post(); sfx.page(); }
     if (s.phase === 'noon') { this.view = 'shop'; if (this.guest) sfx.guest(); else sfx.door(); }
     if (kuraReady(s)) this.toYoiyama();
-    else if (s.phase === 'evening') { this.view = 'counter'; this.visit = 0; this.modal = 'evening'; if (s.visits.length) this.welcome(); else sfx.chime(); }
-    if (s.phase === 'night') { this.view = 'counter'; this.modal = 'ledger'; sfx.soroban(); }
+    else if (s.phase === 'evening') { this.view = was; this.cut('shelf'); this.visit = 0; this.modal = 'evening'; if (s.visits.length) this.welcome(); else sfx.chime(); }
+    if (s.phase === 'night') { this.view = was; this.cut('counter'); this.modal = 'ledger'; sfx.soroban(); }
     this.poke();
   }
   /** 朝いちばんに届いた便りを開く */
@@ -208,11 +219,20 @@ class Store {
       if (n.step >= STEPS[kindOf(n.form)].length) n.result = appraise(n, this.finish!, { want: null, weigh: null, richGold: false });
       this.item = n;
     }
-    if (this.item?.result) { const g = this.item.result.grade; window.setTimeout(() => { if (!this.item?.result) return; this.modal = 'cert'; sfx.cert(g === 'S'); this.poke(); }, 1500); } else this.enter();
+    if (this.item?.result) { const g = this.item.result.grade; const id = this.item.id, show = () => { if (this.item?.id !== id || !this.item.result) return; this.modal = 'cert'; sfx.cert(g === 'S'); this.poke(); }, f = this.item.result.finish; window.setTimeout(() => { if (this.item?.id !== id) return; if (kindOf(this.item.form) !== 'ceramic') show(); else if (f === 'yobi') this.tell('yobi', show); else if (f === 'gold') this.tell('keshiki', show); else show(); }, 1500); } else { this.enter(); if (step === 'urushi' && kindOf(i.form) === 'ceramic') this.tell('urushi', () => undefined); }
     this.poke();
   }
+  /** 初めての節目なら話を挟み、終えてから続ける。聞いた話は、店を替えても繰り返さない */
+  private tell(id: TaleId, then: () => void) {
+    let told: string[] = []; try { told = JSON.parse(localStorage.getItem(TOLD) ?? '[]') as string[]; } catch { /* 初めてとみなす */ }
+    if (told.includes(id)) { then(); return; } try { localStorage.setItem(TOLD, JSON.stringify([...told, id])); } catch { /* 覚えられなくても遊べる */ }
+    this.tale = id; this.then = then; this.poke();
+  }
+  /** 表紙から、もう一度見る */
+  retell() { this.tale = 'intro'; this.then = null; sfx.page(); this.poke(); }
+  endTale() { const f = this.then; this.tale = null; this.then = null; f?.(); this.poke(); }
   /** 直した品を台から下ろす */
-  private putAway(v: View) { this.modal = null; this.item = null; this.session = null; this.view = v; this.poke(); }
+  private putAway(v: View) { this.modal = null; this.item = null; this.session = null; this.cut(v); this.poke(); }
   deliver() { this.handOver({ c: 'deliver', order: this.order?.id ?? -1 }); }
   /** 直さずに返す */
   giveBack() { this.stash(); this.handOver({ c: 'leave', order: this.order?.id ?? -1 }); }

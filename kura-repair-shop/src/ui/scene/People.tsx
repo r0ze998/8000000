@@ -7,7 +7,7 @@ import { settings } from '../settings';
 import { useSel } from '../store';
 import type { Mood } from './doll';
 import { PARTY, makeFolk, type Folk } from './folk';
-import { GUEST } from './places';
+import { GUEST, type P3 } from './places';
 
 /** 一人の人形。瞬き・息づかい・うなずきは、少しずつ拍をずらす */
 function Figure({ who, mood, at, beat }: { who: Folk; mood: Mood; at: readonly [number, number]; beat: number }) {
@@ -23,19 +23,19 @@ function Figure({ who, mood, at, beat }: { who: Folk; mood: Mood; at: readonly [
   });
   return <primitive object={d.root} position-x={at[0]} position-z={at[1]} dispose={null} />;
 }
-function Person({ id, mood, leaving, gone }: { id: ClientId; mood: Mood; leaving: boolean; gone: () => void }) {
+function Person({ id, mood, leaving, gone, at }: { at: P3; id: ClientId; mood: Mood; leaving: boolean; gone: () => void }) {
   const root = useRef<THREE.Group>(null), k = useRef(0), party = PARTY[id] ?? [id as Folk], two = party.length > 1;
   useFrame((_, dt) => {
     k.current += (leaving ? -1 : 1) * Math.min(0.05, dt) * (settings().motion ? 0.55 : 9); if (k.current < 0 && leaving) { gone(); return; } k.current = Math.min(1, k.current);
-    const e = 1 - (1 - Math.max(0, k.current)) ** 2.2, w = k.current < 1 ? 1 : 0, g = root.current!; g.position.set(GUEST[0] + (1 - e) * 0.4, GUEST[1] + w * Math.abs(Math.sin(e * 15)) * 0.22, GUEST[2] - (1 - e) * 19); g.rotation.set(0, leaving && k.current < 0.97 ? Math.PI : 0.05, w * Math.sin(e * 15) * 0.035); g.visible = k.current > 0.02;
+    const e = 1 - (1 - Math.max(0, k.current)) ** 2.2, w = k.current < 1 ? 1 : 0, g = root.current!; g.position.set(at[0] + (1 - e) * 0.4, at[1] + w * Math.abs(Math.sin(e * 15)) * 0.22, at[2] - (1 - e) * 19); g.rotation.set(0, leaving && k.current < 0.97 ? Math.PI : 0.05, w * Math.sin(e * 15) * 0.035); g.visible = k.current > 0.02;
   });
   return <group ref={root}>{party.map((f, i) => <Figure key={f} who={f} mood={mood} beat={i * 0.7} at={two ? (i ? [2.15, 1.2] : [-1.85, -0.9]) : [0, 0]} />)}</group>;
 }
 /** 話のはじめは案じ顔の人もいる。納めたあとは、縁の動きがそのまま顔に出る */
 const moodOf = (bond: number): Mood => (bond > 0 ? 'glad' : bond < 0 ? 'sad' : 'calm');
-export function People() {
+export function People({ at = GUEST }: { at?: P3 }) {
   const who = useSel((s): ClientId | null => (s.phase === 'evening' ? s.game?.visits[s.visit]?.client ?? null : s.view === 'photo' ? null : s.thanks ? s.thanks.client : s.guest?.client ?? null)), mood = useSel((s): Mood => { if (s.phase === 'evening') { const v = s.game?.visits[s.visit]; return v?.bought ? 'glad' : 'calm'; } return s.thanks ? moodOf(s.thanks.bond) : s.guest?.story ? 'worry' : 'calm'; });
   const [line, setLine] = useState<{ id: ClientId; key: number; leaving: boolean }[]>([]), n = useRef(0);
   useEffect(() => { setLine((q) => { const rest = q.map((p) => ({ ...p, leaving: true })).slice(-1); return who ? [...rest, { id: who, key: ++n.current, leaving: false }] : rest; }); }, [who]);
-  return <>{line.map((p) => <Person key={p.key} id={p.id} mood={p.leaving ? 'calm' : mood} leaving={p.leaving} gone={() => setLine((q) => q.filter((x) => x.key !== p.key))} />)}</>;
+  return <>{line.map((p) => <Person key={p.key} at={at} id={p.id} mood={p.leaving ? 'calm' : mood} leaving={p.leaving} gone={() => setLine((q) => q.filter((x) => x.key !== p.key))} />)}</>;
 }

@@ -10,6 +10,7 @@ import { Stage } from './scene/Stage';
 import { loadAll } from './scene/textures';
 import { useSettings } from './settings';
 import { sfx, startAmbient } from './sound';
+import { Tale } from './Tale';
 import { store, useStore, type Glow, type Shot } from './store';
 
 const hasGl = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
@@ -21,7 +22,7 @@ function Title() {
   return (
     <main className="title">
       <div className="title-name"><h1 lang="ja">蔵の修理屋</h1><p>KURA REPAIR SHOP</p></div>
-      <nav><p className="tagline">{t('tagline')}</p>{save && <button type="button" className="first" data-start="resume" onClick={() => st.resume()}>{t('resume')}<small>{dateOf(save.day)}</small></button>}<button type="button" className={save ? '' : 'first'} data-start="fresh" onClick={fresh}>{t('fresh')}</button><button type="button" data-start="sandbox" onClick={() => st.practice()}>{t('sandbox')}</button><button type="button" data-start="photo" onClick={() => st.shoot(null)}>{t('showcase')}</button><button type="button" onClick={() => st.open('settings')}>{t('options')}</button></nav>
+      <nav><p className="tagline">{t('tagline')}</p>{save && <button type="button" className="first" data-start="resume" onClick={() => st.resume()}>{t('resume')}<small>{dateOf(save.day)}</small></button>}<button type="button" className={save ? '' : 'first'} data-start="fresh" onClick={fresh}>{t('fresh')}</button><button type="button" data-start="sandbox" onClick={() => st.practice()}>{t('sandbox')}</button><button type="button" data-start="photo" onClick={() => st.shoot(null)}>{t('showcase')}</button><button type="button" data-start="tale" onClick={() => st.retell()}>{t('taleHead')}</button><button type="button" onClick={() => st.open('settings')}>{t('options')}</button></nav>
       <LangButton />
     </main>
   );
@@ -55,7 +56,7 @@ function Photo() {
 
 function Hud() {
   const st = useStore(); if (st.view === 'photo') return <Photo />; if (st.mode === 'title') return <Title />;
-  return <>{st.view !== 'street' && st.view !== 'letter' && <TopBar />}{st.view !== 'shop' && st.view !== 'street' && st.view !== 'letter' && !st.modal && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && <ShelfPanel />}{!st.modal && (st.view === 'shop' || (st.view === 'counter' && st.phase !== 'noon')) && <><Guide /><Advance /></>}</>;
+  return <>{st.view !== 'street' && st.view !== 'letter' && <TopBar />}{st.view !== 'shop' && st.view !== 'street' && st.view !== 'letter' && !st.modal && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && st.phase !== 'evening' && <ShelfPanel />}{!st.modal && (st.view === 'shop' || ((st.view === 'counter' || st.view === 'shelf') && st.phase !== 'noon' && st.phase !== 'morning') || (st.view === 'counter' && st.phase === 'morning')) && <><Guide /><Advance /></>}</>;
 }
 
 export function App() {
@@ -76,7 +77,7 @@ export function App() {
       {st.ready ? <Guard><Stage /></Guard> : null}
       {!st.ready && <div className="load"><h1 lang="ja">蔵の修理屋</h1><p>{t('loading')}</p><div role="progressbar" aria-valuenow={Math.round(st.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('loading')}><i style={{ width: `${st.progress * 100}%` }} /></div></div>}
       {st.ready && (st.hud ? <div className="ui"><Hud /></div> : <button type="button" className="unhide" aria-label={t('hudBack')} onClick={() => st.toggleHud()} />)}
-      {st.ready && <Dialogs />}{st.hud && <Toasts />}<Trip />
+      {st.ready && !st.tale && <Dialogs />}{st.hud && <Toasts />}<Trip /><Tale />
     </div>
   );
 }

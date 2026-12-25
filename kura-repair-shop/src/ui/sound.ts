@@ -90,6 +90,8 @@ export const sfx = {
   /** 陶片が嵌まる：擦れて、当たって、器ぜんたいが小さく鳴る */
   snap: () => { puff(0.05, { gain: 0.1, freq: 5200, q: 0.6 }); ring('shard', { gain: 0.62, at: 0.035, pitch: vary() }); ring('shard', { gain: 0.3, at: 0.062, pitch: 1.24 * vary() }); ring('bowl', { gain: 0.24, at: 0.04, pitch: vary(0.03) }); tone(150, 0.09, { gain: 0.24, to: 80, at: 0.035 }); },
   lift: () => { ring('shard', { gain: 0.13, pitch: 1.3 * vary() }); puff(0.05, { gain: 0.05, freq: 4200 }); },
+  /** 器が落ちて割れる */
+  shatter: () => { tone(120, 0.14, { gain: 0.4, to: 50 }); puff(0.16, { gain: 0.24, freq: 3200, to: 1200, q: 0.5 }); [0, 0.02, 0.05, 0.11, 0.2, 0.31, 0.46].forEach((at, i) => ring('shard', { gain: 0.6 / (1 + i * 0.5), pitch: vary(0.35), at })); },
   /** 割れ口どうしが擦れる */
   graze: () => { puff(0.035, { gain: 0.05, freq: 4600 * vary(0.2), q: 1.2 }); ring('shard', { gain: 0.05, pitch: 1.7 * vary(0.15) }); },
   /** 工程の仕事が、すべて行き届いた */

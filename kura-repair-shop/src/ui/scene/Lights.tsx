@@ -6,7 +6,7 @@ import type { Phase } from '../../engine';
 import { useSettings } from '../settings';
 import { store, useSel, type Glow } from '../store';
 import { relight } from './Room';
-import { BENCH, FAIR, GUEST, HOURS, MARKET, ROOM, air, mixHour, sky } from './places';
+import { BENCH, FAIR, GUEST, HOURS, MARKET, ROOM, SALE, air, mixHour, sky } from './places';
 
 type Panel = [w: number, h: number, x: number, y: number, z: number, color: number, power: number];
 function bake(gl: THREE.WebGLRenderer, wall: number, floor: number, panels: Panel[]): THREE.Texture {
@@ -48,7 +48,7 @@ export function Lights() {
     const wet = air.rain > 0.5 && now === 'evening' ? 'night' : now;
     scene.environment = photo ? env(`g:${glow}`, GLOW_ENV[glow]) : env(wet, HOUR_ENV[wet]);
     scene.environmentIntensity = photo ? 1 : mixHour((h) => h.env) * (wet !== now ? 1.5 : 1) * (0.35 + 0.65 * Math.abs(sky.k * 2 - 1)); if (!photo) relight(scene.environment, scene.environmentIntensity);
-    const s = sun.current!, out = store.view === 'market'; target.position.set(0, out ? FAIR[1] - 3 : 0, out ? -70 : -8); /* 市では、日を背に受けて荷を見る */ const d: [number, number, number] = out ? [0.5, -0.72, -0.62] : [mixHour((h) => h.sun[0]), mixHour((h) => h.sun[1]), mixHour((h) => h.sun[2])], l = Math.hypot(...d);
+    const s = sun.current!, out = store.view === 'market', sale = store.view === 'shelf'; target.position.set(0, out ? FAIR[1] - 3 : sale ? SALE[1] : 0, out ? -70 : -8); /* 市では、日を背に受けて荷を見る */ const d: [number, number, number] = out ? [0.5, -0.72, -0.62] : [mixHour((h) => h.sun[0]), mixHour((h) => h.sun[1]), mixHour((h) => h.sun[2])], l = Math.hypot(...d);
     s.position.set(target.position.x - (d[0] / l) * 60, target.position.y - (d[1] / l) * 60, target.position.z - (d[2] / l) * 60);
     s.color.copy(tint[0].set(HOURS[sky.from].sunColor)).lerp(tint[1].set(HOURS[sky.to].sunColor), sky.k); s.intensity = photo || store.view === 'letter' ? 0 : mixHour((h) => h.sunPower) * air.sun * (out ? 0.5 : 1);
     hemi.current!.color.copy(tint[0].set(HOURS[sky.from].sky)).lerp(tint[1].set(HOURS[sky.to].sky), sky.k).lerp(tint[1].set(0x6b86b4), air.rain * 0.7); hemi.current!.intensity = photo ? 0 : mixHour((h) => h.skyPower) * 2.2 * (1 + 0.25 * air.rain);

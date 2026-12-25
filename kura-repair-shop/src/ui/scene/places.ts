@@ -15,6 +15,10 @@ export const DESK: P3 = [-12, 0, -8.5];
 export const GUEST: P3 = [-3.5, -4, -19];
 /** 棚の置き場所。下の段から埋める */
 export const SLOTS: readonly P3[] = [5.05, 10.45].flatMap((y) => [6, 12, 0].map((z) => [-24.4, y, z] as const));
+/** 店の間（売り場）を組む所と、品を並べる場所。手前の段から埋める */
+export const SALE: P3 = [0, -440, 0];
+export const SHOW: readonly P3[] = [[2.6, -6.4], [6.4, -11.4]].flatMap(([y, z]) => [-3.4, -9, 2.2].map((x) => [x, y!, z!] as const));
+export const PATRON: P3 = [11.2, -440, -9.5];
 export const STAGE: P3 = [0, 80, 0];
 /** 通りの地面の高さと、向かいの家並の面 */
 export const STREET = { y: -4.4, far: -98 };
@@ -22,10 +26,12 @@ export const STREET = { y: -4.4, far: -98 };
 export const FAR: P3 = [0, -90, 0];
 
 /** 立ち位置。目・見る先・画角・見回せる幅 */
-export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'screen' | 'close' | 'hoko', { eye: P3; at: P3; fov: number; turn: number }> = {
+export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'sale' | 'screen' | 'close' | 'hoko', { eye: P3; at: P3; fov: number; turn: number }> = {
   shop: { eye: [-7, 12.2, 22.8], at: [5.4, 4.5, -13], fov: 55, turn: 0.8 },
   market: { eye: [0.8, -254.6, -47.6], at: [0.8, -256.9, -62], fov: 52, turn: 0.3 },
-  shelf: { eye: [-8.6, 9, 2.2], at: [-26, 7.2, 2.6], fov: 47, turn: 0.18 },
+  shelf: { eye: [-1.2, -430.4, 14.6], at: [2.6, -436, -9], fov: 47, turn: 0.26 },
+  // 夕方の売り場。品と客を並べて見る
+  sale: { eye: [5, -430.4, 14.6], at: [5.4, -434.6, -9], fov: 47, turn: 0.2 },
   garden: { eye: [24.4, 8, 1.6], at: [46, 2.4, -3.6], fov: 62, turn: 0.5 },
   // 外。表紙は雨の宵の店先、street は宵山の通り
   title: { eye: [21, 3.4, -86], at: [10.5, 9.4, -36], fov: 46, turn: 0.2 },

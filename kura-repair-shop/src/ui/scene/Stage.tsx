@@ -19,9 +19,10 @@ import { ItemView, pieceGap, useParts, type Shown } from './ItemView';
 import type { Parts } from './itemParts';
 import { Lens } from './Lens';
 import { Lights } from './Lights';
+import { Mise } from './Mise';
 import { Motes, emit } from './Motes';
 import { People } from './People';
-import { BENCH, DESK, GUEST, MARKET, SLOTS, STAGE, type P3 } from './places';
+import { BENCH, DESK, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
 import { Rig, reel } from './Rig';
 import './shade';
 import { Room } from './Room';
@@ -52,7 +53,7 @@ function Spot({ to, at, size, name, tip, on }: { to: View; at: P3; size: P3; nam
 }
 function Spots() {
   const st = useStore(), on = st.view === 'shop' && st.mode !== 'title' && !st.modal; useSettings();
-  return <><Spot on={on} to="bench" at={[BENCH[0], 3, BENCH[2]]} size={[9, 5, 5]} name="goBench" tip={[BENCH[0], 6.8, BENCH[2] - 1]} /><Spot on={on && st.mode === 'play'} to="shelf" at={[-24.4, 7, 6]} size={[5, 14, 19]} name="goShelf" tip={[-23, 10.6, 4]} /><Spot on={on && st.mode === 'play'} to="counter" at={[DESK[0] + 1, 2, DESK[2]]} size={[12, 5, 6]} name={st.guest ? 'goGuest' : 'goCounter'} tip={st.guest ? [GUEST[0], 11.6, GUEST[2]] : [DESK[0], 5.6, DESK[2]]} /><Spot on={on && st.mode === 'play' && summerRoom(st.dayNo)} to="garden" at={[29, 5, -3]} size={[3, 14, 16]} name="goGarden" tip={[29, 9.6, -6]} /><Spot on={on && st.mode === 'play' && st.phase === 'morning'} to="market" at={[0, 4, -33]} size={[18, 15, 2]} name={`out_${st.outing}`} tip={[1.5, 9.4, -32]} /></>;
+  return <><Spot on={on} to="bench" at={[BENCH[0], 3, BENCH[2]]} size={[9, 5, 5]} name="goBench" tip={[BENCH[0], 6.8, BENCH[2] - 1]} /><Spot on={on && st.mode === 'play'} to="shelf" at={[-18, 5, -33]} size={[15, 14, 2]} name="goShelf" tip={[-18, 9, -32]} /><Spot on={on && st.mode === 'play'} to="counter" at={[DESK[0] + 1, 2, DESK[2]]} size={[12, 5, 6]} name={st.guest ? 'goGuest' : 'goCounter'} tip={st.guest ? [GUEST[0], 11.6, GUEST[2]] : [DESK[0], 5.6, DESK[2]]} /><Spot on={on && st.mode === 'play' && summerRoom(st.dayNo)} to="garden" at={[29, 5, -3]} size={[3, 14, 16]} name="goGarden" tip={[29, 9.6, -6]} /><Spot on={on && st.mode === 'play' && st.phase === 'morning'} to="market" at={[0, 4, -33]} size={[18, 15, 2]} name={`out_${st.outing}`} tip={[1.5, 9.4, -32]} /></>;
 }
 
 const PIVOT: P3 = [BENCH[0], BENCH[1] + 1.05, BENCH[2]];
@@ -101,10 +102,15 @@ function Tag({ text, p, tone, turn = 0 }: { text: string; p: P3; tone?: string; 
   return <group position={p as [number, number, number]} rotation-y={turn}><mesh material={m} position={[0, 0.27, 0]} rotation-x={-0.28} castShadow><boxGeometry args={[1.3, 0.53, 0.025]} /></mesh></group>;
 }
 const SHOWN = (['raku', 'seiji', 'natsume'] as const).map((f) => slim(SAMPLE(f)));
+/** 作業場の棚。預かった品と、直し終えて行き先を待つ品 */
 function Shelf() {
-  const st = useStore(), list = st.mode === 'play' && st.game ? onShelf(st.game) : null, near = st.view === 'shelf';
-  if (!list) return <>{SHOWN.map((s, i) => <group key={s.form} position={SLOTS[i] as [number, number, number]} rotation-y={Math.PI / 2}><ItemView item={s} scale={scaleOf(s.form, 1.9)} /></group>)}</>;
-  return <>{list.map((i, k) => <group key={i.id} position={SLOTS[k] as [number, number, number]} rotation-y={Math.PI / 2}><ItemView item={slim(i)} scale={scaleOf(i.form, 1.9)} base richGold={st.has('gold')} onClick={near ? () => { st.chosen = i.id; sfx.pick(); st.poke(); } : undefined} /><Tag text={yen(priceOf(i, i.shelf!.tier))} p={[1.35, 0.02, 1.3]} tone={i.shelf!.tier === 'collector' ? '#a3271c' : i.shelf!.tier === 'bold' ? '#7a5a1c' : undefined} />{near && st.chosen === i.id && <mesh rotation-x={-Math.PI / 2} position-y={0.04}><ringGeometry args={[1.32, 1.4, 64]} /><meshBasicMaterial color={0xffc873} transparent opacity={0.8} /></mesh>}</group>)}</>;
+  const st = useStore(), list = st.mode === 'play' && st.game ? st.game.items.filter((i) => !i.shelf && i.id !== st.item?.id && (i.order !== null || i.step > 0 || i.result)).slice(0, SLOTS.length).map(slim) : SHOWN;
+  return <>{list.map((s, k) => <group key={`${s.form}${s.seed}`} position={SLOTS[k] as [number, number, number]} rotation-y={Math.PI / 2}><ItemView item={s} scale={scaleOf(s.form, 1.9)} /></group>)}</>;
+}
+/** 店の間に並べた品 */
+function ForSale() {
+  const st = useStore(), list = st.game ? onShelf(st.game) : [], near = st.phase !== 'evening';
+  return <group position={SALE as [number, number, number]}>{list.map((i, k) => <group key={i.id} position={SHOW[k] as [number, number, number]}><ItemView item={slim(i)} scale={scaleOf(i.form, 1.75)} base richGold={st.has('gold')} onClick={near ? () => { st.chosen = i.id; sfx.pick(); st.poke(); } : undefined} /><Tag text={yen(priceOf(i, i.shelf!.tier))} p={[0.9, 0.02, 1.9]} tone={i.shelf!.tier === 'collector' ? '#a3271c' : i.shelf!.tier === 'bold' ? '#7a5a1c' : undefined} />{near && st.chosen === i.id && <mesh rotation-x={-Math.PI / 2} position-y={0.06}><ringGeometry args={[1.32, 1.4, 64]} /><meshBasicMaterial color={0xffc873} transparent opacity={0.8} /></mesh>}</group>)}</group>;
 }
 
 /** 見比べの境。画面の縦線をそのまま空間の面にして、左に直す前、右に直した後だけを残す */
@@ -142,15 +148,15 @@ function Studio() {
 function Boot() { const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { gl.localClippingEnabled = true; setAniso(gl.capabilities.getMaxAnisotropy()); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
 
 export function Stage() {
-  const photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
+  const photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), cap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.35 : 1, most = Math.min(window.devicePixelRatio || 1, cap), [k, set] = useState(1);
   return (
     <Canvas className="stage" shadows={{ type: THREE.PCFShadowMap }} dpr={Math.max(0.6, most * k)} camera={{ fov: 54, near: 0.25, far: 420, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
       <color attach="background" args={[0x0b0908]} />
       {/* 描画が追いつかないときは、解像度を少しずつ下げて滑らかさを守る */}
       <PerformanceMonitor flipflops={4} onDecline={() => set((x) => Math.max(0.55, x * 0.86))} onIncline={() => set((x) => Math.min(1, x * 1.1))} />
       <Boot /><Rig /><Lights />
-      <group visible={!photo && !away}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Bench /><Shelf /><People /><Spots /></>}</group>
-      {away && <><Fair /><Market /></>}{photo && <Studio />}
+      <group visible={!photo && !away && !sale}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Bench /><Shelf />{!sale && <People />}<Spots /></>}</group>
+      {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <People at={PATRON} />}</>}{photo && <Studio />}
       <Motes /><Lens /><Effects />
     </Canvas>
   );

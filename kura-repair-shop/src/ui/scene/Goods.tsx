@@ -158,11 +158,11 @@ function Cat({ p, r }: { p: P3; r: number }) {
 }
 
 export function Goods() {
-  const day = useSel((s) => s.dayNo), big = useSel((s) => s.has('shelf')), summer = summerRoom(day), night = useSel((s) => s.mode !== 'title' && s.view !== 'street' && s.view !== 'letter');
+  const day = useSel((s) => s.dayNo), summer = summerRoom(day), night = useSel((s) => s.mode !== 'title' && s.view !== 'street' && s.view !== 'letter');
   const all = useMemo(() => build((k) => {
     k.at([17.6, 15.6, ROOM.front + 1.9], [0, 0, 0], 1, () => kamidana(k)); k.at([-0.4, 15.7, ROOM.front + 1], [0.14, 0, 0], 0.8, () => plaque(k)); k.at([ROOM.x - 0.35, 11.6, -23.2], [0, -Math.PI / 2, 0], 1, () => toolWall(k)); doma(k); counter(k); kitchen(k); papers(k);
     k.at([0.7, 0.1, -10.6], [0, 0.6, 0], 0.7, () => hibachi(k)); zabuton(k, [-12, 0.12, -4.4], 0x7f9fd0, 0.05); zabuton(k, [8, 0.12, 10.6], 0xd98a7c, 0.03); zabuton(k, [6.6, 0.1, -10.6], 0xf0cf90, 0.2); k.at([1, 0.12, 3.6], [0, 0.3, 0], 0.72, () => side(k)); k.at([-25.1, 0.12, 20], [0, 0, 0], 1, () => furo(k)); k.at([4.2, 0.12, -4.8], [0, -0.5, 0], 0.72, () => pig(k));
-  }), []), goods = useMemo(() => build((k) => shelfGoods(k, big)), [big]), date = useMemo(() => build((k) => k.at([9.7, 9.8, ROOM.front + 1.75], [0, 0, 0], 0.92, () => calendar(k, day))), [day]), cushion = useMemo(() => build((k) => zabuton(k, [0, 0, 0], 0xb9cf8c)), []);
+  }), []), goods = useMemo(() => build((k) => shelfGoods(k, true)), []), date = useMemo(() => build((k) => k.at([9.7, 9.8, ROOM.front + 1.75], [0, 0, 0], 0.92, () => calendar(k, day))), [day]), cushion = useMemo(() => build((k) => zabuton(k, [0, 0, 0], 0xb9cf8c)), []);
   useEffect(() => () => discard(all), [all]); useEffect(() => () => discard(goods), [goods]); useEffect(() => () => discard(date), [date]); useEffect(() => () => discard(cushion), [cushion]);
   const at: P3 = summer ? [12.6, -0.5, -11] : [-5.4, 0.12, -1.2], turn = summer ? 0.9 : 0.5;
   return <><group><primitive object={all} /><primitive object={goods} /><primitive object={date} /></group><group visible={night}><primitive object={cushion} visible={!summer} position={at} rotation-y={turn} /><Cat p={[at[0], at[1] + 0.62, at[2]]} r={turn} /></group><Bulb p={[8, 14.6, 1.6]} len={5} /><Bulb p={[-12, 13.4, -9]} len={6} /></>;
