@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accuse, allFacts, candidates, contradicts, endDebate, generateCase, mondo, mondoRank, liesLeft, liveStatements, missingKeys, newGame,
   PEOPLE, PERSON_IDS, press, proofIsValid, rank, resolveSecret, retry, search, SECRETS, settle, startDebate, strike,
-  submitProof, tally, totalShare, burnOut, TUNING, validateCase, type CaseFile, type GameState,
+  bonded, sitWith, submitProof, tally, totalShare, burnOut, TUNING, validateCase, type CaseFile, type GameState,
 } from '..';
 import { Rng } from '../rng';
 
@@ -201,6 +201,25 @@ describe('遊びの規則', () => {
       return tally({ ...g, testimonies: [], target: g.case.ai, proofs: [true, false, false] }).pass;
     };
     expect([0, 3, 4, 6].map(vote)).toEqual([false, false, true, true]);
+  });
+
+  it('寝ずの番：一話目で数珠が増え、二話目で縁が結ばれて、必要な心証がひとつ減る', () => {
+    const g0 = newGame(10126), p = g0.case.humans[0]!;
+    const once = sitWith(g0, p), twice = sitWith(once, p);
+    expect([once.beads, twice.beads]).toEqual([g0.beads + 1, g0.beads + 1]);
+    expect([bonded(once, p), bonded(twice, p)]).toEqual([false, true]);
+    expect(sitWith(twice, p)).toBe(twice);
+    const need = (g: GameState) => tally({ ...g, target: g.case.ai, proofs: [true, false, false] }).votes.find((v) => v.person === p)!;
+    expect([need(once).need, need(twice).need]).toEqual([2, 1]);
+    expect(need({ ...twice, stance: { ...twice.stance, [p]: 'hostile' } }).need).toBe(2);
+    expect(need({ ...twice, stance: { ...twice.stance, [p]: 'ally' } }).need).toBe(1);
+  });
+
+  it('寝ずの番で聞いた話は、やり直しても消えず、数珠は上限を超えない', () => {
+    const g0 = newGame(10126), p = g0.case.humans[0]!;
+    const g = sitWith({ ...g0, checkpoint: g0 }, p);
+    expect(retry(g).bonds[p]).toBe(1);
+    expect(sitWith({ ...g0, beads: TUNING.maxBeads }, p).beads).toBe(TUNING.maxBeads);
   });
 
   it('AI と取引すると露見し、味方以外が敵対する', () => {

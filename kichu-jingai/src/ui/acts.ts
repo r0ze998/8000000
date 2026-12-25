@@ -18,17 +18,19 @@ export interface Said {
   sin?: Sin; pain?: Pain; verdict?: Verdict; kin?: Kin;
   /** 本編だけ。隣のひなへの返事、引導を渡したか手を放したか、四人目につけた名 */
   pact?: 'yes' | 'alone' | 'doubt'; fate?: 'sent' | 'let'; name?: string;
+  /** 本編だけ。夜食の感想、指切り、総一に教えた最初のひとこと */
+  rice?: 'good' | 'sweet' | 'mother'; promise?: 'yes' | 'if'; welcome?: 'home' | 'sorry' | 'meal';
 }
 
 /** 一幕のあと。闇の中で、AIのほうから話しかけてくる */
 export const blackout = (said: Said): Beat[] => [
   { place: 'zashiki', k: 'say', who: 'haitani', text: L('……皆様、お茶を淹れ直してまいります。どうか、お座りに', '...I shall make a fresh pot of tea. Please, everyone, be seated.'), on: () => { setMusic('quiet'); ambience('rain', 0.3); } },
   { place: 'dark', k: 'out', on: () => { setMusic('off'); ambience('rain', 0.5); sfx.lampOut(); } },
-  { k: 'cap', text: L('灯りが、落ちた。', 'The lights went out.') },
+  { k: 'cap', shock: 'pulse', text: L('灯りが、落ちた。', 'The lights went out.') },
   { k: 'cap', view: 'breath', text: L('闇の中で、息が聞こえる。ひとつ、ふたつ……六つ。', 'In the dark, you could hear breathing. One, two... six.'), on: sfx.heart },
   { k: 'cap', view: 'six', text: L('七人、いるはずだった。', 'There should have been seven.') },
   { k: 'shade', text: L('三人目の、お子さま', 'The third child.') },
-  { k: 'cap', text: L('耳もとだった。誰の声にも、似ていない。', 'It was right at your ear. It sounded like no one’s voice.'), on: sfx.heart },
+  { k: 'cap', shock: 'pulse', text: L('耳もとだった。誰の声にも、似ていない。', 'It was right at your ear. It sounded like no one’s voice.'), on: sfx.heart },
   ...(said.sin ? [
     { k: 'shade', text: L('あなたは今夜、罪をひとつ、書きましたね', 'Tonight you wrote down one sin.') },
     { k: 'shade', text: L(`「${joined(said.sin.label)}」`, `“${joined(said.sin.label)}.”`) },
@@ -49,12 +51,12 @@ export const blackout = (said: Said): Beat[] => [
 export const secondWill = (): Beat[] => [
   { place: 'zashiki', k: 'cap', text: L('消したはずの画面が、砂を噛むような音を立てた。', 'The screen should have been off. It began to hiss like sand.'), on: () => { setMusic('off'); ambience('rain', 0.25); sfx.glitch(2); } },
   { place: 'tv', k: 'say', who: 'genzo', expr: 'smirk', text: L('……まだ燃えておらんか。上出来だ', '...Not on fire yet? Well done.') },
-  { k: 'say', who: 'genzo', text: L('ひとつ、言い忘れた。そのAIを家に入れたのは、わしだ', 'I left something out. I’m the one who let that AI into this house.'), on: sfx.drum },
+  { k: 'say', shock: 'crack', who: 'genzo', text: L('ひとつ、言い忘れた。そのAIを家に入れたのは、わしだ', 'I left something out. I’m the one who let that AI into this house.'), on: sfx.crack },
   { k: 'say', who: 'renji', expr: 'shaken', text: L('……は？', '...What?') },
   { k: 'say', who: 'genzo', text: L('去年の冬、お前たちの一人が、家を出ていった。書き置きも、なしにな', 'Last winter, one of you walked out on this family. Didn’t even leave a note.') },
   { k: 'say', who: 'genzo', text: L('わしは探さなんだ。代わりを作らせた。顔も、声も、癖も、そっくりにだ', 'I didn’t go looking. I had a replacement made. Same face, same voice, same habits.') },
   { k: 'say', who: 'genzo', text: L('そして、待った。誰かが「お前は誰だ」と言うのを。……正月。花見。盆', 'Then I waited for someone to say, “Who are you?” ...New Year. The cherry blossoms. The summer rites.') },
-  { k: 'say', who: 'genzo', text: L('誰も、気づかなんだ', 'Nobody noticed.') , on: sfx.heart },
+  { k: 'say', shock: 'drain', who: 'genzo', text: L('誰も、気づかなんだ', 'Nobody noticed.') , on: sfx.heart },
   { place: 'zashiki', k: 'cap', view: 'shaken', text: L('七人が、互いの顔を見た。一年ぶんの食卓を、思い出しながら。', 'The seven looked at one another, remembering a year of meals at the same table.') },
   { k: 'say', who: 'hisako', expr: 'shaken', text: L('わたくし……毎朝、皆さまの顔を見て、おはようと申しましたのよ', 'But I... I looked every one of you in the face each morning, and said good morning.') },
   { k: 'say', who: 'makabe', text: L('気づかなかったのは、全員です。……そう言えば、楽になりますか', 'None of us noticed. ...Does it feel any lighter, put that way?') },

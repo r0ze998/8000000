@@ -1,9 +1,9 @@
 /**
  * 実ブラウザでの通しプレイ検証。手元の Chrome をヘッドレスで起動し、実際のクリックとキー入力だけで 1 事件を遊ぶ。
- *   npm run play              本編を9区間（序章・幕間・1幕・2幕・3幕の捜査・3幕の論戦・二つの結末・敗北とやり直し）、「別の夜」を4区間に分け、6本ずつ並列で検証
+ *   npm run play              本編を11区間（序章・幕間・寝ずの番を前後半・1幕・2幕・3幕の捜査・3幕の論戦・二つの結末・敗北とやり直し）、「別の夜」を4区間に分け、6本ずつ並列で検証
  *   npm run play -- --part rooms  全12部屋の全物証を一つずつ手に取る。3本並列（約1分半）
  *   npm run play -- --full    題字から結末まで切れ目なく1本で遊ぶ（約3分）
- *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--part story|acts|1|2|3|3d|end|let|lose]
+ *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--part story|acts|vigila|vigilb|1|2|3|3d|end|let|lose]
  * 区間実行では、前の幕までをエンジンで進めた状態から始める。
  * どの札が正しいかの判定にだけ、開発時に window.__kichu へ公開される状態を使う。
  */
@@ -25,8 +25,8 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 mkdirSync(OUT, { recursive: true });
 const PART = arg('part', has('full') ? 'full' : null);
 if (!PART || PART === 'rooms') {
-  const main = ['story', 'acts', '1', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
-  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let');
+  const main = ['story', 'acts', 'vigila', 'vigilb', '1', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
+  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let' && !p.startsWith('vigil'));
   const codes = [];
   const lane = async () => { // 重くなりすぎないよう、同時に開くのは6本まで
     for (let job; (job = jobs.shift());) {
@@ -79,7 +79,7 @@ let shotNo = 0;
 const flaws = new Set();
 const AUDIT = `(()=>{const out=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,e=n.parentElement,s=n.data.trim();if(!s||!e||e.closest('.ghost,script,style,.veil,[aria-hidden]')||!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
 if(${EN}&&/[\\u3000-\\u30ff\\u4e00-\\u9fff\\uff01-\\uff5e]/.test(s)&&!e.closest('.hagu,.white,.strokes,.ki,.brief section i,[lang=ja],.langs'))out.push('日本語: '+s.slice(0,30));
-const box=e.closest('.fuda,.btn,.tab,.pc,.cmd,.topic,.talkbox,.namecard em,.choose button,.half,.sheet,.sheet1,.notes figure,.vote,.brief section,.book,.uproar>div,.line7 button,.st,.slip,.rent>div,.phone');if(!box||e.closest('.dots,.cut,.kind'))continue;
+const box=e.closest('.fuda,.btn,.tab,.pc,.cmd,.topic,.talkbox,.namecard em,.choose button,.half,.sheet,.sheet1,.notes figure,.vote,.vote q,.sitter,.gift,.brief section,.book,.uproar>div,.line7 button,.st,.slip,.rent>div,.phone');if(!box||e.closest('.dots,.cut,.kind'))continue;
 const g=document.createRange();g.selectNodeContents(n);const r=g.getBoundingClientRect(),b=box.getBoundingClientRect();if(!r.width||!b.width)continue;const m=box.matches('.uproar>div')?24:4;
 if(r.right>b.right+m||r.left<b.left-m||r.bottom>b.bottom+m||r.top<b.top-34)out.push('はみ出し '+box.className.split(' ')[0]+': '+s.slice(0,40)+' '+[r.left-b.left,b.right-r.right,b.bottom-r.bottom].map(Math.round));}return out})()`;
 const shot = async (name) => {
@@ -129,7 +129,7 @@ const goRoom = async (tab) => {
 /** 幕間と結末を、一行も飛ばさず通す。name が空なら飛ばす */
 const tell = async (stop, name, pick = 0) => {
   await until(`document.querySelector('.prologue')||(${stop})`);
-  if (!name) { if (await ev(`!!document.querySelector('.prologue')`)) { await sleep(150); await click('.skip'); } return; }
+  if (!name) { if (await ev(`!!document.querySelector('.prologue')`)) { await sleep(150); await click('.skip'); await sleep(150); } return; }
   let last = '', stuck = 0, n = 0;
   while (await ev(`!!document.querySelector('.prologue')`)) {
     const s = await ev(`(()=>{const p=document.querySelector('.prologue');return p?{k:p.dataset.kind,b:p.dataset.beat}:null})()`);
@@ -149,6 +149,25 @@ const tell = async (stop, name, pick = 0) => {
     await sleep(70);
   }
   perf[name] = `${n}場面`;
+};
+/** 幕間。いくつかの場面と、寝ずの番が続く。sit に渡した者のそばに座り、なければ番を終える */
+const interlude = async (stop, name, pick = 0, sit = []) => {
+  await until(`document.querySelector('.prologue,.vigil')||(${stop})`);
+  for (let n = 0; !(await ev(`!!(${stop})`)); n++) {
+    if (n > 9) throw new Error('幕間が終わらない');
+    if (await ev(`!!document.querySelector('.vigil')`)) {
+      await sleep(900); await shot(`vigil${n}`);
+      for (const p of sit) {
+        const before = await ev(`window.__kichu.g.bonds['${p}']??0`);
+        await click(`.sitter:has(.p-${p})`); await until(`document.querySelector('.prologue')`); await tell('false', `${p}${before + 1}`, pick);
+        await until(`document.querySelector('.gift')`); if (await ev(`window.__kichu.g.bonds['${p}']`) !== before + 1) throw new Error(`${p} の縁が進まない`);
+        await sleep(800); await shot(`gift-${p}${before + 1}`);
+      }
+      if (sit.length && await ev(`document.querySelectorAll('.sitter:not(.shut)').length`)) throw new Error('二人と話したあとも、まだ座れる');
+      await click('.vigil .go'); await sleep(150);
+    } else if (await ev(`!!document.querySelector('.prologue')`)) await tell(`document.querySelector('.vigil')||(${stop})`, name ? `${name}-${n}` : '', pick);
+    else await sleep(100);
+  }
 };
 const perf = {};
 /** 木魚問答。画面が示す拍に合わせて、本当に鍵盤を打つ。二つだけわざと外す */
@@ -227,17 +246,31 @@ await cdp('Page.navigate', { url: `${URL_}/?seed=${SEED}&lang=${LANG}` });
     }
     return { items: n };
   }
+  const skipTo = (n, bonds = {}) => ev(`(async()=>{const E=await import('/src/engine/index.ts');const g={...E.newGame(${SEED}),bonds:${JSON.stringify(bonds)}};window.__kichu.setG(${n}<3?{...g,act:${n},ap:g.case.acts[${n}].ap}:{...g,act:3,phase:'accuse'})})()`);
   if (PART === 'acts') { // 三つの幕間を続けて見る
-    const skipTo = (n) => ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=E.newGame(${SEED});window.__kichu.setG(${n}<3?{...g,act:${n},ap:g.case.acts[${n}].ap}:{...g,act:3,phase:'accuse'})})()`);
     await until(`document.querySelector('.inv')`);
-    for (const n of [1, 2, 3]) { await skipTo(n); await until(`document.querySelector('.prologue')`); await tell('false', `interlude${n}`, n === 1 ? 2 : 0); await until(n < 3 ? `document.querySelector('.inv')` : `document.querySelector('.acc')`); }
+    for (const n of [1, 2, 3]) { await skipTo(n); await sleep(100); await interlude(n < 3 ? `document.querySelector('.inv')` : `document.querySelector('.acc')`, `interlude${n}`, n === 1 ? 2 : 0); }
     return { told: 3 };
   }
-  if (FIRST > 0) await ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=${G},n=0;for(let a=0;a<${FIRST};a++){for(const s of [...g.case.acts[a].spots].sort((x,y)=>(y.kind==='key')-(x.kind==='key')))g=E.search(g,s.id).state;g=E.startDebate(g).state;while(E.liesLeft(g)>0){const h=g.case.rounds[a].hand;const x=E.liveStatements(g).flatMap(s=>h.filter(i=>E.contradicts(g.case.cards[i].fact,s.claim)).map(i=>[s.id,i]))[0];g=E.strike(g,x[0],x[1],true).state;if(g.pending)g=E.resolveSecret(g,'${POLICY}'==='mix'?(n++%2?'deal':'expose'):'${POLICY}')}g=E.endDebate(g)}window.__kichu.setG(g)})()`);
+  if (PART.startsWith('vigil')) { // 寝ずの番の十二話を、二手に分けて全部聞く
+    await until(`document.querySelector('.inv')`);
+    const b = PART === 'vigilb', nights = b ? [['soichi', 'hisako'], ['soichi', 'hisako'], ['chiyo', 'makabe']] : [['renji', 'haitani'], ['renji', 'haitani'], ['chiyo', 'makabe']];
+    for (const n of [1, 2, 3]) {
+      await skipTo(n, n === 1 ? {} : n === 2 ? Object.fromEntries(nights[0].map((p) => [p, 1])) : b ? { chiyo: 1, makabe: 1 } : {}); await sleep(100);
+      await interlude(n < 3 ? `document.querySelector('.inv')` : `document.querySelector('.acc')`, '', b ? 1 : 0, nights[n - 1]);
+    }
+    return { nights: 3 };
+  }
+  if (MAIN && (PART === 'end' || PART === 'let')) { // 夜食だけは食べておく。結末で返ってくる
+    await until(`document.querySelector('.inv')`); await skipTo(1); await sleep(100);
+    await tell('false', ''); await tell(`document.querySelector('.vigil')`, 'rice', PART === 'end' ? 1 : 0);
+    await interlude(`document.querySelector('.inv')`, '');
+  }
+  if (FIRST > 0) await ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=E.newGame(${SEED}),n=0;for(let a=0;a<${FIRST};a++){for(const s of [...g.case.acts[a].spots].sort((x,y)=>(y.kind==='key')-(x.kind==='key')))g=E.search(g,s.id).state;g=E.startDebate(g).state;while(E.liesLeft(g)>0){const h=g.case.rounds[a].hand;const x=E.liveStatements(g).flatMap(s=>h.filter(i=>E.contradicts(g.case.cards[i].fact,s.claim)).map(i=>[s.id,i]))[0];g=E.strike(g,x[0],x[1],true).state;if(g.pending)g=E.resolveSecret(g,'${POLICY}'==='mix'?(n++%2?'deal':'expose'):'${POLICY}')}g=E.endDebate(g)}if(${PART === 'let'})for(const p of g.case.humans)g=E.sitWith(E.sitWith(g,p),p);window.__kichu.setG(g)})()`);
   for (let act = FIRST; act <= LAST; act++) {
     if (PART === 'lose' || PART === '3d') await ev(`import('/src/engine/index.ts').then(E=>{window.__kichu.setG(E.startDebate(${G}).state)})`);
     else {
-    await tell(`document.querySelector('.inv')`, act === FIRST || PART !== 'full' ? '' : `interlude${act}`);
+    await interlude(`document.querySelector('.inv')`, act === FIRST || PART !== 'full' ? '' : `interlude${act}`, 0, PART === 'full' && MAIN && act ? ['renji', 'haitani'] : []);
     await until(`document.querySelector('.inv .banner')`); await closeBanner();
     await until(`!document.querySelector('.banner')`); await roomReady(); await sleep(500);
     await shot(`act${act + 1}-room`);
@@ -304,7 +337,7 @@ await cdp('Page.navigate', { url: `${URL_}/?seed=${SEED}&lang=${LANG}` });
       if (st.done) { await talk(`${G}.phase!=='debate'`); break; }
       if (st.card) {
         // ざわめきが急所を覆っていたら、先に払う
-        for (let m = 0; m < 3 && await ev(`!!document.querySelector('.murmur')`); m++) { if (!swats) await shot('murmur'); await click('.murmur'); swats++; }
+        for (let m = 0; m < 3 && await ev(`!!document.querySelector('.murmur')`); m++) { if (!swats) await shot('murmur'); try { await click('.murmur'); swats++; } catch (e) { if (await ev(`!!document.querySelector('.murmur')`)) throw e; } } // 撮っている間に流れて消えたなら、払わずに進む
         if (!(await ev(`!!document.querySelector('.point.dark')`))) continue;
         await key(String(st.card));
         if (cuts === 0) await shot(`debate${act + 1}-say`);
@@ -329,7 +362,7 @@ await cdp('Page.navigate', { url: `${URL_}/?seed=${SEED}&lang=${LANG}` });
     }
   }
   if (LAST < 2 || PART === '3d') { await until(`${G}.act===${LAST + 1}||${G}.phase==='accuse'`); return ev(`({act:${G}.act,phase:${G}.phase,self:${G}.self,misses:${G}.misses})`); }
-  await tell(`document.querySelector('.acc')`, PART === 'full' ? 'dawn' : '');
+  await interlude(`document.querySelector('.acc')`, PART === 'full' ? 'dawn' : '', 0, PART === 'full' && MAIN ? ['chiyo', 'makabe'] : []);
   await until(`document.querySelector('.acc .banner')`); await closeBanner(); await until(`document.querySelector('.line7')`); await sleep(700); await shot('accuse');
   if (FAIL) {
     const wrong = await ev(`Object.keys(${G}.shares).indexOf(${G}.case.humans[0])`);
@@ -364,6 +397,10 @@ await cdp('Page.navigate', { url: `${URL_}/?seed=${SEED}&lang=${LANG}` });
   if (r.phase !== 'won' || r.total !== 1000) throw new Error(`結末が不正: ${JSON.stringify(r)}`);
   if (MAIN && (await ev(`document.querySelectorAll('.end .led')[0].textContent.includes(${JSON.stringify(EN ? 'Turned self in' : '自首')})`)) !== (PART === 'let')) throw new Error('結末の分岐が、選んだとおりでない');
   if (PART === 'let') { await click('.end .btn', 2); await until(`document.querySelectorAll('.title .btn').length>3`, 5000, '題字に「別の夜」が出る'); await sleep(900); await shot('title-cleared'); return r; }
+  if (PART === 'end' && MAIN) { // もう一度遊ぶと、幕間は寝ずの番だけになる
+    await click('.end .btn', 1); await until(`document.querySelector('.inv .banner')`, 5000, 'もう一度'); await skipTo(1); await until(`document.querySelector('.vigil')`, 5000, '二周目の寝ずの番');
+    return r;
+  }
   await click('.end .btn'); await until(`document.querySelector('.inv .banner')`, 5000, '次の事件');
   return r;
 }

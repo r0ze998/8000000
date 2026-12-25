@@ -11,5 +11,5 @@ one() { case "$1" in
   pano) court pano 56 6144; fin pano 2 1.3 84 wrap;; title) court title 160 1920; fin title 3 1.3 88;;
   top) court top 96 1200; fin top 2 1.25 88;; side) court side 96 1200; fin side 0 1.1 88;; end) court end 96 800; fin end 0 1.1 88;; candle) court candle 96 1100; fin candle 0 1.15 90;;
   *) room "$1"; fin "$1" 4 1.22 86;; esac; }
-L=("$@"); [ $# = 0 ] && L=(pano title top side end candle study butsuma kitchen kura garden hanare kyakuma garage bath attic chashitsu cellar desk gate genkan dawn feet)
+L=("$@"); [ $# = 0 ] && L=(pano title top side end candle study butsuma kitchen kura garden hanare kyakuma garage bath attic chashitsu cellar desk gate genkan dawn feet garden-spring gate-summer butsudan hoyo genkan-day)
 i=0; for n in "${L[@]}"; do one "$n" & i=$((i+1)); [ $((i%3)) = 0 ] && wait; done; wait; rm -rf "$T"

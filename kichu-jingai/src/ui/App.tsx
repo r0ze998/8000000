@@ -9,7 +9,9 @@ import { Title } from './Intro';
 import { Investigate } from './Investigate';
 import { beforeDawn, blackout, epilogue, secondWill, type Said } from './acts';
 import { cleared, isMain, MAIN_SEED, markCleared } from './main';
+import { EPISODES, fortyNinth, MEMORY, riceBall, seasons } from './main/nights';
 import * as main from './main/script';
+import { Vigil } from './main/Vigil';
 import { Play, Prologue } from './Prologue';
 import { joined, SINS, type Beat } from './story';
 import { preloadLayers } from './Relit';
@@ -32,6 +34,10 @@ export function App() {
   const [notes, setNotes] = useState<RoomId[]>([]);
   /** 見終えた幕間の数。4 で結末まで済み */
   const [told, setTold] = useState(0);
+  /** 幕間は、いくつかの場面をつないで一つにする。part はその何番目か */
+  const [part, setPart] = useState(0);
+  /** 本編をもう一度遊ぶとき。見た場面は飛ばし、寝ずの番だけを挟む */
+  const [replay, setReplay] = useState(false);
   const [book, setBook] = useState(false);
   const [opt, setOpt] = useState(false);
   const [marks, setMarks] = useState<Marks>({});
@@ -39,8 +45,8 @@ export function App() {
   const begin = (seed: number, skipStory = false) => {
     const fresh = newGame(seed);
     preloadLayers(roomLayers(fresh.case.acts[0]!.rooms[0]!)); // 序章のうちに、最初の部屋を取り寄せておく
-    setG(fresh); setMarks({}); setRun((r) => r + 1); setBook(false); setTold(skipStory ? (seed === MAIN_SEED ? 3 : 4) : 0); setNotes([]);
-    setSaid((s) => ({ sin: s.sin, pact: s.pact, pain: s.pain, kin: seed === MAIN_SEED ? undefined : s.kin }));
+    setG(fresh); setMarks({}); setRun((r) => r + 1); setBook(false); setTold(skipStory && seed !== MAIN_SEED ? 4 : 0); setPart(0); setReplay(skipStory); setNotes([]);
+    setSaid((s) => ({ sin: s.sin, pact: s.pact, pain: s.pain, kin: seed === MAIN_SEED ? undefined : s.kin, rice: s.rice, promise: s.promise }));
     setScreen(skipStory ? 'game' : 'story');
   };
   const title = () => { setMusic('off'); setOpt(false); setBook(false); setG(null); setScreen('title'); };
@@ -66,28 +72,32 @@ export function App() {
   useEffect(() => { if (over) markCleared(); }, [over]);
 
   const tell = (id: string, value: string) => setSaid((s) => ({ ...s, [id]: value }));
-  const beats = () => {
+  /** 幕間の場面。'vigil' は寝ずの番 */
+  const parts = (): (Beat[] | 'vigil')[] => {
     if (!g) return [];
-    const m = isMain(g);
-    if (chapter === 1) return (m ? main : { blackout }).blackout(said);
-    if (chapter === 2) return m ? main.secondWill() : secondWill();
-    if (chapter === 3) return m ? main.beforeDawn() : beforeDawn();
-    return m ? main.epilogue(said, notes.length) : epilogue(g, said, notes.length);
+    if (!isMain(g)) return [chapter === 1 ? blackout(said) : chapter === 2 ? secondWill() : chapter === 3 ? beforeDawn() : epilogue(g, said, notes.length)];
+    if (chapter === 4) return [main.epilogue(said, notes.length), fortyNinth(said, g.bonds)];
+    if (replay) return ['vigil'];
+    return chapter === 1 ? [main.blackout(said), riceBall, 'vigil'] : chapter === 2 ? [main.secondWill(), seasons, 'vigil'] : ['vigil', main.beforeDawn()];
   };
+  const onward = () => { if (part + 1 < parts().length) setPart(part + 1); else { setTold(chapter); setPart(0); } };
+  const act = telling ? parts()[part] : undefined;
   const common = g ? { g, setG, notes, onBook: () => { sfx.page(); setBook(true); } } : null;
   // 開発中だけ。?scene=fathersLie で一場面を直接ひらく
   const probe = import.meta.env.DEV ? new URLSearchParams(location.search).get('scene') : null;
   if (probe) {
-    const t = { ...said, sin: SINS[0], pain: 'ache' as const, fate: 'let' as const };
-    const all: Record<string, Beat[]> = { prologue: main.prologue, blackout: main.blackout(t), borrowed: main.borrowed, will: main.secondWill(), dawn: main.beforeDawn(), lie: main.fathersLie, own: main.herOwnSin(true), last: main.lastQuestion, let: main.epilogue(t, 6), sent: main.epilogue({ ...t, fate: 'sent' }, 6) };
-    return <Stage><Play beats={(all[probe] ?? []).slice(0)} at={Number(new URLSearchParams(location.search).get('at') ?? 0)} time="" sin={SINS[0]} onDone={() => undefined} /></Stage>;
+    const t = { ...said, sin: SINS[0], pain: 'ache' as const, fate: 'let' as const, rice: 'good' as const, promise: 'yes' as const, name: '灯' };
+    const all6 = { soichi: 2, hisako: 2, renji: 2, chiyo: 2, makabe: 2, haitani: 2 };
+    const all: Record<string, Beat[]> = { prologue: main.prologue, blackout: main.blackout(t), borrowed: main.borrowed, will: main.secondWill(), dawn: main.beforeDawn(), lie: main.fathersLie, own: main.herOwnSin(true, t), last: main.lastQuestion, let: main.epilogue(t, 6), sent: main.epilogue({ ...t, fate: 'sent' }, 6), rice: riceBall, seasons, feast: fortyNinth(t, all6), feast2: fortyNinth({ ...t, fate: 'sent' }, all6),
+      ...Object.fromEntries(Object.entries(MEMORY).map(([p, b]) => [`m-${p}`, b])), ...Object.fromEntries(Object.entries(EPISODES).flatMap(([p, e]) => e.map((x, i) => [`${p}${i + 1}`, x.beats]))) };
+    return <Stage><Play beats={(all[probe] ?? []).slice(0)} at={Number(new URLSearchParams(location.search).get('at') ?? 0)} time="" sin={SINS[0]} known={{ name: '灯' }} onDone={() => undefined} /></Stage>;
   }
   return (
     <Stage>
       {screen === 'title' && <Title seed={fixedSeed()} onStart={() => { setSaid({}); begin(fixedSeed() ?? MAIN_SEED); }} onOther={cleared() ? () => { setSaid({}); begin(randomSeed()); } : undefined} />}
       {screen === 'story' && g && <Prologue beats={isMain(g) ? main.prologue : undefined} onChoose={tell} time={g.case.slots[g.case.deathSlot]!} sin={said.sin} onSin={(sin) => setSaid((s) => ({ ...s, sin }))} onDone={() => setScreen('game')} />}
-      {screen === 'game' && g && telling && <Play key={`t${run}-${chapter}`} beats={beats()}
-        onChoose={tell} onDone={() => setTold(chapter)} />}
+      {screen === 'game' && g && act && (act === 'vigil' ? <Vigil key={`v${run}-${chapter}`} g={g} setG={setG} night={chapter as 1 | 2 | 3} onTell={tell} onDone={onward} />
+        : <Play key={`t${run}-${chapter}-${part}`} beats={act} known={said.name ? { name: said.name } : undefined} onChoose={tell} onDone={onward} />)}
       {screen === 'game' && g && common && !telling && <>
         {g.phase === 'investigate' && <Investigate key={`i${run}-${g.act}`} {...common} onNote={(r) => setNotes((n) => (n.includes(r) ? n : [...n, r]))} />}
         {g.phase === 'debate' && <Debate key={`d${run}-${g.act}`} {...common} paused={book || opt} />}

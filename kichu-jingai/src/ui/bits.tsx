@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { PEOPLE, type Card, type PersonId } from '../engine';
-import { bark, sfx, unlockAudio, voice } from './audio';
+import { Shatter } from './Burst';
+import { bark, sfx, unlockAudio } from './audio';
 import { cel, portraitUrl, type Cel, type Expr, type Who } from './portraits';
 import { itemUrl } from './rooms';
 import { useSettings } from './settings';
@@ -123,43 +124,43 @@ export function useAdvance(fn: () => void, active = true) {
   }, [active]);
 }
 
-export function useTypewriter(text: string, cps = L(38, 66), who?: Who) {
+export function useTypewriter(text: string, cps = L(38, 66), spoken = false) {
   const [n, setN] = useState(0);
   useEffect(() => {
     setN(0);
     let i = 0;
+    const ms = Math.round(1000 / cps);
     const id = setInterval(() => {
       i++;
-      if (who) { if (i % L(3, 5) === 1 && /[^\s。、…！？.,!?]/.test(text[i - 1] ?? '')) voice(who); } else if (i % L(2, 3) === 1) sfx.type();
+      if (!spoken && i % L(2, 3) === 1) sfx.type();
       setN(i);
       if (i >= text.length) clearInterval(id);
-    }, 1000 / cps);
-    return () => clearInterval(id);
-  }, [text, cps, who]);
-  const finish = useCallback(() => setN(text.length), [text]);
+    }, ms);
+    return () => { clearInterval(id); };
+  }, [text, cps, spoken]);
+  const finish = useCallback(() => { setN(text.length); }, [text]);
   return { shown: text.slice(0, n), done: n >= text.length, finish };
 }
 
-/** 台詞の読み上げ。句読点で息を継ぎ、部分ごとに速さを変えられる。lead は話し出すまでの間 */
-export function useSpeech(parts: [string, number][], lead = 0, who?: Who) {
+/** 台詞を文字で送る。人の台詞（spoken）では音を鳴らさない。句読点で息を継ぎ、部分ごとに速さを変えられる。lead は話し出すまでの間 */
+export function useSpeech(parts: [string, number][], lead = 0, spoken = false) {
   const text = parts.map((p) => p[0]).join('');
   const [n, setN] = useState(0);
   const timer = useRef(0);
   useEffect(() => {
     const speed = parts.flatMap(([t, ms]) => Array.from({ length: t.length }, () => ms));
+    /** その文字のあとに置く息継ぎ */
+    const rest = (k: number) => { const c = text[k]!; return /[。！？]/.test(c) || (/[.!?]/.test(c) && text[k + 1] === ' ') ? 150 : /[、,]/.test(c) ? 70 : 0; };
     let i = 0;
     const step = () => {
-      const c = text[i] ?? '', after = text[i + 1] ?? '';
+      const c = text[i] ?? '', ms = speed[i] ?? 30, wait = ms + rest(i);
       i++; setN(i);
-      const ms = speed[i - 1] ?? 30, heard = /[^\s。、…！？「」“”.,!?]/.test(c);
-      if (heard && (ms > 80 || i % L(3, 5) === 1)) { if (who) voice(who); else if (ms <= 80 || i % 2) sfx.type(); }
-      if (i >= text.length) return;
-      const rest = /[。！？]/.test(c) || (/[.!?]/.test(c) && after === ' ') ? 150 : /[、,]/.test(c) ? 70 : 0;
-      timer.current = window.setTimeout(step, ms + rest);
+      if (!spoken && /[^\s。、…！？「」“”.,!?]/.test(c) && (ms > 80 ? i % 2 : i % L(3, 5) === 1)) sfx.type();
+      if (i < text.length) timer.current = window.setTimeout(step, wait);
     };
     setN(0);
     timer.current = window.setTimeout(step, lead + 20);
-    return () => clearTimeout(timer.current);
+    return () => { clearTimeout(timer.current); };
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = useCallback(() => { clearTimeout(timer.current); setN(text.length); }, [text]);
   return { text, shown: text.slice(0, n), done: n >= text.length, finish };
@@ -180,10 +181,10 @@ export function Dialogue({ lines, onDone, big = true, onLine }: { lines: Line[];
   const [i, setI] = useState(0);
   const line = lines[i]!;
   const text = plain(line.text);
-  const tw = useTypewriter(text, line.loud ? L(56, 95) : L(38, 66), line.glitch && line.glitch > 1 ? undefined : line.who);
+  const tw = useTypewriter(text, line.loud ? L(56, 95) : L(38, 66), !!line.who);
   const told = useRef(onLine);
   told.current = onLine;
-  useEffect(() => { line.sound?.(); if (line.loud && line.who) bark(line.who); told.current?.(line); }, [line]);
+  useEffect(() => { line.sound?.(); if (line.loud && line.who) bark(); told.current?.(line); }, [line]);
   const next = () => {
     if (!tw.done) return tw.finish();
     sfx.ok();
@@ -198,6 +199,7 @@ export function Dialogue({ lines, onDone, big = true, onLine }: { lines: Line[];
     <div className={`dialogue ${line.loud ? 'loud' : ''} ${side ? 'left' : ''}`} onClick={next}>
       {big && line.who && prev?.who && <Portrait key={`b${prev.who}`} id={prev.who} expr={prev.expr} className={`talker back ${side ? '' : 'l'}`} />}
       {big && line.who && <Portrait key={`${line.who}${side}`} id={line.who} expr={line.expr} glitch={line.glitch} talking={!tw.done} className={`talker ${side ? 'l' : ''} ${line.loud ? 'punch' : ''}`} />}
+      {big && line.who && (line.glitch ?? 0) > 1 && (lines[i - 1]?.glitch ?? 0) < 2 && <Shatter key={`x${i}`} who={line.who} expr={line.expr} left={!!side} deep={line.glitch === 3} />}
       {line.loud && <div className="rush" key={i} />}
       <div className={`talkbox ${p ? '' : 'narr'} ${line.glitch && line.glitch > 1 ? 'cy' : ''}`}>
         {p && <header><b>{p.name}</b><small>{p.role}</small></header>}

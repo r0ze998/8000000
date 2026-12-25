@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mondoRank, PEOPLE, type MondoRank, type PersonId } from '../engine';
-import { setMusic, sfx, voice } from './audio';
+import { setMusic, sfx } from './audio';
 import { VOICE } from './banter';
 import { Portrait } from './bits';
 import { useSettings } from './settings';
@@ -39,7 +39,7 @@ export function Mondo({ who, onDone }: { who: PersonId; onDone: (r: MondoRank) =
     let id = 0, last = -1, over = false;
     const tick = (now: number) => {
       const t = now - t0.current, b = Math.floor(t / beat);
-      if (b > last && t >= 0) { last = b; sfx.beat(b % 4 === 0); const n = NOTES.indexOf(b - LEAD + FLY); if (n >= 0) voice(who); }
+      if (b > last && t >= 0) { last = b; sfx.beat(b % 4 === 0); }
       due.forEach((d, i) => { if (!live.current[i] && t > d + good) mark(i, 'miss'); });
       if (!over && live.current.every(Boolean)) {
         over = true;

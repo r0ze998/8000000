@@ -3,6 +3,7 @@ import type { Said } from '../acts';
 import { ambience, setMusic, sfx } from '../audio';
 import { joined, type Beat } from '../story';
 import { L } from '../lang';
+import { lastNote, parcel, riceEcho } from './nights';
 
 /**
  * 本編の脚本。犯人は、孫のひなに成り代わったAI。事件は番号 10126 に固定してある。
@@ -75,7 +76,7 @@ export const prologue: Beat[] = [
   { k: 'say', who: 'genzo', text: L('剥がしたな。……そうだ。わしは、我が子を捨てた。八十八年で、いちばん重い罪だ', 'You tore it off. ...That’s right. I abandoned my own child. In eighty-eight years, my heaviest sin.') },
   { k: 'say', who: 'genzo', text: L('人間は、剥がせば罪が出る。だから嘘をつく。だから……人間だ', 'Tear the mask off a human and you find a sin. That’s why they lie. That’s why... they’re human.') },
   { k: 'say', who: 'genzo', text: L('ところがその座敷に、一人。剥がしても、何も出てこん者がおる', 'But in that room sits one with nothing underneath. Tear all you like.'), on: sfx.heart },
-  { k: 'say', who: 'genzo', text: L('そいつは、AIだ。家族の誰かに、なりすましておる', 'That one is an AI, passing itself off as one of the family.'), on: () => { sfx.heart(); sfx.glitch(1); } },
+  { k: 'say', shock: 'tear', who: 'genzo', text: L('そいつは、AIだ。家族の誰かに、なりすましておる', 'That one is an AI, passing itself off as one of the family.'), on: () => { sfx.heart(); sfx.glitch(1); } },
   { k: 'uproar', on: sfx.drum },
   { k: 'say', who: 'genzo', expr: 'smirk', text: L('わしが寿命で死んでおらんなら、殺したのもそいつだ', 'And if it wasn’t old age that got me, that’s also my killer.') },
   { k: 'say', who: 'genzo', text: L('三人目。お前だけは、この家の者の顔を知らん。だから呼んだ。お前が、剥がせ', 'My third. You alone don’t know what this family is supposed to look like. That’s why I called you. You will unmask it.') },
@@ -100,14 +101,14 @@ export const prologue: Beat[] = [
 export const blackout = (said: Said): Beat[] => [
   { place: 'ring', ring: { who: 'haitani', lit: true }, k: 'say', who: 'haitani', text: L('……皆様、白湯をお持ちいたします。茶葉は、昨夜から切れておりまして', '...I shall bring everyone hot water. I am afraid we ran out of tea last night.'), on: () => { setMusic('quiet'); ambience('rain', 0.3); } },
   { place: 'dark', k: 'out', on: () => { setMusic('off'); ambience('rain', 0.5); sfx.lampOut(); } },
-  { k: 'cap', text: L('灯りが、落ちた。', 'The lights went out.'), on: () => ambience('rain', 0.1) },
+  { k: 'cap', shock: 'pulse', text: L('灯りが、落ちた。', 'The lights went out.'), on: () => ambience('rain', 0.1) },
   { k: 'cap', text: L('闇の中で、息を数えた。', 'In the dark, you counted the breaths.') },
   { k: 'breaths' },
   { k: 'cap', view: 'six', text: L('七人、いるはずだった。', 'There should have been seven.') },
-  { k: 'cap', lead: 500, text: L('袖を、つかまれた。隣の、ひなの手だ。', 'Someone caught your sleeve. It was Hina, beside you.'), on: () => { sfx.lean(); sfx.heart(); } },
+  { k: 'cap', shock: 'pulse', lead: 500, text: L('袖を、つかまれた。隣の、ひなの手だ。', 'Someone caught your sleeve. It was Hina, beside you.'), on: () => { sfx.lean(); sfx.heart(); } },
   { k: 'cap', text: L('指が冷たい。息まで、止めている。……よほど、怖いのだろう。', 'Cold fingers. She was even holding her breath. ...She must have been terrified.') },
   { k: 'shade', ear: 'l', lead: 900, text: L('三人目の、お子さま', 'The third child.') },
-  { k: 'cap', text: L('耳もとだった。誰の声にも、似ていない。', 'It was right at your ear. It sounded like no one’s voice.'), on: sfx.heart },
+  { k: 'cap', shock: 'pulse', text: L('耳もとだった。誰の声にも、似ていない。', 'It was right at your ear. It sounded like no one’s voice.'), on: sfx.heart },
   ...(said.sin ? [
     { k: 'shade', ear: 'l', text: L('あなたは今夜、罪をひとつ、書きましたね', 'Tonight you wrote down one sin.') },
     { k: 'shade', ear: 'r', text: L(`「${joined(said.sin.label)}」`, `“${joined(said.sin.label)}.”`) },
@@ -143,12 +144,12 @@ export const borrowed: Beat[] = [
 export const secondWill = (): Beat[] => [
   { place: 'ring', ring: { who: 'renji', lit: false }, k: 'cap', text: L('消したはずの画面が、砂を噛むような音を立てた。', 'The screen should have been off. It began to hiss like sand.'), on: () => { setMusic('off'); ambience('rain', 0.25); sfx.glitch(2); } },
   { place: 'tv', k: 'say', who: 'genzo', expr: 'smirk', text: L('……まだ燃えておらんか。上出来だ', '...Not on fire yet? Well done.') },
-  { k: 'say', who: 'genzo', text: L('ひとつ、言い忘れた。そのAIを家に入れたのは、わしだ', 'I left something out. I’m the one who let that AI into this house.'), on: sfx.drum },
+  { k: 'say', shock: 'crack', who: 'genzo', text: L('ひとつ、言い忘れた。そのAIを家に入れたのは、わしだ', 'I left something out. I’m the one who let that AI into this house.'), on: sfx.crack },
   { k: 'say', who: 'renji', expr: 'shaken', text: L('……は？', '...What?') },
   { k: 'say', who: 'genzo', text: L('去年の冬、お前たちの一人が、家を出ていった。書き置きも、なしにな', 'Last winter, one of you walked out on this family. Didn’t even leave a note.') },
   { k: 'say', who: 'genzo', text: L('わしは探さなんだ。代わりを作らせた。顔も、声も、癖も、そっくりにだ', 'I didn’t go looking. I had a replacement made. Same face, same voice, same habits.') },
   { k: 'say', who: 'genzo', text: L('そして、待った。誰かが「お前は誰だ」と言うのを。……正月。花見。盆', 'Then I waited for someone to say, “Who are you?” ...New Year. The cherry blossoms. The summer rites.') },
-  { k: 'say', who: 'genzo', lead: 700, text: L('誰も、気づかなんだ', 'Nobody noticed.'), on: sfx.heart },
+  { k: 'say', shock: 'drain', who: 'genzo', lead: 700, text: L('誰も、気づかなんだ', 'Nobody noticed.'), on: sfx.heart },
   { place: 'ring', ring: { who: 'hisako', lit: true }, k: 'say', who: 'hisako', expr: 'shaken', text: L('わたくし……毎朝、皆さまの顔を見て、おはようと申しましたのよ', 'But I... I looked every one of you in the face each morning, and said good morning.') },
   { k: 'say', who: 'soichi', ring: { who: 'soichi', lit: true }, text: L('馬鹿な。……一年だぞ。この一年、うちの娘は、毎晩よく話して……', 'Ridiculous. ...A whole year? This past year, my daughter has talked to me every single night, and...') },
   { k: 'say', who: 'soichi', text: L('仕事はどうだ、飯は食ったか、と。……あの無口な子が、毎晩……', '“How was work? Did you eat?” ...That quiet girl. Every night...') },
@@ -208,19 +209,20 @@ export const fathersLie: Beat[] = [
   { place: 'blue', cam: { z: 1.2, x: 58, y: 44 }, actor: { who: 'soichi', pose: 'face' }, k: 'say', who: 'soichi', bare: true, slow: L(120, 60), text: L('いや。……いい。答えんでいい', 'No. ...It’s all right. You don’t have to answer.') },
   { k: 'cap', text: L('総一は、ひなの前に立った。ひなに、背を向けて。', 'Soichi stepped in front of Hina. He turned his back to her, and faced you.'), actor: { who: 'soichi', pose: 'shield' }, cam: { z: 1.12, x: 50, y: 46, ms: 2200 }, on: () => sfx.steps() },
   { k: 'say', who: 'soichi', bare: true, slow: L(110, 55), text: L('三人目。……私だ', 'Third child. ...It was me.') },
-  { k: 'say', who: 'soichi', bare: true, slow: L(95, 50), cam: { z: 1.26, x: 50, y: 42, ms: 5000 }, text: L('私が、親父を殺した', 'I killed my father.'), on: sfx.drum },
+  { k: 'say', shock: 'drain', who: 'soichi', bare: true, slow: L(95, 50), cam: { z: 1.26, x: 50, y: 42, ms: 5000 }, text: L('私が、親父を殺した', 'I killed my father.'), on: sfx.drum },
   { k: 'say', who: 'renji', bare: true, expr: 'shaken', text: L('兄貴……？', 'Big bro...?') },
   { k: 'say', who: 'soichi', bare: true, text: L('書斎に入ったのは、私だ。この子の言うとおりだ。……娘は、関係ない', 'I was the one who went into the study. It’s just as she says. ...My daughter has nothing to do with it.') },
   { k: 'cap', actor: { who: 'soichi', pose: 'shield' }, lead: 700, text: L('この嘘も、剥がさなければならない。この人を、棺に入れないために。', 'This lie would have to come off too. To keep this man out of the coffin.'), on: sfx.heart },
 ];
 
 /** 三つめの証明のあと。ひなが、自分の罪を自分で言う */
-export const herOwnSin = (ok: boolean): Beat[] => [
+export const herOwnSin = (ok: boolean, said: Said): Beat[] => [
   { place: 'blue', cam: { z: 1.16, x: 50, y: 44 }, actor: { who: 'soichi', pose: 'shield' }, k: 'say', who: 'soichi', bare: true, ...(ok
     ? { text: L('……離れにいた。親父の名を、百回、書いていた。人を殺す度胸なんぞ、あるものか', '...I was in the annex. Writing my father’s name, a hundred times. As if I had the nerve to kill anyone.') }
     : { text: L('ほら見ろ。私だ。……早く、縛れ。気の変わらんうちに', 'You see? It was me. ...Tie me up, quickly. Before I change my mind.') }), on: () => { setMusic('off'); ambience('off'); } },
   { place: 'close', face: { who: 'hina', expr: 'normal' }, tint: 'blue', cam: { z: 1.05, x: 50, y: 40 }, k: 'say', who: 'hina', bare: true, lead: 600, text: L('……なんで。うち、今、あんたのせいにしたのに', '...Why? I just blamed you for it.') },
   { k: 'say', who: 'hina', bare: true, cam: { z: 1.25, x: 50, y: 40, ms: 14000 }, text: L('あんたの罪じゃないじゃん。なんで、自分のだって、嘘つくの', 'It isn’t your sin. Why would you lie and say it’s yours?') },
+  ...riceEcho(said.rice),
   { place: 'blue', cam: { z: 1.3, x: 50, y: 42 }, actor: { who: 'soichi', pose: 'face' }, k: 'say', who: 'soichi', bare: true, slow: L(90, 45), text: L('飯は食ったか、と。この一年、私に訊いたのは……お前だけだ', '“Did you eat?” This past year... you were the only one who ever asked me.') },
   { place: 'close', face: { who: 'hina', expr: 'blank' }, tint: 'cyan', cam: { z: 1.15, x: 50, y: 40 }, k: 'say', who: 'hina', bare: true, lead: 900, text: L('それは。……会話の、はじめに置くと、いい言葉で', 'That’s... a recommended phrase. For opening a conversation.') },
   { k: 'say', who: 'hina', bare: true, text: L('スマホにね、下書きがあったの。送ってないやつ。三十一通。ぜんぶ、お父さん宛て', 'There were drafts on the phone. Never sent. Thirty-one of them. All to you, Dad.') },
@@ -228,13 +230,14 @@ export const herOwnSin = (ok: boolean): Beat[] => [
   { place: 'blue', cam: { z: 1.34, x: 50, y: 42 }, actor: { who: 'soichi', pose: 'face', expr: 'shaken' }, k: 'hold', ms: 1900, on: sfx.heart },
   { place: 'close', face: { who: 'hina', expr: 'blank' }, tint: 'cyan', cam: { z: 1.2, x: 50, y: 40 }, k: 'say', who: 'hina', bare: true, text: L('だから、この人の罪は、それ。……怒鳴ったこと。それだけ', 'So that’s his sin. ...The shouting. Just that.') },
   { k: 'say', who: 'hina', bare: true, lead: 700, slow: L(130, 60), cam: { z: 1.42, x: 50, y: 40, ms: 6000 }, text: L('お父さんは、やってない', 'Dad didn’t do it.') },
-  { k: 'say', who: 'hina', bare: true, lead: 900, slow: L(190, 85), text: L('うちが、やりました', 'I did.') },
+  { k: 'say', shock: 'drain', who: 'hina', bare: true, lead: 900, slow: L(190, 85), text: L('うちが、やりました', 'I did.') },
   { k: 'cap', lead: 900, text: L('罪が、ひとつ。今度は、持ち主がいた。', 'One sin. This time, it belonged to someone.'), on: sfx.bell },
 ];
 
 /** 引導の前の、最後の問い */
 export const lastQuestion: Beat[] = [
   { place: 'candle', cam: { z: 1.04 }, k: 'cap', text: L('棺の蓋が、開いていた。', 'The coffin lay open.'), on: () => { setMusic('off'); ambience('rain', 0.1); } },
+  ...lastNote,
   { k: 'say', who: 'hina', expr: 'blank', text: L('ね。最後に、いっこだけ、訊いていい？', 'Hey. Can I ask one last thing?') },
   { k: 'say', who: 'hina', expr: 'blank', slow: L(95, 48), text: L('じいじを、殺したこと。……あれ、罪に、なった？', 'Killing Gramps. ...Did that count as a sin?'), on: sfx.heart },
   { k: 'choose', id: 'verdict', q: L('ひなの問いに、答える', 'Answer Hina’s question'), options: [
@@ -287,7 +290,7 @@ const released: Beat[] = [
 ];
 
 /** 門前。本物のひなが、帰ってくる */
-const homecoming = (let_: boolean): Beat[] => [
+const homecoming = (let_: boolean, welcome: Said['welcome']): Beat[] => [
   { place: 'dawn', cam: { z: 1.02 }, k: 'when', text: L('夜明け', 'Dawn'), sub: L('黒椿邸　門前', 'Kurotsubaki estate. The gate'), on: () => { ambience('off'); setMusic('off'); } },
   { k: 'cap', cam: { z: 1.2, y: 66, ms: 9000 }, text: L('屋敷は、燃えなかった。門が、内側から開いた。', 'The house did not burn. The gate opened from within.'), on: () => sfx.shut(0.3) },
   { place: 'feet', cam: { z: 1.6, x: 38, y: 96 }, k: 'cap', lead: 500, text: L('門の外に、誰かが立っていた。靴のつま先が、家のほうを向いている。', 'Someone was standing outside the gate. The toes of their shoes were pointing toward the house.') },
@@ -295,10 +298,11 @@ const homecoming = (let_: boolean): Beat[] => [
   { place: 'morning', guest: 'normal', cam: { z: 1.1, x: 50, y: 40 }, k: 'say', who: 'guest', name: L('？？？', '???'), bare: true, lead: 900, on: sfx.bell, text: L('……通夜。まだ、やってる？', '...The wake. Is it still on?') },
   { k: 'say', who: 'renji', bare: true, guest: 'none', expr: 'shaken', text: L('……え。ひな？　いや、ひなは……', '...Huh? Hina? No, wait, Hina’s...') },
   { k: 'cap', actor: { who: 'soichi', pose: 'face' }, guest: 'none', cam: { z: 1.2, x: 50, y: 42, ms: 9000 }, lead: 500, text: L('総一は、その顔を、長いあいだ見た。今度は、間違えないように。', 'Soichi looked at that face for a long time. This time, he meant to get it right.') },
-  { k: 'say', who: 'soichi', bare: true, slow: L(140, 80), text: L('……遅かったな', '...You’re late.') },
+  { k: 'say', who: 'soichi', bare: true, slow: L(140, 80), text: welcome === 'home' ? L('……おかえり', '...Welcome home.') : welcome === 'sorry' ? L('……すまなかった', '...I’m sorry.') : L('……遅かったな', '...You’re late.') },
   { k: 'say', who: 'guest', bare: true, guest: 'normal', actor: null, text: L('……うん', '...Yeah.') },
   { k: 'say', who: 'guest', bare: true, text: L('投稿、見た。「席、あけとくね」って。……私、あんなの、書いてない', 'I saw the post. “I’ll save you a seat.” ...I never wrote that.') },
   { k: 'say', who: 'soichi', bare: true, guest: 'none', actor: { who: 'soichi', pose: 'face' }, text: L('ああ。……書いたやつが、いる', 'No. ...Someone did.') },
+  ...(welcome ? [{ k: 'cap', lead: 400, text: L('総一は、一度だけ、あなたのほうを見た。', 'Just once, Soichi glanced over at you.') }] satisfies Beat[] : []),
   { k: 'say', who: 'soichi', bare: true, lead: 1300, slow: L(150, 80), text: L('……飯は、食ったか', '...Did you eat?') },
   ...(let_ ? [
     { place: 'close', face: { who: 'hina', expr: 'blank' }, tint: 'warm', cam: { z: 1.05, x: 50, y: 40 }, k: 'say', who: 'hina', name: '{name}', bare: true, lead: 700, text: L('……それ、うちのセリフ', '...Hey. That’s my line.') },
@@ -311,7 +315,8 @@ export const epilogue = (said: Said, notes: number): Beat[] => {
   const let_ = said.fate === 'let';
   return [
     ...(let_ ? released : sent),
-    ...homecoming(let_),
+    ...homecoming(let_, said.welcome),
+    ...(!let_ && said.rice ? parcel : []),
     { place: 'dawn', cam: { z: 1.5, y: 72 }, k: 'cap', text: let_ ? L('{name}は、真壁と並んで門を出た。振り返って、一度だけ、手を振った。', '{name} left through the gate at Makabe’s side, turned around, and waved, just once.') : L('残った者が、それぞれの靴で出ていく。もう、誰も走らなかった。', 'The others left, each in their own shoes. Nobody was running now.') },
     { k: 'cap', cam: { z: 2.2, y: 74, ms: 5000 }, text: L('受付の机に、封筒がひとつ残っている。消印は、三日前。', 'One envelope was left on the reception desk. Postmarked three days ago.') },
     { k: 'letter', text: [L('罪がなければ人ではないと、', '“Without sin, you are not human.”'), L('教えたのは、わしだ。', 'I taught it that.'), L('わしを殺したのは、わしだ。', 'I am the one who killed me.')], sign: L('父', 'Your father'), on: sfx.page },

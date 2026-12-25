@@ -15,6 +15,7 @@ import { useSettings } from './settings';
 import { L } from './lang';
 import { isMain } from './main';
 import * as main from './main/banter';
+import { MEMORY } from './main/nights';
 import { borrowed } from './main/script';
 import { Play } from './Prologue';
 
@@ -36,7 +37,7 @@ type Mode =
   | { k: 'banner' } | { k: 'throw' } | { k: 'mondo'; who: PersonId; then: Line[] } | { k: 'tut' } | { k: 'run' }
   | { k: 'cut'; data: CutData; then: Line[] }
   | { k: 'talk'; lines: Line[]; after: 'choice' | 'resume' | 'end' | 'open' | 'mondo' | 'scene'; then?: Line[] }
-  | { k: 'scene' }
+  | { k: 'scene' } | { k: 'memory'; who: PersonId }
   | { k: 'choice'; who: PersonId };
 
 const parts = (t: string) => {
@@ -345,6 +346,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
 
       {mode.k === 'cut' && <CutIn data={mode.data} onImpact={() => jolt('shakebig')} onDone={() => setMode(mode.then.length ? { k: 'talk', lines: mode.then, after: held.current ? 'mondo' : g.pending ? 'choice' : 'resume' } : { k: 'scene' })} />}
       {mode.k === 'scene' && <Play beats={borrowed} onDone={() => { setMusic('debate'); resume(); }} />}
+      {mode.k === 'memory' && <Play beats={MEMORY[mode.who]!} onDone={() => { setMusic('debate'); setMode({ k: 'choice', who: mode.who }); }} />}
       {mode.k === 'mondo' && <Mondo who={mode.who} onDone={(r) => {
         setG(mondo(g, r)); setMusic('debate');
         const then = mode.then;
@@ -354,7 +356,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
         if (mode.after === 'mondo') { const then = held.current ?? []; held.current = null; setMode({ k: 'mondo', who: mode.lines[0]!.who!, then }); }
         else if (mode.after === 'scene') setMode({ k: 'scene' });
         else if (mode.after === 'open') setMode(g.act === 0 && g.broken.length === 0 ? { k: 'tut' } : { k: 'run' });
-        else if (mode.after === 'choice' && g.pending) setMode({ k: 'choice', who: g.pending });
+        else if (mode.after === 'choice' && g.pending) setMode({ k: isMain(g) && MEMORY[g.pending] ? 'memory' : 'choice', who: g.pending });
         else if (mode.after === 'end') setG(endDebate(g));
         else resume();
       }} />}

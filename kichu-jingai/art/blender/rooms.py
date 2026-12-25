@@ -604,7 +604,7 @@ def genkan():
 ROOMS = dict(desk=desk, gate=gate, genkan=genkan, study=study, butsuma=butsuma, kitchen=kitchen, kura=kura, garden=garden, hanare=hanare, kyakuma=kyakuma, garage=garage, bath=bath, attic=attic, chashitsu=chashitsu, cellar=cellar)
 
 # 部屋ごとの露出。人物と札が乗っても沈まない明るさに揃える
-EXPOSE = {'study': .85, 'kitchen': .75, 'kura': .6, 'chashitsu': .55, 'hanare': .5, 'cellar': .5, 'desk': .55, 'genkan': .35, 'gate': .35, 'attic': .55, 'bath': .2}
+EXPOSE = {'butsudan': .1, 'study': .85, 'kitchen': .75, 'kura': .6, 'chashitsu': .55, 'hanare': .5, 'cellar': .5, 'desk': .55, 'genkan': .35, 'gate': .35, 'attic': .55, 'bath': .2}
 
 
 
@@ -645,6 +645,93 @@ def feet():
 
 
 ROOMS['feet'] = feet
+
+
+def garden_spring():
+    """花見の夜の庭。雨はなく、松の代わりに桜が咲いている。四季の回想で使う"""
+    mat('needle', (.95, .55, .64), .7, emit=(1, .52, .62), strength=.10, sheen=.4)  # 先に作った素材が、枝葉にそのまま使われる
+    garden(); _hide('rain'); bpy.data.materials['moss'].node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (.5, .22, .28, 1)
+    area((-3, -1.5, 5), (-3, 3.4, 2.8), 260, (1, .80, .78), (3, 2)); r = random.Random(12); p = mat('fallen', (.95, .62, .70), .7)
+    for i in range(700): ball((r.gauss(-2.6, 1.9), r.uniform(-2.2, 4), .02), r.uniform(.02, .04), p, (1.3, 1, .15))
+
+
+ROOMS['garden-spring'] = garden_spring
+
+
+def gate_summer():
+    """盆の夜の門前。忌中の字はまだなく、石段の前で迎え火が燃えている。四季の回想で使う"""
+    gate(); _hide('rain'); bpy.context.view_layer.update()
+    for o in bpy.data.objects:  # 提灯の「忌」「中」だけを外す
+        if abs(o.location.x) > 2 and any(m and m.name == 'sumi' for m in getattr(o.data, 'materials', None) or []): o.hide_render = True
+    x, y, r = -.45, .35, random.Random(5); clay = mat('houroku', (.30, .15, .08), .85, bump=.5, scale=30, vary=.3); stalk = mat('ogara', (.62, .50, .32), .8, bump=.4)
+    lathe([(0, .05), (.30, .05), (.38, .13), (.40, .13), (.32, .02), (0, .02)], clay, (x, y, 0))
+    for i in range(14):
+        a = i * 1.37; cyl((x + .06 * math.cos(a), y + .06 * math.sin(a), .16), .013, .42, stalk, (1.35, .12 * math.sin(i * 2.1), a), 8)
+    core = mat('fire1', (1, .8, .4), .5, emit=(1, .62, .20), strength=7); edge = mat('fire2', (1, .4, .1), .5, emit=(1, .26, .04), strength=4)
+    for i in range(15):
+        a, d = r.uniform(0, 6.28), r.uniform(0, .17); h = (.62 - d * 2.0) * r.uniform(.6, 1.05); px, py = x + d * math.cos(a), y + d * math.sin(a); w = r.uniform(-.06, .06)
+        tube([(px, py, .14), (px + w, py, .14 + h * .4), (px - w * .6, py, .14 + h * .75), (px + w * .5, py, .14 + h)], r.uniform(.035, .06), core if d < .08 else edge, True)
+    for i in range(40): ball((x + r.gauss(0, .22), y + r.gauss(0, .2), r.uniform(.6, 2.0)), r.uniform(.004, .009), core)
+    point((x, y - .1, .55), 130, (1, .42, .12), .2); point((x, y + .5, .5), 60, (1, .42, .12), .2)
+    camera((0, -6.6, 1.75), (0, 2.6, .62), 27, 7.0, 3.2)  # 火が字幕に隠れないよう、見下ろす
+
+
+def butsudan():
+    """葬儀の前の、いつもの仏間。黒塗りの仏壇と、毎朝替えられる水。千代の回想で使う"""
+    washitsu(); y = 2.2
+    box((0, 2.62, 1.35), (6.4, .06, 2.7), mat('clay', (.13, .075, .05), .95, bump=.6, scale=18, vary=.25)); pillar(-1.25, 2.4, 2.7, .12); pillar(1.25, 2.4, 2.7, .12)
+    gold = mat('goldleaf', (.85, .56, .20), .32, metal=.9, bump=.25, scale=14, vary=.25)
+    box((0, y, .30), (1.75, .62, .60), lacquer(), bevel=.02); box((0, y + .22, 1.30), (1.60, .05, 1.42), gold, bevel=0)
+    for s in (-1, 1):
+        box((s * .80, y, 1.30), (.09, .56, 1.44), lacquer(), bevel=.015)
+        box((s * 1.10, y - .42, 1.30), (.05, .62, 1.40), lacquer(), (0, 0, s * .85), .01); box((s * 1.075, y - .435, 1.30), (.015, .54, 1.28), gold, (0, 0, s * .85), 0)
+    box((0, y, 2.06), (1.86, .68, .12), lacquer(), bevel=.02); box((0, y - .29, 1.93), (1.50, .03, .14), gold, bevel=.01)
+    for k, (w, z, d) in enumerate(((1.5, .64, .52), (1.2, .84, .34), (.86, 1.04, .18))): box((0, y + .20 - d / 2, z), (w, d, .20 if k else .10), lacquer(), bevel=.01)
+    # 位牌。中央の一つと、奥に伏せてある名のない小さな一つ
+    for x, z, h in ((0, 1.14, .40), (-.27, 1.14, .30), (.27, 1.14, .30)):
+        box((x, y + .10, z + .03), (.15, .09, .06), gold, bevel=.01); box((x, y + .10, z + .06 + h / 2), (.10, .03, h), lacquer(), bevel=.01); box((x, y + .082, z + .06 + h / 2), (.035, .004, h * .7), gold, bevel=0)
+    box((.47, y + .02, 1.03), (.07, .025, .18), woodx(), bevel=.006)
+    for s in (-1, 1):
+        candle((s * .46, y - .20, .71), .20, 9, .018); vase((s * .64, y - .16, .69), .34, brass())
+        for k in range(4): higan((s * .64 + .02 * (k - 1.5), y - .16, .98), .16 + .04 * k, .055, seed=k + 3 * (s > 0))
+    # 水の碗と、飯と、香炉
+    lathe([(0, 0), (.06, 0), (.065, .02), (.10, .07), (.115, .12), (.105, .12), (.09, .07), (0, .05)], mat('hakuji', (.86, .88, .90), .12, coat=1), (0, y - .24, .69)); lathe([(0, .10), (.10, .10)], mat('water', (.35, .45, .55), .02, coat=1), (0, y - .24, .69))
+    lathe([(0, 0), (.07, 0), (.10, .06), (.09, .10), (.075, .10), (0, .08)], brass(), (.24, y - .22, .69)); lathe([(0, 0), (.04, 0), (.05, .05), (.06, .06), (.05, .11), (0, .13)], brass(), (-.24, y - .22, .69))
+    lathe([(0, 0), (.13, 0), (.16, .10), (.15, .17), (.135, .17), (.13, .05), (0, .03)], brass(), (.62, 1.05, .05)); box((.62, 1.05, .02), (.36, .36, .05), redlac(), bevel=.02); box((0, .75, .05), (.72, .70, .10), mat('zabu', (.16, .03, .07), .9, bump=.5, scale=40, sheen=.5), bevel=.045)
+    spot((0, -.6, 2.6), (0, 2.2, 1.1), 130, (1, .82, .62), 40); point((0, y - .45, 1.5), 9, WARM, .1)
+    area((-3, -2.0, 2.4), (0, 1.5, 1), 90, (.55, .66, 1), (3, 2)); area((3, -3.5, 2.4), (0, 1, 1), 26, (.9, .5, .3), (3, 2))
+    haze((0, 0, 1.4), (6.4, 6.6, 2.7), .02); camera(focus=6.1)
+
+
+ROOMS['gate-summer'] = gate_summer
+ROOMS['butsudan'] = butsudan
+
+
+def hoyo():
+    """四十九日の昼。障子ごしの陽が入る仏間に、座布団が円く並ぶ。遺影は長押の上へ移った"""
+    butsudan(); zb = mat('zabu', (.16, .03, .07), .9); r = random.Random(4)
+    for o in list(bpy.data.objects):  # 仏壇の前の一枚は、輪に加わった
+        if any(m and m.name == 'zabu' for m in getattr(o.data, 'materials', None) or []): bpy.data.objects.remove(o)
+    for i in range(9):  # 円に並べる。上座も下座もない
+        a = i / 9 * 6.283 + .35; box((1.75 * math.cos(a), -.55 + 1.02 * math.sin(a), .05), (.60, .58, .10), zb, (0, 0, a + r.uniform(-.06, .06)), .045)
+    box((0, 2.50, 2.40), (.44, .04, .54), lacquer(), (-.10, 0, 0), .012); photo((0, 2.455, 2.40), .36, .46, (math.pi / 2 - .10, 0, 0))
+    for k in range(5): shoji((-3.24, -2.2 + k * .95, .02), .94, 1.98, rz=math.pi / 2, paper=mat('daypaper', (.95, .92, .84), .9, emit=(1, .93, .78), strength=2.2))
+    area((-2.9, -.4, 1.5), (1.2, .6, .2), 420, (1, .90, .72), (4.2, 1.8)); area((0, -4.0, 2.5), (0, 1, .8), 170, (1, .94, .86), (5, 2.4)); spot((-2.8, -2.6, 2.5), (.6, .6, 0), 420, (1, .86, .62), 46, .4)
+    _world((.60, .56, .50), .35)
+
+
+def genkan_day():
+    """四十九日の昼の玄関。揃えられた靴を、陽の当たる土間ごと見下ろす"""
+    genkan(); _hide('paperred')
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT' and abs(o.location.x) < .01 and abs(o.location.y - .5) < .3: o.data.energy = 0
+    area((0, -5.2, 3.2), (0, .3, -.3), 620, (1, .92, .78), (6, 2.6)); spot((-3.0, -4.6, 3.0), (.6, -.6, -.4), 900, (1, .84, .60), 50, .35)
+    for m in ('moonpaper',): MATS[m].node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1, .93, .78, 1)
+    _world((.60, .56, .50), .4); camera((0, -4.9, 1.95), (0, .2, -.12), 24.5, 4.3, 4)
+
+
+ROOMS['hoyo'] = hoyo
+ROOMS['genkan-day'] = genkan_day
 
 
 def _wide(k=.86):

@@ -1,4 +1,4 @@
-import type { PersonId } from '../engine';
+import type { PersonId, RoomId } from '../engine';
 import { ambience, setMusic, sfx } from './audio';
 import type { Expr } from './portraits';
 import { L } from './lang';
@@ -11,7 +11,7 @@ import { L } from './lang';
  * - 七人の台詞に、昨夜の体験と、数字での言い間違いを入れない（本編の証拠になるため）
  * - 昨夜の事実（寒さ、玄蔵が声を潰していたこと、乾いた手巾）は本編の札と一致させる
  */
-export type Place = 'candle' | 'dawn' | 'dark' | 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv' | 'ring' | 'blue' | 'close' | 'book' | 'phone' | 'feet' | 'morning';
+export type Place = 'candle' | 'dawn' | 'dark' | 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv' | 'ring' | 'blue' | 'close' | 'book' | 'phone' | 'feet' | 'morning' | 'room' | 'keep';
 export type Who = PersonId | 'genzo' | 'guest';
 /** カメラ。x と y は注視点（百分率）、z は寄り、ms は次の構図へ移る時間 */
 export interface Cam { z: number; x?: number; y?: number; ms?: number }
@@ -27,10 +27,22 @@ export interface Staging {
   actor?: { who: PersonId; pose: Pose; expr?: Expr } | null;
   guest?: 'normal' | 'sad' | 'none';
   tint?: 'cyan' | 'blue' | 'warm';
+  /** place が room のとき。どの部屋を、どんな光で見せるか */
+  room?: RoomId;
+  /** 同じ部屋の、別の季節の絵 */
+  art?: 'garden-spring' | 'gate-summer' | 'butsudan' | 'hoyo' | 'genkan-day';
+  mood?: 'warm' | 'memory' | 'day';
+  motes?: 'ember' | 'petal' | 'sakura' | 'dust' | 'rain' | 'snow';
+  /** place が keep のとき。大写しにする思い出の品 */
+  keep?: 'onigiri' | 'onigiri2' | 'bundle' | 'spoon' | 'pillar' | 'table';
 }
 /** lead は話し出すまでの間、slow は一文字あたりのミリ秒 */
-interface Common extends Staging { on?: () => void; place?: Place; lead?: number; slow?: number }
-export type Enter = 'slam' | 'slouch' | 'veil' | 'rise' | 'cut' | 'beside';
+interface Common extends Staging { on?: () => void; shock?: Shock; place?: Place; lead?: number; slow?: number }
+export type Enter = 'slam' | 'slouch' | 'veil' | 'rise' | 'cut' | 'bow' | 'pop' | 'beside';
+/** 名乗りの場面で、指定がなければこの入り方をする */
+export const SIGNATURE: Record<PersonId, Enter> = { soichi: 'slam', renji: 'slouch', hisako: 'veil', chiyo: 'rise', makabe: 'cut', haitani: 'bow', hina: 'pop' };
+/** 一撃の種類。割れる・乱れる・色が抜ける・脈打つ・指を差す */
+export type Shock = 'crack' | 'tear' | 'drain' | 'pulse' | 'point';
 export type Beat = Common & (
   | { k: 'when'; text: string; sub?: string }
   | { k: 'cap'; text: string; view?: 'shoes' | 'cloth' | 'dry' | 'breath' | 'six' | 'shaken' | 'walk' | 'desk' | 'sky' | 'fourth' | 'mine' | 'post' }
@@ -39,7 +51,7 @@ export type Beat = Common & (
   | { k: 'out' }
   | { k: 'letter'; text: string[]; sign: string }
   /** bare は立ち絵も枠も出さず、画面の人物に喋らせる */
-  | { k: 'say'; who: Who; text: string; name?: string; expr?: Expr; card?: string; glitch?: 0 | 1 | 2 | 3; enter?: Enter; bare?: boolean }
+  | { k: 'say'; who: Who; text: string; name?: string; /** 肩書きを、その場面だけ変える */ role?: string; expr?: Expr; card?: string; glitch?: 0 | 1 | 2 | 3; enter?: Enter; bare?: boolean }
   /** 一文字ごとの速さまで決めた台詞。[言葉, 一文字のミリ秒] */
   | { k: 'line'; who: Who; parts: [string, number][] }
   /** 誰も喋らない時間 */
@@ -135,7 +147,7 @@ export const STORY: Beat[] = [
   { k: 'say', who: 'genzo', text: L('剥がしたな。……そうだ。わしは、我が子を捨てた。八十八年で、いちばん重い罪だ', 'You tore it off. ...That’s right. I abandoned my own child. In eighty-eight years, my heaviest sin.') },
   { k: 'say', who: 'genzo', text: L('人間は、剥がせば罪が出る。だから嘘をつく。だから……人間だ', 'Tear the mask off a human and you find a sin. That’s why they lie. That’s why... they’re human.') },
   { k: 'say', who: 'genzo', text: L('ところがその座敷に、一人。剥がしても、何も出てこん者がおる', 'But in that room sits one with nothing underneath. Tear all you like.'), on: sfx.heart },
-  { k: 'say', who: 'genzo', text: L('そいつは、AIだ。家族の誰かに、なりすましておる', 'That one is an AI, passing itself off as one of the family.'), on: () => { sfx.heart(); sfx.glitch(1); } },
+  { k: 'say', shock: 'tear', who: 'genzo', text: L('そいつは、AIだ。家族の誰かに、なりすましておる', 'That one is an AI, passing itself off as one of the family.'), on: () => { sfx.heart(); sfx.glitch(1); } },
   { k: 'uproar', on: sfx.drum },
   { k: 'say', who: 'genzo', expr: 'smirk', text: L('わしが寿命で死んでおらんなら、殺したのもそいつだ', 'And if it wasn’t old age that got me, that’s also my killer.') },
   { k: 'say', who: 'genzo', text: L('三人目。お前だけは、昨夜そこにおらんかった。だから呼んだ。お前が、剥がせ', 'My third. You alone were not in that house last night. That’s why I called you. You will unmask it.') },

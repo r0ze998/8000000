@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { PEOPLE, PERSON_IDS, type PersonId } from '../engine';
 import { ambience, setMusic, sfx } from './audio';
+import { Entrance, Shock, Stamped } from './Burst';
 import { Dialogue, nameOf, Portrait, useAdvance, useSpeech } from './bits';
 import { CutIn } from './CutIn';
 import { Motes } from './fx';
 import { portraitUrl } from './portraits';
 import { roomUrl, stageUrl } from './rooms';
-import { broken, PEEL, SINS, STORY, UPROAR, type Beat, type Cam, type Enter, type Place, type Sin } from './story';
+import { broken, PEEL, SIGNATURE, SINS, STORY, UPROAR, type Beat, type Cam, type Enter, type Place, type Sin } from './story';
 import { L } from './lang';
 import { Bare, Breaths, camStyle, Hold, MainSet, Papers, staging, StrokeSin, Tear } from './main/Stagecraft';
 import './main/main.css';
+import './main/vigil.css';
 import { PAPERS } from './main/script';
 
 type Text = Extract<Beat, { k: 'cap' | 'shade' | 'say' }>;
@@ -46,17 +48,20 @@ function Scenery({ place, view, talking, near, cam, children }: { place: Place; 
 }
 
 /** 文字を送る場面。1 回目の入力で全文、2 回目で次へ */
-function Spoken({ b, seat, next }: { b: Text; seat?: Enter; next: () => void }) {
-  const tw = useSpeech([[b.text, b.slow ?? (b.k === 'shade' ? L(58, 31) : L(33, 18))]], b.lead, b.k === 'say' ? b.who : undefined);
+function Spoken({ b, seat, still, next }: { b: Text; seat?: Enter; /** 遺言の画面の外。玄蔵にも立ち絵を出す */ still?: boolean; next: () => void }) {
+  const debut = b.k === 'say' && b.card && b.who !== 'genzo' && b.who !== 'guest' ? b.who : undefined, enter = b.k === 'say' ? b.enter ?? (debut && SIGNATURE[debut]) : undefined, left = enter === 'beside';
+  const tw = useSpeech([[b.text, b.slow ?? (b.k === 'shade' ? L(58, 31) : L(33, 18))]], b.lead ?? (debut ? 420 : 0), b.k === 'say');
   useAdvance(() => (tw.done ? next() : tw.finish()));
   const words = <>{tw.shown}<span className="ghost">{b.text.slice(tw.shown.length)}</span></>;
   const more = <i className={`more ${tw.done ? 'on' : ''}`}>▼</i>;
   if (b.k === 'cap') return <div className={`cap ${b.view === 'shoes' ? 'high' : ''}`}><p aria-live="polite">{words}</p>{more}</div>;
   if (b.k === 'shade') return <div className={`shade ${b.ear ? `ear ${b.ear}` : ''}`}><p aria-live="polite" data-t={tw.shown}>{words}</p>{more}</div>;
-  const name = b.name ?? nameOf(b.who), role = b.who === 'genzo' ? L('故人', 'The deceased') : b.who === 'guest' || b.name ? '' : PEOPLE[b.who].role;
+  const name = b.name ?? nameOf(b.who), role = b.who === 'genzo' ? (still ? '' : L('故人', 'The deceased')) : b.role ?? (b.who === 'guest' || b.name ? '' : PEOPLE[b.who].role);
   return <>
-    {b.who !== 'genzo' && <Portrait id={b.who} expr={b.expr} glitch={b.glitch} talking={tw.shown.length > 0 && !tw.done} className={`talker ${b.enter ? `e-${b.enter}` : seat === 'beside' ? 'e-beside stay' : b.card ? 'enter' : ''}`} />}
-    {b.card && <div className={`namecard ${b.enter === 'beside' ? 'far' : ''} ${b.enter ? `n-${b.enter}` : ''}`}><i className="brush" /><small>{role}</small><b>{name}</b><em>{b.card}</em></div>}
+    {debut && <Entrance who={debut} left={left} layer="back" />}
+    {(b.who !== 'genzo' || still) && <Portrait id={b.who} expr={b.expr} glitch={b.glitch} talking={tw.shown.length > 0 && !tw.done} className={`talker ${enter ? `e-${enter}` : seat === 'beside' ? 'e-beside stay' : ''}`} />}
+    {debut && <Entrance who={debut} left={left} layer="front" />}
+    {b.card && <div className={`namecard ${b.enter === 'beside' ? 'far' : ''} ${enter ? `n-${enter}` : ''}`}><i className="brush" /><small>{role}</small><b><Stamped text={name} /></b><em>{b.card}</em></div>}
     <div className="talkbox"><header><b>{name}</b>{role && <small>{role}</small>}</header><p aria-live="polite">{words}</p>{more}</div>
   </>;
 }
@@ -156,13 +161,13 @@ function Choose({ b, onPick }: { b: Extract<Beat, { k: 'choose' }>; onPick: (i: 
 }
 
 /** 脚本を再生する。序章・幕間・結末で共通 */
-export function Play({ beats, at = 0, time = '', sin, onSin, onChoose, onDone }: {
-  beats: Beat[]; at?: number; time?: string; sin?: Sin; onSin?: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void;
+export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, onDone }: {
+  beats: Beat[]; at?: number; time?: string; sin?: Sin; /** 前の場面で決まった答え。{name} を埋める */ known?: Record<string, string>; onSin?: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void;
 }) {
   const [run, setRun] = useState(beats);
   const [i, setI] = useState(at);
   const [lips, setLips] = useState(false);
-  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [picks, setPicks] = useState<Record<string, string>>(known ?? {});
   const b = run[i]!;
   const dir = staging(run, i), { place } = dir;
   useEffect(() => { b.on?.(); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -178,9 +183,11 @@ export function Play({ beats, at = 0, time = '', sin, onSin, onChoose, onDone }:
     onChoose?.(b.id, o.value); setPicks((p) => ({ ...p, [b.id]: o.value }));
     setRun([...run.slice(0, i + 1), ...o.then, ...run.slice(i + 1)]); setI(i + 1);
   };
+  /** 品を大写しにしている間は、立ち絵で隠さない */
+  const bare = b.k === 'say' && (b.bare || place === 'keep');
   const called = (t: string) => t.replace('{name}', picks.name ?? '');
   const answer: Text | null = b.k === 'answer' ? { k: 'say', who: 'haitani', text: (sin ?? SINS[0]!).reply } : null;
-  const text = answer ?? (b.k === 'cap' ? { ...b, text: called(b.text) } : b.k === 'shade' || (b.k === 'say' && !b.bare) ? (b.k === 'say' && b.name ? { ...b, name: called(b.name) } : b) : null);
+  const text = answer ?? (b.k === 'cap' ? { ...b, text: called(b.text) } : b.k === 'shade' || (b.k === 'say' && !bare) ? (b.k === 'say' && b.name ? { ...b, name: called(b.name) } : b) : null);
   const tap = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button,.dialogue,.cut')) return;
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
@@ -193,17 +200,18 @@ export function Play({ beats, at = 0, time = '', sin, onSin, onChoose, onDone }:
   const view = b.k === 'cap' ? b.view : place === 'book' && b.k === 'choose' ? (b.id === 'kin' ? 'mine' : 'fourth') : undefined;
   const written = run.slice(0, i + 1), sinned = written.some((x) => x.k === 'stroke'), ink = written.filter((x) => x.k === 'ink').at(-1);
   return (
-    <div className="prologue" data-beat={i} data-kind={b.k} onClick={tap}>
+    <div className="prologue" data-beat={i} data-kind={b.k} data-mood={dir.mood} onClick={tap}>
       <Scenery key={place} place={place} view={view} cam={dir.cam} near={b.k === 'shade' || b.k === 'choose'} talking={told}>
         {place === 'desk' && <div className="paper-ink" aria-live="polite">{sinned ? <div><StrokeSin key={b.k === 'stroke' ? 'w' : 's'} still={b.k !== 'stroke'} next={drift} />{ink?.k === 'ink' && ink.small ? <span>{ink.small}</span> : <span className="gloss">{L('', 'Sin')}</span>}</div> : ink?.k === 'ink' && <div key="ink"><b>{ink.text}</b>{ink.small && <span>{ink.small}</span>}</div>}</div>}
       </Scenery>
-      <MainSet key={`m-${place}`} place={place} view={view} dir={dir} talking={lips ? speaker : undefined} away={told} picks={picks} />
+      <MainSet key={`m-${place}-${dir.room ?? dir.keep ?? ''}`} place={place} view={view} dir={dir} talking={lips ? speaker : undefined} away={told} picks={picks} />
       {place === 'tv' && (b.k !== 'say' || b.who === 'genzo') && b.k !== 'letter' && <div className={`tv ${b.k === 'peel' ? 'aside' : ''}`}>
         <div className="scene" style={{ backgroundImage: roomUrl('hanare') }} /><img src={portraitUrl('genzo', b.k === 'say' ? b.expr : undefined)} alt={L('黒椿 玄蔵', 'Genzo Kurotsubaki')} draggable={false} /><div className="bar" /><div className="rec">{L('遺言', 'WILL')}</div>
       </div>}
       <div className="matte" />
-      {text && <Spoken key={i} b={text} seat={seat} next={next} />}
-      {b.k === 'say' && b.bare && <Bare key={i} who={b.who} name={b.name && called(b.name)} parts={[[b.text, b.slow ?? L(52, 27)]]} lead={b.lead} onTalk={setLips} next={next} />}
+      {b.shock && <Shock key={`x${i}`} kind={b.shock} />}
+      {text && <Spoken key={i} b={text} seat={seat} still={place !== 'tv'} next={next} />}
+      {b.k === 'say' && bare && <Bare key={i} who={b.who} name={b.name && called(b.name)} parts={[[b.text, b.slow ?? L(52, 27)]]} lead={b.lead} onTalk={setLips} next={next} />}
       {b.k === 'line' && <Bare key={i} who={b.who} parts={b.parts} lead={b.lead ?? 500} onTalk={setLips} next={next} />}
       {b.k === 'hold' && <Hold key={i} ms={b.ms} next={drift} />}
       {b.k === 'breaths' && <Breaths key={i} next={drift} />}

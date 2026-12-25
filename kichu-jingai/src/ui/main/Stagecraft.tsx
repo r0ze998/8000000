@@ -5,7 +5,7 @@ import { nameOf, Portrait, useAdvance, useSpeech } from '../bits';
 import { Court, type Shot } from '../Court';
 import { Motes } from '../fx';
 import { L } from '../lang';
-import { stageUrl } from '../rooms';
+import { roomUrl, stageUrl } from '../rooms';
 import type { Beat, Cam, Place, Staging, Who } from '../story';
 import { PAPERS } from './script';
 
@@ -75,6 +75,10 @@ export function MainSet({ place, view, dir, talking, away, picks }: { place: Pla
       <Actors dir={dir} talking={talking} />
     </div>
   );
+  if (place === 'room' && dir.room) return (
+    <div className={`set room camd mood-${dir.mood ?? 'warm'} ${view === 'shoes' ? 'shoes' : ''}`}><div className="rig" style={camStyle(dir.cam)}><div className="pic" style={{ backgroundImage: dir.art ? `url("${stageUrl(dir.art)}")` : roomUrl(dir.room) }} /></div><i className="veil2" />{dir.motes && <Motes kind={dir.motes} n={{ rain: 150, snow: 90, sakura: 34, petal: 12, ember: 30, dust: 34 }[dir.motes]} />}</div>
+  );
+  if (place === 'keep' && dir.keep) return <div className="set keep camd"><div className="rig" style={camStyle(dir.cam)}>{pic(`keep-${dir.keep}`)}</div><i className="veil2" /><Motes kind="dust" n={22} /></div>;
   if (place === 'phone') return <div className="set phoneset"><Phone post={view === 'post'} /></div>;
   if (place === 'book') return <div className="set bookset"><Book view={view} picks={picks} /></div>;
   return null;
@@ -93,7 +97,7 @@ export function Hold({ ms, next }: { ms: number; next: () => void }) {
 
 /** 一文字ずつの速さまで決めた、画面の人物の台詞 */
 export function Bare({ who, name, parts, lead, onTalk, next }: { who: Who; name?: string; parts: [string, number][]; lead?: number; onTalk: (on: boolean) => void; next: () => void }) {
-  const tw = useSpeech(parts, lead, who);
+  const tw = useSpeech(parts, lead, true);
   useEffect(() => { onTalk(tw.shown.length > 0 && !tw.done); }, [tw.done, tw.shown.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onTalk(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   useAdvance(() => (tw.done ? next() : tw.finish()));
@@ -173,6 +177,6 @@ export function staging(run: Beat[], i: number): Staging & { place: Place } {
   let from = 0;
   for (let k = i; k >= 0; k--) if (run[k]!.place) { from = k; break; }
   const out: Staging & { place: Place } = { place: run[from]!.place ?? 'black' };
-  for (const b of run.slice(from, i + 1)) for (const key of ['cam', 'ring', 'face', 'actor', 'guest', 'tint'] as const) if (b[key] !== undefined) Object.assign(out, { [key]: b[key] });
+  for (const b of run.slice(from, i + 1)) for (const key of ['cam', 'ring', 'face', 'actor', 'guest', 'tint', 'room', 'mood', 'motes', 'keep', 'art'] as const) if (b[key] !== undefined) Object.assign(out, { [key]: b[key] });
   return out;
 }

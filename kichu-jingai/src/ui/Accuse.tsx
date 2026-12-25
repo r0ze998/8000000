@@ -4,6 +4,7 @@ import {
 } from '../engine';
 import { setMusic, sfx } from './audio';
 import { Banner, Beads, CardView, Dialogue, pct, Portrait, type Line } from './bits';
+import { BeadBurst, Shock } from './Burst';
 import { Court, SHOTS, WIDE } from './Court';
 import { CutIn, type CutData } from './CutIn';
 import { Etoki } from './Etoki';
@@ -11,6 +12,7 @@ import { MARK, type Marks } from './Panels';
 import type { Said } from './acts';
 import { EN, L } from './lang';
 import { isMain } from './main';
+import { VOW } from './main/nights';
 import { fathersLie, herOwnSin, lastQuestion, pointed } from './main/script';
 import { Play } from './Prologue';
 import type { Beat } from './story';
@@ -38,11 +40,14 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
   const T = g.case.slots[g.case.deathSlot]!;
   const step = g.proofs.length;
   useEffect(() => { setMusic('final'); }, []);
+  /** 指を差す・数珠が弾ける、の一撃。n で毎回やり直す */
+  const [burst, setBurst] = useState<{ k: 'point' | 'beads'; n: number } | null>(null);
+  useEffect(() => { if (!burst) return; const t = setTimeout(() => setBurst(null), 1400); return () => clearTimeout(t); }, [burst]);
   const jolt = (c: string) => { setShake(c); setTimeout(() => setShake(''), 650); };
 
   const point = () => {
     const r = accuse(g, cur);
-    sfx.drum();
+    sfx.drum(); setBurst((b) => ({ k: 'point', n: (b?.n ?? 0) + 1 }));
     if (r.correct) {
       setG(r.state);
       setMode({ k: 'talk', then: { k: 'ask' }, lines: main ? pointed(g, said) : [{ who: cur, expr: 'smirk', text: L(`……ほう。${PEOPLE[cur].miss[1]}`, `...Oh? ${PEOPLE[cur].miss[1]}`) }] });
@@ -51,7 +56,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
       setMode({
         k: 'talk', then: { k: 'pick' }, lines: [
           { who: cur, expr: 'angry', loud: true, text: PEOPLE[cur].protest },
-          { text: L(`見誤った。数珠が${TUNING.wrongAccuseBeads}つ弾け飛んだ。`, `You misjudged. ${TUNING.wrongAccuseBeads} beads burst from the string.`), sound: () => setTimeout(() => setG(r.state), 400) },
+          { text: L(`見誤った。数珠が${TUNING.wrongAccuseBeads}つ弾け飛んだ。`, `You misjudged. ${TUNING.wrongAccuseBeads} beads burst from the string.`), sound: () => { sfx.burst(); setBurst((b) => ({ k: 'beads', n: (b?.n ?? 0) + 1 })); jolt('shake'); setTimeout(() => setG(r.state), 400); } },
         ],
       });
     }
@@ -62,7 +67,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
     const r = submitProof(g, id);
     setG(r.state);
     setUsed((u) => [...u, id]);
-    const next: Mode = !main ? (step === 2 ? { k: 'vote' } : { k: 'ask' }) : step === 0 ? { k: 'ask' } : step === 1 ? { k: 'scene', id: 'lie', beats: fathersLie, then: { k: 'ask' } } : { k: 'scene', id: 'own', beats: herOwnSin(r.ok), then: { k: 'vote' } };
+    const next: Mode = !main ? (step === 2 ? { k: 'vote' } : { k: 'ask' }) : step === 0 ? { k: 'ask' } : step === 1 ? { k: 'scene', id: 'lie', beats: fathersLie, then: { k: 'ask' } } : { k: 'scene', id: 'own', beats: herOwnSin(r.ok, said), then: { k: 'vote' } };
     const f = g.case.cards[id]!.fact;
     const tail: Line[] = step === 1 ? [counter] : [];
     if (main && step === 2) {
@@ -119,6 +124,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
       )}
       {mode.k === 'cut' && <CutIn data={mode.data} onImpact={() => jolt('shakebig')} onDone={() => setMode(mode.lines.length ? { k: 'talk', lines: mode.lines, then: mode.then } : mode.then)} />}
       {mode.k === 'scene' && <Play key={mode.id} beats={mode.beats} onChoose={onTell} onDone={() => { if (mode.then.k !== 'indo') setMusic('final'); setMode(mode.then); }} />}
+      {burst && mode.k === 'talk' && (burst.k === 'beads' ? <BeadBurst key={burst.n} /> : <Shock key={burst.n} kind="point" />)}
       {mode.k === 'talk' && <Dialogue key={mode.lines[0]!.text} lines={mode.lines} onDone={() => setMode(mode.then)} />}
       {mode.k === 'vote' && <Votes g={g} onDone={(pass) => (pass ? setMode({ k: 'etoki' }) : setG(settle(g)))} />}
       {mode.k === 'etoki' && <Etoki g={g} used={used} onDone={() => setMode(main ? { k: 'scene', id: 'last', beats: lastQuestion, then: { k: 'indo' } } : { k: 'indo' })} />}
@@ -149,6 +155,8 @@ function Votes({ g, onDone }: { g: GameState; onDone: (pass: boolean) => void })
         {t.votes.map((v, i) => (
           <div key={v.person} className={`vote ${n > i + 1 ? (v.yes ? 'y' : 'n') : ''}`}>
             <Portrait id={v.person} expr={n > i + 1 && !v.yes ? (v.stance === 'hostile' ? 'angry' : 'smirk') : 'normal'} />
+            {v.bond && <i className="en">{L('縁', 'BOND')}</i>}
+            {n > i + 1 && v.yes && v.bond && VOW[v.person] && <q>{VOW[v.person]}</q>}
             {n > i + 1 && <div className="big">{v.yes ? L('可', 'AYE') : L('否', 'NAY')}</div>}
             <div className="cap">{PEOPLE[v.person].short}<br />{STANCE[v.stance]}{L(`・心証${v.need}以上で賛成`, `, needs ${v.need}+`)}</div>
           </div>

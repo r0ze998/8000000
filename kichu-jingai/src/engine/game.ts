@@ -16,6 +16,8 @@ export const TUNING = {
   dealsBeforeLeak: 3,
   wrongAccuseBeads: 2,
   votesNeeded: 5,
+  /** 寝ずの番で、縁が結ばれるまでに聞く話の数 */
+  bondTalks: 2,
 } as const;
 
 export type Stance = 'neutral' | 'hostile' | 'ally';
@@ -47,6 +49,8 @@ export interface GameState {
   proofs: boolean[];
   darkHits: number;
   misses: number;
+  /** 寝ずの番で、そばに座って話を聞いた回数 */
+  bonds: Partial<Record<PersonId, number>>;
   /** やり直し用。論戦または告発の開始時点 */
   checkpoint: GameState | null;
 }
@@ -60,7 +64,7 @@ export function newGame(seed: number): GameState {
     shares: Object.fromEntries(PERSON_IDS.map((p) => [p, c.people[p].share])) as Record<PersonId, number>,
     stance: Object.fromEntries(PERSON_IDS.map((p) => [p, 'neutral'])) as Record<PersonId, Stance>,
     deals: [], testimonies: [], rumors: [], pending: null, target: null, proofs: [],
-    darkHits: 0, misses: 0, checkpoint: null,
+    darkHits: 0, misses: 0, bonds: {}, checkpoint: null,
   };
 }
 
@@ -246,10 +250,20 @@ export function submitProof(g: GameState, cardId: string): { state: GameState; o
   return { state: { ...g, proofs, phase: proofs.length >= 3 ? 'verdict' : 'proof' }, ok };
 }
 
-export interface Vote { person: PersonId; stance: Stance; need: number; yes: boolean }
+export interface Vote { person: PersonId; stance: Stance; need: number; /** 縁があれば、必要な心証がひとつ減る */ bond: boolean; yes: boolean }
 export interface Tally { conviction: number; proofs: number; shadowBonus: boolean; leaked: boolean; votes: Vote[]; yes: number; pass: boolean }
 
 /** 証明が 1 つもなければ、票を買い占めていても成立しない */
+export const bonded = (g: GameState, p: PersonId): boolean => (g.bonds[p] ?? 0) >= TUNING.bondTalks;
+
+/** 寝ずの番で一話聞く。一話目で数珠がひとつ増え、二話目で縁が結ばれる。やり直しても、聞いた話は消えない */
+export function sitWith(g: GameState, p: PersonId): GameState {
+  const n = Math.min(TUNING.bondTalks, (g.bonds[p] ?? 0) + 1);
+  if (n === g.bonds[p]) return g;
+  const add = (x: GameState): GameState => ({ ...x, bonds: { ...x.bonds, [p]: n }, beads: n === 1 ? Math.min(TUNING.maxBeads, x.beads + 1) : x.beads });
+  return { ...add(g), checkpoint: g.checkpoint && add(g.checkpoint) };
+}
+
 export function tally(g: GameState): Tally {
   const proofs = g.proofs.filter(Boolean).length;
   const shadowBonus = g.testimonies.filter((t) => t.witness !== g.case.ai).length >= 2;
@@ -257,8 +271,9 @@ export function tally(g: GameState): Tally {
   const leaked = g.deals.length >= TUNING.dealsBeforeLeak || g.deals.includes(g.case.ai);
   const votes = PERSON_IDS.filter((p) => p !== g.target).map((p): Vote => {
     const stance: Stance = g.stance[p] === 'ally' ? 'ally' : leaked ? 'hostile' : g.stance[p];
-    const need = stance === 'ally' ? 1 : stance === 'neutral' ? 2 : 3;
-    return { person: p, stance, need, yes: conviction >= need };
+    const bond = bonded(g, p);
+    const need = Math.max(1, (stance === 'ally' ? 1 : stance === 'neutral' ? 2 : 3) - (bond ? 1 : 0));
+    return { person: p, stance, need, bond, yes: conviction >= need };
   });
   const yes = 1 + votes.filter((v) => v.yes).length;
   return { conviction, proofs, shadowBonus, leaked, votes, yes, pass: proofs > 0 && yes >= TUNING.votesNeeded };

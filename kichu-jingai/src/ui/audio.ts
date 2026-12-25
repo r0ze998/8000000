@@ -1,4 +1,3 @@
-import type { Who } from './portraits';
 import { getSettings, subscribeSettings } from './settings';
 
 /** 音はすべて合成。音源ファイルは持たない */
@@ -103,6 +102,10 @@ export const sfx = {
     tone({ f: 196, d: 0.5, v: 0.22, type: 'sawtooth', at: t, lp: 1500 }); tone({ f: 207.6, d: 0.5, v: 0.22, type: 'sawtooth', at: t, lp: 1500 });
     for (let i = 0; i < 9; i++) noise({ f: 1500 + Math.random() * 3500, d: 0.05, v: 0.4, at: t + 0.5 + i * 0.034, q: 2.5 });
   },
+  /** 数珠の糸が切れ、玉が畳に散る */
+  burst: () => { if (!ctx) return; const t = ctx.currentTime; noise({ f: 2600, d: 0.05, v: 0.5, at: t, type: 'highpass' }); for (let i = 0; i < 18; i++) tone({ f: 1500 + Math.random() * 1500, d: 0.045, v: 0.16 * (1 - i / 24), at: t + 0.12 + i * 0.045 + Math.random() * 0.03, wet: 0.4 }); },
+  /** 画面が割れる */
+  crack: () => { if (!ctx) return; const t = ctx.currentTime; taiko(1, t); noise({ f: 5200, to: 1800, d: 0.2, v: 0.6, at: t, type: 'highpass', wet: 0.5 }); for (let i = 0; i < 7; i++) noise({ f: 3000 + Math.random() * 4000, d: 0.03, v: 0.35, q: 3, at: t + 0.03 + i * 0.028 }); },
   /** 札が飛ぶ */
   throwCard: () => { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < 4; i++) noise({ f: 1400 + i * 700, to: 3200 + i * 900, d: 0.06, v: 0.34, q: 2, at: t + i * 0.05 }); },
   /** 急所に刺さる。止めの間に主要な音が鳴り終わる */
@@ -174,39 +177,16 @@ export function ambience(kind: 'rain' | 'off', v = 0) {
   bed.g.gain.setTargetAtTime(v * 0.12, t, 0.35);
 }
 
-// ---------------------------------------------------------------- 声
-
-/** 人物ごとの声。高さ、声道の長さ、かすれ、抑揚。言葉ではなく、母音の粒で喋る */
-const VOX: Record<Who, { f: number; tract: number; air: number; sway: number; type: OscillatorType }> = {
-  soichi: { f: 98, tract: 0.86, air: 0.05, sway: 0.1, type: 'sawtooth' }, hisako: { f: 205, tract: 1.12, air: 0.16, sway: 0.18, type: 'triangle' },
-  renji: { f: 138, tract: 0.97, air: 0.05, sway: 0.26, type: 'sawtooth' }, chiyo: { f: 176, tract: 1.06, air: 0.12, sway: 0.3, type: 'square' },
-  hina: { f: 292, tract: 1.26, air: 0.07, sway: 0.28, type: 'sawtooth' }, makabe: { f: 126, tract: 1.02, air: 0.04, sway: 0.03, type: 'sawtooth' },
-  haitani: { f: 86, tract: 0.9, air: 0.14, sway: 0.07, type: 'triangle' }, genzo: { f: 72, tract: 0.8, air: 0.2, sway: 0.1, type: 'sawtooth' },
-  guest: { f: 236, tract: 1.18, air: 0.2, sway: 0.12, type: 'triangle' },
-};
-const VOWEL = [[800, 1250], [300, 2250], [340, 1150], [500, 1900], [480, 880]];
-function utter(who: Who, at: number, d: number, v: number, lift = 1, to = 1) {
+/** 張り上げる台詞の頭に重ねる、腹に響く一打 */
+export function bark() {
   if (!ctx) return;
-  const x = VOX[who], [f1, f2] = VOWEL[Math.floor(Math.random() * 5)] as [number, number], f = x.f * lift * (1 + (Math.random() - 0.5) * x.sway * 2);
-  const o = ctx.createOscillator(); o.type = x.type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * to * (0.94 + Math.random() * 0.1), at + d);
-  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.008); g.gain.setValueAtTime(v, at + d * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, at + d);
-  for (const [hz, q, k] of [[f1, 5, 1.6], [f2, 8, 0.9], [2900, 6, 0.25]] as const) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = hz * x.tract; b.Q.value = q; const a = ctx.createGain(); a.gain.value = k; o.connect(b); b.connect(a); a.connect(g); }
-  g.connect(fx); const w = ctx.createGain(); w.gain.value = 0.25; g.connect(w); w.connect(room);
-  o.start(at); o.stop(at + d + 0.02);
-  if (x.air > 0.03) noise({ f: f2 * x.tract, d: d * 0.7, v: v * x.air, q: 1.2, at });
-}
-export const voice = (who: Who) => { if (ctx) utter(who, ctx.currentTime, 0.075, 0.24); };
-/** 張り上げた一声。語頭を強く、語尾を落とす */
-export function bark(who: Who) {
-  if (!ctx) return;
-  const t = ctx.currentTime;
-  utter(who, t, 0.13, 0.6, 1.35, 1.12); utter(who, t + 0.12, 0.3, 0.66, 1.5, 0.72);
-  taiko(0.5, t); noise({ f: 1800, d: 0.06, v: 0.3, at: t });
+  taiko(0.5, ctx.currentTime); noise({ f: 1800, d: 0.06, v: 0.3 });
 }
 
 // ---------------------------------------------------------------- 音楽
 
-export type Mode = 'off' | 'quiet' | 'debate' | 'final';
+/** warm は寝ずの番と食卓、memory は回想。どちらも同じ旋律を弾く */
+export type Mode = 'off' | 'quiet' | 'warm' | 'memory' | 'debate' | 'final';
 let mode: Mode = 'off';
 let step = 0;
 let nextAt = 0;
@@ -253,7 +233,7 @@ function tickMusic() {
   if (nextAt < ctx.currentTime - 0.3) nextAt = ctx.currentTime + 0.02;
   while (nextAt < ctx.currentTime + 0.12) {
     playStep(step, nextAt);
-    const bpm = mode === 'quiet' ? 58 : (mode === 'final' ? 168 : 136 + heat * 32) * (slow ? 0.5 : 1);
+    const bpm = mode === 'quiet' ? 58 : mode === 'warm' ? 66 : mode === 'memory' ? 54 : (mode === 'final' ? 168 : 136 + heat * 32) * (slow ? 0.5 : 1);
     nextAt += 60 / bpm / 4;
     step++;
   }
@@ -266,7 +246,24 @@ function saw(f: number, d: number, v: number, t: number, bright: number) {
   for (const c of [-7, 6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(t); o.stop(t + d + 0.02); }
   lp.connect(g); g.connect(music); const w = ctx.createGain(); w.gain.value = 0.3; g.connect(w); w.connect(room);
 }
+/** 飯の節。八分音符で八小節。嬰ヘと嬰ハを避けた五音だけで、最後まで主音に落ちきらない */
+const MEAL = score(`16 - 19 - 21 - 19 -  14 - - 16 14 - 9 -  12 - 14 - 16 - 19 -  14 - - - - - - -
+  16 - 19 - 21 - 24 -  21 - 19 - 16 - 14 -  12 - 14 - 19 - 16 -  14 - - - 12 - - -`);
+const MEAL_ROOT = [0, -3, -7, -5, 0, -3, -7, -5], MEAL_THIRD = [4, 0, -3, -1, 4, 0, -3, -1];
+function playMeal(s: number, t: number, far: boolean) {
+  const i = s % 16, bar = Math.floor(s / 16) % 16, m = bar % 8, second = bar >= 8;
+  const r = MEAL_ROOT[m]!;
+  if (i === 0) {
+    for (const [n, v] of [[r - 12, far ? 0.07 : 0.13], [r, far ? 0.05 : 0.06], [MEAL_THIRD[m]! + 12, 0.035], [r + 7, 0.035]] as const) tone({ f: hz(n), d: 3.8, a: far ? 1.4 : 0.7, v, type: 'triangle', at: t, out: music, wet: 0.5, lp: far ? 900 : 1500 });
+  }
+  if (!far && (i === 4 || i === 10)) pluck(hz(r + (i === 4 ? 7 : 12)), 0.045, t, music);
+  const x = i % 2 === 0 ? MEAL[m * 8 + i / 2] : null;
+  if (x === null || x === undefined || (second && m < 4 && !far && i % 4)) return;
+  if (far) { tone({ f: hz(x + 12), d: 2.2, v: 0.085, at: t, out: music, wet: 0.9 }); tone({ f: hz(x + 12) * 3.01, d: 0.5, v: 0.018, at: t, out: music, wet: 0.6 }); }
+  else pluck(hz(x), 0.12, t, music);
+}
 function playStep(s: number, t: number) {
+  if (mode === 'warm' || mode === 'memory') { playMeal(s, t, mode === 'memory'); return; }
   const i = s % 16;
   const bar = Math.floor(s / 16);
   if (mode === 'quiet') {
