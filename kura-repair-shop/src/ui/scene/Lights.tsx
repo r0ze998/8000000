@@ -6,7 +6,7 @@ import type { Phase } from '../../engine';
 import { useSettings } from '../settings';
 import { store, useSel, type Glow } from '../store';
 import { relight } from './Room';
-import { BENCH, HOURS, MARKET, ROOM, air, mixHour, sky } from './places';
+import { BENCH, GUEST, HOURS, MARKET, ROOM, air, mixHour, sky } from './places';
 
 type Panel = [w: number, h: number, x: number, y: number, z: number, color: number, power: number];
 function bake(gl: THREE.WebGLRenderer, wall: number, floor: number, panels: Panel[]): THREE.Texture {
@@ -49,10 +49,12 @@ export function Lights() {
     scene.environmentIntensity = photo ? 1 : mixHour((h) => h.env) * (wet !== now ? 1.5 : 1) * (0.35 + 0.65 * Math.abs(sky.k * 2 - 1)); if (!photo) relight(scene.environment, scene.environmentIntensity);
     const s = sun.current!, d: [number, number, number] = [mixHour((h) => h.sun[0]), mixHour((h) => h.sun[1]), mixHour((h) => h.sun[2])], l = Math.hypot(...d);
     s.position.set(target.position.x - (d[0] / l) * 60, target.position.y - (d[1] / l) * 60, target.position.z - (d[2] / l) * 60);
-    s.color.copy(tint[0].set(HOURS[sky.from].sunColor)).lerp(tint[1].set(HOURS[sky.to].sunColor), sky.k); s.intensity = photo ? 0 : mixHour((h) => h.sunPower) * air.sun;
+    s.color.copy(tint[0].set(HOURS[sky.from].sunColor)).lerp(tint[1].set(HOURS[sky.to].sunColor), sky.k); s.intensity = photo || store.view === 'letter' ? 0 : mixHour((h) => h.sunPower) * air.sun;
     hemi.current!.color.copy(tint[0].set(HOURS[sky.from].sky)).lerp(tint[1].set(HOURS[sky.to].sky), sky.k).lerp(tint[1].set(0x6b86b4), air.rain * 0.7); hemi.current!.intensity = photo ? 0 : mixHour((h) => h.skyPower) * 2.2 * (1 + 0.25 * air.rain);
     const near = store.view === 'bench'; hand.current!.intensity += ((photo ? 0 : near ? 210 : 90) - hand.current!.intensity) * Math.min(1, dt * 3);
-    fill.current!.intensity += ((store.view === 'market' && !photo ? 95 : 0) - fill.current!.intensity) * Math.min(1, dt * 3);
+    // 市の品と、逆光になる客の顔に、手前から灯りを足す
+    const at = store.view === 'counter'; fill.current!.position.set(at ? GUEST[0] + 3 : MARKET[0] - 2, at ? GUEST[1] + 12 : MARKET[1] + 7, at ? GUEST[2] + 11 : MARKET[2] + 8);
+    fill.current!.intensity += ((photo ? 0 : store.view === 'market' ? 95 : at ? 130 : 0) - fill.current!.intensity) * Math.min(1, dt * 3);
   });
   const block = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), []);
   const [key, kp, rim, rp] = lamps[glow];

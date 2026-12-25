@@ -187,7 +187,7 @@ export const kimonoTex = (l: Look) => canvasTex(board(1024, 512, (g) => {
 export const faceTex = (l: Look) => canvasTex(board(1024, 512, (g) => {
   // 胡粉の白に、その人の肌をほんの少し
   g.fillStyle = '#fbf3e8'; g.fillRect(0, 0, 1024, 512); g.globalAlpha = 0.24; g.fillStyle = l.skin; g.fillRect(0, 0, 1024, 512); g.globalAlpha = 1; const x = 768, y = 282; g.strokeStyle = g.fillStyle = '#241512'; g.lineCap = 'round';
-  for (const s of [-1, 1]) { // こけしの一筆目
+  for (const s of [-1, 1]) { // 一筆の目
     g.lineWidth = 6.5; g.beginPath(); if (l.face === 'smile' || l.face === 'round') { g.arc(x + s * 48, y + 8, 21, Math.PI * 1.16, Math.PI * 1.84); } else { g.moveTo(x + s * 28, y); g.quadraticCurveTo(x + s * 50, y - 9, x + s * 72, y + 1); } g.stroke(); if (l.face === 'calm') { g.beginPath(); g.arc(x + s * 49, y + 2, 6, 0, 7); g.fill(); }
     g.lineWidth = 5; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x + s * 29, y - 36); g.quadraticCurveTo(x + s * 50, y - (l.face === 'old' ? 40 : 49), x + s * 74, y - 34); g.stroke(); g.globalAlpha = 1;
     const c = g.createRadialGradient(x + s * 74, y + 44, 0, x + s * 74, y + 44, 38); c.addColorStop(0, 'rgba(214,82,62,.42)'); c.addColorStop(1, 'rgba(214,82,62,0)'); g.fillStyle = c; g.fillRect(x + s * 74 - 40, y + 4, 80, 80); g.fillStyle = '#241512';

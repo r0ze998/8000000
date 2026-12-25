@@ -1,0 +1,35 @@
+# 素材の出どころと、確かめたこと
+
+## 素材
+| 種類 | 出どころ |
+|---|---|
+| 形・質感・屏風の絵・客の顔・家並 | このリポジトリのコードが実行時に描く。画像や3Dモデルのファイルは無い |
+| 音・曲・囃子 | WebAudio の計算。録音素材は無い。硬い物の響きだけ `@audio/synth-modal` を使う |
+| 書体 | Shippori Mincho・Zen Kaku Gothic New・Cormorant Garamond（`@fontsource`） |
+| 文章・コード | 生成AIで書いた。Steam などで配るときは、その店の規約に沿った申告が要る |
+
+書体と部品の許諾は、配布の前に `node_modules` の各 LICENSE で確かめること。
+
+## 資料で確かめたこと
+| 内容 | 資料 |
+|---|---|
+| 吉符入・鉾建て・神輿洗・宵山の日取り | https://ja.kyoto.travel/event/major/gion/understand.php |
+| 1964年は、後祭が前祭に合わさる（1966年）より前 | https://serai.jp/tour/8396 |
+| 元治元年（1864年）の大火で、山鉾町が焼けたこと | https://serai.jp/tour/1274852 |
+| 囃子は鉦・笛・太鼓 | https://ja.kyoto.travel/event/single.php?event_id=12383 |
+| 御所人形の白い肌・大きな頭 | https://www.pref.kyoto.jp/senshoku/ningyo.html |
+| 呼継ぎの前例 | https://intojapanwaraku.com/craft/80546/ |
+| 屏風の下張りに古文書が使われること | https://www.city.hamamatsu.shizuoka.jp/hamahaku/02tenji/syoutenji/shitabarimonnjo.html |
+| 夏に建具を替えること | https://serai.jp/kajin/1134661 |
+| 京都タワーの開業は1964年12月。七月の町には無い | https://www.city.kyoto.lg.jp/shimogyo/cmsfiles/contents/0000335/335757/Ded1.pdf |
+| 弘法市は21日、天神市は25日 | https://www.keihan.co.jp/navi/kyoto_tsu/tsu202301.html |
+
+## まだ確かめていないこと（地元の人・職人の監修が要る）
+- 台詞の京ことば。年齢・町・商いによる違い。
+- 写しや偽物を見分ける跡、共直しと呼継ぎの手順、箔と膠の扱い。遊びのために単純にしてある。
+- 1964年の品の値段と修理代。
+- 1864年の大火の、焼けた町の範囲と日付（下張りの「元治・七月・焼失」）。
+- 囃子の打ち方。実在の鉾の曲とは別物だと、作中でも断れるようにしたい。
+- 七月十二日の曳初め、宵々山の過ごし方など、当時の細かな日取り。
+- 「弘法さんが晴れなら天神さんは雨」という言い回し。
+- 店も客も松居家も架空。似た名の家や店とは関わりがない。

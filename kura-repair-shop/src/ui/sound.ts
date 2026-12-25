@@ -142,7 +142,7 @@ let hour: Hour = 'morning', beds: { wind: GainNode; town: GainNode; insect: Gain
 const DAY: Record<Hour, [number, number, number]> = { morning: [0.1, 0.05, 0], noon: [0.07, 0.09, 0.012], evening: [0.09, 0.05, 0.02], night: [0.06, 0.015, 0.05] };
 /** 空模様・日付・外にいるか。雨脚と囃子の近さを決める */
 let scene = { rain: false, day: 1, open: false };
-export function setScene(s: typeof scene) { scene = s; if (!beds || !ctx) return; const t = ctx.currentTime, k = s.rain ? (s.open ? 1 : 0.6) : 0; beds.rain.gain.setTargetAtTime(0.12 * k, t, 1.2); beds.drip.gain.setTargetAtTime(0.05 * k, t, 1.2); }
+export function setScene(s: typeof scene) { scene = s; if (!beds || !ctx) return; const t = ctx.currentTime, k = s.rain ? (s.open ? 1 : 0.6) : 0; beds.rain.gain.setTargetAtTime(0.09 * k, t, 1.2); beds.drip.gain.setTargetAtTime(0.05 * k, t, 1.2); }
 export function setHour(h: Hour) { hour = h; if (!beds || !ctx) return; const [w, m, i] = DAY[h], t = ctx.currentTime; beds.wind.gain.setTargetAtTime(w, t, 1.5); beds.town.gain.setTargetAtTime(m, t, 1.5); beds.insect.gain.setTargetAtTime(i, t, 1.5); }
 /** にいにい蝉。細く続いて、ふっとやむ。七月に入ってから鳴く */
 function cicada(pan: number) { const c = ac(), p = c.createStereoPanner(), g = c.createGain(), o = c.createOscillator(), k = c.createGain(); p.pan.value = pan; o.frequency.value = 46; k.gain.value = 0.45; g.gain.value = 0.5; o.connect(k).connect(g.gain); g.connect(p).connect(amBus); o.start(); o.stop(c.currentTime + 6); puff(5.6, { gain: 0.05, freq: 5600, to: 5200, q: 9, attack: 2.2, bus: g }); }
