@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { settings } from '../settings';
-import { cut, faceOf, wear } from './Block';
+import { cut, faceOf, wear } from './crowd';
 import { faceGeo, grid, headGeo } from './doll';
 import { GOLD, tassel } from './Fest';
 import { FONT, build, discard, roll, tate, type Kit, type P2 } from './kit';
