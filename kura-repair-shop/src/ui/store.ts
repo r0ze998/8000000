@@ -11,6 +11,8 @@ import { openSession } from './scene/textures';
 import { settings } from './settings';
 import { rubStop, setHour, setScene, sfx } from './sound';
 
+/** 朝の出先。弘法市と天神市の日は境内へ、ほかの日は寺町の道具屋へ */
+export type Outing = 'kobo' | 'tenjin' | 'tera';
 export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'garden' | 'photo' | 'street' | 'letter';
 export type Modal = 'settings' | 'pick' | 'cert' | 'guest' | 'evening' | 'ledger' | 'kura' | 'notes' | 'thanks' | 'letter' | 'yoiyama' | 'sandbox' | 'wipe' | null;
 export type Shot = 'turn' | 'drift' | 'macro';
@@ -57,6 +59,8 @@ class Store {
   /** 直す前と後の境。画面の左からの割合。null なら見比べない */
   split: number | null = null;
   glow: Glow = 'warm';
+  /** 出かける・帰る間の暗転 */
+  trip: 'out' | 'home' | null = null;
   hud = true;
   recording = 0;
   toasts: Toast[] = [];
@@ -78,6 +82,7 @@ class Store {
   /** いまの日。表紙では、雨の宵 */
   get today() { return dayOf(this.mode === 'play' && this.game ? this.game.day : this.mode === 'title' ? 4 : 6); }
   get dayNo() { return this.mode === 'play' && this.game ? this.game.day : this.mode === 'title' ? 9 : 6; }
+  get outing(): Outing { return this.today.fair ?? 'tera'; }
   has(u: Parameters<GameState['upgrades']['includes']>[0]) { return this.mode === 'play' && !!this.game?.upgrades.includes(u); }
 
   /* ---- 保存 ---- */
@@ -85,9 +90,9 @@ class Store {
   private save() { if (this.mode !== 'play' || !this.game) return; try { localStorage.setItem(SAVE, JSON.stringify(this.game)); } catch { /* 保存できなくても遊べる */ } }
 
   /* ---- 出入り ---- */
-  private clear() { this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.offer = null; this.loupe = false; this.photo = null; this.hud = true; this.finish = null; this.toasts = []; this.thanks = null; this.letter = null; this.pages = []; this.page = 0; rubStop(); }
+  private clear() { this.trip = null; this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.offer = null; this.loupe = false; this.photo = null; this.hud = true; this.finish = null; this.toasts = []; this.thanks = null; this.letter = null; this.pages = []; this.page = 0; rubStop(); }
   /** 空模様と囃子の遠さを、音に伝える */
-  private air() { setHour(this.phase); setScene({ rain: this.today.weather === 'rain', day: this.dayNo, open: this.view === 'street' }); }
+  private air() { setHour(this.phase); setScene({ rain: this.today.weather === 'rain', day: this.dayNo, open: this.view === 'street' || this.view === 'market', fair: this.view === 'market' }); }
   start(seed: number) { this.clear(); this.mode = 'play'; this.game = createGame(seed); this.taught.clear(); this.air(); sfx.door(); this.save(); this.poke(); }
   resume() {
     const s = this.saved(); if (!s) return;
@@ -101,11 +106,17 @@ class Store {
   /* ---- 店の中 ---- */
   go(v: View) {
     if (v === this.view && !(v === 'counter' && this.guest)) return;
+    if (v === 'market' || this.view === 'market') { this.travel(v); return; }
     if (this.view === 'bench' && v !== 'bench') this.stash();
     this.view = v; this.modal = null; this.loupe = false; this.offer = null; this.chosen = null; sfx.walk();
     if (v === 'counter' && this.guest) this.modal = 'guest';
     if (v === 'shop' && this.mode === 'sandbox') this.modal = 'sandbox';
     this.poke();
+  }
+  /** 市へ出かける、店へ帰る。暗くしてから場所を替え、描き終えてから明ける */
+  private travel(v: View) {
+    if (this.trip || (v === 'market' && this.phase !== 'morning')) return; const trip = (this.trip = v === 'market' ? 'out' : 'home'); this.modal = null; this.loupe = false; if (trip === 'out') sfx.door(); else sfx.walk(); this.poke();
+    window.setTimeout(() => { if (this.trip !== trip) return; this.view = v; this.offer = null; this.chosen = null; this.air(); if (trip === 'out') sfx.walk(); else sfx.door(); this.poke(); requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => { if (this.trip === trip) { this.trip = null; this.poke(); } }, 700))); }, 620);
   }
   /** 作業台を選んだ。直す品が載っていなければ、選ぶ札を開く */
   toBench() {

@@ -1,11 +1,13 @@
 /** 京都の町家。土間・板の間・畳・格子戸・障子・梁・箪笥 */
 import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { summerRoom } from '../../engine';
 import { settings } from '../settings';
 import { useSel } from '../store';
-import { DESK, HOURS, MARKET, ROOM, SLOTS, air, mixHour, sky, type P3 } from './places';
+import { DESK, HOURS, INTAKE, ROOM, SLOTS, air, mixHour, sky, type P3 } from './places';
+import { bundleGeo } from './doll';
+import { build, discard, stuff } from './kit';
 import { Fuse, INDOOR, LIVE, Layer } from './Fuse';
 import { Goods } from './Goods';
 import { bambooTex, norenTex, paperTag, softDot, tile } from './textures';
@@ -221,13 +223,13 @@ export function Room() {
       <Tansu /><Desk /><Shelves />
       <mesh geometry={jar} material={jarM} position={[-15.4, -4, -30.6]} castShadow receiveShadow />
       <mesh geometry={jar} material={jarM} position={[-12.4, -4, -31.4]} scale={0.62} castShadow receiveShadow />
-      {/* 朝市の荷を広げる縁台 */}
-      <group position={MARKET as [number, number, number]}><Slab s={[17, 0.4, 5.6]} p={[0, -0.35, 0]} m={mat('bench', { tint: 0xa07858 })} /><Slab s={[15.6, 0.12, 6]} p={[0, -0.08, 0]} m={mat('felt', { env: 0.4 })} per={3.5} /><Slab s={[15.6, 1.4, 0.1]} p={[0, -0.76, 3]} m={mat('felt', { env: 0.4 })} per={3.5} />{[-7.6, 7.6].map((k) => <Slab key={k} s={[0.6, 3, 4.6]} p={[k, -2, 0]} m={wood} />)}</group>
+      {/* 持ち帰った荷を置く縁台 */}
+      <group position={INTAKE as [number, number, number]}><Slab s={[17, 0.4, 5.6]} p={[0, -0.35, 0]} m={mat('bench', { tint: 0xa07858 })} />{[-7.6, 7.6].map((k) => <Slab key={k} s={[0.6, 3, 4.6]} p={[k, -2, 0]} m={wood} />)}</group>
       <Lamp p={[15.6, 0.1, 2.4]} /><Lamp p={[-19.4, 0.1, -9.4]} power={0.8} /><Lamp p={[6, 12.6, -25]} kind="chochin" power={0.9} /><Lamp p={[-12.6, 12.6, -25]} kind="chochin" power={0.9} light={false} />
       {andon && <><Lamp p={[0.6, 0.1, 0.2]} power={0.8} light={false} /><Lamp p={[-20.4, 0.1, 18]} power={0.9} /></>}
       </Fuse><Layer n={INDOOR}><Goods /></Layer>
       {furin && <Furin />}
-      <Shafts />
+      <Shafts /><Incoming />
     </group>
   );
 }
@@ -236,4 +238,10 @@ function Furin() {
   const g = useRef<THREE.Group>(null), strip = useMemo(() => paperTag(['風'], { w: 64, h: 256, size: 40, bg: '#e8dcc0', ink: '#a3271c' }), []);
   useFrame(({ clock }) => { const t = settings().motion ? clock.elapsedTime : 0; g.current!.rotation.z = 0.09 * Math.sin(t * 1.3) + 0.05 * Math.sin(t * 2.9); });
   return <group ref={g} position={[-7.6, 13, -31.6]}><mesh position-y={-2}><sphereGeometry args={[0.95, 32, 20, 0, 7, 0, 2.2]} /><meshPhysicalMaterial color={0xbfe3ea} roughness={0.04} transparent opacity={0.42} side={THREE.DoubleSide} /></mesh><mesh position-y={-1}><cylinderGeometry args={[0.02, 0.02, 2.4, 4]} /><meshBasicMaterial color={0x443322} /></mesh><mesh position-y={-4.2}><planeGeometry args={[0.7, 2.2]} /><meshStandardMaterial map={strip} side={THREE.DoubleSide} roughness={0.9} /></mesh></group>;
+}
+
+/** 市から持ち帰って、まだ手を付けていない品。風呂敷に包んだまま縁台に置く */
+function Incoming() {
+  const n = useSel((s) => (s.mode === 'play' && s.game ? s.game.items.filter((i) => i.order === null && i.step === 0 && !i.result).length : 0)), g = useMemo(() => build((k) => { for (let i = 0; i < Math.min(4, n); i++) k.add(bundleGeo(), stuff([0x4a3f72, 0x2f5a52, 0x8a3b32, 0x3d5276][i]!, 0.8), [-5.4 + i * 3.6, 0, i % 2 ? 0.5 : -0.3], [0, i * 0.7, 0], [1.35, 1.25, 1.35]); }), [n]);
+  useEffect(() => () => discard(g), [g]); return <group position={[INTAKE[0], INTAKE[1] - 0.14, INTAKE[2]]}><primitive object={g} /></group>;
 }

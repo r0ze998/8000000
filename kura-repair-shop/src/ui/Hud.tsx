@@ -1,6 +1,6 @@
 /** 遊んでいる間の表示。3Dの邪魔をしないよう、四隅だけを使う */
 import { useEffect } from 'react';
-import { CLIENTS, FAIR_NAME, FINISH_NAME, FINISH_NOTE, FORMS, STEPS, STEP_NAME, TIERS, kindOf, onShelf, priceOf, saleOdds, shelfSize, signOf, titleOf, workable, type Item, type StepId, type Tier } from '../engine';
+import { CLIENTS, FINISH_NAME, FINISH_NOTE, FORMS, STEPS, STEP_NAME, TIERS, kindOf, onShelf, priceOf, saleOdds, shelfSize, signOf, titleOf, workable, type Item, type StepId, type Tier } from '../engine';
 import { CARRY, TOOLS, WASH } from '../craft/session';
 import { Icon, Seal } from './bits';
 import { dateOf, say, t, yen, type Key } from './i18n';
@@ -32,14 +32,16 @@ export function Guide() {
 export function Advance() {
   const st = useStore(), g = st.game; if (st.mode === 'sandbox') return <button type="button" className="go" onClick={() => st.open('sandbox')}>{t('another')}</button>; if (!g) return null;
   const k = ({ morning: 'toNoon', noon: 'toEvening', evening: 'toNight', night: 'toMorning' } as const)[g.phase], left = g.phase === 'noon' && (g.hands > 0 && workable(g).length > 0);
-  return <div className="acts">{g.phase === 'noon' && <span className="hands"><small>{t('hands')}</small>{Array.from({ length: Math.max(g.hands, st.has('andon') ? 3 : 2) }, (_, i) => <i key={i} className={i < g.hands ? 'on' : ''} />)}</span>}<button type="button" className={`go${left || (g.phase === 'morning' && g.day === 1 && !g.items.length) ? ' is-quiet' : ''}`} data-next onClick={() => (g.phase === 'evening' ? st.open('evening') : g.phase === 'night' ? st.open('ledger') : st.next())}>{t(k)}</button></div>;
+  return <div className="acts">{g.phase === 'noon' && <span className="hands"><small>{t('hands')}</small>{Array.from({ length: Math.max(g.hands, st.has('andon') ? 3 : 2) }, (_, i) => <i key={i} className={i < g.hands ? 'on' : ''} />)}</span>}{g.phase === 'morning' && g.offers.some((o) => !o.sold) && <button type="button" className={`go${g.items.some((i) => i.order === null) ? ' is-quiet' : ''}`} data-out onClick={() => st.go('market')}>{t(`out_${st.outing}`)}</button>}<button type="button" className={`go${left || (g.phase === 'morning' && g.offers.some((o) => !o.sold) && !g.items.some((i) => i.order === null)) ? ' is-quiet' : ''}`} data-next onClick={() => (g.phase === 'evening' ? st.open('evening') : g.phase === 'night' ? st.open('ledger') : st.next())}>{t(k)}</button></div>;
 }
-export function Back() { const st = useStore(); return <button type="button" className="back" onClick={() => (st.offer !== null ? st.look(null) : st.go('shop'))}><Icon n="back" />{t('back')}</button>; }
+export function Back() { const st = useStore(); return <button type="button" className="back" onClick={() => (st.offer !== null ? st.look(null) : st.go('shop'))}><Icon n="back" />{t(st.view === 'market' && st.offer === null ? 'goHome' : 'back')}</button>; }
+/** 出かける・帰る間の幕 */
+export function Trip() { const st = useStore(); return <div className={`trip${st.trip ? ' is-on' : ''}`} role="status">{st.trip && <p>{t(st.trip === 'out' ? `at_${st.outing}` : 'goHome')}</p>}</div>; }
 
 /* ---- 市 ---- */
 export function MarketPanel() {
   const st = useStore(), g = st.game!, o = st.lot;
-  if (!o || o.sold) return <p className="guide"><i />{st.today.fair ? say(FAIR_NAME[st.today.fair]) : t('otherDay')}　{t('g_market')}</p>;
+  if (!o || o.sold) return <p className="guide"><i />{t(`at_${st.outing}`)}　{t('g_market')}</p>;
   const f = FORMS[o.form];
   return (
     <aside className="panel lot">

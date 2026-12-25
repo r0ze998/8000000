@@ -72,7 +72,7 @@ const Shoki = ({ p }: { p: P3 }) => <group position={p as [number, number, numbe
 /** 灯りの透ける障子紙。家々の窓 */
 function useWindow(k: number) { const m = useMemo(() => new THREE.MeshStandardMaterial({ map: tile('washi').map, color: 0xd9c8a4, emissive: 0xffa452, emissiveMap: tile('washi').map, roughness: 1 }), []); useFrame(() => { m.emissiveIntensity = 0.1 + k * air.glow; }); return m; }
 /** 向かいの町家。表は +z を向く。open なら格子を外し、座敷が見える */
-function House({ x, v, open, noren }: { x: number; v: number; open: boolean; noren: [string, string, string] }) {
+export function House({ x, v, open, noren }: { x: number; v: number; open: boolean; noren: readonly [string, string, string] }) {
   const wood = skin(0x4b3324, 0.7), dark = skin(0x2f2018, 0.75), wall = skin([0xb9a27a, 0xc2b08c, 0xa8906a][v % 3]!, 0.95, tile('plaster').map), win = useWindow([0.9, 0.55, 0.75][v % 3]!), flip = v & 1 ? -1 : 1, thin = v % 3 === 1 ? 1.5 : 0.95;
   const bars = useMemo(() => range(-24.6, 5.4, thin).map((a): Bit => ({ p: [a * flip, 10.4, 0.5], s: [thin * 0.42, 15.4, 0.5] })), [thin, flip]), rails = useMemo((): Bit[] => [3, 8.2, 13.4, 18.2].map((y) => ({ p: [-9.6 * flip, y, 0.45], s: [31, 0.42, 0.42] })), [flip]), door = useMemo(() => range(8.6, 20.4, 0.9).map((a): Bit => ({ p: [a * flip, 8.8, -0.3], s: [0.36, 17, 0.36] })), [flip]);
   const cloth = useMemo(() => skin(0xffffff, 0.95, slip(noren[0], noren[1], noren[2], 512, 256, 110)), [noren]);
@@ -112,7 +112,8 @@ const glowers = new Set<THREE.PointLight>();
 export function Glow() { useFrame(() => glowers.forEach((l) => { l.intensity = (l.userData.k as number | undefined ?? 210) * air.glow; })); return null; }
 
 /* ---- 通り ---- */
-const skyTex = () => canvasTex(board(2048, 1024, (g) => {
+let vault: THREE.Texture | null = null;
+export const skyTex = () => vault ??= canvasTex(board(2048, 1024, (g) => {
   const s = g.createLinearGradient(0, 0, 0, 1024); s.addColorStop(0, '#9fb4cc'); s.addColorStop(0.55, '#dfe4e4'); s.addColorStop(0.72, '#f6ead4'); s.addColorStop(1, '#efe0c4'); g.fillStyle = s; g.fillRect(0, 0, 2048, 1024);
   // 東山三十六峰。奥ほど淡い
   for (const [y, a, c, k] of [[640, 66, '#9fb0b8', 2], [690, 52, '#7b9190', 7], [745, 40, '#56706a', 13]] as const) { g.filter = 'blur(2px)'; g.fillStyle = c; g.beginPath(); g.moveTo(0, 1024); for (let x = 0; x <= 2048; x += 16) g.lineTo(x, y - a * (0.5 + 0.34 * Math.sin(x * 0.0041 + k) + 0.24 * Math.sin(x * 0.0113 + k * 2) + 0.1 * Math.sin(x * 0.031 + k))); g.lineTo(2048, 1024); g.fill(); }

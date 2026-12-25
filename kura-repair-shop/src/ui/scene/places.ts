@@ -6,7 +6,11 @@ import type { View } from '../store';
 export type P3 = readonly [number, number, number];
 export const ROOM = { x: 27, front: -34, step: -14, back: 24, top: 24, doma: -4 };
 export const BENCH: P3 = [8, 3.3, 5];
-export const MARKET: P3 = [15, -0.6, -22];
+/** 朝の出先を組む所。店から離して、出かけている間だけ描く */
+export const FAIR: P3 = [0, -260, 0];
+export const MARKET: P3 = [0, -261, -62];
+/** 持ち帰った荷を置く、土間の縁台 */
+export const INTAKE: P3 = [15, -0.6, -22];
 export const DESK: P3 = [-12, 0, -8.5];
 export const GUEST: P3 = [-3.5, -4, -19];
 /** 棚の置き場所。下の段から埋める */
@@ -20,7 +24,7 @@ export const FAR: P3 = [0, -90, 0];
 /** 立ち位置。目・見る先・画角・見回せる幅 */
 export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'screen' | 'close' | 'hoko', { eye: P3; at: P3; fov: number; turn: number }> = {
   shop: { eye: [-7, 12.2, 22.8], at: [5.4, 4.5, -13], fov: 55, turn: 0.8 },
-  market: { eye: [14.6, 5.4, -12.2], at: [14.9, 0.1, -22], fov: 40, turn: 0.16 },
+  market: { eye: [0.8, -254.6, -47.6], at: [0.8, -256.9, -62], fov: 52, turn: 0.3 },
   shelf: { eye: [-8.6, 9, 2.2], at: [-26, 7.2, 2.6], fov: 47, turn: 0.18 },
   garden: { eye: [24.4, 8, 1.6], at: [46, 2.4, -3.6], fov: 62, turn: 0.5 },
   // 外。表紙は雨の宵の店先、street は宵山の通り

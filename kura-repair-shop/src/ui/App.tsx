@@ -3,7 +3,7 @@ import { Component, useEffect, useMemo, useState, type PointerEvent, type ReactN
 import { FINISHES, FINISH_NAME, FORMS, FORM_IDS, kindOf } from '../engine';
 import { Icon } from './bits';
 import { Dialogs } from './Dialogs';
-import { Advance, Back, BenchHud, Guide, LangButton, MarketPanel, ShelfPanel, Toasts, TopBar } from './Hud';
+import { Advance, Back, BenchHud, Guide, LangButton, MarketPanel, ShelfPanel, Toasts, TopBar, Trip } from './Hud';
 import { dateOf, say, t, useLang } from './i18n';
 import { canRecord, record, stopRecording } from './record';
 import { Stage } from './scene/Stage';
@@ -76,7 +76,7 @@ export function App() {
       {st.ready ? <Guard><Stage /></Guard> : null}
       {!st.ready && <div className="load"><h1 lang="ja">蔵の修理屋</h1><p>{t('loading')}</p><div role="progressbar" aria-valuenow={Math.round(st.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('loading')}><i style={{ width: `${st.progress * 100}%` }} /></div></div>}
       {st.ready && (st.hud ? <div className="ui"><Hud /></div> : <button type="button" className="unhide" aria-label={t('hudBack')} onClick={() => st.toggleHud()} />)}
-      {st.ready && <Dialogs />}{st.hud && <Toasts />}
+      {st.ready && <Dialogs />}{st.hud && <Toasts />}<Trip />
     </div>
   );
 }
