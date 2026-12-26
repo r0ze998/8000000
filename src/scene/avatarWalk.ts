@@ -12,7 +12,7 @@ const STRIDE = 0.34;
 const HOP_SECONDS = 0.45;
 const START: Spot = { x: 0, y: 2 };
 
-/** 本殿の前で行う、ひとつの所作の長さ */
+/** 社殿の前で行う、ひとつの所作の長さ */
 const GESTURE_SECONDS: Record<Gesture, number> = { bow: 1.9, clap: 0.55, hush: 0.55, palms: 2.4 };
 const BASE_SECONDS: Record<Act['kind'], [number, number]> = {
   walk: [0, 0],
@@ -26,7 +26,7 @@ const BASE_SECONDS: Record<Act['kind'], [number, number]> = {
 
 export interface WalkGround extends Ground {
   isNight: boolean;
-  /** 本殿の前で行う作法 */
+  /** 社殿の前で行う作法 */
   gestures: Gesture[];
   /** 宙や枝にいて、見上げる来客のマス */
   high: Spot[];

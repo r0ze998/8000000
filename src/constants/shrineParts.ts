@@ -1,6 +1,6 @@
 // 境内に置く部品と、授かる条件
 
-import { LandStage, OmikujiRank, Part, PartId, Season } from '../types';
+import { LandStage, Part, PartId, Season } from '../types';
 import { getGoenPartName, parseGoenPart } from './goen';
 import { describeShrine, getGreatShrine } from './greatShrines';
 import { getTreeName, getVariety, parseTree } from './trees';
@@ -36,7 +36,7 @@ export const PARTS: Part[] = [
   { id: 'kikyo-1', name: '桔梗', group: 'ornament', description: '秋に祈った日に授かる。星の形にひらく' },
   { id: 'suisen-1', name: '水仙', group: 'ornament', description: '冬に祈った日に授かる。雪の中でも香る' },
   { id: 'ema-1', name: '絵馬掛け', group: 'ornament', description: '願いを書いた絵馬が並ぶ' },
-  { id: 'musubi-1', name: 'おみくじ結び所', group: 'ornament', description: '凶が出た日に授かる' },
+  { id: 'musubi-1', name: 'おみくじ結び所', group: 'ornament', description: 'おみくじをはじめて結ぶと授かる' },
 
   // 手を合わせた日の通算で、誰でも必ず授かる特別な品
   { id: 'tsukubai-1', name: '蹲踞', group: 'ornament', description: '手を合わせて7日目に。筧の水が石の鉢へ落ちる' },
@@ -117,8 +117,6 @@ export const STOCK_LIMITS: Partial<Record<PartId, number>> = {
   ...Object.fromEntries([...ORNAMENT_POOL, ...Object.values(SEASON_FLOWERS)].map(id => [id, 6]))
 };
 
-/** 小物が添えられるおみくじ */
-export const LUCKY_RANKS: OmikujiRank[] = ['大吉', '中吉'];
 
 /** 文化資本で広がる境内 */
 export const LAND_STAGES: [LandStage, ...LandStage[]] = [

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PRAYER_DURATIONS } from '../../../constants';
-import { PRAYER_TYPES, PrayerType } from '../../../constants/prayerTypes';
+import { PRAYER_TYPES, PrayerType, REMEMBRANCE } from '../../../constants/prayerTypes';
 import { Question } from '../../../constants/questions';
 import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getVarietyFor, parseTree, toTreeId, VARIETY_HOURS } from '../../../constants/trees';
@@ -9,6 +9,7 @@ import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Season, Sky, TreeId, TreeSpecies } from '../../../types';
 import { getOwnFestival } from '../../../utils/birth';
 import { hash } from '../../../utils/hash';
+import { isMourning } from '../../../utils/mourning';
 import { dayKey, getTreeLabel, hasPrayedOn, listTrees } from '../../../utils/shrineGame';
 import { getSky } from '../../../utils/skyUtils';
 import { playBell, unlockSound } from '../../../utils/soundUtils';
@@ -25,14 +26,18 @@ interface WorshipProps {
   now: Date;
   /** 来歴などで選んできた木 */
   initialTree: TreeId | null;
+  onOpenVows: () => void;
   onRitual: (prayerType: string, question: Question, treeId?: TreeId) => void;
 }
 
 const DEFAULT_PRAYER = PRAYER_TYPES[0] as PrayerType;
 const NO_INSET = { top: 0, bottom: 0, left: 0, right: 0 };
 
-const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, onRitual }) => {
-  const [prayer, setPrayer] = useState(DEFAULT_PRAYER);
+const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, onOpenVows, onRitual }) => {
+  const isResting = isMourning(game.state, now.getTime());
+  const [chosen, setPrayer] = useState(DEFAULT_PRAYER);
+  // 忌中のあいだは、偲ぶ祈りだけにする
+  const prayer = isResting ? REMEMBRANCE : chosen;
   const [isQuiet, setIsQuiet] = useState(false);
   const [duration, setDuration] = useState(DEFAULT_PRAYER.duration);
   const [isPicking, setIsPicking] = useState(false);
@@ -107,7 +112,7 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
         </div>
       </div>
 
-      <div className="worship-types" role="radiogroup" aria-label="祈りの種類">
+      {!isResting && <div className="worship-types" role="radiogroup" aria-label="祈りの種類">
         {PRAYER_TYPES.map(type => (
           <label key={type.id} className="worship-type">
             <input
@@ -121,7 +126,13 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
             <span aria-label={treeId ? type.title : `${type.title}。${getPart(type.partId).name}を植える`}>{type.label}</span>
           </label>
         ))}
-      </div>
+      </div>}
+
+      {prayer.id === 'wishes' && game.state.vows.length > 0 && (
+        <button type="button" className="worship-vows" onClick={onOpenVows}>
+          掛けた絵馬を見る
+        </button>
+      )}
 
       <div className="worship-start">
         <div className="worship-choices" role="radiogroup" aria-label="祈り方">
@@ -154,7 +165,7 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
             ))}
           </div>
         ) : (
-          <p className="worship-about">{festival ? `${festival.lead}。1〜2分` : '水で清め、息を木に届けて納めます。1〜2分'}</p>
+          <p className="worship-about">{festival ? `${festival.lead}。1〜2分` : isResting ? '水で清め、音を立てずに納めます。1〜2分' : '水で清め、息を木に届けて納めます。1〜2分'}</p>
         )}
         <button type="button" className="button button-primary" onClick={handleStart}>
           祈りを捧げる

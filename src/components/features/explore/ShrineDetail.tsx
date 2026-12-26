@@ -10,6 +10,7 @@ import { Shrine } from '../../../types';
 import { ArrivalReading } from '../../../types/ledger';
 import { formatDate, formatDistance } from '../../../utils/formatUtils';
 import { isNative } from '../../../utils/native';
+import { getArrival } from '../../../utils/arrival';
 import { checkArrival, getDistance, readArrival, requestLocation, UserLocation } from '../../../utils/geoUtils';
 import { countGoen, countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import { canBeUjigami, countVisitDays, listVisitWords } from '../../../utils/ujigami';
@@ -23,7 +24,9 @@ interface ShrineDetailProps {
   game: ShrineGame;
   userLocation: UserLocation | null;
   onClose: () => void;
-  onVisited: (shrine: Shrine, reading: ArrivalReading) => void;
+  onArrived: (shrine: Shrine, reading: ArrivalReading) => void;
+  /** 着いたまま記録していない社で、案内に戻る */
+  onReturn: () => void;
 }
 
 const ShrineDetail: React.FC<ShrineDetailProps> = ({
@@ -31,7 +34,8 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   game,
   userLocation,
   onClose,
-  onVisited
+  onArrived,
+  onReturn
 }) => {
   const [isChecking, setIsChecking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -49,6 +53,8 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const lastWord = listVisitWords(game.state.visits, shrine.id)[0];
   const isMarked = game.state.bookmarks.some(item => item.shrineId === shrine.id);
 
+  const isArrived = getArrival(game.state, Date.now())?.shrineId === shrine.id;
+
   const handleVisit = async () => {
     setIsChecking(true);
     setMessage(null);
@@ -56,7 +62,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       const location = await requestLocation();
       const arrival = checkArrival(location, shrine.location);
       if (arrival === 'arrived') {
-        onVisited(shrine, readArrival(location, shrine.location));
+        onArrived(shrine, readArrival(location, shrine.location));
         return;
       }
       setMessage(
@@ -111,7 +117,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
           {lastVisit
             ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）${lastWord ? `。前の言葉は「${lastWord.word}」` : ''}`
             : isMemorial
-            ? '参拝帳に記録できます。戦没者を慰霊する神社のため、部品や文化資本は授かりません'
+            ? '参拝帳に記録できます。戦没者を慰霊する神社のため、部品は授からず、境内も広がりません'
             : milestone && milestone.shrines === countRewardedShrines(game.state) + 1
             ? `はじめての参拝で「${milestone.parts.map(id => getPart(id).name)[0]}」も授かります`
             : 'はじめての参拝で「鳥居」も授かります'}
@@ -125,9 +131,9 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
           type="button"
           className="button button-primary"
           disabled={isDoneToday || isChecking}
-          onClick={handleVisit}
+          onClick={isArrived ? onReturn : handleVisit}
         >
-          {isDoneToday ? '今日は参拝しました' : isChecking ? '位置を確かめています…' : '着いたので参拝する'}
+          {isDoneToday ? '今日は参拝しました' : isChecking ? '位置を確かめています…' : isArrived ? 'お参りを終えました' : '着きました'}
         </button>
       </div>
       <div className="shrine-detail-sub">
@@ -163,7 +169,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         />
       )}
       <p className="shrine-detail-note">
-        位置は参拝の確認にだけ使い、保存しません。神前では画面を閉じて、ゆっくりお参りください。
+        位置は参拝の確認にだけ使い、保存しません。鳥居の前で「着きました」を押し、記録はお参りのあとにどうぞ。
         非公式のアプリで、神社との提携はありません。{goen && 'ご縁は神社の名前から見分けています。'}{great && '写しはアプリの中の絵で、神社の授与品ではありません。'}
       </p>
     </div>

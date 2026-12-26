@@ -116,16 +116,20 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.getByRole('button', { name: '参拝', exact: true }).click();
     await page.locator('.explore-search-input').first().fill('明治神宮');
     await page.locator('button', { hasText: '明治神宮' }).first().click();
-    const visit = page.getByRole('button', { name: '着いたので参拝する' });
+    const visit = page.getByRole('button', { name: '着きました' });
+    const done = page.getByRole('button', { name: 'もう済ませました' });
     await visit.waitFor();
     // 模擬端末は最初の位置が届くまで時間がかかる
     const scene = page.getByRole('button', { name: '先へ進む' });
-    const isArrived = async () => (await scene.isVisible()) || (await page.getByText('ようこそお参りくださいました').isVisible());
-    for (let i = 0; i < 6 && !(await isArrived()); i += 1) {
+    for (let i = 0; i < 6 && !(await done.isVisible()); i += 1) {
       adb('emu', 'geo', 'fix', '139.6993', '35.6764');
       if (await visit.isVisible()) await visit.click({ timeout: 20000 }).catch(() => undefined);
       await sleep(6000);
     }
+    // 鳥居の前の案内。もう済ませたことにして記録する
+    shot('03-arrival');
+    await done.click({ timeout: 20000 });
+    await scene.waitFor({ timeout: 20000 }).catch(() => undefined);
     // 分身が手を合わせる場面。終わるまで待たずに進む
     if (await scene.isVisible()) {
       shot('03-visit-scene');

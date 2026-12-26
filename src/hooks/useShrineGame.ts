@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, Mourning, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
+import { arrive, getArrival, leaveArrival } from '../utils/arrival';
 import * as away from '../utils/away';
 import { getStarYear, hasNewTurn } from '../utils/birth';
 import { meetGuests } from '../utils/guests';
@@ -15,6 +16,7 @@ import * as rules from '../utils/shrineGame';
 import { loadSnapshot } from '../utils/billing';
 import { countThreads, tailorWear } from '../utils/wear';
 import * as ujigami from '../utils/ujigami';
+import * as vows from '../utils/vows';
 
 /** 境内と記録の状態。変わるたびに端末へ保存する。App で1度だけ使い、props で配る */
 export function useShrineGame() {
@@ -117,16 +119,31 @@ export function useShrineGame() {
       completeRitual: (ritual: Ritual) => commitResult(withArrivals(rules.completeRitual(current(), ritual))),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
       completePrayer: () => commitResult(withArrivals(rules.completePrayer(current(), Date.now()))),
-      recordVisit: (shrine: Shrine, reading?: ArrivalReading) => {
-        const visited = rules.recordVisit(current(), shrine, Date.now());
+      /** 着いたことを確かめた。記録は、お参りを終えてから */
+      arrive: (shrine: Shrine, reading: ArrivalReading) => commit(arrive(current(), shrine, reading, Date.now())),
+      leaveArrival: () => commit(leaveArrival(current())),
+      /** お参りを終えて、着いていた社への参拝を記録する */
+      recordVisit: () => {
+        const arrival = getArrival(current(), Date.now());
+        if (!arrival) return null;
+        const { shrineId, shrineName, address, at, distanceM, accuracyM } = arrival;
+        const visited = rules.recordVisit(leaveArrival(current()), { id: shrineId, name: shrineName, location: { address } }, at);
         // 慰霊の神社では何も授からない
-        const result = isMemorialShrine(shrine.name) ? visited : withArrivals(visited);
+        const result = isMemorialShrine(shrineName) ? visited : withArrivals(visited);
         const visit = result?.state.visits[result.state.visits.length - 1];
-        if (result && visit) commit(result.state, reading && { arrival: { visitId: visit.id, reading } });
+        if (result && visit) commit(result.state, { arrival: { visitId: visit.id, reading: { distanceM, accuracyM } } });
         return result;
       },
-      toggleBookmark: (shrine: Shrine) => commit(rules.toggleBookmark(current(), shrine, Date.now())),
+      makeVow: (word: string, shrine?: { shrineId: string; shrineName: string }) => commitResult(vows.makeVow(current(), word, Date.now(), shrine)),
+      closeVow: (id: string, outcome: vows.VowOutcome) => commit(vows.closeVow(current(), id, outcome, Date.now())),
+      reopenVow: (id: string) => commit(vows.reopenVow(current(), id)),
+      releaseVow: (id: string) => commit(vows.releaseVow(current(), id)),
+      thankVow: (id: string) => commit(vows.thankVow(current(), id, Date.now())),
+      setMourning: (mourning: Mourning | null) => commit({ ...current(), mourning }),
+      toggleBookmark: (shrine: Pick<Shrine, 'id' | 'name'>) => commit(rules.toggleBookmark(current(), shrine, Date.now())),
       drawOmikuji: () => commitResult(rules.drawOmikuji(current(), Date.now())),
+      tieOmikuji: () => commitResult(rules.tieOmikuji(current())),
+      keepOmikuji: () => commit(rules.keepOmikuji(current())),
       addShrine: (shrine: Shrine) =>
         commit({ ...current(), customShrines: [...current().customShrines, shrine] }),
       updateSettings: (settings: Partial<GameSettings>) =>

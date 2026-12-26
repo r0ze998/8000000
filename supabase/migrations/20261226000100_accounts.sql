@@ -40,7 +40,7 @@ create function public.has_private_key(payload jsonb) returns boolean
 language sql immutable parallel safe set search_path = '' as $$
   select jsonb_path_exists(
     payload,
-    '$.** ? (@.type() == "object").keyvalue() ? (@.key like_regex "^(word|question|lat|lng|latitude|longitude|coords|address|birth|treeid|treenames|seed|secret|salt)$" flag "i")'
+    '$.** ? (@.type() == "object").keyvalue() ? (@.key like_regex "^(word|question|lat|lng|latitude|longitude|coords|address|birth|treeid|treenames|seed|secret|salt|vows|mourning)$" flag "i")'
   )
 $$;
 

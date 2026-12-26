@@ -10,6 +10,7 @@ import { Avatar, RoomItemId, RoomPlace, Season, Sky } from '../types';
 
 interface RoomSceneOptions {
   isGrand: boolean;
+  isResting: boolean;
   items: Array<{ place: RoomPlace; id: RoomItemId }>;
   /** 寄って見ている所 */
   place: RoomPlace | null;
@@ -74,7 +75,7 @@ interface Placed {
 }
 
 /** 社の中の立体。containerRef を付けた要素の中に描く */
-export function useRoomScene({ isGrand, items, place, avatar, isTraveling, gestures, sky, season, inset, onTap, onStep }: RoomSceneOptions) {
+export function useRoomScene({ isGrand, isResting, items, place, avatar, isTraveling, gestures, sky, season, inset, onTap, onStep }: RoomSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
   const placedRef = useRef(new Map<RoomPlace, Placed>());
@@ -82,6 +83,8 @@ export function useRoomScene({ isGrand, items, place, avatar, isTraveling, gestu
   const seatRef = useRef(0);
   /** 作法を始めた時刻 */
   const prayedAt = useRef<number | null>(null);
+  const isRestingRef = useRef(isResting);
+  isRestingRef.current = isResting;
   const callbacks = useRef({ onTap, onStep, gestures });
   callbacks.current = { onTap, onStep, gestures };
   const viewRef = useRef({ place, inset });
@@ -141,7 +144,7 @@ export function useRoomScene({ isGrand, items, place, avatar, isTraveling, gestu
       const began = prayedAt.current;
       const since = began === null ? -1 : (performance.now() - began) / 1000 - getGestureSeconds(callbacks.current.gestures);
       const t = since / GLOW_SECONDS;
-      door.setPower(t > 0 && t < 1 ? Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.95 : 0);
+      door.setPower(t > 0 && t < 1 && !isRestingRef.current ? Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.95 : 0);
     });
 
     // なぞって回す操作と区別して、軽く押したときだけ選ぶ
@@ -196,13 +199,13 @@ export function useRoomScene({ isGrand, items, place, avatar, isTraveling, gestu
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return undefined;
-    const room = stage.createObject(buildRoom(isGrand), true, false);
+    const room = stage.createObject(buildRoom(isGrand, isResting), true, false);
     stage.root.add(room);
     return () => {
       stage.root.remove(room);
       disposeObject(room);
     };
-  }, [isGrand]);
+  }, [isGrand, isResting]);
 
   useEffect(() => {
     const stage = stageRef.current;

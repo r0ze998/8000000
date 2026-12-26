@@ -48,7 +48,7 @@ export const ROOM_SPOTS: Record<RoomPlace, Array<{ at: Vec3; turn: number }>> = 
 // =============================================================================
 
 /** 部屋の造り。isGrand は、境内が大きく育ったあとの、朱と金の造り */
-export const buildRoom = (isGrand: boolean): ModelBuilder => {
+export const buildRoom = (isGrand: boolean, isResting = false): ModelBuilder => {
   const b = new ModelBuilder(false);
   const random = createRandom(14);
   const { half, back, front, height } = ROOM;
@@ -111,6 +111,8 @@ export const buildRoom = (isGrand: boolean): ModelBuilder => {
   [0.14, 0.29].forEach(y => b.box(0.034, 0.034, depth - 0.5, post, { at: [half + 0.02, y, middle + 0.24] }));
 
   sanctuary(b, isGrand);
+  // 忌中のあいだは、御扉の合わせ目に白い半紙を貼って、祭りを休む
+  if (isResting) b.box(0.4, 0.56, 0.008, '#fffdf8', { at: [0, 1.1, -1.35] });
   return b;
 };
 

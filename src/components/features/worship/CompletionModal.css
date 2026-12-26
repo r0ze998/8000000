@@ -98,120 +98,6 @@
   margin-top: 20px;
 }
 
-.omikuji-paper {
-  position: relative;
-  display: grid;
-  grid-template: auto 1fr auto auto / 1fr auto;
-  align-items: center;
-  justify-items: center;
-  gap: 14px 18px;
-  width: min(264px, 100%);
-  scroll-margin-top: 60px;
-  min-height: 300px;
-  padding: 26px 26px 28px;
-  background: #fffcf4;
-  color: #2c2430;
-  animation: omikuji-open 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  transform-origin: top;
-}
-
-.omikuji-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: #cf3a22;
-}
-
-.omikuji-frame rect:first-child {
-  stroke-width: 3;
-}
-
-.omikuji-title {
-  grid-column: 1 / -1;
-  padding: 2px 14px;
-  background: #cf3a22;
-  color: #fffcf4;
-  font-family: var(--font-display);
-  font-size: 15px;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-}
-
-
-.omikuji-title span {
-  margin-left: 10px;
-  letter-spacing: 0.08em;
-  text-indent: 0;
-}
-
-/* 願い、待ち人、失せ物、旅立ち */
-.omikuji-omens {
-  display: grid;
-  grid-column: 1 / -1;
-  gap: 5px;
-  width: 100%;
-  padding-top: 12px;
-  border-top: 1px solid #cf3a22;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.omikuji-omens div {
-  display: grid;
-  grid-template-columns: 5em 1fr;
-}
-
-.omikuji-omens dt {
-  color: #a92c19;
-  font-weight: 700;
-}
-
-.omikuji-omens dd {
-  text-align: left;
-}
-
-.omikuji-birth {
-  grid-column: 1 / -1;
-  width: 100%;
-  padding-top: 12px;
-  border-top: 1px solid #cf3a22;
-  font-family: var(--font-display);
-  font-size: 16px;
-  line-height: 1.6;
-}
-
-.omikuji-birth small {
-  display: block;
-  color: #a92c19;
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.omikuji-rank,
-.omikuji-message {
-  font-family: var(--font-display);
-  writing-mode: vertical-rl;
-}
-
-.omikuji-rank {
-  grid-column: 2;
-  color: #c0321d;
-  font-size: 58px;
-  line-height: 1;
-}
-
-.omikuji-message {
-  grid-row: 2;
-  grid-column: 1;
-  max-height: 190px;
-  font-size: 18px;
-  line-height: 1.7;
-  text-align: left;
-}
-
 .omikuji-shake {
   display: inline-block;
   animation: omikuji-shake 0.18s linear infinite alternate;
@@ -227,13 +113,6 @@
   from {
     opacity: 0;
     transform: scale(1.7) rotate(-6deg);
-  }
-}
-
-@keyframes omikuji-open {
-  from {
-    opacity: 0;
-    transform: scaleY(0.1);
   }
 }
 
@@ -280,13 +159,6 @@
   color: var(--accent-text);
   font-size: 14px;
   font-weight: 700;
-}
-
-/* 幅の狭い画面では、閉じるボタンの下から紙を始める */
-@media (max-width: 350px) {
-  .omikuji-paper {
-    margin-top: 16px;
-  }
 }
 
 /* 境内の神さまの、今日の話 */
@@ -356,4 +228,19 @@
 
 .completion-wear {
   grid-template-columns: 64px 1fr auto;
+}
+
+/* 願いを絵馬に掛ける。書かなくても進める */
+.completion-vow {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  font-size: 14px;
+}
+
+.completion-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }

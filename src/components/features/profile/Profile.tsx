@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenId, PartId, TreeId } from '../../../types';
 import { getBirthKou } from '../../../utils/birth';
-import { countGoen, countPrayedDays, countVisitedShrines } from '../../../utils/shrineGame';
+import { countGoen, countPrayedDays, countVisitedShrines, listSlips } from '../../../utils/shrineGame';
 import { countVisitDays } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import BirthModal from '../birth/BirthModal';
+import OmikujiBook from '../omikuji/OmikujiBook';
 import UjigamiModal from '../ujigami/UjigamiModal';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
@@ -35,6 +36,7 @@ interface ProfileProps {
   onPlace: (id: PartId) => void;
   /** 境内で、置いてある部品に寄る */
   onFind: (id: PartId) => void;
+  onOpenVows: () => void;
 }
 
 const VIEWS: Array<{ id: ProfileView; label: string }> = [
@@ -55,13 +57,15 @@ const Profile: React.FC<ProfileProps> = ({
   onExplore,
   onPray,
   onPlace,
-  onFind
+  onFind,
+  onOpenVows
 }) => {
   const { state } = game;
   const [tree, setTree] = useState<{ id: TreeId; prayerId?: string } | null>(null);
   const [goen, setGoen] = useState<GoenId | null>(null);
 
   const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
+  const [isSlipsOpen, setIsSlipsOpen] = useState(false);
   const [isBirthOpen, setIsBirthOpen] = useState(false);
   const { ujigami, birth } = state;
   const birthKou = birth && getBirthKou(birth);
@@ -117,6 +121,24 @@ const Profile: React.FC<ProfileProps> = ({
             </span>
             <Icon name="chevron" size={20} />
           </button>
+          <button type="button" className="profile-ujigami" onClick={onOpenVows}>
+            <PartThumb id="ema-1" size={72} />
+            <span>
+              絵馬
+              <b>{state.vows.length ? '掛けた願い' : 'まだ掛けていません'}</b>
+              願いを書いて掛け、実ったらお礼を伝えます
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
+          <button type="button" className="profile-ujigami" onClick={() => setIsSlipsOpen(true)}>
+            <PartThumb id="musubi-1" size={72} />
+            <span>
+              おみくじ
+              <b>{listSlips(state).length ? '持ち帰った紙' : 'まだ持ち帰っていません'}</b>
+              引いた言葉を、いつでも読み返せます
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
           <PrayerGifts state={state} />
           <Chronicle
             game={game}
@@ -137,6 +159,7 @@ const Profile: React.FC<ProfileProps> = ({
       {isUjigamiOpen && (
         <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
       )}
+      {isSlipsOpen && <OmikujiBook state={state} onClose={() => setIsSlipsOpen(false)} />}
       {isBirthOpen && <BirthModal game={game} now={new Date()} onClose={() => setIsBirthOpen(false)} />}
       {tree && (
         <TreeCard {...tree} game={game} onPray={onPray} onPlace={onPlace} onFind={onFind} onClose={() => setTree(null)} />

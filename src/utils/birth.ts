@@ -7,13 +7,13 @@ import { getKouByIndex, KOU_COUNT } from '../constants/koyomi';
 import { Birth, GameState, PrayerRecord } from '../types';
 import { hash } from './hash';
 import { getFestival, getKouIndex, getMoonPhase } from './koyomi';
+import { isMourning } from './mourning';
+import { countDays } from './shrineGame';
 
 export const FIRST_YEAR = 1900;
 
 const wrap = (n: number, size: number) => ((n % size) + size) % size;
 const toTime = (year: number, month: number, date: number, hour = 12) => new Date(year, month - 1, date, hour).getTime();
-const countDays = (from: number, to: number) =>
-  Math.round((new Date(to).setHours(12, 0, 0, 0) - new Date(from).setHours(12, 0, 0, 0)) / 86400000);
 
 export const countMonthDays = (year: number, month: number): number => new Date(year, month, 0).getDate();
 
@@ -155,8 +155,9 @@ export const getBirthdayWait = ({ birth, prayers }: Pick<GameState, 'birth' | 'p
   return prayers.some(prayer => isBirthdayPrayer(prayer) && countDays(at, prayer.timestamp) >= 0) ? null : { isToday: late === 0 };
 };
 
-/** 自分の日も含めた、今日の行事。誕生日の当日は誕生日が先、過ぎていれば暦の行事が先 */
-export const getOwnFestival = (state: Pick<GameState, 'birth' | 'prayers'>, now: number): Festival | null => {
+/** 自分の日も含めた、今日の行事。忌中のあいだは休む。誕生日の当日は誕生日が先、過ぎていれば暦の行事が先 */
+export const getOwnFestival = (state: Pick<GameState, 'birth' | 'prayers' | 'mourning'>, now: number): Festival | null => {
+  if (isMourning(state, now)) return null;
   const wait = getBirthdayWait(state, now);
   if (wait?.isToday) return BIRTHDAY;
   return getFestival(now) ?? (wait ? BIRTHDAY : null);

@@ -56,3 +56,18 @@ export const PRAYER_TYPES: PrayerType[] = [
     partId: 'bamboo-1'
   }
 ];
+
+/** 身内に不幸があったあとのあいだだけ、ほかの祈りに代わる */
+export const REMEMBRANCE: PrayerType = {
+  id: 'remembrance',
+  title: '偲ぶ祈り',
+  label: '偲ぶ',
+  message: '言葉がなくても構いません。静かに、息をしましょう',
+  duration: 180, // 3分
+  partId: 'cedar-1'
+};
+
+export const findPrayerType = (id: unknown): PrayerType | undefined => [...PRAYER_TYPES, REMEMBRANCE].find(type => type.id === id);
+
+/** 端末の外へ出してよい呼び名。不幸があったことが伝わらないよう、同じ木の祈りにする */
+export const toPublicPrayerType = (id: string): string => (id === REMEMBRANCE.id ? 'peace' : id);

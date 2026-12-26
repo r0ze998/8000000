@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { findGoen, toGoenPart } from '../../../constants/goen';
 import { findGreatShrine, toYashiroId } from '../../../constants/greatShrines';
-import { Gesture, getGestures, nameGestures } from '../../../constants/manner';
+import { Gesture, nameGestures } from '../../../constants/manner';
 import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { useVisitScene } from '../../../hooks/useVisitScene';
 import { Avatar, GameState, Season, Sky, VisitRecord } from '../../../types';
+import { getOwnGestures } from '../../../utils/mourning';
 import { playBow, playClap } from '../../../utils/soundUtils';
 import Backdrop from '../../common/Backdrop';
 import './VisitScene.css';
@@ -31,7 +32,7 @@ const VisitScene: React.FC<VisitSceneProps> = ({ visit, avatar, state, sky, seas
   const great = isMemorial ? null : findGreatShrine(visit.shrineId);
   const goen = isMemorial ? null : findGoen(visit.shrineName);
   // 出雲大社の四拍手のように、その社の作法に合わせる
-  const [gestures] = useState(() => getGestures(state.settings, visit));
+  const [gestures] = useState(() => getOwnGestures(state, visit, Date.now()));
 
   const leave = useCallback(() => setIsLeaving(true), []);
   const handleStep = (step: Gesture | 'done') => {

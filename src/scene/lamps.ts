@@ -20,7 +20,7 @@ export const drawAndon = (b: ModelBuilder, isLit: boolean, band = '#e4573d') => 
   b.add(new THREE.TorusGeometry(0.075, 0.011, 6, 16, Math.PI), FRAME, { at: [0, 0.44, 0] });
 };
 
-/** 生まれた候のあいだ、本殿の前にともる一対の灯。すその色が、その人の星の色になる */
+/** 生まれた候のあいだ、社殿の前にともる一対の灯。すその色が、その人の星の色になる */
 export const buildBirthLamps = (color: string): ModelBuilder => {
   const b = new ModelBuilder(false);
   [-1, 1].forEach(side => {

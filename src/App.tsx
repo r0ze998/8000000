@@ -16,13 +16,15 @@ import {
   Welcome,
   Worship
 } from './components';
+import ArrivalGuide, { ArrivalStep } from './components/features/worship/ArrivalGuide';
+import VowModal from './components/features/vow/VowModal';
 import { IconName } from './components/common/Icon';
 import { Completion } from './components/features/worship/CompletionModal';
 import { ProfileView } from './components/features/profile/Profile';
 
 // Constants
 import { Festival } from './constants/festivals';
-import { Question } from './constants/questions';
+import { Question, THANKS_QUESTION } from './constants/questions';
 import { getStageLabel, getTreeStage, getVariety, parseTree } from './constants/trees';
 
 // Hooks
@@ -35,15 +37,17 @@ import { ArrivalReading } from './types/ledger';
 
 // Utils
 import { loadFromLocalStorage, saveToLocalStorage } from './utils';
+import { getArrival } from './utils/arrival';
 import { markBackedUp } from './utils/backup';
 import { askToKeepRecords, mayLoseRecords } from './utils/deviceUtils';
-import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward } from './utils/native';
+import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward, tapLightly } from './utils/native';
 import { notifyPrayerEnd, syncReminder } from './utils/reminders';
 import { getOwnFestival } from './utils/birth';
 import { getMoonPhase } from './utils/koyomi';
+import { isMourning } from './utils/mourning';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell, unlockSound } from './utils/soundUtils';
-import { dayKey, getQuietTree, getTreeLabel } from './utils/shrineGame';
+import { dayKey, getQuietTree, getTreeLabel, listTrees } from './utils/shrineGame';
 import { getShownAvatar } from './utils/wear';
 import { listenWidget, syncWidget } from './utils/widget';
 
@@ -92,11 +96,14 @@ const App: React.FC = () => {
   const [prayTree, setPrayTree] = useState<TreeId | null>(null);
   const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
   const [profileView, setProfileView] = useState<ProfileView>('chronicle');
-  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId; festival: Festival | null } | null>(null);
+  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId; festival: Festival | null; vowId?: string } | null>(null);
+  const [isVowOpen, setIsVowOpen] = useState(false);
   const [completion, setCompletion] = useState<Completion | null>(null);
   /** 参拝を記録したあと、分身が手を合わせている */
   const [arrival, setArrival] = useState<VisitRecord | null>(null);
   const endArrival = useCallback(() => setArrival(null), []);
+  /** 着いてから、お参りを終えるまでの案内 */
+  const [guideStep, setGuideStep] = useState<ArrivalStep | null>('back');
   const [isRenaming, setIsRenaming] = useState(false);
   const [isAlertClosed, setIsAlertClosed] = useState(false);
   const [isKeepNoticeClosed, setIsKeepNoticeClosed] = useState(() => loadFromLocalStorage(STORAGE_KEYS.KEEP_NOTICE_CLOSED, false));
@@ -105,24 +112,33 @@ const App: React.FC = () => {
   const { needsOnboarding, isLoading, completeOnboarding } = useOnboarding();
   const { shrineName, updateShrineName } = useShrineName();
   const game = useShrineGame();
-  const { state, completePrayer, completeRitual, recordVisit } = game;
+  const { state, completePrayer, completeRitual, recordVisit, arrive, leaveArrival, thankVow } = game;
 
   const sky = getSky(state.settings.sky, now);
   const season = getSeason(now);
   // 月の形は、1日に何度も描き直すほどは変わらない
   const moon = Math.round(getMoonPhase(now.getTime()) * 120) / 120;
   const festival = getOwnFestival(state, now.getTime());
+  const isResting = isMourning(state, now.getTime());
+  // 着いた直後は now のほうが古いことがあるので、いまの時刻で見る
+  const waiting = getArrival(state, Date.now());
 
   // 時刻に合わせて空を変える
   useEffect(() => {
     const update = () => {
       if (!document.hidden) setNow(new Date());
     };
+    // お参りから戻ってきた
+    const greet = () => {
+      if (!document.hidden) setGuideStep('back');
+    };
     const timer = setInterval(update, 60000);
     document.addEventListener('visibilitychange', update);
+    document.addEventListener('visibilitychange', greet);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', update);
+      document.removeEventListener('visibilitychange', greet);
     };
   }, []);
 
@@ -134,10 +150,12 @@ const App: React.FC = () => {
 
   useEffect(() => {
     hideSplash();
-    syncReminder();
     window.addEventListener('pagehide', resetBars);
     return () => window.removeEventListener('pagehide', resetBars);
   }, []);
+
+  // 忌中のあいだは、毎日のお知らせも休む
+  useEffect(() => syncReminder(isResting), [isResting]);
 
   const openTab = useCallback((tab: TabType) => {
     setSelectedPart(null);
@@ -236,25 +254,34 @@ const App: React.FC = () => {
     (result: RitualResult) => {
       setRitual(null);
       celebrate(completeRitual(result));
+      if (ritual?.vowId) thankVow(ritual.vowId);
     },
-    [celebrate, completeRitual]
+    [celebrate, completeRitual, thankVow, ritual]
   );
 
-  const handleVisited = useCallback(
+  const handleArrived = useCallback(
     (shrine: Shrine, reading: ArrivalReading) => {
-      const result = recordVisit(shrine, reading);
-      if (!result) return;
-      askToKeepRecords();
-      tapForReward();
-      const visit = result.state.visits[result.state.visits.length - 1];
-      if (visit && getShownAvatar(result.state)) {
-        if (result.state.settings.sound) unlockSound();
-        setArrival(visit);
-      }
-      setCompletion({ title: 'ようこそお参りくださいました', reward: result.reward, visit });
+      arrive(shrine, reading);
+      tapLightly();
+      setGuideStep('enter');
     },
-    [recordVisit]
+    [arrive]
   );
+
+  /** お参りを終えた。ここではじめて記録し、授かったものを渡す */
+  const handleVisited = useCallback(() => {
+    const result = recordVisit();
+    setGuideStep(null);
+    if (!result) return;
+    askToKeepRecords();
+    tapForReward();
+    const visit = result.state.visits[result.state.visits.length - 1];
+    if (visit && getShownAvatar(result.state)) {
+      if (result.state.settings.sound) unlockSound();
+      setArrival(visit);
+    }
+    setCompletion({ title: 'ようこそお参りくださいました', reward: result.reward, visit });
+  }, [recordVisit]);
 
   // はじめる前の案内と同じ内容なので、そこを通った人には出さない
   const closeKeepNotice = () => {
@@ -361,6 +388,9 @@ const App: React.FC = () => {
             onExplore={() => openTab('explore')}
             onOpenShrine={openShrine}
             onOpenChronicle={() => openProfile('chronicle')}
+            onOpenVows={() => setIsVowOpen(true)}
+            waiting={waiting}
+            onReturn={() => setGuideStep('back')}
           />
         )}
         {activeTab === 'worship' && (
@@ -370,6 +400,7 @@ const App: React.FC = () => {
             season={season}
             now={now}
             initialTree={prayTree}
+            onOpenVows={() => setIsVowOpen(true)}
             onRitual={(prayerType, question, treeId) => setRitual({ prayerType, question, treeId, festival })}
           />
         )}
@@ -378,7 +409,8 @@ const App: React.FC = () => {
             <Explore
               game={game}
               focusShrineId={focusShrineId}
-              onVisited={handleVisited}
+              onArrived={handleArrived}
+              onReturn={() => setGuideStep('back')}
             />
           </Suspense>
         )}
@@ -395,6 +427,7 @@ const App: React.FC = () => {
             onPlace={placePart}
             onFind={findPart}
             onPray={pray}
+            onOpenVows={() => setIsVowOpen(true)}
           />
         )}
       </main>
@@ -433,6 +466,31 @@ const App: React.FC = () => {
             <Icon name="close" size={20} />
           </button>
         </div>
+      )}
+
+      {isVowOpen && (
+        <VowModal
+          game={game}
+          onThank={({ id }) => {
+            setIsVowOpen(false);
+            if (state.settings.sound) unlockSound();
+            setRitual({ prayerType: 'gratitude', question: THANKS_QUESTION, treeId: listTrees(state)[0], festival: null, vowId: id });
+          }}
+          onClose={() => setIsVowOpen(false)}
+        />
+      )}
+
+      {waiting && guideStep && !completion && (
+        <ArrivalGuide
+          arrival={waiting}
+          step={guideStep}
+          isResting={isResting}
+          moon={moon}
+          onStep={setGuideStep}
+          onDone={handleVisited}
+          onLeave={leaveArrival}
+          onClose={() => setGuideStep(null)}
+        />
       )}
 
       {arrival && travelAvatar && (

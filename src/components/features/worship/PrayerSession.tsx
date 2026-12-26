@@ -1,13 +1,14 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getShownAvatar } from '../../../utils/wear';
 import { getKami } from '../../../constants/kami';
-import { PRAYER_TYPES } from '../../../constants/prayerTypes';
+import { findPrayerType, PrayerType } from '../../../constants/prayerTypes';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BreathPhase, usePrayerClock } from '../../../hooks/usePrayerClock';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { ActivePrayer, GameState, Season, Sky } from '../../../types';
 import { formatTime } from '../../../utils/formatUtils';
+import { isMourning } from '../../../utils/mourning';
 import { getQuietTree, getTreeLabel } from '../../../utils/shrineGame';
 import { describeReading, getTale } from '../../../utils/ujigami';
 import './PrayerSession.css';
@@ -24,13 +25,14 @@ interface PrayerSessionProps {
 }
 
 const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, season, onFinish, onCancel }) => {
-  const type = PRAYER_TYPES.find(item => item.id === prayer.prayerType) as typeof PRAYER_TYPES[number];
+  const type = findPrayerType(prayer.prayerType) as PrayerType;
   const { remaining, progress, phase, breath } = usePrayerClock(prayer);
   // 祈りの間に境内は変わらないので、始めに一度だけ決める
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const treeId = useMemo(() => getQuietTree(state, prayer), [prayer]);
   const known = prayer.treeId;
-  const { ujigami } = state;
+  const [isResting] = useState(() => isMourning(state, Date.now()));
+  const ujigami = isResting ? null : state.ujigami;
   const kami = ujigami && getKami(ujigami.kamiId);
   const reading = ujigami && describeReading(ujigami.kamiName, ujigami.kamiId);
   // 息が落ちついた、なかばを過ぎたころに現れる

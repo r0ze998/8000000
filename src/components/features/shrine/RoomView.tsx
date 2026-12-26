@@ -20,6 +20,8 @@ interface RoomViewProps {
   gestures: Gesture[];
   /** 境内が大きく育ったあとの、朱と金の造り */
   isGrand: boolean;
+  /** 忌中のあいだ。御扉の前に白い紙を貼る */
+  isResting: boolean;
   sky: Sky;
   season: Season;
   /** 祈るの画面へ */
@@ -28,7 +30,7 @@ interface RoomViewProps {
 }
 
 /** 社の中。御扉の前を、届いた品でしつらえる */
-const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveling, gestures, isGrand, sky, season, onPray, onClose }) => {
+const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveling, gestures, isGrand, isResting, sky, season, onPray, onClose }) => {
   const { state } = game;
   const { sound } = state.settings;
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -56,6 +58,7 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
 
   const { containerRef, status, isPraying, startPrayer } = useRoomScene({
     isGrand,
+    isResting,
     items: shownItems,
     place,
     avatar,
@@ -166,7 +169,7 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
         ) : (
           <div className="room-actions">
             <button type="button" className="button button-primary" onClick={onPray}>
-              祈って木を育てる
+              {isResting ? '偲んで手を合わせる' : '祈って木を育てる'}
             </button>
             {avatar && status === 'ready' && (
               <button type="button" className="button" onClick={startPrayer} aria-busy={isPraying}>

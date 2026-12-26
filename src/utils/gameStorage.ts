@@ -2,7 +2,7 @@
 
 import { STORAGE_KEYS } from '../constants';
 import { cleanAvatar } from '../constants/avatar';
-import { PRAYER_TYPES } from '../constants/prayerTypes';
+import { findPrayerType } from '../constants/prayerTypes';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { canEnshrine, getIsland, ISLAND_NAME_LENGTH, isIslandId } from '../constants/islands';
@@ -17,12 +17,15 @@ import { isTreeId } from '../constants/trees';
 import { getWear, isTailorable, isWearId } from '../constants/wear';
 import {
   ActivePrayer,
+  Arrival,
   AwayPhoto,
   Birth,
   Bookmark,
   GameState,
   GuestRecord,
   IslandShrine,
+  Mourning,
+  OmikujiResult,
   PartId,
   PlacedPart,
   PrayerRecord,
@@ -32,9 +35,11 @@ import {
   SkySetting,
   Trace,
   Ujigami,
-  VisitRecord
+  VisitRecord,
+  Vow
 } from '../types';
 import { isBirthDate } from './birth';
+import { MOURNING_MAX } from './mourning';
 import { canBeUjigami } from './ujigami';
 import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
@@ -50,7 +55,7 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 const isPartId = (value: unknown): value is PartId =>
   isText(value) &&
   (PARTS.some(part => part.id === value) || isTreeId(value) || getGreatShrine(value) !== undefined || parseGoenPart(value) !== null);
-const isPrayerType = (value: unknown) => PRAYER_TYPES.some(type => type.id === value);
+const isPrayerType = (value: unknown) => findPrayerType(value) !== undefined;
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 const isPlaced = (value: unknown): value is PlacedPart =>
@@ -171,6 +176,58 @@ const cleanRoom = (value: unknown): GameState['room'] => {
   };
 };
 
+const cleanSlip = (value: unknown): OmikujiResult | null =>
+  isObject(value) && OMIKUJI.some(item => item.rank === value.rank) && isText(value.message) && isTime(value.timestamp)
+    ? {
+        rank: value.rank,
+        message: value.message,
+        timestamp: value.timestamp,
+        ...(findSlip(value.number)?.rank === value.rank && { number: value.number }),
+        ...((value.fate === 'tied' || value.fate === 'kept') && { fate: value.fate })
+      }
+    : null;
+
+const isDistance = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** 決めた項目だけを写し、緯度と経度が混ざっていても持ち込まない */
+const cleanArrival = (value: unknown): Arrival | null =>
+  isObject(value) &&
+  [value.shrineId, value.shrineName, value.address].every(isText) &&
+  isTime(value.at) &&
+  isDistance(value.distanceM) &&
+  isDistance(value.accuracyM)
+    ? {
+        shrineId: value.shrineId,
+        shrineName: value.shrineName,
+        address: value.address,
+        at: value.at,
+        distanceM: value.distanceM,
+        accuracyM: value.accuracyM
+      }
+    : null;
+
+const isVow = (value: unknown): value is Vow =>
+  isObject(value) && isText(value.id) && isText(value.word) && value.word.trim().length > 0 && isTime(value.madeAt);
+
+const cleanVow = ({ id, word, madeAt, shrineId, shrineName, outcome, closedAt, thankedAt, returnedAt }: Vow): Vow => ({
+  id,
+  word: word.slice(0, WORD_LENGTH),
+  madeAt,
+  ...(isText(shrineId) && isText(shrineName) && { shrineId, shrineName }),
+  ...((outcome === 'granted' || outcome === 'changed') &&
+    isTime(closedAt) && {
+      outcome,
+      closedAt,
+      ...(isTime(thankedAt) && { thankedAt }),
+      ...(isTime(returnedAt) && { returnedAt })
+    })
+});
+
+const cleanMourning = (value: unknown): Mourning | null =>
+  isObject(value) && isTime(value.since) && Number.isInteger(value.days) && value.days > 0 && value.days <= MOURNING_MAX
+    ? { since: value.since, days: value.days }
+    : null;
+
 const isShrine = (value: unknown): value is Shrine =>
   isObject(value) &&
   isText(value.id) &&
@@ -227,18 +284,12 @@ export const parseGameState = (value: unknown): GameState | null => {
       Object.entries(isObject(value.finds) ? value.finds : {}).filter(([id, at]) => isGuestId(id) && isTime(at))
     ),
     photos: list(value.photos).filter(isPhoto),
-    omikuji:
-      isObject(omikuji) &&
-      OMIKUJI.some(item => item.rank === omikuji.rank) &&
-      isText(omikuji.message) &&
-      isTime(omikuji.timestamp)
-        ? {
-            rank: omikuji.rank,
-            message: omikuji.message,
-            timestamp: omikuji.timestamp,
-            ...(findSlip(omikuji.number)?.rank === omikuji.rank && { number: omikuji.number })
-          }
-        : null,
+    omikuji: cleanSlip(omikuji),
+    slips: list(value.slips).flatMap(item => cleanSlip(item) ?? []),
+    tiedSlips: Number.isInteger(value.tiedSlips) && value.tiedSlips > 0 ? value.tiedSlips : 0,
+    arrival: cleanArrival(value.arrival),
+    vows: list(value.vows).filter(isVow).map(cleanVow),
+    mourning: cleanMourning(value.mourning),
     customShrines: list(value.customShrines).filter(isShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
     ujigami: isUjigami(value.ujigami)

@@ -23,7 +23,8 @@ interface ExploreProps {
   game: ShrineGame;
   /** 開いたときに選んでおく神社の番号 */
   focusShrineId: string | null;
-  onVisited: (shrine: Shrine, reading: ArrivalReading) => void;
+  onArrived: (shrine: Shrine, reading: ArrivalReading) => void;
+  onReturn: () => void;
 }
 
 type Filter = 'great' | 'goen' | 'marked';
@@ -43,7 +44,7 @@ const normalize = (text: string) =>
     .replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 0x60))
     .replace(/\s/g, '');
 
-const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited }) => {
+const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onReturn }) => {
   const { shrines: allShrines, status: listStatus, retry } = useShrineDirectory(game.state.customShrines);
   const [filter, setFilter] = useState<Filter | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -166,7 +167,8 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited }) => 
             game={game}
             userLocation={userLocation}
             onClose={() => setSelected(null)}
-            onVisited={onVisited}
+            onArrived={onArrived}
+            onReturn={onReturn}
           />
         ) : (
           <>

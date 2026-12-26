@@ -5,6 +5,7 @@ import { registerPlugin } from '@capacitor/core';
 import { GameState, PlacedPart, Season, Sky } from '../types';
 import { countVisitedShrines, dayKey } from './shrineGame';
 import { getFestival, getKou } from './koyomi';
+import { isMourning } from './mourning';
 import { isNative, quietly } from './native';
 import { getSky } from './skyUtils';
 
@@ -59,8 +60,10 @@ export const getWidgetLines = (state: GameState, now: number): WidgetLine[] => {
   const lines: WidgetLine[] = [];
   for (let day = 0; day < KOYOMI_DAYS; day += 1) {
     const from = midnightAfter(now, day);
-    const title = day === 0 && isDone ? '手を合わせました' : invite;
-    const note = (getFestival(from) ?? getKou(from)).name;
+    // 忌中のあいだは、誘わない
+    const title = day === 0 && isDone ? '手を合わせました' : isMourning(state, from) ? '静かに過ごす日' : invite;
+    const isResting = isMourning(state, from);
+    const note = ((isResting ? null : getFestival(from)) ?? getKou(from)).name;
     const last = lines[lines.length - 1];
     // 同じ言葉が続く日は、1つにまとめる
     if (last && last.title === title && last.note === note) last.until = midnightAfter(now, day + 1);

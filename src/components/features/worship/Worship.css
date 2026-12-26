@@ -212,3 +212,13 @@
     grid-column: 2;
   }
 }
+
+.worship-vows {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

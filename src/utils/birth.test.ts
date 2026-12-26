@@ -118,16 +118,16 @@ describe('誕生日', () => {
 
   test('当日は暦の行事より先に来て、祝うと行事に戻る', () => {
     const now = at(2026, 7, 7);
-    expect(getOwnFestival({ birth, prayers: none }, now)?.id).toBe('birthday');
-    expect(getOwnFestival({ birth, prayers: [letter(now)] }, now)?.id).toBe('tanabata');
-    expect(getOwnFestival({ birth: null, prayers: none }, now)?.id).toBe('tanabata');
+    expect(getOwnFestival({ mourning: null, birth, prayers: none }, now)?.id).toBe('birthday');
+    expect(getOwnFestival({ mourning: null, birth, prayers: [letter(now)] }, now)?.id).toBe('tanabata');
+    expect(getOwnFestival({ mourning: null, birth: null, prayers: none }, now)?.id).toBe('tanabata');
   });
 
   test('過ぎても30日のうちは祝え、その間の行事は行事が先', () => {
     expect(getBirthdayWait({ birth, prayers: none }, at(2026, 8, 6))).toEqual({ isToday: false });
     expect(getBirthdayWait({ birth, prayers: none }, at(2026, 8, 7))).toBeNull();
-    expect(getOwnFestival({ birth: born(1990, 12, 20), prayers: none }, at(2027, 1, 1))?.id).toBe('newyear');
-    expect(getOwnFestival({ birth: born(1990, 12, 20), prayers: none }, at(2027, 1, 2))?.id).toBe('birthday');
+    expect(getOwnFestival({ mourning: null, birth: born(1990, 12, 20), prayers: none }, at(2027, 1, 1))?.id).toBe('newyear');
+    expect(getOwnFestival({ mourning: null, birth: born(1990, 12, 20), prayers: none }, at(2027, 1, 2))?.id).toBe('birthday');
     expect(getBirthdayWait({ birth, prayers: [letter(at(2025, 7, 7))] }, at(2026, 7, 8))).toEqual({ isToday: false });
   });
 

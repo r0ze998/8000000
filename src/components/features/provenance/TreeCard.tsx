@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { getPart } from '../../../constants/shrineParts';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../../../constants/questions';
-import { PRAYER_TYPES } from '../../../constants/prayerTypes';
+import { findPrayerType } from '../../../constants/prayerTypes';
 import { getNextTreeStage, getStageLabel, getTreeStage, parseTree, TreeLook } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { PrayerRecord, TreeId } from '../../../types';
@@ -119,7 +119,7 @@ const TreeCard: React.FC<TreeCardProps> = ({ id, game, prayerId, onPray, onPlace
 const PrayerNote: React.FC<{ prayer: PrayerRecord; onWrite: (word: string) => void }> = ({ prayer, onWrite }) => {
   const [isWriting, setIsWriting] = useState(false);
   const { word, question, prayerType, shrineName, timestamp, duration } = prayer;
-  const title = PRAYER_TYPES.find(type => type.id === prayerType)?.title;
+  const title = findPrayerType(prayerType)?.title;
 
   return (
     <div className="card-prayer">

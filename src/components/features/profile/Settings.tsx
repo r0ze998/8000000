@@ -6,11 +6,13 @@ import { MannerSetting, SkySetting } from '../../../types';
 import { BACKUP_ACCEPT, exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
 import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
+import { isMourning } from '../../../utils/mourning';
 import { isNative } from '../../../utils/native';
 import { loadReminderHour, REMINDER_HOURS, setReminderHour } from '../../../utils/reminders';
 import { pinWidget } from '../../../utils/widget';
 import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
+import MourningRow from './MourningRow';
 
 interface SettingsProps {
   game: ShrineGame;
@@ -48,7 +50,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
 
   const handleReminder = async (hour: number | null) => {
     try {
-      const isAllowed = await setReminderHour(hour);
+      const isAllowed = await setReminderHour(hour, isMourning(state, Date.now()));
       setHour(isAllowed ? hour : null);
       setReminderMessage(isAllowed ? null : '通知が許可されていません。端末の設定で、このアプリに許可すると使えます');
     } catch {
@@ -173,6 +175,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
             <p role="status">{nameGestures(getGestures(state.settings, state.ujigami))}</p>
           </div>
         )}
+        <MourningRow game={game} />
         {isNative() && (
           <label className="profile-row">
             <span>
@@ -211,7 +214,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
                 : '記録はこの端末のブラウザにだけあります。ブラウザのデータを消すか、端末を替えると失われます。'}
               ときどき書き出し、新しい端末で読み込んでください。
             </small>
-            {state.birth && <small>控えには、生まれた日も入ります。人に渡すときはご注意ください。</small>}
+            <small>控えには、書いた言葉や願い{state.birth && '、生まれた日'}も入ります。人に渡すときはご注意ください。</small>
             <small>{mark ? `前回の控え: ${formatDate(mark.timestamp)}` : 'まだ控えを書き出していません'}</small>
           </span>
           <div>

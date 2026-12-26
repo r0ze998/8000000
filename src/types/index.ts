@@ -169,7 +169,7 @@ export interface Part {
   description: string;
 }
 
-/** 本殿を (0, 0) とした位置。境内が広がっても置いた物は動かない */
+/** 社殿を (0, 0) とした位置。境内が広がっても置いた物は動かない */
 export interface PlacedPart {
   x: number;
   y: number;
@@ -316,6 +316,41 @@ export interface OmikujiResult {
   /** 百番のうちの番号。3.8.0 より前に引いたものには無い */
   number?: number;
   timestamp: number;
+  /** 引いたあと、境内に結んだか、持ち帰ったか */
+  fate?: 'tied' | 'kept';
+}
+
+/** 着いたことを確かめて、お参りが終わるのを待っている社。緯度と経度は持たない */
+export interface Arrival {
+  shrineId: string;
+  shrineName: string;
+  address: string;
+  at: number;
+  distanceM: number;
+  accuracyM: number;
+}
+
+/** 絵馬に掛けた願い。言葉は端末の外へ出さない */
+export interface Vow {
+  id: string;
+  word: string;
+  madeAt: number;
+  /** 実際の社で願ったとき */
+  shrineId?: string;
+  shrineName?: string;
+  /** 叶ったか、形が変わって実ったか。まだなら無い */
+  outcome?: 'granted' | 'changed';
+  closedAt?: number;
+  /** お礼の祈りをした時刻 */
+  thankedAt?: number;
+  /** 願った社へ、お礼参りをした時刻 */
+  returnedAt?: number;
+}
+
+/** 身内に不幸があったとき。since の日から days 日のあいだ、祝いごとを休む */
+export interface Mourning {
+  since: number;
+  days: number;
 }
 
 /** 留守の間に来た生きものが残したもの。読み方は constants/finds.ts */
@@ -509,6 +544,14 @@ export interface GameState {
   /** 古い順 */
   photos: AwayPhoto[];
   omikuji: OmikujiResult | null;
+  /** 持ち帰ったおみくじ。古い順 */
+  slips: OmikujiResult[];
+  /** 境内の結び所に結んだ数 */
+  tiedSlips: number;
+  arrival: Arrival | null;
+  /** 古い順 */
+  vows: Vow[];
+  mourning: Mourning | null;
   memory: ShownMemory | null;
   ujigami: Ujigami | null;
   birth: Birth | null;
@@ -562,7 +605,7 @@ export interface GoenProgress {
 
 export interface LandStage {
   name: string;
-  /** 本殿から端までのマス数 */
+  /** 社殿から端までのマス数 */
   radius: number;
   requiredCapital: number;
 }

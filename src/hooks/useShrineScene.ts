@@ -26,6 +26,8 @@ export interface Cell {
 interface ShrineSceneOptions {
   radius: number;
   placed: PlacedPart[];
+  /** 絵馬と結び所に、自分で掛けた数 */
+  hung?: Partial<Record<PartId, number>>;
   sky: Sky;
   season: Season;
   inset: Inset;
@@ -38,7 +40,7 @@ interface ShrineSceneOptions {
   /** 手前に浮かぶ、暦の小島の景色 */
   sign?: SignId | null;
   onSignTap?: () => void;
-  /** 生まれた候なら、本殿の前に灯をともす。その人の星の色 */
+  /** 生まれた候なら、社殿の前に灯をともす。その人の星の色 */
   birthLamps?: string;
   /** 向こうに浮かぶ、氏神さまの小島 */
   ujigami?: UjigamiView | null;
@@ -50,7 +52,7 @@ interface ShrineSceneOptions {
   /** 小島を押したとき。渡っている間に島の外を押すと null */
   onIslandTap?: (hit: IslandHit | null) => void;
   onUjigamiTap?: () => void;
-  /** 本殿を押したとき */
+  /** 社殿を押したとき */
   onHondenTap?: () => void;
   /** ほかの画面を重ねている間、描画を休む */
   isPaused?: boolean;
@@ -65,7 +67,7 @@ interface ShrineSceneOptions {
   avatar?: Avatar | null;
   /** 今日、実際の神社に参拝した。旅姿になる */
   isTraveling?: boolean;
-  /** 分身が本殿の前で行う作法 */
+  /** 分身が社殿の前で行う作法 */
   gestures?: Gesture[];
   /** 分身に寄って、追いかける */
   isAvatarFocused?: boolean;
@@ -96,6 +98,7 @@ const UJIGAMI_FROM = { at: [-0.22, 0.3, -1.98], scale: 0.15 } as const;
 /** 押せる範囲の半径。小島の土台とほぼ同じ */
 const UJIGAMI_TAP = 1.45;
 const UJIGAMI_TO = { at: [0.1, 0.16, -1.62], scale: 0.3 } as const;
+const NO_HUNG: Partial<Record<PartId, number>> = {};
 const NO_CELLS: Cell[] = [];
 const NO_GUESTS: PresentGuest[] = [];
 const NO_TRACES: Trace[] = [];
@@ -174,6 +177,7 @@ const cellKey = ({ x, y }: Cell) => `${x},${y}`;
 export function useShrineScene({
   radius,
   placed,
+  hung = NO_HUNG,
   sky,
   season,
   inset,
@@ -453,7 +457,7 @@ export function useShrineScene({
     stageRef.current?.fit(radius, { top, bottom, left, right });
   }, [radius, top, bottom, left, right]);
 
-  // 土地と本殿
+  // 土地と社殿
   const flowers = kou === undefined ? undefined : getAir(kou).flowers;
   const groundKey = JSON.stringify(placed.map(item => [cellKey(item), item.partId]));
   useEffect(() => {
@@ -553,15 +557,18 @@ export function useShrineScene({
   }, [islandId, radius, top, bottom, left, right]);
 
   // 置いた部品。変わったものだけ作り直す
+  const hungKey = JSON.stringify(hung);
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const parts = partsRef.current;
     const isFirst = parts.size === 0;
     const next = new Map(placed.map(item => [cellKey(item), item]));
+    const counts = JSON.parse(hungKey) as Partial<Record<PartId, number>>;
+    const countHung = ({ partId }: PlacedPart) => counts[partId];
 
     parts.forEach(({ object, item }, key) => {
-      if (next.get(key)?.partId === item.partId && object.userData.season === season) return;
+      if (next.get(key)?.partId === item.partId && object.userData.season === season && object.userData.hung === countHung(item)) return;
       stage.root.remove(object);
       disposeObject(object);
       parts.delete(key);
@@ -573,13 +580,14 @@ export function useShrineScene({
         known.item = item;
         return;
       }
-      const object = createPlaced(stage, item, season);
+      const object = createPlaced(stage, item, season, countHung(item));
       object.userData.season = season;
+      object.userData.hung = countHung(item);
       object.userData.age = isFirst && placed.length > 1 ? 1 : 0;
       stage.root.add(object);
       parts.set(key, { object, item });
     });
-  }, [placed, season]);
+  }, [placed, season, hungKey]);
 
   // 来客。入れ替わった分だけ作り直す
   const guestKey = JSON.stringify(guests);

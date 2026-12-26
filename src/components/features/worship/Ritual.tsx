@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BIRTHDAY_TALE } from '../../../constants/birth';
 import { Festival } from '../../../constants/festivals';
 import { getKami } from '../../../constants/kami';
-import { Gesture, getGestures, nameGestures } from '../../../constants/manner';
+import { Gesture, nameGestures } from '../../../constants/manner';
 import { getShownAvatar } from '../../../utils/wear';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
 import { parseTree } from '../../../constants/trees';
@@ -12,6 +12,7 @@ import { AvatarAct, usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../../types';
 import { isBirthdayPrayer } from '../../../utils/birth';
+import { getOwnGestures, isMourning } from '../../../utils/mourning';
 import { tapLightly } from '../../../utils/native';
 import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
@@ -97,7 +98,9 @@ interface SanctuaryProps extends Omit<RitualProps, 'festival' | 'onFinish' | 'on
 /** 小島の前。問いから納めるまで、同じ木の前で過ごす */
 const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId, question, state, sky, season, onFinish }) => {
   const { sound } = state.settings;
-  const { ujigami } = state;
+  // 忌中のあいだは、神さまをお招きしない
+  const [isQuiet] = useState(() => isMourning(state, Date.now()));
+  const ujigami = isQuiet ? null : state.ujigami;
   const [isKamiShown, setIsKamiShown] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
   const isShort = useMediaQuery('(max-height: 640px)');
@@ -185,7 +188,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
       {step === 'offer' && answer && (
         <Offer
           sound={sound}
-          gestures={getGestures(state.settings, ujigami)}
+          gestures={getOwnGestures(state, state.ujigami, Date.now())}
           onBow={setBow}
           onGesture={setOffering}
           kami={ujigami && { name: ujigami.kamiName, reading: describeReading(ujigami.kamiName, ujigami.kamiId), tale: isBirthdayPrayer({ question: question.text }) ? BIRTHDAY_TALE : getTale(getKami(ujigami.kamiId), state.prayers.length) }}
