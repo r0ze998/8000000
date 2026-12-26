@@ -8,10 +8,16 @@ appId: app.yaoyorozu.shrine
     timeout: 180000
 - assertNotVisible: "神社をひらく"
 - tapOn: "参拝帳"
-- extendedWaitUntil:
-    visible: ".*明治神宮.*"
-    timeout: 15000
+# 参拝の記録は、贈り物の一覧より下にある
+- scrollUntilVisible:
+    element: ".*明治神宮.*"
+    direction: DOWN
+    timeout: 120000
 - takeScreenshot: 06-restored
+- scrollUntilVisible:
+    element: "設定"
+    direction: UP
+    timeout: 120000
 - tapOn: "設定"
 - scrollUntilVisible:
     element: "毎日のお知らせ.*"
