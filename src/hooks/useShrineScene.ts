@@ -50,6 +50,10 @@ interface ShrineSceneOptions {
   /** 小島を押したとき。渡っている間に島の外を押すと null */
   onIslandTap?: (hit: IslandHit | null) => void;
   onUjigamiTap?: () => void;
+  /** 本殿を押したとき */
+  onHondenTap?: () => void;
+  /** ほかの画面を重ねている間、描画を休む */
+  isPaused?: boolean;
   onCellTap?: (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => void;
   guests?: PresentGuest[];
   /** 近くに寄って見せる来客 */
@@ -185,6 +189,8 @@ export function useShrineScene({
   islandId = null,
   islandSlot = null,
   onIslandTap,
+  onHondenTap,
+  isPaused = false,
   onCellTap,
   guests = NO_GUESTS,
   focusGuest = null,
@@ -213,6 +219,7 @@ export function useShrineScene({
   const ujigamiRef = useRef<THREE.Group | null>(null);
   const onSignTapRef = useRef(onSignTap);
   const onUjigamiTapRef = useRef(onUjigamiTap);
+  const onHondenTapRef = useRef(onHondenTap);
   const onIslandTapRef = useRef(onIslandTap);
   const fieldRef = useRef<IslandField | null>(null);
   const islandIdRef = useRef(islandId);
@@ -230,10 +237,15 @@ export function useShrineScene({
     onCellTapRef.current = onCellTap;
     onSignTapRef.current = onSignTap;
     onUjigamiTapRef.current = onUjigamiTap;
+    onHondenTapRef.current = onHondenTap;
     onIslandTapRef.current = onIslandTap;
     onAvatarTapRef.current = onAvatarTap;
     onAvatarActRef.current = onAvatarAct;
-  }, [onCellTap, onSignTap, onUjigamiTap, onIslandTap, onAvatarTap, onAvatarAct]);
+  }, [onCellTap, onSignTap, onUjigamiTap, onHondenTap, onIslandTap, onAvatarTap, onAvatarAct]);
+
+  useEffect(() => {
+    stageRef.current?.setPaused(isPaused);
+  }, [isPaused]);
 
   // 舞台
   useEffect(() => {
@@ -400,6 +412,12 @@ export function useShrineScene({
         const hit = raycaster.ray.intersectSphere(new THREE.Sphere(center, 0.44), new THREE.Vector3());
         if (hit && hit.distanceTo(stage.camera.position) - 0.4 < nearest) trace = id;
       });
+      const land = landRef.current;
+      const honden = !isPlacingRef.current && !guest && !trace && land ? raycaster.intersectObject(land, true)[0] : undefined;
+      if (honden && honden.distance < nearest && honden.point.y > 0.12 && Math.max(Math.abs(honden.point.x), Math.abs(honden.point.z)) < 0.72 && onHondenTapRef.current) {
+        onHondenTapRef.current();
+        return;
+      }
       const point = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
       if (point) onCellTapRef.current({ x: Math.round(point.x), y: Math.round(point.z) }, partCell, guest, trace);
     };

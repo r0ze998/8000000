@@ -5,6 +5,7 @@ import { parseFind } from '../constants/finds';
 import { isGuestId } from '../constants/guests';
 import { isIslandId } from '../constants/islands';
 import { isKamiId } from '../constants/kami';
+import { isRoomItemId } from '../constants/room';
 import type { PictureId } from '../hooks/usePartThumbnails';
 import { PartId } from '../types';
 import { createAvatar } from './avatar';
@@ -14,6 +15,7 @@ import { buildGuest } from './guests';
 import { buildIsland } from './islands';
 import { buildKami } from './kami';
 import { buildPart } from './models';
+import { buildRoomPicture } from './room';
 import { buildSign, isSignId } from './signs';
 import { disposeObject, Stage } from './stage';
 import { buildWear } from './wear';
@@ -88,6 +90,8 @@ const build = (id: PictureId) => {
   if (isEtoId(id)) return buildEto(id);
   const islandId = id.replace(/^island-/, '');
   if (islandId !== id && isIslandId(islandId)) return buildIsland(islandId, 'summer', 1);
+  const roomId = id.replace(/^room-/, '');
+  if (roomId !== id && isRoomItemId(roomId)) return buildRoomPicture(roomId, 'summer');
   const find = parseFind(id);
   if (find) return buildFind(find);
   return isGuestId(id) ? buildGuest(id) : buildPart(id as PartId, 'summer');
@@ -107,7 +111,7 @@ export const renderThumbnail = (id: PictureId): string => {
   const object = figure?.object ?? stage.createObject(build(id), true, false);
   const subject = figure?.subject ?? object;
   // 神さまと分身は、正面に近い向きから
-  const isFacing = figure !== null || /^(kami|wear)-/.test(id);
+  const isFacing = figure !== null || /^(kami|wear)-/.test(id) || /^room-(?!round|tatami|felt)/.test(id);
   stage.root.add(object);
   try {
     const sphere = new THREE.Box3().setFromObject(subject).getBoundingSphere(new THREE.Sphere());

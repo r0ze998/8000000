@@ -34,6 +34,16 @@ const LIGHTS: Record<Sky, SkyLight> = {
   night: { hemiSky: '#8ea6e6', hemiGround: '#2b3560', hemi: 0.85, sun: '#a9beff', sunPower: 0.85, sunFrom: [-5, 11, 4], cloud: '#8496cc', lamp: 1 },
 };
 
+/** 社の中。空の光は弱く、床板の照り返しと灯りで暖かくする */
+const INDOOR: Record<Sky, SkyLight> = {
+  dawn: { hemiSky: '#fbeef0', hemiGround: '#b08a78', hemi: 1.3, sun: '#ffd9c0', sunPower: 1.25, sunFrom: [4, 10, 7], cloud: '#ffffff', lamp: 0.55 },
+  day: { hemiSky: '#fbfaf6', hemiGround: '#b39878', hemi: 1.3, sun: '#fff3df', sunPower: 1.75, sunFrom: [4, 10, 7], cloud: '#ffffff', lamp: 0.2 },
+  dusk: { hemiSky: '#ffdccb', hemiGround: '#8a6464', hemi: 1.15, sun: '#ffc09a', sunPower: 1.05, sunFrom: [4, 9, 7], cloud: '#ffffff', lamp: 0.85 },
+  night: { hemiSky: '#a9a6da', hemiGround: '#5f4a55', hemi: 0.95, sun: '#ffd3ae', sunPower: 0.55, sunFrom: [3, 10, 7], cloud: '#ffffff', lamp: 1 },
+};
+/** 窓からの光に浮かぶ、細かなちり */
+const DUST: Drift = { shape: 'round', colors: ['#fff3cf', '#ffe3a6'], count: 26, size: 0.011, fall: -0.03, wind: 0.05, isLight: true };
+
 /** 最初にカメラのある向き */
 const FRONT = Math.atan2(13, 9);
 
@@ -134,6 +144,9 @@ export class Stage {
   private cut = 0;
   private cutAt = 0;
   private sunFrom: [number, number, number] = [6, 12, 7];
+  /** 社の中にいるときの、視点の動ける範囲 */
+  private indoor: THREE.Box3 | null = null;
+  private isPaused = false;
   /** 寄っていく先。着くか、触られるまで近づける */
   private goal: { target: THREE.Vector3; position: THREE.Vector3 } | null = null;
   private pull = PULL;
@@ -173,6 +186,10 @@ export class Stage {
     });
     this.controls.addEventListener('change', () => {
       const { target } = this.controls;
+      if (this.indoor) {
+        if (!this.goal) target.clamp(this.indoor.min, this.indoor.max);
+        return;
+      }
       if (this.visiting) {
         const { center, reach } = this.visiting;
         // 渡っていく途中は、行き先まで動けるようにしておく
@@ -200,9 +217,37 @@ export class Stage {
     return () => this.frames.delete(frame);
   }
 
+  /** ほかの画面を重ねている間、描画を休む */
+  setPaused(isPaused: boolean) {
+    this.isPaused = isPaused;
+  }
+
+  /** 社の中の舞台にする。空のものを消し、視点を部屋の正面の側に限る */
+  enterRoom(bounds: THREE.Box3, sky: Sky, season: Season) {
+    this.indoor = bounds;
+    this.islets.visible = false;
+    this.clouds.visible = false;
+    this.controls.enablePan = false;
+    Object.assign(this.controls, { minAzimuthAngle: -0.62, maxAzimuthAngle: 1.12, minPolarAngle: 0.62, maxPolarAngle: 1.42 });
+    this.setAtmosphere(sky, season, DUST, INDOOR[sky]);
+  }
+
+  /** 部屋の中の1点へ寄る。width と height は、見せたい範囲の半分 */
+  lookAt(target: THREE.Vector3, angle: number, rise: number, width: number, height: number, isInstant = false) {
+    const distance = this.measure(width, height);
+    this.controls.minDistance = Math.min(distance, 3.2);
+    this.controls.maxDistance = Math.max(distance * 1.15, this.controls.maxDistance);
+    this.pull = VISIT_PULL;
+    this.goal = {
+      target: target.clone(),
+      position: target.clone().add(new THREE.Vector3(Math.sin(angle) * Math.cos(rise), Math.sin(rise), Math.cos(angle) * Math.cos(rise)).multiplyScalar(distance))
+    };
+    this.userMoved = true;
+    if (this.calm || isInstant) this.approach(1);
+  }
+
   /** drift は、その時期に空から舞うもの。渡さなければ、季節のもの */
-  setAtmosphere(sky: Sky, season: Season, drift: Drift = SEASON_DRIFT[season]) {
-    const light = LIGHTS[sky];
+  setAtmosphere(sky: Sky, season: Season, drift: Drift = SEASON_DRIFT[season], light: SkyLight = LIGHTS[sky]) {
     this.hemi.color.set(light.hemiSky);
     this.hemi.groundColor.set(light.hemiGround);
     this.hemi.intensity = light.hemi;
@@ -517,7 +562,7 @@ export class Stage {
     // 斜めから見た島の幅と高さが、空いている範囲に収まる距離
     const distance = this.measure((this.fitRadius + 0.5) * 1.28 + 0.2, (this.fitRadius + 0.5) * 0.95 + 1);
     this.nearest = Math.min(distance * 0.35, 9);
-    this.controls.minDistance = this.visiting ? this.controls.minDistance : this.followed || this.goal ? Math.min(this.nearest, FOLLOW_NEAREST) : this.nearest;
+    this.controls.minDistance = this.visiting || this.indoor ? this.controls.minDistance : this.followed || this.goal ? Math.min(this.nearest, FOLLOW_NEAREST) : this.nearest;
     this.controls.maxDistance = distance * 1.3;
     this.fitDistance = distance;
     this.camera.far = distance * 3;
@@ -542,7 +587,7 @@ export class Stage {
     this.frameId = requestAnimationFrame(this.loop);
     // 電池を食わないよう、毎秒およそ40回までに抑える
     const now = performance.now();
-    if (now - this.lastDraw < 22) return;
+    if (this.isPaused || now - this.lastDraw < 22) return;
     this.lastDraw = now;
 
     const delta = Math.min(this.clock.getDelta(), 0.1);
@@ -566,7 +611,7 @@ export class Stage {
     if (this.opening > 0 && this.opening <= delta) this.endOpening(OPENING_PULL);
     else this.opening = Math.max(0, this.opening - delta);
     this.approach(1 - Math.exp(-delta * this.pull));
-    if (!this.followed && !this.goal && !this.visiting) this.controls.minDistance = this.nearest;
+    if (!this.followed && !this.goal && !this.visiting && !this.indoor) this.controls.minDistance = this.nearest;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };

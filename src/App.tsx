@@ -84,6 +84,8 @@ const App: React.FC = () => {
   const [selectedPart, setSelectedPart] = useState<PartId | null>(null);
   /** 開いたときに渡る小島 */
   const [island, setIsland] = useState<IslandId | null>(null);
+  /** 社の中に入っている */
+  const [isRoomOpen, setIsRoomOpen] = useState(false);
   const [foundPart, setFoundPart] = useState<PartId | null>(null);
   const [prayTree, setPrayTree] = useState<TreeId | null>(null);
   const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
@@ -139,6 +141,7 @@ const App: React.FC = () => {
     setSelectedPart(null);
     setFoundPart(null);
     setIsland(null);
+    setIsRoomOpen(false);
     setFocusShrineId(null);
     setPrayTree(null);
     setActiveTab(tab);
@@ -345,6 +348,8 @@ const App: React.FC = () => {
             selectedPart={selectedPart}
             foundPart={foundPart}
             initialIsland={island}
+            isRoomOpen={isRoomOpen}
+            onOpenRoom={setIsRoomOpen}
             onSelectPart={setSelectedPart}
             onRename={() => setIsRenaming(true)}
             onPray={pray}
@@ -441,6 +446,11 @@ const App: React.FC = () => {
           onFind={id => {
             setCompletion(null);
             findPart(id);
+          }}
+          onOpenRoom={() => {
+            setCompletion(null);
+            openTab('myshrine');
+            setIsRoomOpen(true);
           }}
           onVisitIsland={id => {
             setCompletion(null);

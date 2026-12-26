@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, PartId, Reward, Ritual, RoomItemId, RoomPlace, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
@@ -9,6 +9,8 @@ import { getStarYear, hasNewTurn } from '../utils/birth';
 import { meetGuests } from '../utils/guests';
 import * as islands from '../utils/islands';
 import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
+import { isMemorialShrine } from '../constants/memorialShrines';
+import * as room from '../utils/room';
 import * as rules from '../utils/shrineGame';
 import * as ujigami from '../utils/ujigami';
 
@@ -59,6 +61,11 @@ export function useShrineGame() {
       if (result) commit(result.state);
       return result;
     };
+    /** この祈りか参拝で、社の中に届いた品を添える */
+    const withRoomItems = <T extends { state: GameState; reward: Reward }>(result: T | null): T | null => {
+      const roomItems = result ? room.findArrivedItems(current(), result.state) : [];
+      return result && roomItems.length ? { ...result, reward: { ...result.reward, roomItems } } : result;
+    };
     return {
       placePart: (id: PartId, x: number, y: number) => {
         const before = current();
@@ -74,6 +81,8 @@ export function useShrineGame() {
       },
       removeShrine: (islandId: IslandId, slot: number) => commit(islands.removeShrine(current(), islandId, slot)),
       nameIsland: (id: IslandId, name: string) => commit(islands.nameIsland(current(), id, name)),
+      arrangeRoom: (place: RoomPlace, id: RoomItemId | null) => commit(room.arrangeRoom(current(), place, id)),
+      seeRoomItems: (place: RoomPlace) => commit(room.seeRoomItems(current(), place)),
       nameTree: (id: TreeId, name: string) => commit(rules.nameTree(current(), id, name)),
       writeWord: (prayerId: string, word: string) => commit(rules.writeWord(current(), prayerId, word)),
       writeVisitWord: (visitId: string, word: string, question: string) =>
@@ -96,11 +105,13 @@ export function useShrineGame() {
       noteMemory: (isOpened: boolean) => commit(rules.noteMemory(current(), Date.now(), isOpened)),
       startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
         commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),
-      completeRitual: (ritual: Ritual) => commitResult(rules.completeRitual(current(), ritual)),
+      completeRitual: (ritual: Ritual) => commitResult(withRoomItems(rules.completeRitual(current(), ritual))),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
-      completePrayer: () => commitResult(rules.completePrayer(current(), Date.now())),
+      completePrayer: () => commitResult(withRoomItems(rules.completePrayer(current(), Date.now()))),
       recordVisit: (shrine: Shrine, reading?: ArrivalReading) => {
-        const result = rules.recordVisit(current(), shrine, Date.now());
+        const visited = rules.recordVisit(current(), shrine, Date.now());
+        // 慰霊の神社では何も授からない
+        const result = isMemorialShrine(shrine.name) ? visited : withRoomItems(visited);
         const visit = result?.state.visits[result.state.visits.length - 1];
         if (result && visit) commit(result.state, reading && { arrival: { visitId: visit.id, reading } });
         return result;

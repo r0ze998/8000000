@@ -8,6 +8,7 @@ import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../.
 import type { FestivalId } from '../../../constants/festivals';
 import { getGestures } from '../../../constants/manner';
 import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constants/islands';
+import { toRoomPicture } from '../../../constants/room';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -46,6 +47,7 @@ import {
   listTrees
 } from '../../../utils/shrineGame';
 import { findOpenSlot, getIslandName, getNextIsland, isIslandOpen, listIslandShrines, listOpenIslands } from '../../../utils/islands';
+import { listNewRoomItems, listUpcomingRoomItems } from '../../../utils/room';
 import { countVisitDays, getTie } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
@@ -58,6 +60,7 @@ import UjigamiModal from '../ujigami/UjigamiModal';
 import IslandPanel from './IslandPanel';
 import KoyomiModal from './KoyomiModal';
 import PhotoView from './PhotoView';
+import RoomView from './RoomView';
 import './MyShrine.css';
 
 interface MyShrineProps {
@@ -71,6 +74,9 @@ interface MyShrineProps {
   foundPart: PartId | null;
   /** 開いたときに渡る小島 */
   initialIsland?: IslandId | null;
+  /** 社の中に入っている */
+  isRoomOpen: boolean;
+  onOpenRoom: (isOpen: boolean) => void;
   onSelectPart: (id: PartId | null) => void;
   onRename: () => void;
   /** 木を選んでいれば、その木に祈る */
@@ -125,6 +131,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
   selectedPart,
   foundPart,
   initialIsland,
+  isRoomOpen,
+  onOpenRoom,
   onSelectPart,
   onRename,
   onPray,
@@ -156,7 +164,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [islandId, setIslandId] = useState<IslandId | null>(initialIsland ?? foundShrine?.islandId ?? null);
   const [islandSlot, setIslandSlot] = useState<number | null>(foundShrine?.slot ?? null);
   const [islandGuest, setIslandGuest] = useState<GuestId | null>(null);
-  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart && !initialIsland);
+  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart && !initialIsland && !isRoomOpen);
   useEffect(() => {
     hasOpened = true;
   }, []);
@@ -330,6 +338,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
       setIslandSlot(hit.slot);
       setIslandGuest(hit.guest);
     },
+    onHondenTap: () => {
+      clearVisitors();
+      setFocusCell(null);
+      onOpenRoom(true);
+    },
+    isPaused: isRoomOpen,
     onCellTap: handleCellTap,
     guests,
     focusGuest: shownGuest?.id ?? null,
@@ -360,6 +374,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
       }));
     } else if ((event.key === 'Enter' || event.key === ' ') && focusCell) {
       event.preventDefault();
+      if (!activePart && focusCell.x === 0 && focusCell.y === 0) {
+        onOpenRoom(true);
+        return;
+      }
       placeAt(focusCell);
     } else if (event.key === 'Escape') {
       onSelectPart(null);
@@ -516,6 +534,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
     if (gift && gift.days - days <= 3 && !hasPrayedOn(state, time)) {
       return { picture: gift.part, lead: `あと${gift.days - days}日手を合わせると`, title: getPart(gift.part).name, onOpen: () => onPray() };
     }
+    if (newRoomItems.length) {
+      const [item] = newRoomItems;
+      return {
+        picture: toRoomPicture((item as (typeof newRoomItems)[number]).id),
+        lead: newRoomItems.length > 1 ? `社の中に、${newRoomItems.length}つ届いています` : '社の中に、届いています',
+        title: newRoomItems.length > 1 ? 'しつらえを選ぶ' : (item as (typeof newRoomItems)[number]).name,
+        onOpen: () => onOpenRoom(true)
+      };
+    }
+    const [coming] = listUpcomingRoomItems(state, 2);
+    if (coming && !hasPrayedOn(state, time)) {
+      return { picture: toRoomPicture(coming.item.id), lead: `あと${coming.rest}日手を合わせると、社の中に`, title: coming.item.name, onOpen: () => onPray() };
+    }
     const wish = state.bookmarks[state.bookmarks.length - 1];
     if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
     const milestone = getNextMilestone(state);
@@ -547,6 +578,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         }
       : null;
   };
+  const newRoomItems = listNewRoomItems(state);
   const goal = findGoal();
   const isAway = unopened.length > 0 || traces.length > 0;
   // 背の低い画面で部品も多いと、暦の札に重なる。下の帯からも行ける「祈る」「参拝に行く」に替えて出す
@@ -659,6 +691,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
             小島
           </button>
         )}
+        <button type="button" className={`my-shrine-islands ${newRoomItems.length ? 'new' : ''}`} onClick={() => onOpenRoom(true)}>
+          <PartThumb id={toRoomPicture('candle')} size={40} />
+          社の中
+        </button>
       </div>
       </>
       )}
@@ -887,6 +923,21 @@ const MyShrine: React.FC<MyShrineProps> = ({
           </>
         )}
       </section>
+
+      {isRoomOpen && (
+        <RoomView
+          game={game}
+          shrineName={shrineName}
+          avatar={avatar}
+          isTraveling={isTraveling}
+          gestures={gestures}
+          isGrand={stage.radius >= 5}
+          sky={sky}
+          season={season}
+          onPray={() => onPray()}
+          onClose={() => onOpenRoom(false)}
+        />
+      )}
 
       {openedPhoto && (
         <PhotoView

@@ -10,6 +10,7 @@ import { DEFAULT_OWN, MANNER_OPTIONS, OWN_LIMITS } from '../constants/manner';
 import { isKamiId } from '../constants/kami';
 import { isGuestId } from '../constants/guests';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
+import { getRoomItem, isRoomItemId, isRoomPlace } from '../constants/room';
 import { findSlip, OMIKUJI } from '../constants/omikuji';
 import { LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
 import { isTreeId } from '../constants/trees';
@@ -156,6 +157,19 @@ const cleanIslands = (value: unknown): GameState['islands'] => {
   };
 };
 
+/** 所に合わない品は落とし、はじめの品に戻す */
+const cleanRoom = (value: unknown): GameState['room'] => {
+  const { items, seen } = isObject(value) ? value : { items: {}, seen: [] };
+  return {
+    items: Object.fromEntries(
+      Object.entries(isObject(items) ? items : {}).filter(
+        ([place, id]) => isRoomPlace(place) && (id === 'none' ? place !== 'wall' : isRoomItemId(id) && getRoomItem(id).place === place)
+      )
+    ),
+    seen: list(seen).filter(isRoomItemId).filter((id, i, all) => all.indexOf(id) === i)
+  };
+};
+
 const isShrine = (value: unknown): value is Shrine =>
   isObject(value) &&
   isText(value.id) &&
@@ -187,6 +201,7 @@ export const parseGameState = (value: unknown): GameState | null => {
         return true;
       }),
     islands: cleanIslands(value.islands),
+    room: cleanRoom(value.room),
     visits: list(value.visits).filter(isVisit).map(cleanVisit),
     prayers: list(value.prayers).filter(isPrayer).map(cleanPrayer),
     treeNames: Object.fromEntries(

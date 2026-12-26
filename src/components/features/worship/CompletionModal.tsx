@@ -6,6 +6,7 @@ import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../..
 import { getKami } from '../../../constants/kami';
 import { getGuest } from '../../../constants/guests';
 import { getIsland, toIslandPicture } from '../../../constants/islands';
+import { getRoomItem, toRoomPicture } from '../../../constants/room';
 import { WORD_LENGTH } from '../../../constants/questions';
 import { findSlip } from '../../../constants/omikuji';
 import { getVisitQuestion } from '../../../constants/ujigami';
@@ -47,10 +48,12 @@ interface CompletionModalProps {
   onFind: (id: PartId) => void;
   /** 渡れるようになった小島を見にいく */
   onVisitIsland: (id: IslandId) => void;
+  /** 社の中に届いた品を見にいく */
+  onOpenRoom: () => void;
   onClose: () => void;
 }
 
-const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onVisitIsland, onClose }) => {
+const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onVisitIsland, onOpenRoom, onClose }) => {
   const { title, reward } = completion;
   // 言葉を書き足せるので、いまの記録を読む
   const prayer = completion.prayer && game.state.prayers.find(item => item.id === completion.prayer?.id);
@@ -205,6 +208,18 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
                 <b>{getIsland(reward.island).name}</b>
               </p>
               <button type="button" className="button button-small" onClick={() => onVisitIsland(reward.island as IslandId)}>
+                見にいく
+              </button>
+            </div>
+          )}
+          {reward.roomItems?.[0] && (
+            <div className="completion-kami completion-wear">
+              <PartThumb id={toRoomPicture(reward.roomItems[0])} size={64} />
+              <p>
+                社の中に届きました
+                <b>{reward.roomItems.map(id => getRoomItem(id).name).join('、')}</b>
+              </p>
+              <button type="button" className="button button-small" onClick={onOpenRoom}>
                 見にいく
               </button>
             </div>

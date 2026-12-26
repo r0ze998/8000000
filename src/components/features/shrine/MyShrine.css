@@ -103,7 +103,8 @@
   font-weight: 500;
 }
 
-/* はじめて会った印 */
+/* はじめて会った印と、新しく届いた印 */
+.my-shrine-islands.new::after,
 .my-shrine-guests .new::after {
   content: '';
   position: absolute;
@@ -126,6 +127,7 @@
 }
 
 .my-shrine-islands {
+  position: relative;
   display: grid;
   justify-items: center;
   width: 52px;

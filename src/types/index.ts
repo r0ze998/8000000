@@ -465,6 +465,27 @@ export interface IslandShrine {
   partId: PartId;
 }
 
+export type RoomPlace = 'offering' | 'light' | 'flower' | 'seat' | 'veil' | 'left' | 'right' | 'wall';
+
+/** 社の中に並べる品 */
+export type RoomItemId =
+  | 'rice' | 'mochi' | 'sake' | 'fruit' | 'fish'
+  | 'dish' | 'candle' | 'bonbori' | 'hanging'
+  | 'sakaki' | 'vase' | 'masakaki'
+  | 'round' | 'tatami' | 'felt'
+  | 'rope' | 'blind' | 'curtain'
+  | 'screen' | 'koto' | 'gakudaiko'
+  | 'komainu' | 'byobu' | 'ema'
+  | 'plain' | 'pine' | 'crane';
+
+/** 社の中のしつらえ */
+export interface Room {
+  /** 置く品を選んだ所。none は、何も置かない。選んでいなければ、はじめの品 */
+  items: Partial<Record<RoomPlace, RoomItemId | 'none'>>;
+  /** 届いたことを、もう見た品 */
+  seen: RoomItemId[];
+}
+
 export interface GameState {
   version: 1;
   culturalCapital: number;
@@ -474,6 +495,7 @@ export interface GameState {
   prayers: PrayerRecord[];
   /** 小島に祀った社と、付け替えた島の名 */
   islands: { shrines: IslandShrine[]; names: Partial<Record<IslandId, string>> };
+  room: Room;
   /** 木に付けた名前 */
   treeNames: Record<TreeId, string>;
   bookmarks: Bookmark[];
@@ -507,6 +529,8 @@ export interface Reward {
   tree?: TreeReward;
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
+  /** 社の中に、新しく届いた品 */
+  roomItems?: RoomItemId[];
   /** この参拝で渡れるようになった小島 */
   island?: IslandId;
   /** はじめて結んだご縁から授かった、分身の装い */

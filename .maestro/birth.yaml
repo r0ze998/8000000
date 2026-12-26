@@ -51,3 +51,22 @@ appId: app.yaoyorozu.shrine
     timeout: 15000
     optional: true
 - takeScreenshot: 22-island
+- tapOn: "境内へ戻る"
+# 社の中へ入り、灯りを見る
+- extendedWaitUntil:
+    visible: "社の中"
+    timeout: 30000
+- tapOn: "社の中"
+- extendedWaitUntil:
+    visible: "手を合わせる"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "描き終わりを待つだけの、出ない文字"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 23-room
+- tapOn: "灯り"
+- extendedWaitUntil:
+    visible: "灯明皿"
+    timeout: 15000
+- takeScreenshot: 24-room-light

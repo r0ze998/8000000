@@ -77,6 +77,7 @@ export const createInitialState = (): GameState => ({
   inventory: addParts({}, STARTER_PARTS),
   placed: [],
   islands: { shrines: [], names: {} },
+  room: { items: {}, seen: [] },
   visits: [],
   prayers: [],
   treeNames: {},
