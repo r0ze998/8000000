@@ -44,6 +44,12 @@ export const toKanjiNumber = (n: number): string => {
   return `${ten > 1 ? DIGITS[ten] : ''}${ten > 0 ? '十' : ''}${DIGITS[n % 10]}`;
 };
 
+const toEra = (year: number, month: number, date: number) =>
+  new Intl.DateTimeFormat('ja-JP-u-ca-japanese', { era: 'short', year: 'numeric' }).format(new Date(year, month - 1, date));
+
+/** 「平成2年」。途中で元号が替わった年は、両方を並べる */
+export const formatEra = (year: number): string => Array.from(new Set([toEra(year, 1, 1), toEra(year, 12, 31)])).join('・');
+
 /** 「2月4日〜8日」。月をまたぐときは、両方に月をつける */
 export const formatSpan = (from: number, to: number): string => {
   const [start, end] = [new Date(from), new Date(to)];

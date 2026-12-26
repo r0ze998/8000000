@@ -7,8 +7,8 @@ import { getNextTreeStage, getStageLabel, getVarietyFor, parseTree, toTreeId, VA
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Season, Sky, TreeId, TreeSpecies } from '../../../types';
+import { getOwnFestival } from '../../../utils/birth';
 import { hash } from '../../../utils/hash';
-import { getFestival } from '../../../utils/koyomi';
 import { dayKey, getTreeLabel, hasGrownOn, listTrees } from '../../../utils/shrineGame';
 import { getSky } from '../../../utils/skyUtils';
 import { playBell, unlockSound } from '../../../utils/soundUtils';
@@ -42,7 +42,7 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
     return initialTree ?? trees.find(id => !hasGrownOn(game.state, id, now.getTime())) ?? trees[0] ?? null;
   });
   const { question, source } = getTodaysQuestion(game.state, prayer.id, season, now.getTime());
-  const festival = getFestival(now.getTime());
+  const festival = getOwnFestival(game.state, now.getTime());
 
   // いま植えると育つ品種を、若木の姿で見せる。枝ぶりは日ごとの見本で、授かる木とは違う
   const getSample = (type: PrayerType) =>

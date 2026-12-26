@@ -86,6 +86,39 @@
   text-underline-offset: 3px;
 }
 
+.koyomi-own {
+  justify-self: center;
+  padding: 2px 12px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #33240a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.koyomi-birth {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 18px;
+  background: var(--field);
+  font-size: 13px;
+  text-align: left;
+}
+
+.koyomi-birth b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.koyomi-birth .part-thumb {
+  object-fit: contain;
+}
+
 .koyomi-meaning {
   font-size: 16px;
   font-weight: 700;

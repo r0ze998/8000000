@@ -2,7 +2,8 @@
 
 import { getQuestion, Question } from '../constants/questions';
 import { GameState, Season } from '../types';
-import { getFestival, getKou } from './koyomi';
+import { getOwnFestival } from './birth';
+import { getKou } from './koyomi';
 import { dayKey } from './shrineGame';
 
 export interface TodaysQuestion {
@@ -12,8 +13,9 @@ export interface TodaysQuestion {
 }
 
 /** 一度答えたら、いつもの問いに戻る。同じ問いは、次の年にまた来る */
-export const getTodaysQuestion = ({ prayers }: GameState, prayerType: string, season: Season, now: number): TodaysQuestion => {
-  const festival = getFestival(now);
+export const getTodaysQuestion = (state: GameState, prayerType: string, season: Season, now: number): TodaysQuestion => {
+  const { prayers } = state;
+  const festival = getOwnFestival(state, now);
   if (festival && !prayers.some(prayer => prayer.question === festival.question.text && dayKey(prayer.timestamp) === dayKey(now))) {
     return { question: festival.question, source: festival.name };
   }

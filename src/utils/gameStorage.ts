@@ -14,6 +14,7 @@ import { isTreeId } from '../constants/trees';
 import {
   ActivePrayer,
   AwayPhoto,
+  Birth,
   Bookmark,
   GameState,
   GuestRecord,
@@ -28,6 +29,7 @@ import {
   Ujigami,
   VisitRecord
 } from '../types';
+import { isBirthDate } from './birth';
 import { canBeUjigami } from './ujigami';
 import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
@@ -203,6 +205,15 @@ export const parseGameState = (value: unknown): GameState | null => {
           since: value.ujigami.since
         }
       : null,
+    birth:
+      isObject(value.birth) && isBirthDate(value.birth as Birth, Date.now())
+        ? {
+            year: value.birth.year,
+            month: value.birth.month,
+            date: value.birth.date,
+            seenYear: Number.isInteger(value.birth.seenYear) ? value.birth.seenYear : 0
+          }
+        : null,
     activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,

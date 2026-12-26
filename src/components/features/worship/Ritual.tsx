@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BIRTHDAY_TALE } from '../../../constants/birth';
 import { Festival } from '../../../constants/festivals';
 import { getKami } from '../../../constants/kami';
 import { Gesture, getGestures, nameGestures } from '../../../constants/manner';
@@ -9,6 +10,7 @@ import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../../types';
+import { isBirthdayPrayer } from '../../../utils/birth';
 import { tapLightly } from '../../../utils/native';
 import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
@@ -173,7 +175,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
           sound={sound}
           gestures={getGestures(state.settings, ujigami)}
           onBow={setBow}
-          kami={ujigami && { name: ujigami.kamiName, reading: describeReading(ujigami.kamiName, ujigami.kamiId), tale: getTale(getKami(ujigami.kamiId), state.prayers.length) }}
+          kami={ujigami && { name: ujigami.kamiName, reading: describeReading(ujigami.kamiName, ujigami.kamiId), tale: isBirthdayPrayer({ question: question.text }) ? BIRTHDAY_TALE : getTale(getKami(ujigami.kamiId), state.prayers.length) }}
           onAppear={() => {
             setPulse(value => value + 1);
             setIsKamiShown(true);
@@ -230,7 +232,7 @@ const Ask: React.FC<{ question: Question; isPlanting: boolean; onAnswer: (word: 
           {isPlanting ? '種に込める' : '木に託す'}
         </button>
       </div>
-      <p className="ritual-note">言葉はこの端末にだけ残り、いつか木のそばで読み返せます</p>
+      <p className="ritual-note">{isBirthdayPrayer({ question: question.text }) ? 'この言葉は、次の誕生日に自分へ届きます' : '言葉はこの端末にだけ残り、いつか木のそばで読み返せます'}</p>
     </form>
   );
 };

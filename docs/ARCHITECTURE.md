@@ -22,7 +22,7 @@ src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
 ├── components/
 │   ├── common/            どの画面でも使う部品
-│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、provenance（木の来歴とご縁）
+│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、birth（生まれの札）、provenance（木の来歴とご縁）
 ├── constants/             部品、報酬、祈りの種類などの数値と文
 ├── contracts/             Cairo の試作。アプリからは使っていない
 ├── data/                  大きな神社の様式と特徴

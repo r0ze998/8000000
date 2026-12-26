@@ -11,6 +11,7 @@ import {
   VISIT_CAPITAL,
   VISIT_MILESTONES
 } from '../constants/shrineParts';
+import { BIRTHDAY } from '../constants/birth';
 import { OMIKUJI } from '../constants/omikuji';
 import { findGoen, getGoenLevel, parseGoenPart, toGoenPart } from '../constants/goen';
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
@@ -81,6 +82,7 @@ export const createInitialState = (): GameState => ({
   omikuji: null,
   memory: null,
   ujigami: null,
+  birth: null,
   customShrines: [],
   activePrayer: null,
   settings: { sound: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false } }
@@ -468,7 +470,8 @@ export const findMemory = (state: GameState, now: number): { prayer: PrayerRecor
     const rested = countDays(state.memory.at, now);
     if (rested === 0 ? state.memory.isOpened : rested > 0 && rested < MEMORY_REST) return null;
   }
-  const written = state.prayers.filter(prayer => prayer.word);
+  // 誕生日に自分へ宛てた言葉は、次の誕生日まで見せない
+  const written = state.prayers.filter(prayer => prayer.word && prayer.question !== BIRTHDAY.question.text);
   const today = new Date(now);
   const sameDay = (date: Date) => {
     const found = written.filter(prayer => dayKey(prayer.timestamp) === dayKey(date.getTime()));

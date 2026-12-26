@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BIRTHDAY, STARS } from '../../../constants/birth';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getFind, toFindId } from '../../../constants/finds';
 import { getGuest, GUESTS } from '../../../constants/guests';
@@ -14,6 +15,7 @@ import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
 import type { SignId } from '../../../scene/signs';
 import { AwayPhoto, GoenId, GuestId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
 import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
+import { getBirthdayWait, getBirthKou, getBirthStar, getBirthTurn, getOwnFestival, hasNewTurn, isBirthday } from '../../../utils/birth';
 import { getFestival, getKou } from '../../../utils/koyomi';
 import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
@@ -38,6 +40,7 @@ import {
 import { countVisitDays, getTie } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import BirthModal from '../birth/BirthModal';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
 import GuestBook, { GuestBookView } from './GuestBook';
@@ -126,6 +129,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [book, setBook] = useState<GuestBookView | null>(null);
   const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
   const [isKoyomiOpen, setIsKoyomiOpen] = useState(false);
+  const [isBirthOpen, setIsBirthOpen] = useState(false);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const isWide = useMediaQuery('(min-width: 900px)');
@@ -165,8 +169,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
   // 来客。境内を開いて姿を見たら、会ったことになる
   const time = now.getTime();
   const kou = getKou(time);
-  const festival = getFestival(time);
-  const { placed, prayers, ujigami } = state;
+  const { placed, prayers, ujigami, birth } = state;
+  const festival = isBirthday(birth, time) ? BIRTHDAY : getFestival(time);
   // 会った記録で state が変わっても、顔ぶれは数え直さない
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const guests = useMemo(() => getPresentGuests(state, time), [placed, prayers, time]);
@@ -238,6 +242,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     focusCell,
     kou: kou.index,
     sign: toSignId(now, kou.index, festival?.id),
+    birthLamps: birth && getBirthKou(birth).index === kou.index ? STARS[getBirthStar(birth) - 1]?.color : undefined,
     onSignTap: () => setIsKoyomiOpen(true),
     ujigami: ujigami && {
       shrineId: ujigami.shrineId,
@@ -326,8 +331,28 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const activeOpener = activePart && getCardOpener(activePart);
   const focusedOpener = focused && getCardOpener(focused.partId);
 
-  // 次にすること。ひとつだけ見せる
-  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
+  // 次にすること。ひとつだけ見せる。isPinned は、背の低い画面でも出す
+  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; isPinned?: boolean; onOpen: () => void } | null => {
+    const birthday = getBirthdayWait(state, time);
+    // 過ぎた誕生日と暦の行事が重なる日は、行事が先
+    if (birthday && getOwnFestival(state, time) === BIRTHDAY) {
+      return {
+        picture: 'sign-birthday',
+        lead: birthday.isToday ? '今日は、お誕生日です' : '過ぎたお誕生日を、お祝いします',
+        title: '十二の灯をともす',
+        isPinned: true,
+        onOpen: () => onPray()
+      };
+    }
+    if (birth && hasNewTurn(birth, time)) {
+      return {
+        picture: 'sign-0',
+        lead: '春が立ち、年の星が替わりました',
+        title: `「${getBirthTurn(birth, time).year.mark}」の年へ`,
+        isPinned: true,
+        onOpen: () => setIsBirthOpen(true)
+      };
+    }
     const memory = findMemory(state, time);
     const treeId = memory?.prayer.treeId;
     if (memory && treeId) {
@@ -335,8 +360,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: treeId,
         lead: `${memory.label}、残した言葉`,
         title: memory.prayer.word ?? '',
-        // 背の低い画面でも、これだけは出す
         isMemory: true,
+        isPinned: true,
         onOpen: () => {
           game.noteMemory(true);
           setTreeCard(treeId);
@@ -383,7 +408,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
   };
   const goal = findGoal();
   const isAway = unopened.length > 0 || traces.length > 0;
-  const isGoalShown = !isAway && goal && (goal.isMemory || isWide || !isShort || !isSplit);
+  // 背の低い画面で部品も多いと、暦の札に重なる。下の帯からも行ける「祈る」「参拝に行く」に替えて出す
+  const isTight = isShort && !isWide && isSplit;
+  const isIdle = !activePart && !shownGuest && !shownTrace && !picked && !focused;
+  const isGoalShown = !isAway && goal && (!isTight || isIdle) && (goal.isPinned || !isTight);
 
   // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
   const isMemoryShown = Boolean(isGoalShown && goal?.isMemory);
@@ -572,7 +600,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
               <span className={focusedOpener ? 'visually-hidden' : ''}>しまう</span>
             </button>
           </div>
-        ) : (
+        ) : isTight && (isAway || isGoalShown) ? null : (
           <div className="my-shrine-actions">
             <button type="button" className="button button-primary" onClick={() => onPray()}>
               祈って木を育てる
@@ -668,8 +696,18 @@ const MyShrine: React.FC<MyShrineProps> = ({
         <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
       )}
       {isKoyomiOpen && (
-        <KoyomiModal game={game} now={now} onPray={() => onPray()} onClose={() => setIsKoyomiOpen(false)} />
+        <KoyomiModal
+          game={game}
+          now={now}
+          onPray={() => onPray()}
+          onOpenBirth={() => {
+            setIsKoyomiOpen(false);
+            setIsBirthOpen(true);
+          }}
+          onClose={() => setIsKoyomiOpen(false)}
+        />
       )}
+      {isBirthOpen && <BirthModal game={game} now={now} onClose={() => setIsBirthOpen(false)} />}
       {book && (
         <GuestBook
           game={game}

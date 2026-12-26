@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import type { EtoId } from '../scene/eto';
 import type { SignId } from '../scene/signs';
 import { FindId, GuestId, KamiId, PartId } from '../types';
 
 export type KamiPictureId = `kami-${KamiId}`;
-export type PictureId = PartId | GuestId | FindId | SignId | KamiPictureId;
+export type PictureId = PartId | GuestId | FindId | SignId | EtoId | KamiPictureId;
 
 type Listener = (image: string) => void;
 

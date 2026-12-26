@@ -3,7 +3,7 @@
 // 太陽の式は略算式（海上保安庁水路部「天体の位置計算」にあるもの）、朔望の式は Meeus "Astronomical Algorithms" 49章による
 
 import { getKouByIndex, Kou, KOU_COUNT } from '../constants/koyomi';
-import { FESTIVALS, Festival, FestivalId } from '../constants/festivals';
+import { CalendarFestivalId, FESTIVALS, Festival } from '../constants/festivals';
 
 const DAY = 86400000;
 const JST = 9 * 3600000;
@@ -130,7 +130,7 @@ export const getKouDate = (index: number, now: number): number => {
 
 const toYearDay = (year: number, month: number, date: number) => Date.UTC(year, month - 1, date) / DAY;
 
-const FINDERS: Record<FestivalId, (year: number) => number> = {
+const FINDERS: Record<CalendarFestivalId, (year: number) => number> = {
   newyear: year => toYearDay(year, 1, 1),
   // 立春の前の日
   setsubun: year => toJapanDay(findSunTime(315, Date.UTC(year, 1, 4))) - 1,

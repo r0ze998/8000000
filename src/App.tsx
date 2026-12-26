@@ -36,7 +36,8 @@ import { markBackedUp } from './utils/backup';
 import { askToKeepRecords, mayLoseRecords } from './utils/deviceUtils';
 import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward } from './utils/native';
 import { notifyPrayerEnd, syncReminder } from './utils/reminders';
-import { getFestival, getMoonPhase } from './utils/koyomi';
+import { getOwnFestival } from './utils/birth';
+import { getMoonPhase } from './utils/koyomi';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell } from './utils/soundUtils';
 import { dayKey, getQuietTree, getTreeLabel } from './utils/shrineGame';
@@ -97,7 +98,7 @@ const App: React.FC = () => {
   const season = getSeason(now);
   // 月の形は、1日に何度も描き直すほどは変わらない
   const moon = Math.round(getMoonPhase(now.getTime()) * 120) / 120;
-  const festival = getFestival(now.getTime());
+  const festival = getOwnFestival(state, now.getTime());
 
   // 時刻に合わせて空を変える
   useEffect(() => {

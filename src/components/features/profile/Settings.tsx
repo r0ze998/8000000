@@ -198,6 +198,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
                 : '記録はこの端末のブラウザにだけあります。ブラウザのデータを消すか、端末を替えると失われます。'}
               ときどき書き出し、新しい端末で読み込んでください。
             </small>
+            {state.birth && <small>控えには、生まれた日も入ります。人に渡すときはご注意ください。</small>}
             <small>{mark ? `前回の控え: ${formatDate(mark.timestamp)}` : 'まだ控えを書き出していません'}</small>
           </span>
           <div>

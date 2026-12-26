@@ -1,5 +1,6 @@
 import React from 'react';
 import { createNoise } from '../../scene/noise';
+import { drawMoon } from './Moon';
 import './Backdrop.css';
 
 const WIDTH = 1440;
@@ -41,17 +42,6 @@ const Haze: React.FC<{ x: number; y: number; scale?: number; className: string }
 
 const MOON = { x: 850, y: 236, r: 46 };
 
-/** 光っている側の形。phase は 0 が新月、0.5 が満月 */
-const drawMoon = (phase: number): string => {
-  const { x, y, r } = MOON;
-  // 欠けぎわは、横につぶれた半円になる
-  const edge = Math.cos(phase * Math.PI * 2);
-  const isWaxing = phase < 0.5;
-  const limb = isWaxing ? 1 : 0;
-  const inner = edge > 0 ? 1 - limb : limb;
-  return `M${x} ${y - r}A${r} ${r} 0 0 ${limb} ${x} ${y + r}A${(Math.abs(edge) * r).toFixed(1)} ${r} 0 0 ${inner} ${x} ${y - r}Z`;
-};
-
 /** 画面の奥に広がる空と山並み。色は時刻ごとの CSS 変数で変わる */
 const Backdrop: React.FC<{ moon: number }> = React.memo(({ moon }) => (
   <svg className="backdrop" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -83,7 +73,7 @@ const Backdrop: React.FC<{ moon: number }> = React.memo(({ moon }) => (
     <circle className="backdrop-orb" cx="830" cy="236" r="50" />
     <g className="backdrop-moon" transform={`rotate(24 ${MOON.x} ${MOON.y})`}>
       <circle cx={MOON.x} cy={MOON.y} r={MOON.r} opacity="0.1" />
-      <path d={drawMoon(moon)} />
+      <path d={drawMoon(moon, MOON)} />
     </g>
 
     <path

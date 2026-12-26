@@ -4,6 +4,7 @@ import { isGuestId } from '../constants/guests';
 import { isKamiId } from '../constants/kami';
 import type { PictureId } from '../hooks/usePartThumbnails';
 import { PartId } from '../types';
+import { buildEto, isEtoId } from './eto';
 import { buildFind } from './finds';
 import { buildGuest } from './guests';
 import { buildKami } from './kami';
@@ -67,6 +68,7 @@ const build = (id: PictureId) => {
   const kamiId = id.replace(/^kami-/, '');
   if (kamiId !== id && isKamiId(kamiId)) return buildKami(kamiId);
   if (isSignId(id)) return buildSign(id);
+  if (isEtoId(id)) return buildEto(id);
   const find = parseFind(id);
   if (find) return buildFind(find);
   return isGuestId(id) ? buildGuest(id) : buildPart(id as PartId, 'summer');

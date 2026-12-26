@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Festival } from '../../../constants/festivals';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
-import { createFestivalScene, FestivalEvents, FestivalScene, StagedFestival } from '../../../scene/festivals';
+import { BIRTH_LAMPS, createFestivalScene, FestivalEvents, FestivalScene, StagedFestival } from '../../../scene/festivals';
 import { GameState, Sky } from '../../../types';
+import { describeBirth, findLetter, getBirthTurn } from '../../../utils/birth';
 import { tapLightly } from '../../../utils/native';
 import { playBeans, playBreath, playFire, playWater, playWind } from '../../../utils/soundUtils';
 import './FestivalStep.css';
@@ -15,10 +16,12 @@ interface FestivalStepProps {
   onDone: () => void;
 }
 
-/** 終わった景色を眺める間 */
+/** 終わった景色を眺める間。言葉が届いたときは、読めるだけ待つ */
 const REST_MS = 2900;
+const LETTER_MS = 5200;
 
 const TEXT: Record<StagedFestival, { title: string; note: string; done: string; rest: string; help: string }> = {
+  birthday: { title: '灯をともす', note: '灯を押すか、なぞって、ひと月ずつ', done: 'おめでとうございます', rest: 'この一年も、すこやかに', help: 'ひとつともす' },
   setsubun: { title: '鬼は外', note: '鬼を押して、豆をまきます', done: '福は内', rest: '春が、入ってきました', help: '豆をまく' },
   nagoshi: { title: '茅の輪をくぐる', note: '光をなぞって、道の点へ導きます', done: '祓われました', rest: '残りの半年も、すこやかに', help: '光にまかせて回る' },
   tanabata: { title: '短冊を結ぶ', note: '色を選んで、笹に飾ります', done: '星に届きました', rest: '天の川が、見えています', help: '' },
@@ -52,6 +55,16 @@ const FestivalStep: React.FC<FestivalStepProps> = ({ festival, state, sky, sound
     return Array.from(new Set(own)).filter((_, i, all) => i % Math.max(1, Math.ceil(all.length / 5)) === 0).slice(0, 5);
   }, [id, state.prayers]);
 
+  const { birth } = state;
+  const letter = useMemo(() => (id === 'birthday' ? findLetter(state, Date.now()) : null), [id, state]);
+  // 節分の翌日の立春から、年の星が替わる
+  const nextTurn = id === 'setsubun' && birth ? getBirthTurn(birth, new Date().setHours(36, 0, 0, 0)).year : null;
+  const birthView = useMemo(() => {
+    if (id !== 'birthday' || !birth) return undefined;
+    const { kou, moon } = describeBirth(birth, Date.now());
+    return { kou: kou.index, moon: moon.phase };
+  }, [id, birth]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
@@ -59,6 +72,7 @@ const FestivalStep: React.FC<FestivalStepProps> = ({ festival, state, sky, sound
       if (!latest.current.sound) return;
       if (kind === 'beans') playBeans();
       else if (kind === 'pass' || kind === 'hang') playBreath(strength);
+      else if (kind === 'light') playBreath(strength);
       else if (kind === 'wind') playWind(strength);
       else if (kind === 'fire') playFire();
       else {
@@ -74,7 +88,7 @@ const FestivalStep: React.FC<FestivalStepProps> = ({ festival, state, sky, sound
         },
         onSound: handleSound,
         onDone: () => setIsDone(true)
-      });
+      }, birthView);
     } catch (error) {
       console.error('行事の景色を描けませんでした:', error);
       latest.current.onDone();
@@ -84,7 +98,7 @@ const FestivalStep: React.FC<FestivalStepProps> = ({ festival, state, sky, sound
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [id, sky]);
+  }, [id, sky, birthView]);
 
   useEffect(() => {
     sceneRef.current?.fit({ top: isShort ? 130 : 170, bottom: isShort ? 90 : 130, left: 0, right: 0 });
@@ -92,9 +106,9 @@ const FestivalStep: React.FC<FestivalStepProps> = ({ festival, state, sky, sound
 
   useEffect(() => {
     if (!isDone) return undefined;
-    const timer = setTimeout(() => latest.current.onDone(), REST_MS);
+    const timer = setTimeout(() => latest.current.onDone(), letter ? LETTER_MS : REST_MS);
     return () => clearTimeout(timer);
-  }, [isDone]);
+  }, [isDone, letter]);
 
   const hang = (color: number) => {
     if (hung.includes(color)) return;
@@ -136,8 +150,14 @@ const FestivalStep: React.FC<FestivalStepProps> = ({ festival, state, sky, sound
       />
       <div className="ritual-head ritual-through">
         <h1 key={String(isDone)}>{isDone ? text.done : text.title}</h1>
-        <p role="status">{isDone ? text.rest : (id === 'nagoshi' && TURNS[count]) || text.note}</p>
+        <p role="status">{isDone ? (nextTurn ? `明日から、あなたは「${nextTurn.mark}」の年` : text.rest) : (id === 'nagoshi' && TURNS[count]) || (id === 'birthday' && count > 0 ? `あと${BIRTH_LAMPS - count}` : text.note)}</p>
       </div>
+      {isDone && letter && (
+        <p className="ritual-letter" role="status">
+          <small>{letter.label}</small>
+          {letter.word}
+        </p>
+      )}
       {words.slice(0, count).map((word, i) => (
         <p key={word} className="ritual-ember" style={{ '--side': i % 2 ? 1 : -1 } as React.CSSProperties} aria-hidden="true">
           {word}

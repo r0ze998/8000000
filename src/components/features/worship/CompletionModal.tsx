@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BIRTHDAY_TALE } from '../../../constants/birth';
 import { getGreatShrine } from '../../../constants/greatShrines';
 import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../../constants/goen';
 import { getKami } from '../../../constants/kami';
@@ -11,6 +12,7 @@ import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/t
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord } from '../../../types';
 import { formatDate, toKanjiNumber } from '../../../utils/formatUtils';
+import { getBirthTurn, isBirthdayPrayer } from '../../../utils/birth';
 import { getPresentGuests } from '../../../utils/guests';
 import { canDrawOmikuji, findTreePrayers, getNextLandStage } from '../../../utils/shrineGame';
 import { getSeason } from '../../../utils/skyUtils';
@@ -50,6 +52,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   const { ujigami } = game.state;
   const [isWriting, setIsWriting] = useState(false);
   const [omikuji, setOmikuji] = useState<{ result: OmikujiResult; parts: PartId[] } | null>(null);
+  const turn = omikuji && game.state.birth && getBirthTurn(game.state.birth, omikuji.result.timestamp);
   const [isDrawing, setIsDrawing] = useState(false);
   const paperRef = useRef<HTMLDivElement>(null);
   // 下のボタンを押して開くので、背の低い画面でもくじの頭から見せる
@@ -104,6 +107,12 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
                 </div>
               ))}
             </dl>
+            {turn && (
+              <p className="omikuji-birth">
+                <small>「{turn.year.mark}」の年のあなたへ</small>
+                <Phrase>{turn.line}</Phrase>
+              </p>
+            )}
           </div>
           {omikuji.parts.length > 0 && (
             <>
@@ -141,6 +150,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             </p>
           )}
           {prayer?.word && <p className="completion-word">{prayer.word}</p>}
+          {prayer?.word && isBirthdayPrayer(prayer) && <p className="completion-lead">次の誕生日に、あなたへ届きます</p>}
           {prayer && !prayer.word && !isWriting && (
             <button type="button" className="completion-write" onClick={() => setIsWriting(true)}>
               この木に、ひとこと残す
@@ -162,7 +172,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
               <PartThumb id={`kami-${ujigami.kamiId}`} size={64} />
               <p>
                 <b>{ujigami.kamiName}</b>
-                {getTale(getKami(ujigami.kamiId), game.state.prayers.length - 1)}
+                {isBirthdayPrayer(prayer) ? BIRTHDAY_TALE : getTale(getKami(ujigami.kamiId), game.state.prayers.length - 1)}
               </p>
             </div>
           )}

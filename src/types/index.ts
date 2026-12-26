@@ -336,6 +336,16 @@ export interface AwayPhoto {
   isOpened: boolean;
 }
 
+/** 生まれた日。入れた人だけにあり、いつでも消せる */
+export interface Birth {
+  year: number;
+  /** 1 から 12 */
+  month: number;
+  date: number;
+  /** 年の星が替わったことを、最後に見た年 */
+  seenYear: number;
+}
+
 /** 残した言葉を見せた日。続けて何度も見せないために覚えておく */
 export interface ShownMemory {
   at: number;
@@ -386,6 +396,7 @@ export interface GameState {
   omikuji: OmikujiResult | null;
   memory: ShownMemory | null;
   ujigami: Ujigami | null;
+  birth: Birth | null;
   customShrines: Shrine[];
   activePrayer: ActivePrayer | null;
   settings: GameSettings;

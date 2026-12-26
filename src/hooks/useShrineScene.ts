@@ -5,6 +5,7 @@ import { TIE_STAGES } from '../constants/ujigami';
 import { buildFind, buildGlint } from '../scene/finds';
 import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
 import { getAir } from '../scene/air';
+import { buildBirthLamps } from '../scene/lamps';
 import { createLand, createPlaced } from '../scene/precinct';
 import { buildSign, SignId } from '../scene/signs';
 import { disposeObject, Inset, Stage } from '../scene/stage';
@@ -32,6 +33,8 @@ interface ShrineSceneOptions {
   /** 手前に浮かぶ、暦の小島の景色 */
   sign?: SignId | null;
   onSignTap?: () => void;
+  /** 生まれた候なら、本殿の前に灯をともす。その人の星の色 */
+  birthLamps?: string;
   /** 向こうに浮かぶ、氏神さまの小島 */
   ujigami?: UjigamiView | null;
   onUjigamiTap?: () => void;
@@ -81,6 +84,7 @@ export function useShrineScene({
   focusCell = null,
   kou,
   sign = null,
+  birthLamps,
   onSignTap,
   ujigami = null,
   onUjigamiTap,
@@ -304,6 +308,18 @@ export function useShrineScene({
       disposeObject(islet);
     };
   }, [sign, radius]);
+
+  // 生まれた候の灯
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !birthLamps) return undefined;
+    const lamps = stage.createObject(buildBirthLamps(birthLamps));
+    stage.root.add(lamps);
+    return () => {
+      stage.root.remove(lamps);
+      disposeObject(lamps);
+    };
+  }, [birthLamps]);
 
   // 氏神さまの小島
   const ujigamiKey = JSON.stringify(ujigami);

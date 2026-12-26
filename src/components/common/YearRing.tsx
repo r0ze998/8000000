@@ -17,6 +17,8 @@ const SEASONS = [
 
 interface YearRingProps {
   today: number;
+  /** 自分が生まれた候 */
+  own?: number;
   /** 濃く見せる候 */
   marked: Set<number>;
   selected?: number;
@@ -25,7 +27,7 @@ interface YearRingProps {
 }
 
 /** 七十二候をひと回りに並べた、一年の輪 */
-const YearRing: React.FC<YearRingProps> = ({ today, marked, selected, onSelect }) => {
+const YearRing: React.FC<YearRingProps> = ({ today, own, marked, selected, onSelect }) => {
   const handlePointer = (event: React.PointerEvent<SVGCircleElement>) => {
     if (event.type === 'pointermove' && !event.buttons) return;
     if (event.type === 'pointerdown') event.currentTarget.setPointerCapture(event.pointerId);
@@ -50,6 +52,13 @@ const YearRing: React.FC<YearRingProps> = ({ today, marked, selected, onSelect }
         return <text key={label} x={x} y={y}>{label}</text>;
       })}
       <circle className="year-ring-today" cx={markX} cy={markY} r="3.5" />
+      {own !== undefined && (
+        <path
+          className="year-ring-own"
+          transform={`translate(${toPoint(toAngle(own) + 2.5, RADIUS + 13).join(' ')})`}
+          d="M0-7 1.9-2.3 6.8-2 3 1.2 4.2 6 0 3.3-4.2 6-3 1.2-6.8-2-1.9-2.3z"
+        />
+      )}
       {onSelect && <circle className="year-ring-touch" cx={CENTER} cy={CENTER} r={RADIUS} onPointerDown={handlePointer} onPointerMove={handlePointer} />}
     </svg>
   );
