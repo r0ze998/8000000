@@ -1,5 +1,6 @@
 import React from 'react';
 import { getGoen, getGoenLevel, getGoenPartName, getNextGoenLevel, GOEN_LEVELS, toGoenPart } from '../../../constants/goen';
+import { findGoenWear } from '../../../constants/wear';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenId, GoenPartId } from '../../../types';
 import { formatDate } from '../../../utils/formatUtils';
@@ -23,6 +24,7 @@ const GoenCard: React.FC<GoenCardProps> = ({ id, game, onPlace, onFind, onOpenSh
   const goen = getGoen(id);
   const visits = listGoenVisits(game.state.visits, id);
   const level = getGoenLevel(visits.length);
+  const wear = findGoenWear(id);
   const next = getNextGoenLevel(visits.length);
   const partId = level ? toGoenPart(id, level) : null;
   const isPlaced = game.state.placed.some(item => item.partId === partId);
@@ -46,6 +48,15 @@ const GoenCard: React.FC<GoenCardProps> = ({ id, game, onPlace, onFind, onOpenSh
             ? `あと${next.shrines - visits.length}社の参拝で「${next.suffix}」${level ? 'に育ちます' : 'を授かります'}`
             : `${visits.length}社とご縁を結びました`}
         </p>
+        {wear && (
+          <p className={`card-wear ${visits.length ? '' : 'away'}`}>
+            <PartThumb id={`wear-${wear.id}`} size={52} />
+            <span>
+              <b>{wear.name}</b>
+              {visits.length ? '分身の装いとして授かりました' : 'はじめての参拝で、分身の装いとして授かります'}
+            </span>
+          </p>
+        )}
         {visits.length > 0 && (
           <ul className="card-visits">
             {visits.map(visit => (

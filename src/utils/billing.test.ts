@@ -141,6 +141,6 @@ test('壊れた保存は、使えない権利として読む', () => {
 test('売りものは、表のはじめの行と同じ', () => {
   const sql = readFileSync('supabase/migrations/20261226000300_billing.sql', 'utf8');
   PRODUCTS.forEach(({ productKey, kind, period, name, description, entitlementKeys }) =>
-    expect(sql).toContain(`('${productKey}', '${kind}', '${period}', '${name}', '${description}', array[${entitlementKeys.map(key => `'${key}'`).join(', ')}])`)
+    expect(sql).toContain(`('${productKey}', '${kind}', ${period ? `'${period}'` : 'null'}, '${name}', '${description}', array[${entitlementKeys.map(key => `'${key}'`).join(', ')}])`)
   );
 });

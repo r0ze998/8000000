@@ -24,7 +24,7 @@ src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
 ├── components/
 │   ├── common/            どの画面でも使う部品
-│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、birth（生まれの札）、provenance（木の来歴とご縁）
+│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、birth（生まれの札）、avatar（分身）、provenance（木の来歴とご縁）
 ├── constants/             部品、報酬、祈りの種類などの数値と文
 ├── contracts/             Cairo の試作。アプリからは使っていない
 ├── data/                  大きな神社の様式と特徴
@@ -85,5 +85,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する

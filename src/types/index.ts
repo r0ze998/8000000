@@ -355,17 +355,66 @@ export interface ShownMemory {
 
 export type AvatarHair = 'short' | 'crop' | 'curl' | 'bob' | 'long' | 'tail' | 'bun' | 'none';
 export type AvatarHairColor = 'black' | 'brown' | 'chestnut' | 'flax' | 'ash' | 'white';
-export type AvatarFace = 'round' | 'gentle' | 'brave' | 'smile';
 export type AvatarSkin = 'snow' | 'peach' | 'wheat' | 'amber' | 'cocoa';
 export type AvatarRobe = 'indigo' | 'madder' | 'leaf' | 'wisteria' | 'gold' | 'sakura' | 'ink' | 'linen';
 
-/** 境内を歩く、2頭身の分身。選べるものは constants/avatar.ts */
+/** 分身の姿。人のほかに、生きものと木霊がいる */
+export type AvatarKind = 'person' | 'fox' | 'tanuki' | 'cat' | 'rabbit' | 'kodama';
+/** 毛や体の色。KINDS の coats の番号 */
+export type AvatarCoat = 'a' | 'b' | 'c';
+
+/** 装いを着ける所。1か所に1つ */
+export type WearSlot = 'head' | 'mask' | 'outer' | 'hand' | 'back';
+/** 装い。中身は constants/wear.ts */
+export type WearId =
+  | 'sugegasa'
+  | 'bow'
+  | 'fox-mask'
+  | 'cock-mask'
+  | 'plum'
+  | 'wood-sword'
+  | 'fan'
+  | 'happi'
+  | 'crow-mask'
+  | 'monkey-mask'
+  | 'staff'
+  | 'tengu-mask'
+  | 'cloud-haori'
+  | 'mino'
+  | 'antlers'
+  | 'leaf-umbrella'
+  | 'biwa'
+  | 'rabbit-hood'
+  | 'furoshiki'
+  | 'fishing-rod'
+  | 'big-sack'
+  | 'hachimaki'
+  | 'hyottoko-mask'
+  | 'okame-mask'
+  | 'candy-apple'
+  | 'beret'
+  | 'glasses'
+  | 'hoodie'
+  | 'satchel'
+  | 'flower-crown'
+  | 'paper-umbrella'
+  | 'maple-haori'
+  | 'scarf';
+export type Wear = Partial<Record<WearSlot, WearId>>;
+
+/** 境内を歩く分身。選べるものは constants/avatar.ts */
 export interface Avatar {
+  kind: AvatarKind;
+  /** 人のほかの姿で使う */
+  coat: AvatarCoat;
+  /** 髪と肌は、人の姿で使う */
   hair: AvatarHair;
   hairColor: AvatarHairColor;
-  face: AvatarFace;
   skin: AvatarSkin;
   robe: AvatarRobe;
+  wear: Wear;
+  /** お面を、頭の横に寄せずに顔へかぶる */
+  isMasked: boolean;
 }
 
 export type SkySetting = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
@@ -431,6 +480,8 @@ export interface Reward {
   tree?: TreeReward;
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
+  /** はじめて結んだご縁から授かった、分身の装い */
+  wear?: WearId;
 }
 
 export interface TreeReward {

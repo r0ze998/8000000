@@ -332,3 +332,7 @@
   font-size: 14px;
   font-weight: 700;
 }
+
+.completion-wear {
+  grid-template-columns: 64px 1fr auto;
+}

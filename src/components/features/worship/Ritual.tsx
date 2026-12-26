@@ -3,7 +3,7 @@ import { BIRTHDAY_TALE } from '../../../constants/birth';
 import { Festival } from '../../../constants/festivals';
 import { getKami } from '../../../constants/kami';
 import { Gesture, getGestures, nameGestures } from '../../../constants/manner';
-import { DEFAULT_AVATAR } from '../../../constants/avatar';
+import { getShownAvatar } from '../../../utils/wear';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
 import { parseTree } from '../../../constants/trees';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
@@ -106,7 +106,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
   const [bow, setBow] = useState(0);
   const [claps, setClaps] = useState(0);
   const [offering, setOffering] = useState<AvatarAct>('stand');
-  const avatar = state.settings.showAvatar ? state.avatar ?? DEFAULT_AVATAR : null;
+  const avatar = getShownAvatar(state);
 
   const breath = useBreath(count => {
     tapLightly();

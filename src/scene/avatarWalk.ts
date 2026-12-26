@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Gesture } from '../constants/manner';
 import { PartId } from '../types';
-import { Act, createWalk, Ground, planNext, Plan, smoothRoute, Spot } from '../utils/stroll';
+import { Act, createWalk, Ground, planNext, Plan, planOpening, smoothRoute, Spot } from '../utils/stroll';
 import { AvatarFigure, bowPose, clapPose, CROUCH, ease, isBlinking, LOOK_UP, PALMS, Pose, SIT, STAND, walkPose, wavePose } from './avatar';
 
 /** 境内での大きさ。鳥居をくぐれる背の高さにする */
@@ -98,6 +98,7 @@ export class AvatarWalk {
       this.root.position.set(spot.x, this.heightAt(spot.x, spot.y), spot.y);
       this.root.rotation.y = this.heading;
       this.begin({ act: { kind: 'stand' }, route: [spot] });
+      if (isFirst && !this.start) this.open();
       return;
     }
     const here = { x: Math.round(this.root.position.x), y: Math.round(this.root.position.z) };
@@ -120,6 +121,27 @@ export class AvatarWalk {
     this.begin({ act: { kind: 'stand' }, route: [spot] });
   }
 
+  /** 境内を開いたときの姿の案 */
+  draftOpening(): Plan | null {
+    return this.ground && planOpening(this.ground, this.calm ? () => 0 : this.random);
+  }
+
+  /** 境内を開いたとき。本殿へ歩いてくる途中か、手を合わせている所から始める */
+  open(plan = this.draftOpening()) {
+    if (!plan) return;
+    const spot = plan.route[0] as Spot;
+    const next = plan.route[1] ?? (plan.face as Spot);
+    this.hop = null;
+    this.cell = spot;
+    this.root.visible = true;
+    this.root.position.set(spot.x, this.heightAt(spot.x, spot.y), spot.y);
+    this.heading = this.goalHeading = Math.atan2(next.x - spot.x, next.y - spot.y);
+    this.root.rotation.y = this.heading;
+    this.begin(plan);
+    // 歩き出しではなく、歩いている途中から見せる
+    if (this.isWalking) this.travelled = 0.3;
+  }
+
   /** 押されたら足を止め、見ている人のほうを向いて手を振る */
   greet(camera: THREE.Vector3) {
     if (!this.root.visible || this.hop) return;
@@ -135,7 +157,8 @@ export class AvatarWalk {
   update(elapsed: number, delta: number) {
     if (!this.root.visible || !this.ground) return;
     if (this.calm) {
-      this.figure.pose(STAND, 1);
+      // 動きを減らす設定では、手を合わせた姿のまま
+      this.figure.pose(this.plan.act.kind === 'pray' ? PALMS : STAND, 1);
       return;
     }
     this.time += delta;

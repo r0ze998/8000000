@@ -122,8 +122,11 @@ grant execute on function public.has_entitlement(text) to authenticated;
 
 -- 番号は src/constants/products.ts と同じ。店に登録したら、店の番号を入れて is_active にする
 insert into public.products (product_key, kind, period, name, description, entitlement_keys) values
-  ('sanctuary_plus_monthly', 'subscription', 'month', '杜の会 月ごと', '記録の自動の控えと、これから加わる設え', array['cloud_sync', 'sanctuary_plus']),
-  ('sanctuary_plus_yearly', 'subscription', 'year', '杜の会 年ごと', '記録の自動の控えと、これから加わる設え', array['cloud_sync', 'sanctuary_plus']);
+  ('sanctuary_plus_monthly', 'subscription', 'month', '杜の会 月ごと', '記録の自動の控えと、すべての組の装い', array['cloud_sync', 'sanctuary_plus', 'pack:matsuri', 'pack:machi', 'pack:shiki']),
+  ('sanctuary_plus_yearly', 'subscription', 'year', '杜の会 年ごと', '記録の自動の控えと、すべての組の装い', array['cloud_sync', 'sanctuary_plus', 'pack:matsuri', 'pack:machi', 'pack:shiki']),
+  ('pack_matsuri', 'one_time', null, '装いの組 祭りの日', '豆絞りの鉢巻き、ひょっとこの面、おかめの面、りんごあめ', array['pack:matsuri']),
+  ('pack_machi', 'one_time', null, '装いの組 街歩き', 'ベレー帽、丸めがね、重ね着のパーカー、肩かけ鞄', array['pack:machi']),
+  ('pack_shiki', 'one_time', null, '装いの組 四季の装い', '花かんむり、蛇の目傘、紅葉の羽織、毛糸の襟巻き', array['pack:shiki']);
 
 -- =============================================================================
 -- 退会

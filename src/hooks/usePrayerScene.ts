@@ -378,6 +378,7 @@ export function usePrayerScene({ partId, isStanding = false, progress, breath, s
   return { containerRef, status };
 }
 
+/** 祈りの場では、持ち物を置き、面を外して横に掛ける */
 const getAvatarPose = (act: AvatarAct, bow: number, breath: number, clapAge: number): Pose => {
   switch (act) {
     case 'bow':
@@ -391,9 +392,9 @@ const getAvatarPose = (act: AvatarAct, bow: number, breath: number, clapAge: num
       return { ...SEIZA, chest: breath * 0.07 };
     case 'breathe':
       // 吸うと胸がふくらみ、腕がひらく
-      return { ...STAND, chest: breath * 0.12, headX: -breath * 0.12, leftOut: 0.4 + breath * 0.5, rightOut: 0.4 + breath * 0.5 };
+      return { ...STAND, busy: 1, chest: breath * 0.12, headX: -breath * 0.12, leftOut: 0.4 + breath * 0.5, rightOut: 0.4 + breath * 0.5 };
     default:
-      return { ...STAND, headX: act === 'done' ? -0.14 : -0.08 };
+      return { ...STAND, busy: 1, headX: act === 'done' ? -0.14 : -0.08 };
   }
 };
 

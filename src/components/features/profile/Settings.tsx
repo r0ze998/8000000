@@ -103,6 +103,19 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
           />
         </label>
         <label className="profile-row">
+          <span>
+            分身
+            <small>境内を歩き、祈りの場にも立ちます</small>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="profile-switch"
+            checked={state.settings.showAvatar}
+            onChange={event => game.updateSettings({ showAvatar: event.target.checked })}
+          />
+        </label>
+        <label className="profile-row">
           <span>空の色</span>
           <select
             className="profile-select"

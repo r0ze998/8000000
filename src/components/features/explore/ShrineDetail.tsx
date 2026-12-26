@@ -4,6 +4,7 @@ import { describeShrine, findGreatShrine, toYashiroId } from '../../../constants
 import { findEnshrined } from '../../../constants/kami';
 import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { getPart } from '../../../constants/shrineParts';
+import { findGoenWear } from '../../../constants/wear';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Shrine } from '../../../types';
 import { ArrivalReading } from '../../../types/ledger';
@@ -42,6 +43,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const isMemorial = isMemorialShrine(shrine.name);
   const milestone = getNextMilestone(game.state);
   const goen = findGoen(shrine.name);
+  const newWear = goen && game.state.settings.showAvatar && !countGoen(game.state.visits).has(goen.id) ? findGoenWear(goen.id) : undefined;
   const isUjigami = game.state.ujigami?.shrineId === shrine.id;
   const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
   const lastWord = listVisitWords(game.state.visits, shrine.id)[0];
@@ -97,6 +99,12 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       )}
 
       {goen && <GoenNote goen={goen} shrines={countGoen(game.state.visits).get(goen.id) ?? 0} isVisited={visits.length > 0} isShort={Boolean(great)} />}
+      {newWear && (
+        <p className="shrine-detail-wear">
+          <PartThumb id={`wear-${newWear.id}`} size={40} />
+          はじめてのご縁に、分身の「{newWear.name}」も授かります
+        </p>
+      )}
 
       {(lastVisit || (!great && (isMemorial || milestone))) && (
         <p className="shrine-detail-gift">

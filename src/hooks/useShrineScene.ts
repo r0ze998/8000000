@@ -10,12 +10,12 @@ import { createLand, createPlaced } from '../scene/precinct';
 import { createAvatar } from '../scene/avatar';
 import { AvatarWalk } from '../scene/avatarWalk';
 import { buildSign, SignId } from '../scene/signs';
-import { disposeObject, Inset, Stage } from '../scene/stage';
+import { disposeObject, FOLLOW_DISTANCE, Inset, Stage, toFollowDirection } from '../scene/stage';
 import { buildUjigami } from '../scene/ujigami';
 import { Gesture } from '../constants/manner';
 import { Avatar, GuestId, PartId, PlacedPart, Season, Sky, Trace, Ujigami } from '../types';
 import { PresentGuest } from '../utils/guests';
-import { Act } from '../utils/stroll';
+import { Act, Plan, Spot } from '../utils/stroll';
 
 export interface Cell {
   x: number;
@@ -57,6 +57,8 @@ interface ShrineSceneOptions {
   gestures?: Gesture[];
   /** 分身に寄って、追いかける */
   isAvatarFocused?: boolean;
+  /** 開いたときに、分身のそばから見せる */
+  isOpening?: boolean;
   onAvatarTap?: () => void;
   onAvatarAct?: (act: Act) => void;
   interactive?: boolean;
@@ -87,6 +89,80 @@ const NO_GUESTS: PresentGuest[] = [];
 const NO_TRACES: Trace[] = [];
 const NO_GESTURES: Gesture[] = [];
 /** 分身を押せる範囲の半径と、その中心の高さ */
+/** これより長く離れていたら、戻ったときにも開く場面を見せる */
+const REOPEN_AFTER = 5 * 60 * 1000;
+/** 開く場面で比べる、道の数 */
+const OPENING_DRAFTS = 12;
+/** 進む向きから見た視点の方角。0 は真正面 */
+const OPENING_TURNS = [0.6, 1, 1.4, 1.8, 2.3, 2.8].flatMap(turn => [turn, -turn]);
+/** 視点の高さ。物に囲まれているときは、上から見る */
+const OPENING_RISES = [0.42, 0.75];
+/** これより良い組み合わせが見つかったら、比べるのをやめる */
+const OPENING_ENOUGH = 0.12;
+/** 比べるのにかけてよい時間（ミリ秒）。過ぎたら、それまでで最も良いものにする */
+const OPENING_BUDGET = 150;
+
+const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+interface Opening {
+  plan: Plan;
+  view: THREE.Vector3;
+}
+
+/** 物に隠れず、顔の見える道と視点の組み合わせを選ぶ */
+const chooseOpening = (walk: AvatarWalk, objects: THREE.Object3D[]): Opening | null => {
+  const things = objects.map(object => ({ object, box: new THREE.Box3().setFromObject(object) }));
+  const raycaster = new THREE.Raycaster();
+  raycaster.far = FOLLOW_DISTANCE;
+  const isHidden = ({ x, y }: Spot, view: THREE.Vector3) =>
+    [0.78, 0.5, 0.22].some(height => {
+      // 面は外側からしか当たらないので、カメラのほうから調べる
+      raycaster.set(new THREE.Vector3(x, height, y).addScaledVector(view, FOLLOW_DISTANCE), view.clone().negate());
+      return things.some(({ object, box }) => raycaster.ray.intersectsBox(box) && raycaster.intersectObject(object, true).length > 0);
+    });
+  let best: Opening | null = null;
+  let least = Infinity;
+  const known = new Set<string>();
+  const deadline = performance.now() + OPENING_BUDGET;
+  for (let i = 0; i < OPENING_DRAFTS && least > OPENING_ENOUGH; i += 1) {
+    const plan = walk.draftOpening();
+    if (!plan) break;
+    const key = JSON.stringify(plan.route);
+    if (known.has(key)) continue;
+    known.add(key);
+    const [from, next = plan.face as Spot] = plan.route as [Spot, Spot?];
+    const facing = Math.atan2(next.x - from.x, next.y - from.y);
+    // そばにいる間に通る所は、どこでも見えること。手を合わせるときは、おじぎで頭が前へ出る
+    const near = plan.route.slice(0, 3);
+    const spots = near.flatMap((spot, k) => {
+      const before = near[k - 1];
+      return before ? [{ x: (before.x + spot.x) / 2, y: (before.y + spot.y) / 2 }, spot] : [spot];
+    });
+    if (near.length === 1) spots.push({ x: from.x + Math.sin(facing) * 0.25, y: from.y + Math.cos(facing) * 0.25 });
+    // 角を曲がっても、後ろ姿にならないこと
+    const last = near[near.length - 1] as Spot;
+    const corner = near[near.length - 2];
+    const lastFacing = corner ? Math.atan2(last.x - corner.x, last.y - corner.y) : facing;
+    for (const rise of OPENING_RISES) {
+      for (const turn of OPENING_TURNS) {
+        const penalty = Math.max(0, Math.max(Math.abs(turn), turnBetween(facing + turn, lastFacing)) - 1.2) * 0.5 + (rise - 0.42) * 0.3;
+        if (penalty >= least) continue;
+        if (best && performance.now() > deadline) return best;
+        const view = toFollowDirection(facing + turn, rise);
+        let score = penalty;
+        for (const spot of spots) {
+          if (score >= least) break;
+          if (isHidden(spot, view)) score += 2 / spots.length;
+        }
+        if (score < least) {
+          least = score;
+          best = { plan, view };
+        }
+      }
+    }
+  }
+  return best;
+};
 const AVATAR_TAP = { radius: 0.4, height: 0.36 } as const;
 const cellKey = ({ x, y }: Cell) => `${x},${y}`;
 
@@ -114,6 +190,7 @@ export function useShrineScene({
   isTraveling = false,
   gestures = NO_GESTURES,
   isAvatarFocused = false,
+  isOpening = false,
   onAvatarTap,
   onAvatarAct,
   interactive = true,
@@ -261,8 +338,11 @@ export function useShrineScene({
       if (walk?.root.visible && !isPlacingRef.current && onAvatarTapRef.current) {
         const center = walk.root.position.clone();
         center.y += AVATAR_TAP.height;
-        const hit = raycaster.ray.intersectSphere(new THREE.Sphere(center, AVATAR_TAP.radius), new THREE.Vector3());
-        if (hit && hit.distanceTo(stage.camera.position) - 0.4 < nearest) {
+        // 物の上を押したときは、姿そのものに当たったときだけ。何もない所なら、少し外側でも応える
+        const isHit = partCell
+          ? (raycaster.intersectObject(walk.root, true)[0]?.distance ?? Infinity) < nearest
+          : raycaster.ray.intersectsSphere(new THREE.Sphere(center, AVATAR_TAP.radius));
+        if (isHit) {
           walk.greet(stage.camera.position);
           onAvatarTapRef.current();
           return;
@@ -511,6 +591,39 @@ export function useShrineScene({
       gestures: gestureKey ? (gestureKey.split(',') as Gesture[]) : []
     });
   }, [avatarKey, isTraveling, radius, placed, guestKey, traceKey, isNight, gestureKey]);
+
+  // 開いたときと、しばらく離れて戻ったとき、分身のそばから見せる
+  const isBusyRef = useRef(false);
+  isBusyRef.current = openCells.length > 0 || focusCell !== null || Boolean(focusGuest || focusTrace) || isAvatarFocused;
+  useEffect(() => {
+    if (!isOpening) return undefined;
+    const show = () => {
+      const [stage, walk] = [stageRef.current, walkRef.current];
+      if (!stage || !walk?.root.visible || isBusyRef.current) return;
+      stage.root.updateMatrixWorld(true);
+      const land = landRef.current;
+      const opening = chooseOpening(walk, [...Array.from(partsRef.current.values()).map(({ object }) => object), ...(land ? [land] : [])]);
+      if (!opening) return;
+      walk.open(opening.plan);
+      stage.open(walk.root, opening.view);
+    };
+    show();
+    let leftAt = 0;
+    const handleVisibility = () => {
+      if (document.hidden) leftAt = Date.now();
+      else if (leftAt && Date.now() - leftAt > REOPEN_AFTER && !isBusyRef.current) {
+        show();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+    // はじめの1度だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // 置く所を選びはじめたら、場面を切り上げる
+  useEffect(() => {
+    if (openCells.length > 0 || focusCell) stageRef.current?.endOpening();
+  }, [openCells, focusCell]);
 
   // 選んだ分身か来客か跡に寄り、やめたら全体に戻る
   const wasFocused = useRef(false);

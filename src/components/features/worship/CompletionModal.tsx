@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { DEFAULT_AVATAR } from '../../../constants/avatar';
 import { BIRTHDAY_TALE } from '../../../constants/birth';
 import { getGreatShrine } from '../../../constants/greatShrines';
 import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../../constants/goen';
@@ -9,14 +10,16 @@ import { findSlip } from '../../../constants/omikuji';
 import { getVisitQuestion } from '../../../constants/ujigami';
 import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
+import { getWear } from '../../../constants/wear';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord } from '../../../types';
+import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord, WearId } from '../../../types';
 import { formatDate, toKanjiNumber } from '../../../utils/formatUtils';
 import { getBirthTurn, isBirthdayPrayer } from '../../../utils/birth';
 import { getPresentGuests } from '../../../utils/guests';
 import { canDrawOmikuji, findTreePrayers, getNextLandStage } from '../../../utils/shrineGame';
 import { getSeason } from '../../../utils/skyUtils';
 import { countVisitDays, getTale, getTie, listVisitWords } from '../../../utils/ujigami';
+import { toggleWear } from '../../../utils/wear';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
 import Phrase from '../../common/Phrase';
@@ -180,6 +183,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           {visit && <VisitWord key={visit.id} visit={visit} game={game} />}
           {waited > 0 && <p className="completion-lead">心に留めてから{waited}日目の参拝です</p>}
           {reward.goen && <GoenNote goen={reward.goen} />}
+          {reward.wear && game.state.settings.showAvatar && <WearNote id={reward.wear} game={game} />}
           {!firstPart && <p className="completion-lead">参拝帳に記録しました</p>}
           {firstPart && getNextLandStage(game.state.culturalCapital) && (
             <p className="completion-lead">文化資本 +{reward.culturalCapital}</p>
@@ -286,6 +290,25 @@ const GoenNote: React.FC<{ goen: GoenProgress }> = ({ goen: { id, shrines, level
       )}
       {next && <small>あと{next.shrines - shrines}社で「{next.suffix}」に育ちます</small>}
     </p>
+  );
+};
+
+/** 参拝で授かった、分身の装い。その場で着けられる */
+const WearNote: React.FC<{ id: WearId; game: ShrineGame }> = ({ id, game }) => {
+  const { name, slot } = getWear(id);
+  const avatar = game.state.avatar ?? DEFAULT_AVATAR;
+  const isWorn = avatar.wear[slot] === id;
+  return (
+    <div className="completion-kami completion-wear">
+      <PartThumb id={`wear-${id}`} size={64} />
+      <p>
+        分身の装いを授かりました
+        <b>{name}</b>
+      </p>
+      <button type="button" className="button button-small" aria-pressed={isWorn} onClick={() => game.setAvatar(toggleWear(avatar, id))}>
+        {isWorn ? '外す' : '着ける'}
+      </button>
+    </div>
   );
 };
 

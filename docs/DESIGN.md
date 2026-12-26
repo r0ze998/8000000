@@ -1,4 +1,4 @@
-# 8000000 設計メモ（v3.9）
+# 8000000 設計メモ（v3.11）
 
 祈りと参拝で、自分の神社を育てるアプリ。中心の流れは1つだけにした。
 
@@ -210,12 +210,38 @@
 
 データは `src/data/greatShrines.json` に1社1行で置き、直接書き直す。列は順に、Wikidata の番号、名前、本殿の形、屋根、塗り、鳥居、景色、様式の名、社格、祭神、別の社の番号、都道府県。記号の意味は `src/types/index.ts`、本殿の形は `src/scene/honden.ts`、景色は `src/scene/shrineFeatures.ts` にある。書き間違いは `src/constants/greatShrines.test.ts` が見つける。
 
+## 分身
+
+境内を歩く、もう一人の自分。箱庭の木や社と同じ細かさの、小さな人形として作る。顔は点の目だけにし、細工は髪と着物に置く。大きな目や表情を足すと、分身だけが別の絵に見えた。
+
+- **姿**（`src/constants/avatar.ts`）: 人、狐、狸、猫、兎、木霊。人は髪型、髪の色、肌を選ぶ。性別は聞かず、肌や髪に国の名は付けない。どれもはじめから誰でも選べ、いつでも選び直せる。狐も兎も神さまの使いではなく、境内で遊ぶただの子。
+- **境内で**: 参道を歩き、木のそばで休み、来客を見て、本殿で手を合わせる。押すと近づき、手を振る。歩き方の規則は `src/utils/stroll.ts`。留守のあいだ待っていた、さびしかった、とは言わない。
+- **開いたとき**: 分身のそばから始まり、4秒ほどで島全体へ引く。分身はもう歩いているか、手を合わせている。止まって待っている姿からは始めない。道と視点の組み合わせをいくつか比べ、物に隠れず顔の見えるものを選ぶ（`useShrineScene` の `chooseOpening`）。画面に触れると、すぐに引く。見せるのは、アプリを開いたときと、5分より長く離れて戻ったときだけ。動きを減らす設定では、手を合わせた姿を島全体の中で見せる。
+- **祈りの場で**: 選んだ作法のとおりに、礼と拍手をする。そのあいだは目を閉じ、持ち物を置き、面を横へ外す。
+- **参拝した日**: 笠、蓑、包みの旅姿になる。本人が何か着けている所は、そのままにする。
+- 設定で隠せる。選んだ姿は、端末と記録の控えにだけ残り、クラウド用の控えには入れない。
+
+### 装い
+
+かぶりもの、お面、羽織りもの、手に持つもの、背に負うものの5か所に、1つずつ着ける（`src/constants/wear.ts`、33点）。
+
+| 手に入れ方 | 点数 | 決まり |
+| --- | --- | --- |
+| ご縁をはじめて結ぶ | 21 | 21のご縁に1つずつ。お稲荷さんなら狐の面、天神さまなら梅の枝。前の参拝の分も、記録からさかのぼって授かる |
+| 買い切りの組 | 12 | 祭りの日、街歩き、四季の装いの3組に4つずつ。杜の会の会員は、続けているあいだ3組とも着られる |
+
+- 見た目だけのもので、強さや珍しさの差はない。くじにもしない。
+- 参拝で授かるものは売らない。売るものは、参拝では授からない。お守りなど、神社の授与品にあたるものは作らない。
+- 手もとに無い装いも、姿の画面で試着できる。決めるときに外れる。
+- 持っている装いは保存しない。授かった分は参拝の記録から、買った分は店で確かめた結果から、毎回数える（`src/utils/wear.ts`）。
+- 面は頭の横に掛ける。「顔にかぶる」にすると、祈るとき以外は顔に着ける。
+
 ## 慰霊の神社
 
 靖国神社、護国神社、招魂社、忠魂社は、戦没者を慰霊する場なので、遊びの対象にしない。名前で見分け（`src/constants/memorialShrines.ts`）、どの社にも同じ扱いをする。
 
 - 地図、検索、参拝の記録、経路はほかの神社と同じ
-- 写し、部品、文化資本、おみくじ、ご縁の対象にしない
+- 写し、部品、文化資本、おみくじ、ご縁、分身の装いの対象にしない
 - 節目（参拝した神社の数でもらえる建物）の数に入れない。間に参拝しても、節目を飛ばさない
 - 3.1 で授けた写しは、記録を読むときに取り除く
 
@@ -238,7 +264,7 @@
 
 まだ何も売っていない。画面は「使えるか」（`hasEntitlement`）だけを尋ね、どの店で買ったかを知らずに済む形だけを用意した。
 
-- 売るのは、記録の自動の控えと、設え。祈り、参拝、木の育ち、おみくじは売らない。
+- 売るのは、記録の自動の控えと、分身の装いの組。組の中身はすべて見せ、試着もできる。店につながらないあいだは「準備中」と出す。祈り、参拝、木の育ち、おみくじは売らない。
 - 広告の配信網、くじ引きの品、珍しさの差、近道は置かない。
 - 圏外で期限が来ても、更新を確かめられるまで3日は使える。
 - 取引の表は書き足すだけにし、返金も新しい行にする。いま使える権利は、そこから組み立て直せる。
@@ -272,6 +298,8 @@
 | 正規化した JSON | [canonicalize](https://github.com/erdtman/canonicalize)、[canonjson](https://github.com/danfry1/canonjson) | 自作。扱うのは自分で作った値だけで、数十行で済む。canonicalize は新しい命令（`isWellFormed`）を使い、古い端末で止まる。結果が同じことは確かめた |
 | UUIDv7 | [uuidv7](https://github.com/LiosK/uuidv7)、[uuid](https://github.com/uuidjs/uuid)、[postgres-uuidv7-sql](https://github.com/dverite/postgres-uuidv7-sql) | 自作。時刻のうしろを数えて、同じミリ秒でも並びを守る考え方を参考にした |
 | 課金 | [purchases-capacitor](https://github.com/RevenueCat/purchases-capacitor)、[capacitor-native-purchases](https://github.com/Cap-go/capacitor-native-purchases)、[capacitor-revenuecat-supabase-starter](https://github.com/ujockn/capacitor-revenuecat-supabase-starter) | purchases-capacitor を差し込める形だけを作った。鍵が決まるまで、部品は入れない |
+| 分身 | [hinagata](https://github.com/saori-subaru/hinagata)、[three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion)、神さまの姿で比べた3つ | 自作。骨組みに服を貼るのではなく、頭、胴、裾、腕、足を別々に組んで関節で回す。装いは、付ける部分の子にするだけで動きについてくる |
+| 装いの着せ替え | [r3f-ultimate-character-configurator](https://github.com/wass08/r3f-ultimate-character-configurator)、[human-studio-community](https://github.com/buicongnguyen/human-studio-community)（どちらも説明だけを見た） | 自作。作り込んだ人体の模型に部品を重ねる作りで、手続きで描く小さな人形には合わない。1か所に1つだけ着ける考え方は同じ |
 | 多数の印 | Leaflet.markercluster、PruneCluster、supercluster | supercluster |
 
 ## 絵のつくり
@@ -282,6 +310,7 @@
 - `src/scene/shrineFeatures.ts` … 鳥居の種類、神使、山や海、名物
 - `src/scene/guests.ts` … 来客の姿、立つ場所、動き。神使の多くは、写しに添えたものと同じ形を使う
 - `src/scene/signs.ts` … 72の候と行事の小島。`src/scene/festivals.ts` … 行事の所作の舞台
+- `src/scene/avatarBody.ts` … 分身の体。`src/scene/wear.ts` … 装い。`src/scene/avatar.ts` … 組み立てと姿勢。`src/scene/avatarWalk.ts` … 境内での歩き
 - `src/scene/kami.ts` … 神さまの姿。`src/scene/ujigami.ts` … 氏神さまの小島
 - `src/scene/finds.ts` … 来客が残した跡と、その上に浮かぶ光
 - `src/scene/photo.ts` … 留守の間の写真。立つ場所と撮る向きを、後ろに本殿や置いた物がよく入るように選ぶ

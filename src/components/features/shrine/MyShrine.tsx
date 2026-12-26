@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_AVATAR, toAvatarPicture } from '../../../constants/avatar';
 import { BIRTHDAY, STARS } from '../../../constants/birth';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getFind, toFindId } from '../../../constants/finds';
 import { getGuest, GUESTS } from '../../../constants/guests';
 import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
 import type { FestivalId } from '../../../constants/festivals';
+import { getGestures } from '../../../constants/manner';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -20,10 +22,13 @@ import { getFestival, getKou } from '../../../utils/koyomi';
 import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
+import type { Act } from '../../../utils/stroll';
+import { getShownAvatar } from '../../../utils/wear';
 import {
   canPlaceAt,
   countGoen,
   countInventory,
+  dayKey,
   countRewardedShrines,
   findMemory,
   findTreePrayers,
@@ -40,6 +45,7 @@ import {
 import { countVisitDays, getTie } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import AvatarModal from '../avatar/AvatarModal';
 import BirthModal from '../birth/BirthModal';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
@@ -68,6 +74,9 @@ interface MyShrineProps {
   /** 参拝帳の社記を開く */
   onOpenChronicle: () => void;
 }
+
+/** アプリを開いて、はじめて境内を見せるまで false。画面を行き来するたびには寄らない */
+let hasOpened = false;
 
 type Tray = 'tree' | 'building' | 'other';
 
@@ -132,6 +141,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [isBirthOpen, setIsBirthOpen] = useState(false);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
+  const [isAvatarFocused, setIsAvatarFocused] = useState(false);
+  const [isAvatarOpen, setIsAvatarOpen] = useState(false);
+  const [act, setAct] = useState<Act>({ kind: 'stand' });
+  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart);
+  useEffect(() => {
+    hasOpened = true;
+  }, []);
   const isWide = useMediaQuery('(min-width: 900px)');
   const isShort = useMediaQuery('(max-height: 640px)');
 
@@ -191,6 +207,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusGuest(null);
     setFocusTrace(null);
     setPicked(null);
+    setIsAvatarFocused(false);
   };
 
   const openCells = useMemo(() => {
@@ -232,6 +249,17 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusCell(target);
   };
 
+  const { avatar: savedAvatar, visits, settings } = state;
+  const avatar = useMemo(() => getShownAvatar({ avatar: savedAvatar, visits, settings }), [savedAvatar, visits, settings]);
+  const gestures = useMemo(() => getGestures(settings, ujigami), [settings, ujigami]);
+  const today = dayKey(time);
+  const isTraveling = useMemo(() => visits.some(visit => dayKey(visit.timestamp) === today), [visits, today]);
+  const focusAvatar = (isFocused: boolean) => {
+    setFocusCell(null);
+    clearVisitors();
+    setIsAvatarFocused(isFocused);
+  };
+
   const { containerRef, status } = useShrineScene({
     radius: stage.radius,
     placed: state.placed,
@@ -255,7 +283,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
     guests,
     focusGuest: shownGuest?.id ?? null,
     traces,
-    focusTrace: shownTrace?.guestId ?? null
+    focusTrace: shownTrace?.guestId ?? null,
+    avatar,
+    isTraveling,
+    gestures,
+    isAvatarFocused,
+    isOpening,
+    onAvatarTap: () => focusAvatar(true),
+    onAvatarAct: setAct
   });
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -316,6 +351,25 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setGoenCard(null);
     onSelectPart(null);
     setFocusCell(findCell(id));
+  };
+
+  const describeAct = (): string => {
+    switch (act.kind) {
+      case 'walk':
+        return '境内を歩いています';
+      case 'rest':
+        return `${nameOf(act.partId)}のそばで、休んでいます`;
+      case 'guest':
+        return `${getGuest(act.guestId).name}を見ています`;
+      case 'look':
+        return '空を見上げています';
+      case 'greet':
+        return 'こちらに気づいて、手を振りました';
+      case 'pray':
+        return '本殿の前で、手を合わせています';
+      default:
+        return 'ひと息ついています';
+    }
   };
 
   const describeCell = () => {
@@ -386,6 +440,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
     }
     const wish = state.bookmarks[state.bookmarks.length - 1];
     if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
+    // 分身の姿は、決めるまで勧める。選ばなくても、はじめの姿で歩く
+    if (avatar && !savedAvatar) {
+      return { picture: toAvatarPicture(DEFAULT_AVATAR, 'body'), lead: '境内を、あなたの分身が歩いています', title: '姿を選ぶ', onOpen: () => setIsAvatarOpen(true) };
+    }
     const milestone = getNextMilestone(state);
     if (milestone) {
       const part = milestone.parts[0] as PartId;
@@ -410,7 +468,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const isAway = unopened.length > 0 || traces.length > 0;
   // 背の低い画面で部品も多いと、暦の札に重なる。下の帯からも行ける「祈る」「参拝に行く」に替えて出す
   const isTight = isShort && !isWide && isSplit;
-  const isIdle = !activePart && !shownGuest && !shownTrace && !picked && !focused;
+  const isIdle = !isAvatarFocused && !activePart && !shownGuest && !shownTrace && !picked && !focused;
   const isGoalShown = !isAway && goal && (!isTight || isIdle) && (goal.isPinned || !isTight);
 
   // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
@@ -463,7 +521,20 @@ const MyShrine: React.FC<MyShrineProps> = ({
         )}
       </div>
 
-      <div className="my-shrine-guests" role="group" aria-label="来客">
+      <div className="my-shrine-guests" role="group" aria-label="境内にいるもの">
+        {avatar && (
+          <button
+            type="button"
+            aria-label="分身に近づく"
+            aria-pressed={isAvatarFocused}
+            onClick={() => {
+              onSelectPart(null);
+              focusAvatar(!isAvatarFocused);
+            }}
+          >
+            <PartThumb id={toAvatarPicture(avatar)} size={40} />
+          </button>
+        )}
         {guests.map(({ id }) => (
           <button
             key={id}
@@ -508,6 +579,20 @@ const MyShrine: React.FC<MyShrineProps> = ({
             )}
             <button type="button" className="button button-small" onClick={() => onSelectPart(null)}>
               やめる
+            </button>
+          </div>
+        ) : isAvatarFocused && avatar ? (
+          <div className="my-shrine-guide">
+            <PartThumb id={toAvatarPicture(avatar)} size={52} />
+            <p>
+              <b>
+                あなたの分身
+                {isTraveling && <em>参拝の日</em>}
+              </b>
+              {describeAct()}
+            </p>
+            <button type="button" className="button button-small" onClick={() => setIsAvatarOpen(true)}>
+              着替える
             </button>
           </div>
         ) : shownGuest ? (
@@ -707,6 +792,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           onClose={() => setIsKoyomiOpen(false)}
         />
       )}
+      {isAvatarOpen && <AvatarModal game={game} initialView={savedAvatar ? 'wear' : 'look'} onExplore={onExplore} onClose={() => setIsAvatarOpen(false)} />}
       {isBirthOpen && <BirthModal game={game} now={now} onClose={() => setIsBirthOpen(false)} />}
       {book && (
         <GuestBook

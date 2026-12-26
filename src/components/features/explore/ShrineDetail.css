@@ -121,3 +121,10 @@
 .shrine-detail-ujigami.chosen b {
   color: var(--accent-text);
 }
+
+.shrine-detail-wear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}

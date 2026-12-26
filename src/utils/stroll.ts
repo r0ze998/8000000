@@ -104,6 +104,39 @@ export const createWalk = ({ radius, placed, guests, taken = [] }: Ground) => {
 /** 隣のマスのうち、はじめの視点から見て手前になる順 */
 const besides = ({ x, y }: Spot): Spot[] => [{ x, y: y + 1 }, { x: x + 1, y }, { x: x - 1, y }, { x, y: y - 1 }];
 
+/** 手を合わせる所。本殿のすぐ前に物があれば、その手前から拝む */
+const PRAY_SPOTS: Spot[] = [{ x: 0, y: 1 }, { x: 0, y: 2 }];
+const HONDEN: Spot = { x: 0, y: 0 };
+/** 開いたときに歩いてくる道の、いちばん短い長さと長い長さ */
+const OPENING_STEPS = [2, 4] as const;
+
+/**
+ * 境内を開いたときの姿の案。もう手を合わせているか、本殿へ歩いてくる途中か、境内を散歩している途中。
+ * 歩ける所が無ければ null
+ */
+export const planOpening = (ground: Ground, random: () => number): Plan | null => {
+  const { canStand, findRoute } = createWalk(ground);
+  const front = PRAY_SPOTS.find(canStand);
+  const pray: Plan | null = front ? { act: { kind: 'pray' }, route: [front], face: HONDEN } : null;
+  const chance = random();
+  if (pray && chance < 0.35) return pray;
+
+  const open: Spot[] = [];
+  for (let x = -ground.radius; x <= ground.radius; x += 1) {
+    for (let y = -ground.radius; y <= ground.radius; y += 1) if (canStand({ x, y })) open.push({ x, y });
+  }
+  const goal = front && chance < 0.7 ? front : open[Math.floor(random() * open.length)];
+  if (!goal) return null;
+  const [least, most] = OPENING_STEPS;
+  const routes = open
+    .filter(({ x, y }) => Math.abs(x - goal.x) + Math.abs(y - goal.y) <= most)
+    .map(from => findRoute(from, goal))
+    .filter((route): route is Spot[] => route !== null && route.length > least && route.length <= most + 1);
+  const route = routes[Math.floor(random() * routes.length)];
+  if (!route) return pray;
+  return pray && goal === front ? { ...pray, route } : { act: { kind: 'look' }, route };
+};
+
 /**
  * 次にすること。来客と木と本殿のうち、行ける所から1つ選ぶ。
  * どこへも行けなければ、その場で空を見る
@@ -127,7 +160,7 @@ export const planNext = (ground: Ground, from: Spot, last: Act['kind'] | null, r
   if (shade) offer(isNight ? 6 : 3, { kind: 'rest', partId: shade.partId }, besides(shade).slice(0, 3), ({ x, y }) => ({ x: x * 2 - shade.x, y: y * 2 - shade.y }));
   const guest = pick(ground.guests);
   if (guest) offer(3, { kind: 'guest', guestId: guest.id }, besides(guest), () => ({ x: guest.x, y: guest.y }));
-  offer(2, { kind: 'pray' }, [{ x: 0, y: 1 }], () => ({ x: 0, y: 0 }));
+  offer(2, { kind: 'pray' }, PRAY_SPOTS, () => HONDEN);
 
   const open: Spot[] = [];
   for (let x = -ground.radius; x <= ground.radius; x += 1) {

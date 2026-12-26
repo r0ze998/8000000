@@ -1,6 +1,6 @@
 import { GuestId, PartId, PlacedPart } from '../types';
 import { createRandom } from '../scene/noise';
-import { createWalk, Ground, planNext, smoothRoute } from './stroll';
+import { createWalk, Ground, planNext, planOpening, smoothRoute } from './stroll';
 
 const part = (x: number, y: number, partId: PartId, rotation: PlacedPart['rotation'] = 0): PlacedPart => ({ x, y, partId, rotation });
 const ground = (placed: PlacedPart[], more: Partial<Ground> = {}): Ground => ({ radius: 2, placed, guests: [], ...more });
@@ -61,9 +61,37 @@ test('次にすることは、いつも歩いて行ける所から選ぶ', () =>
 });
 
 test('どこへも行けなければ、その場にいる', () => {
-  const walls = [[1, 2], [-1, 2]].map(([x, y]) => part(x as number, y as number, 'rock-1'));
-  const place = ground([...walls, part(0, 1, 'rock-1')]);
-  expect(planNext(place, { x: 0, y: 2 }, null, createRandom(1))).toEqual({ act: { kind: 'look' }, route: [{ x: 0, y: 2 }] });
+  const place = ground([part(1, 2, 'rock-1'), part(2, 1, 'rock-1')]);
+  expect(planNext(place, { x: 2, y: 2 }, null, createRandom(1))).toEqual({ act: { kind: 'look' }, route: [{ x: 2, y: 2 }] });
+});
+
+test('開いたときは、手を合わせているか、歩いている途中', () => {
+  const place = ground([part(0, 1, 'path-1'), part(0, 2, 'torii-1'), part(1, 1, 'pine-1')], { radius: 3 });
+  const { canStand, findRoute } = createWalk(place);
+  const random = createRandom(5);
+  const lengths = new Set<number>();
+  const kinds = new Set<string>();
+  for (let i = 0; i < 100; i += 1) {
+    const plan = planOpening(place, random);
+    const route = plan?.route ?? [];
+    const goal = route[route.length - 1]!;
+    lengths.add(route.length);
+    kinds.add(plan!.act.kind);
+    const isAtHonden = goal.x === 0 && goal.y === 1;
+    expect(plan?.act.kind === 'pray' ? isAtHonden : route.length > 2).toBe(true);
+    expect(canStand(route[0]!)).toBe(true);
+    expect(findRoute(route[0]!, goal)).toHaveLength(route.length);
+  }
+  expect(Array.from(lengths).sort()).toEqual([1, 3, 4, 5]);
+  expect(Array.from(kinds).sort()).toEqual(['look', 'pray']);
+});
+
+test('本殿の前に物があれば、その手前から拝む。そこにも立てなければ、散歩だけにする', () => {
+  const lantern = part(0, 1, 'rock-1');
+  expect(planOpening(ground([lantern]), () => 0)?.route).toEqual([{ x: 0, y: 2 }]);
+  const blocked = ground([lantern, part(0, 2, 'rock-1')]);
+  const random = createRandom(2);
+  for (let i = 0; i < 30; i += 1) expect(planOpening(blocked, random)?.act.kind).not.toBe('pray');
 });
 
 test('角を丸めても、通るマスの外へ出ない', () => {

@@ -17,6 +17,7 @@ import { findGoen, getGoenLevel, parseGoenPart, toGoenPart } from '../constants/
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
 import { isMemorialShrine } from '../constants/memorialShrines';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
+import { findGoenWear } from '../constants/wear';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { getTreeName, getTreeStage, getVarietyFor, growLook, isTreeId, parseTree, toTreeId, TREE_SPECIES, TREE_STAGES, TreeLook } from '../constants/trees';
 import {
@@ -612,7 +613,9 @@ export const recordVisit = (
   if (yashiro) kept.unshift(yashiro);
 
   const { state: next, reward } = applyReward(visited, isFirstVisit ? VISIT_CAPITAL.first : VISIT_CAPITAL.again, kept);
-  return { state: syncGoen(next), reward: goen ? { ...reward, goen } : reward, isFirstVisit };
+  // はじめて結んだご縁なら、分身の装いも授かる
+  const wear = goen?.isGrown && goen.level === 1 ? findGoenWear(goen.id)?.id : undefined;
+  return { state: syncGoen(next), reward: { ...reward, ...(goen && { goen }), ...(wear && { wear }) }, isFirstVisit };
 };
 
 // =============================================================================

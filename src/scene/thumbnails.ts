@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { parseAvatarPicture } from '../constants/avatar';
+import { isWearId } from '../constants/wear';
 import { parseFind } from '../constants/finds';
 import { isGuestId } from '../constants/guests';
 import { isKamiId } from '../constants/kami';
@@ -13,6 +14,7 @@ import { buildKami } from './kami';
 import { buildPart } from './models';
 import { buildSign, isSignId } from './signs';
 import { disposeObject, Stage } from './stage';
+import { buildWear } from './wear';
 
 const SIZE = 352;
 /** 使わなくなってから片付けるまでの時間 */
@@ -45,13 +47,14 @@ const openStudio = (): Studio => {
 const frame = (camera: THREE.PerspectiveCamera, object: THREE.Object3D) => {
   camera.clearViewOffset();
   camera.updateMatrixWorld();
+  object.updateWorldMatrix(true, true);
   const box = new THREE.Box2();
   const point = new THREE.Vector3();
   object.traverse(child => {
     if (!(child instanceof THREE.Mesh)) return;
     const position = (child.geometry as THREE.BufferGeometry).getAttribute('position');
     for (let i = 0; i < position.count; i += 1) {
-      point.fromBufferAttribute(position as THREE.BufferAttribute, i).project(camera);
+      point.fromBufferAttribute(position as THREE.BufferAttribute, i).applyMatrix4(child.matrixWorld).project(camera);
       box.expandByPoint(new THREE.Vector2(point.x, point.y));
     }
   });
@@ -77,6 +80,8 @@ const closeStudio = () => {
 const build = (id: PictureId) => {
   const kamiId = id.replace(/^kami-/, '');
   if (kamiId !== id && isKamiId(kamiId)) return buildKami(kamiId);
+  const wearId = id.replace(/^wear-/, '');
+  if (wearId !== id && isWearId(wearId)) return buildWear(wearId);
   if (isSignId(id)) return buildSign(id);
   if (isEtoId(id)) return buildEto(id);
   const find = parseFind(id);
@@ -98,7 +103,7 @@ export const renderThumbnail = (id: PictureId): string => {
   const object = figure?.object ?? stage.createObject(build(id), true, false);
   const subject = figure?.subject ?? object;
   // 神さまと分身は、正面に近い向きから
-  const isFacing = figure !== null || id.startsWith('kami-');
+  const isFacing = figure !== null || /^(kami|wear)-/.test(id);
   stage.root.add(object);
   try {
     const sphere = new THREE.Box3().setFromObject(subject).getBoundingSphere(new THREE.Sphere());

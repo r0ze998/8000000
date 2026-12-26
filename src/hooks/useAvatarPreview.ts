@@ -32,8 +32,8 @@ export function useAvatarPreview(avatar: Avatar, sky: Sky, season: Season) {
     next.hideIslets();
     next.fit(1.5, { top: 0, bottom: 0, left: 0, right: 0 });
     const stopFrame = next.onFrame((elapsed, delta) => {
-      next.camera.position.set(0, 1.25, 5.4);
-      next.controls.target.set(0, 0.45, 0);
+      next.camera.position.set(0, 0.95, 4);
+      next.controls.target.set(0, 0.53, 0);
       next.camera.lookAt(next.controls.target);
       const figure = figureRef.current;
       if (!figure) return;

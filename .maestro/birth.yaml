@@ -14,7 +14,7 @@ appId: app.yaoyorozu.shrine
     timeout: 15000
 # いちばん上の年は今年なので、日付は1月1日にする
 - tapOn: "年"
-- tapOn: "20.*年（.*"
+- tapOn: "20.*（.*年）"
 - tapOn: "月"
 - tapOn: "1月"
 - tapOn: "日"
