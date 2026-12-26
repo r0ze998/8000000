@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { getGuest } from '../../../constants/guests';
 import { parseGoenPart } from '../../../constants/goen';
+import { toIslandPicture } from '../../../constants/islands';
 import { getPart } from '../../../constants/shrineParts';
 import { getStageLabel, getVariety, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenId, TreeId } from '../../../types';
 import { ChronicleEntry, getChronicle } from '../../../utils/chronicle';
+import { getIslandName } from '../../../utils/islands';
 import { PartThumb } from '../../common/PartList';
 import VisitSeal from './VisitSeal';
 import './Chronicle.css';
@@ -30,7 +32,7 @@ const PAGE = 40;
 const DAY_MS = 86400000;
 
 const isShown = (filter: Filter, { kind }: ChronicleEntry) =>
-  filter === 'all' || (filter === 'prayer' ? kind === 'prayer' || kind === 'growth' : kind === 'visit' || kind === 'goen');
+  filter === 'all' || (filter === 'prayer' ? kind === 'prayer' || kind === 'growth' : kind === 'visit' || kind === 'goen' || kind === 'island');
 
 const getMonth = (timestamp: number) => {
   const date = new Date(timestamp);
@@ -93,6 +95,8 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
           onOpen: goen ? () => onOpenGoen(goen.goen.id) : undefined
         };
       }
+      case 'island':
+        return { picture: <PartThumb id={toIslandPicture(entry.islandId)} size={64} />, title: `${getIslandName(state, entry.islandId)}へ渡れるようになる` };
       default:
         return { picture: <PartThumb id={entry.guestId} size={64} />, title: `${getGuest(entry.guestId).name}が、はじめて訪れる` };
     }

@@ -18,6 +18,7 @@ import { BIRTHDAY } from '../constants/birth';
 import { OMIKUJI } from '../constants/omikuji';
 import { findGoen, getGoenLevel, parseGoenPart, toGoenPart } from '../constants/goen';
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
+import { ISLANDS } from '../constants/islands';
 import { isMemorialShrine } from '../constants/memorialShrines';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import { findGoenWear } from '../constants/wear';
@@ -51,7 +52,7 @@ type Random = () => number;
 const pick = <T,>(items: T[], random: Random): T =>
   items[Math.min(items.length - 1, Math.floor(random() * items.length))] as T;
 
-const addParts = (inventory: GameState['inventory'], parts: PartId[]) => {
+export const addParts = (inventory: GameState['inventory'], parts: PartId[]) => {
   const next = { ...inventory };
   parts.forEach(id => {
     next[id] = (next[id] ?? 0) + 1;
@@ -60,7 +61,7 @@ const addParts = (inventory: GameState['inventory'], parts: PartId[]) => {
 };
 
 /** 無くなった部品の行は残さない。木は1本ごとに番号が違い、0の行が増えていくため */
-const takeParts = (inventory: GameState['inventory'], parts: PartId[]) => {
+export const takeParts = (inventory: GameState['inventory'], parts: PartId[]) => {
   const next = { ...inventory };
   parts.forEach(id => {
     const rest = (next[id] ?? 0) - 1;
@@ -75,6 +76,7 @@ export const createInitialState = (): GameState => ({
   culturalCapital: 0,
   inventory: addParts({}, STARTER_PARTS),
   placed: [],
+  islands: { shrines: [], names: {} },
   visits: [],
   prayers: [],
   treeNames: {},
@@ -154,8 +156,11 @@ export const storePart = (state: GameState, x: number, y: number): GameState => 
 // 木
 // =============================================================================
 
+/** 境内か小島に置いてある物 */
+const listEnshrined = (state: GameState): Array<{ partId: PartId }> => [...state.placed, ...state.islands.shrines];
+
 const hasPart = (state: GameState, id: PartId): boolean =>
-  (state.inventory[id] ?? 0) > 0 || state.placed.some(item => item.partId === id);
+  (state.inventory[id] ?? 0) > 0 || listEnshrined(state).some(item => item.partId === id);
 
 const listOwnedTrees = (state: GameState): TreeId[] =>
   [...state.placed.map(item => item.partId), ...(Object.keys(state.inventory) as PartId[])].filter(isTreeId);
@@ -276,7 +281,7 @@ export const separateTrees = (state: GameState): GameState =>
   }, state);
 
 export const countOwned = (state: GameState, id: PartId): number =>
-  (state.inventory[id] ?? 0) + state.placed.filter(item => item.partId === id).length;
+  (state.inventory[id] ?? 0) + listEnshrined(state).filter(item => item.partId === id).length;
 
 /** 持ちすぎている部品を除く */
 const limitParts = (state: GameState, parts: PartId[]): PartId[] =>
@@ -544,8 +549,9 @@ export const syncGoen = (state: GameState): GameState =>
     const part = toGoenPart(id, getGoenLevel(shrines) || 1);
     if (hasPart(current, part)) return current;
     const isOld = (partId: string) => parseGoenPart(partId)?.goen.id === id;
-    if (current.placed.some(item => isOld(item.partId))) {
-      return { ...current, placed: current.placed.map(item => (isOld(item.partId) ? { ...item, partId: part } : item)) };
+    if (listEnshrined(current).some(item => isOld(item.partId))) {
+      const grow = <T extends { partId: PartId }>(items: T[]) => items.map(item => (isOld(item.partId) ? { ...item, partId: part } : item));
+      return { ...current, placed: grow(current.placed), islands: { ...current.islands, shrines: grow(current.islands.shrines) } };
     }
     const inventory = Object.fromEntries(Object.entries(current.inventory).filter(([partId]) => !isOld(partId)));
     return { ...current, inventory: addParts(inventory, [part]) };
@@ -631,7 +637,8 @@ export const recordVisit = (
   const { state: next, reward } = applyReward(visited, isFirstVisit ? VISIT_CAPITAL.first : VISIT_CAPITAL.again, kept);
   // はじめて結んだご縁なら、分身の装いも授かる
   const wear = goen?.isGrown && goen.level === 1 ? findGoenWear(goen.id)?.id : undefined;
-  return { state: syncGoen(next), reward: { ...reward, ...(goen && { goen }), ...(wear && { wear }) }, isFirstVisit };
+  const island = isFirstVisit ? ISLANDS.find(item => item.shrines === countRewardedShrines(visited))?.id : undefined;
+  return { state: syncGoen(next), reward: { ...reward, ...(goen && { goen }), ...(wear && { wear }), ...(island && { island }) }, isFirstVisit };
 };
 
 // =============================================================================

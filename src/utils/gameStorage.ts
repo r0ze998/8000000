@@ -5,6 +5,7 @@ import { cleanAvatar } from '../constants/avatar';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
+import { canEnshrine, getIsland, ISLAND_NAME_LENGTH, isIslandId } from '../constants/islands';
 import { DEFAULT_OWN, MANNER_OPTIONS, OWN_LIMITS } from '../constants/manner';
 import { isKamiId } from '../constants/kami';
 import { isGuestId } from '../constants/guests';
@@ -19,6 +20,7 @@ import {
   Bookmark,
   GameState,
   GuestRecord,
+  IslandShrine,
   PartId,
   PlacedPart,
   PrayerRecord,
@@ -133,6 +135,27 @@ const isPhoto = (value: unknown): value is AwayPhoto =>
   value.parts.every(isPlaced) &&
   typeof value.isOpened === 'boolean';
 
+/** 1か所に1つ。置けない物や、無い場所の分は落とす */
+const cleanIslands = (value: unknown): GameState['islands'] => {
+  const taken = new Set<string>();
+  const { shrines, names } = isObject(value) ? value : { shrines: [], names: {} };
+  return {
+    shrines: list(shrines).flatMap((item: unknown): IslandShrine[] => {
+      if (!isObject(item) || !isIslandId(item.islandId) || !isPartId(item.partId) || !canEnshrine(item.partId)) return [];
+      const { islandId, slot, partId } = item;
+      const key = `${islandId}/${slot}`;
+      if (!Number.isInteger(slot) || !getIsland(islandId).slots[slot] || taken.has(key)) return [];
+      taken.add(key);
+      return [{ islandId, slot, partId }];
+    }),
+    names: Object.fromEntries(
+      Object.entries(isObject(names) ? names : {}).filter(
+        ([id, name]) => isIslandId(id) && isText(name) && name.length > 0 && name.length <= ISLAND_NAME_LENGTH
+      )
+    )
+  };
+};
+
 const isShrine = (value: unknown): value is Shrine =>
   isObject(value) &&
   isText(value.id) &&
@@ -163,6 +186,7 @@ export const parseGameState = (value: unknown): GameState | null => {
         taken.add(key);
         return true;
       }),
+    islands: cleanIslands(value.islands),
     visits: list(value.visits).filter(isVisit).map(cleanVisit),
     prayers: list(value.prayers).filter(isPrayer).map(cleanPrayer),
     treeNames: Object.fromEntries(

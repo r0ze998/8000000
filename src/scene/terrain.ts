@@ -270,18 +270,21 @@ export const buildLand = (radius: number, season: Season, ground: Ground, flower
   return builder;
 };
 
-/** 祈りの画面で、木が育つ小さな島 */
-export const buildIslet = (season: Season): ModelBuilder => {
+/** 祈りの画面で、木が育つ小さな島。size は広さの倍率。ground で、地面の色を替える */
+export const buildIslet = (season: Season, size = 1, ground?: [string, string]): ModelBuilder => {
   const builder = new ModelBuilder(season === 'winter');
   const random = createRandom(77);
   const noise = createNoise(5);
   const palette = PALETTES[season];
   const plants = createMesh();
-  const sides = 28;
+  const sides = Math.round(28 * Math.sqrt(size));
+  const [inner, outer] = ground ?? [palette.grass[1], palette.grass[0]];
+  // 広くしても、底は間延びさせない
+  const depth = Math.sqrt(size);
   const layers: Array<[number, number, string]> = [
-    [0, 0.05, palette.grass[1]],
-    [0.8, 0.03, palette.grass[1]],
-    [1.24, -0.02, palette.grass[0]],
+    [0, 0.05, inner],
+    [0.8, 0.03, inner],
+    [1.24, -0.02, outer],
     [1.36, -0.12, palette.grass[2]],
     [1.34, -0.26, palette.grass[2]],
     [1.22, -0.42, '#9c7352'],
@@ -294,8 +297,10 @@ export const buildIslet = (season: Season): ModelBuilder => {
     const [r, y] = layers[k] as [number, number, string];
     const a = ((i % sides) / sides) * Math.PI * 2;
     const rough = noise(Math.cos(a) * 2 + 7, Math.sin(a) * 2 + 7 + (k > 4 ? k * 0.4 : 0)) - 0.5;
-    const spread = r * (1 + rough * (k > 1 ? 0.24 : 0));
-    return new THREE.Vector3(Math.cos(a) * spread, y + (k > 3 ? rough * 0.3 : 0), Math.sin(a) * spread);
+    // 縁の丸みは、広くしても同じ幅に保つ
+    const reach = k === 3 || k === 4 ? 1.24 * size + r - 1.24 : r * size;
+    const spread = reach * (1 + rough * (k > 1 ? 0.24 / size : 0));
+    return new THREE.Vector3(Math.cos(a) * spread, (k > 4 ? y * depth : y) + (k > 3 ? rough * 0.3 : 0), Math.sin(a) * spread);
   };
   const mesh = createMesh();
   const up = new THREE.Vector3(0, 1, 0);
@@ -311,19 +316,20 @@ export const buildIslet = (season: Season): ModelBuilder => {
   }
   builder.raw(mesh);
 
-  for (let i = 0; i < 70; i += 1) {
+  for (let i = 0; i < Math.round(70 * size * size); i += 1) {
     const a = random() * Math.PI * 2;
-    const r = 0.25 + Math.sqrt(random()) * 0.98;
+    const r = (0.25 + Math.sqrt(random()) * 0.98) * size;
     const spot: Vec3 = [Math.cos(a) * r, 0, Math.sin(a) * r];
-    if (random() < 0.68) addTuft(plants, spot, 0.1 + r * 0.05, 5, palette.blade, random);
+    if (random() < 0.68) addTuft(plants, spot, 0.1 + (r / size) * 0.05, 5, palette.blade, random);
     else addPetals(plants, [spot[0], 0.06, spot[2]], 0.045, palette.flowers[i % 3] as string, 5, random);
   }
   builder.raw(plants);
   [[0.95, 0.5, 0.15], [1.08, 0.25, 0.09], [-1.02, -0.3, 0.12]].forEach(([x, z, r]) =>
-    builder.blob(r as number, PEBBLE[1] as string, random, { at: [x as number, 0.03, z as number], size: [1.2, 0.8, 1], snow: true, ground: true })
+    builder.blob(r as number, PEBBLE[1] as string, random, { at: [(x as number) * size, 0.03, (z as number) * size], size: [1.2, 0.8, 1], snow: true, ground: true })
   );
-  [[-0.95, 0.46, 0.2], [0.4, -1.02, 0.24], [-0.7, 0.8, 0.13]].forEach(([x, z, r]) =>
-    builder.leaves([x as number, (r as number) * 0.6, z as number], [(r as number) * 1.1, (r as number) * 0.85, r as number], {
+  // 広い島には社が並ぶので、手前の茂みは植えない
+  [[-0.95, 0.46, 0.2], [0.4, -1.02, 0.24], [-0.7, 0.8, 0.13]].filter(([, z]) => size === 1 || (z as number) < 0).forEach(([x, z, r]) =>
+    builder.leaves([(x as number) * size, (r as number) * 0.6, (z as number) * size], [(r as number) * 1.1, (r as number) * 0.85, r as number], {
       count: 60, leaf: [0.08, 0.11], colors: palette.bush, random,
     })
   );

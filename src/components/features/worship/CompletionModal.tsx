@@ -5,6 +5,7 @@ import { getGreatShrine } from '../../../constants/greatShrines';
 import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../../constants/goen';
 import { getKami } from '../../../constants/kami';
 import { getGuest } from '../../../constants/guests';
+import { getIsland, toIslandPicture } from '../../../constants/islands';
 import { WORD_LENGTH } from '../../../constants/questions';
 import { findSlip } from '../../../constants/omikuji';
 import { getVisitQuestion } from '../../../constants/ujigami';
@@ -12,7 +13,7 @@ import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
 import { getWear } from '../../../constants/wear';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord, WearId } from '../../../types';
+import { GoenProgress, IslandId, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord, WearId } from '../../../types';
 import { formatDate, toKanjiNumber } from '../../../utils/formatUtils';
 import { getBirthTurn, isBirthdayPrayer } from '../../../utils/birth';
 import { getPresentGuests } from '../../../utils/guests';
@@ -44,10 +45,12 @@ interface CompletionModalProps {
   onPlace: (id: PartId) => void;
   /** 境内に置いてある木を見にいく */
   onFind: (id: PartId) => void;
+  /** 渡れるようになった小島を見にいく */
+  onVisitIsland: (id: IslandId) => void;
   onClose: () => void;
 }
 
-const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onClose }) => {
+const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onVisitIsland, onClose }) => {
   const { title, reward } = completion;
   // 言葉を書き足せるので、いまの記録を読む
   const prayer = completion.prayer && game.state.prayers.find(item => item.id === completion.prayer?.id);
@@ -194,6 +197,18 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           {visit && <VisitWord key={visit.id} visit={visit} game={game} />}
           {waited > 0 && <p className="completion-lead">心に留めてから{waited}日目の参拝です</p>}
           {reward.goen && <GoenNote goen={reward.goen} />}
+          {reward.island && (
+            <div className="completion-kami completion-wear">
+              <PartThumb id={toIslandPicture(reward.island)} size={64} />
+              <p>
+                渡れるようになりました
+                <b>{getIsland(reward.island).name}</b>
+              </p>
+              <button type="button" className="button button-small" onClick={() => onVisitIsland(reward.island as IslandId)}>
+                見にいく
+              </button>
+            </div>
+          )}
           {reward.wear && game.state.settings.showAvatar && <WearNote id={reward.wear} game={game} />}
           {!firstPart && <p className="completion-lead">参拝帳に記録しました</p>}
           {firstPart && getNextLandStage(game.state.culturalCapital) && (

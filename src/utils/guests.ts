@@ -4,8 +4,9 @@
 import { FAMILIAR_DAYS, getGuestShrines, Guest, GUESTS, LONG_PRAYER } from '../constants/guests';
 import { toYashiroId } from '../constants/greatShrines';
 import { parseGoenPart } from '../constants/goen';
+import { ISLANDS } from '../constants/islands';
 import { getPartKind } from '../constants/trees';
-import { GameState, GuestId, GuestRecord, PartId, PlacedPart } from '../types';
+import { GameState, GuestId, GuestRecord, IslandId, PartId, PlacedPart } from '../types';
 import { hash } from './hash';
 import { getSeason, getSky } from './skyUtils';
 import { dayKey } from './shrineGame';
@@ -17,19 +18,21 @@ export interface PresentGuest {
   y: number;
 }
 
+/** その部品のそばに来るか。社なら、ゆかりがあるか */
+const isHomeOf = ({ id, at, feature }: Guest, partId: PartId): boolean => {
+  const homes: PartId[] = feature ? getGuestShrines(id).map(toYashiroId) : at;
+  if (homes.includes(getPartKind(partId))) return true;
+  // ご縁の社にも、祠から社へ育つと使いが来る
+  const goen = feature ? parseGoenPart(partId) : null;
+  return goen !== null && goen.level > 1 && goen.goen.features.includes(feature as string);
+};
+
 /** その来客が立てる場所。置き方が合わなければ空 */
 const findSpots = (guest: Guest, placed: PlacedPart[]): PlacedPart[] => {
-  const { beside, feature } = guest;
-  const homes: PartId[] = feature ? getGuestShrines(guest.id).map(toYashiroId) : guest.at;
-  const isHome = (partId: PartId) => {
-    if (homes.includes(getPartKind(partId))) return true;
-    // ご縁の社にも、祠から社へ育つと使いが来る
-    const goen = feature ? parseGoenPart(partId) : null;
-    return goen !== null && goen.level > 1 && goen.goen.features.includes(feature as string);
-  };
+  const { beside } = guest;
   return placed.filter(
     item =>
-      isHome(item.partId) &&
+      isHomeOf(guest, item.partId) &&
       (!beside ||
         placed.some(
           other =>
@@ -70,6 +73,42 @@ export const getPresentGuests = (state: GameState, now: number): PresentGuest[] 
       taken.add(`${x},${y}`);
       return { id: guest.id, x, y };
     });
+};
+
+/** 小島に来ている来客。x と z は、島の中心から見た場所 */
+export interface IslandGuest {
+  id: GuestId;
+  islandId: IslandId;
+  x: number;
+  z: number;
+}
+
+/** 社を祀った小島には、それぞれ1組が来る。境内の来客の数には入れない */
+export const getIslandGuests = (state: GameState, now: number): IslandGuest[] => {
+  const date = new Date(now);
+  const [season, hour] = [getSeason(date), getSky('auto', date)];
+  const turn = `${dayKey(now)}/${hour}`;
+  const present = GUESTS.filter(
+    guest => !guest.beside && (guest.seasons?.includes(season) ?? true) && (guest.hours?.includes(hour) ?? true)
+  );
+  const taken = new Set<GuestId>();
+  return ISLANDS.flatMap(({ id: islandId, tree, root, slots }): IslandGuest[] => {
+    const shrines = state.islands.shrines.filter(item => item.islandId === islandId);
+    if (!shrines.length) return [];
+    const [found] = present
+      .filter(({ id }) => !taken.has(id))
+      .map(guest => {
+        const at = shrines.find(({ partId }) => isHomeOf(guest, partId));
+        const slot = at && slots[at.slot];
+        const spot = slot ? { x: slot.x, z: slot.z } : isHomeOf(guest, tree) ? root : null;
+        return { id: guest.id, spot, order: hash(`${turn}/${islandId}/${guest.id}`) };
+      })
+      .filter(({ spot }) => spot !== null)
+      .sort((a, b) => a.order - b.order);
+    if (!found?.spot) return [];
+    taken.add(found.id);
+    return [{ id: found.id, islandId, ...found.spot }];
+  });
 };
 
 /** 会ったことを帳面に書く。同じ日に何度見ても1回と数える */

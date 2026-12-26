@@ -36,3 +36,18 @@ appId: app.yaoyorozu.shrine
 - tapOn:
     text: "閉じる"
     index: 0
+# 小島へ渡る。まだ1社なので、条件を示す
+- tapOn: "境内"
+- extendedWaitUntil:
+    visible: "小島"
+    timeout: 30000
+- tapOn: "小島"
+- extendedWaitUntil:
+    visible: "境内へ戻る"
+    timeout: 30000
+- assertVisible: "あと.*社"
+- extendedWaitUntil:
+    visible: "描き終わりを待つだけの、出ない文字"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 22-island

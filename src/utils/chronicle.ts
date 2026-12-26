@@ -1,8 +1,10 @@
 // 社記。境内に起きたことを、残してある記録だけから組み立てる
 
 import { findGoen, getGoenLevel, toGoenPart } from '../constants/goen';
+import { ISLANDS } from '../constants/islands';
+import { isMemorialShrine } from '../constants/memorialShrines';
 import { getTreeStage, parseTree, TREE_STAGES } from '../constants/trees';
-import { GameState, GoenPartId, GuestId, PrayerRecord, TreeId, VisitRecord } from '../types';
+import { GameState, GoenPartId, GuestId, IslandId, PrayerRecord, TreeId, VisitRecord } from '../types';
 import { dayKey } from './shrineGame';
 
 export type ChronicleEntry = { id: string; timestamp: number } & (
@@ -11,6 +13,7 @@ export type ChronicleEntry = { id: string; timestamp: number } & (
   | { kind: 'growth'; treeId: TreeId; stage: typeof TREE_STAGES[number] }
   | { kind: 'visit'; visit: VisitRecord; count: number }
   | { kind: 'goen'; partId: GoenPartId }
+  | { kind: 'island'; islandId: IslandId }
   | { kind: 'guest'; guestId: GuestId }
 );
 
@@ -42,6 +45,7 @@ export const getChronicle = (state: GameState): ChronicleEntry[] => {
   trees.forEach((prayers, treeId) => listPromotions(prayers, treeId).forEach(entry => entries.push(entry)));
 
   const seen = new Set<string>();
+  let rewarded = 0;
   const goen = new Map<string, number>();
   [...state.visits]
     .sort((a, b) => a.timestamp - b.timestamp)
@@ -50,6 +54,11 @@ export const getChronicle = (state: GameState): ChronicleEntry[] => {
       const isFirst = !seen.has(shrineId);
       seen.add(shrineId);
       entries.push({ id, timestamp, kind: 'visit', visit, count: isFirst ? seen.size : 0 });
+      if (isFirst && !isMemorialShrine(shrineName)) {
+        rewarded += 1;
+        const island = ISLANDS.find(item => item.shrines === rewarded);
+        if (island) entries.push({ id: `${id}-island`, timestamp, kind: 'island', islandId: island.id });
+      }
       const kin = isFirst ? findGoen(shrineName) : null;
       if (!kin) return;
       const count = (goen.get(kin.id) ?? 0) + 1;

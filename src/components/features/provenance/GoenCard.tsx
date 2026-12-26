@@ -27,7 +27,8 @@ const GoenCard: React.FC<GoenCardProps> = ({ id, game, onPlace, onFind, onOpenSh
   const wear = findGoenWear(id);
   const next = getNextGoenLevel(visits.length);
   const partId = level ? toGoenPart(id, level) : null;
-  const isPlaced = game.state.placed.some(item => item.partId === partId);
+  const isEnshrined = game.state.islands.shrines.some(item => item.partId === partId);
+  const isPlaced = isEnshrined || game.state.placed.some(item => item.partId === partId);
 
   return (
     <Modal title="ご縁" onClose={onClose}>
@@ -77,7 +78,7 @@ const GoenCard: React.FC<GoenCardProps> = ({ id, game, onPlace, onFind, onOpenSh
         {partId &&
           (isPlaced
             ? onFind && (
-                <button type="button" className="button button-primary" onClick={() => onFind(partId)}>境内で見る</button>
+                <button type="button" className="button button-primary" onClick={() => onFind(partId)}>{isEnshrined ? '小島' : '境内'}で見る</button>
               )
             : onPlace && (
                 <button type="button" className="button button-primary" onClick={() => onPlace(partId)}>境内に置く</button>

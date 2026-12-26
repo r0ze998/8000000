@@ -30,7 +30,7 @@ import { STORAGE_KEYS } from './constants';
 import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 
 // Types
-import { GameState, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
+import { GameState, IslandId, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
 import { ArrivalReading } from './types/ledger';
 
 // Utils
@@ -82,6 +82,8 @@ const describeTree = (state: GameState, { id, isNew, isGrown, isPromoted }: Tree
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('myshrine');
   const [selectedPart, setSelectedPart] = useState<PartId | null>(null);
+  /** 開いたときに渡る小島 */
+  const [island, setIsland] = useState<IslandId | null>(null);
   const [foundPart, setFoundPart] = useState<PartId | null>(null);
   const [prayTree, setPrayTree] = useState<TreeId | null>(null);
   const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
@@ -136,6 +138,7 @@ const App: React.FC = () => {
   const openTab = useCallback((tab: TabType) => {
     setSelectedPart(null);
     setFoundPart(null);
+    setIsland(null);
     setFocusShrineId(null);
     setPrayTree(null);
     setActiveTab(tab);
@@ -341,6 +344,7 @@ const App: React.FC = () => {
             now={now}
             selectedPart={selectedPart}
             foundPart={foundPart}
+            initialIsland={island}
             onSelectPart={setSelectedPart}
             onRename={() => setIsRenaming(true)}
             onPray={pray}
@@ -437,6 +441,11 @@ const App: React.FC = () => {
           onFind={id => {
             setCompletion(null);
             findPart(id);
+          }}
+          onVisitIsland={id => {
+            setCompletion(null);
+            openTab('myshrine');
+            setIsland(id);
           }}
           onClose={() => setCompletion(null)}
         />

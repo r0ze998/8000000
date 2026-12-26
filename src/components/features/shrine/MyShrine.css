@@ -116,11 +116,29 @@
   background: var(--accent);
 }
 
-/* 暦の短冊 */
-.my-shrine-koyomi {
+.my-shrine-side {
   position: absolute;
   top: calc(160px + env(safe-area-inset-top));
   left: 18px;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.my-shrine-islands {
+  display: grid;
+  justify-items: center;
+  width: 52px;
+  padding: 4px 0 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 暦の短冊 */
+.my-shrine-koyomi {
   min-width: 44px;
   padding: 14px 8px 12px;
   border-radius: 3px;
@@ -148,6 +166,10 @@
 }
 
 @media (max-height: 640px) {
+  .my-shrine-side {
+    grid-auto-flow: column;
+  }
+
   .my-shrine-koyomi small {
     display: none;
   }
@@ -301,9 +323,12 @@
     left: calc(var(--nav-width) + 28px);
   }
 
-  .my-shrine-koyomi {
+  .my-shrine-side {
     top: 200px;
     left: calc(var(--nav-width) + 32px);
+  }
+
+  .my-shrine-koyomi {
     padding: 18px 12px 16px;
   }
 

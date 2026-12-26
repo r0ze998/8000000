@@ -89,6 +89,16 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     shot('01-welcome');
     await page.getByLabel('あなたの神社の名前').fill('試しの杜');
     await page.getByRole('button', { name: '神社をひらく' }).click();
+    const fox = page.locator('.avatar-lineup button', { hasText: '狐' });
+    await fox.waitFor();
+    await sleep(6000);
+    shot('01-avatar');
+    await fox.click();
+    const enter = page.getByRole('button', { name: 'この姿で境内へ' });
+    await enter.waitFor();
+    await sleep(3000);
+    shot('01-avatar-look');
+    await enter.click();
     await page.locator('.my-shrine-scene canvas').waitFor();
     await sleep(3000);
     shot('02-home');
@@ -109,12 +119,19 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     const visit = page.getByRole('button', { name: '着いたので参拝する' });
     await visit.waitFor();
     // 模擬端末は最初の位置が届くまで時間がかかる
-    for (let i = 0; i < 6 && !(await page.getByText('ようこそお参りくださいました').isVisible()); i += 1) {
+    const scene = page.getByRole('button', { name: '先へ進む' });
+    const isArrived = async () => (await scene.isVisible()) || (await page.getByText('ようこそお参りくださいました').isVisible());
+    for (let i = 0; i < 6 && !(await isArrived()); i += 1) {
       adb('emu', 'geo', 'fix', '139.6993', '35.6764');
       if (await visit.isVisible()) await visit.click({ timeout: 20000 }).catch(() => undefined);
       await sleep(6000);
     }
-    await page.getByText('ようこそお参りくださいました').waitFor({ timeout: 30000 });
+    // 分身が手を合わせる場面。終わるまで待たずに進む
+    if (await scene.isVisible()) {
+      shot('03-visit-scene');
+      await scene.click({ timeout: 20000 }).catch(() => undefined);
+    }
+    await page.getByText('ようこそお参りくださいました').waitFor({ timeout: 60000 });
     await sleep(1500);
     shot('03-visit');
     check('参拝を記録する', true);

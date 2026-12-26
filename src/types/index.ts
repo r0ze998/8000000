@@ -455,6 +455,16 @@ export interface GameSettings {
   showAvatar: boolean;
 }
 
+export type IslandId = 'hana' | 'momiji' | 'matsu' | 'taki';
+
+/** 小島に祀った社 */
+export interface IslandShrine {
+  islandId: IslandId;
+  /** 島の何番目の場所か */
+  slot: number;
+  partId: PartId;
+}
+
 export interface GameState {
   version: 1;
   culturalCapital: number;
@@ -462,6 +472,8 @@ export interface GameState {
   placed: PlacedPart[];
   visits: VisitRecord[];
   prayers: PrayerRecord[];
+  /** 小島に祀った社と、付け替えた島の名 */
+  islands: { shrines: IslandShrine[]; names: Partial<Record<IslandId, string>> };
   /** 木に付けた名前 */
   treeNames: Record<TreeId, string>;
   bookmarks: Bookmark[];
@@ -495,6 +507,8 @@ export interface Reward {
   tree?: TreeReward;
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
+  /** この参拝で渡れるようになった小島 */
+  island?: IslandId;
   /** はじめて結んだご縁から授かった、分身の装い */
   wear?: WearId;
 }

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
 import * as away from '../utils/away';
 import { getStarYear, hasNewTurn } from '../utils/birth';
 import { meetGuests } from '../utils/guests';
+import * as islands from '../utils/islands';
 import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
 import * as rules from '../utils/shrineGame';
 import * as ujigami from '../utils/ujigami';
@@ -66,6 +67,13 @@ export function useShrineGame() {
       },
       rotatePart: (x: number, y: number) => commit(rules.rotatePart(current(), x, y)),
       storePart: (x: number, y: number) => commit(rules.storePart(current(), x, y)),
+      enshrine: (islandId: IslandId, slot: number, partId: PartId) => {
+        const before = current();
+        commit(islands.enshrine(before, islandId, slot, partId));
+        return current() !== before;
+      },
+      removeShrine: (islandId: IslandId, slot: number) => commit(islands.removeShrine(current(), islandId, slot)),
+      nameIsland: (id: IslandId, name: string) => commit(islands.nameIsland(current(), id, name)),
       nameTree: (id: TreeId, name: string) => commit(rules.nameTree(current(), id, name)),
       writeWord: (prayerId: string, word: string) => commit(rules.writeWord(current(), prayerId, word)),
       writeVisitWord: (visitId: string, word: string, question: string) =>

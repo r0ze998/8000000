@@ -7,6 +7,7 @@ import { getGuest, GUESTS } from '../../../constants/guests';
 import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
 import type { FestivalId } from '../../../constants/festivals';
 import { getGestures } from '../../../constants/manner';
+import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constants/islands';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -15,11 +16,11 @@ import { usePhotoImage } from '../../../hooks/usePhotoImage';
 import type { PictureId } from '../../../hooks/usePartThumbnails';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
 import type { SignId } from '../../../scene/signs';
-import { AwayPhoto, GoenId, GuestId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
+import { AwayPhoto, GoenId, GuestId, IslandId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
 import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
 import { getBirthdayWait, getBirthKou, getBirthStar, getBirthTurn, getOwnFestival, hasNewTurn, isBirthday } from '../../../utils/birth';
 import { getFestival, getKou } from '../../../utils/koyomi';
-import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
+import { getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import type { Act } from '../../../utils/stroll';
@@ -44,6 +45,7 @@ import {
   hasVisitedToday,
   listTrees
 } from '../../../utils/shrineGame';
+import { findOpenSlot, getIslandName, getNextIsland, isIslandOpen, listIslandShrines, listOpenIslands } from '../../../utils/islands';
 import { countVisitDays, getTie } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
@@ -53,6 +55,7 @@ import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
 import GuestBook, { GuestBookView } from './GuestBook';
 import UjigamiModal from '../ujigami/UjigamiModal';
+import IslandPanel from './IslandPanel';
 import KoyomiModal from './KoyomiModal';
 import PhotoView from './PhotoView';
 import './MyShrine.css';
@@ -66,6 +69,8 @@ interface MyShrineProps {
   selectedPart: PartId | null;
   /** 開いたときに寄る、置いてある部品 */
   foundPart: PartId | null;
+  /** 開いたときに渡る小島 */
+  initialIsland?: IslandId | null;
   onSelectPart: (id: PartId | null) => void;
   onRename: () => void;
   /** 木を選んでいれば、その木に祈る */
@@ -119,6 +124,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   now,
   selectedPart,
   foundPart,
+  initialIsland,
   onSelectPart,
   onRename,
   onPray,
@@ -146,7 +152,11 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [isAvatarFocused, setIsAvatarFocused] = useState(false);
   const [isAvatarOpen, setIsAvatarOpen] = useState(false);
   const [act, setAct] = useState<Act>({ kind: 'stand' });
-  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart);
+  const foundShrine = state.islands.shrines.find(({ partId }) => partId === foundPart);
+  const [islandId, setIslandId] = useState<IslandId | null>(initialIsland ?? foundShrine?.islandId ?? null);
+  const [islandSlot, setIslandSlot] = useState<number | null>(foundShrine?.slot ?? null);
+  const [islandGuest, setIslandGuest] = useState<GuestId | null>(null);
+  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart && !initialIsland);
   useEffect(() => {
     hasOpened = true;
   }, []);
@@ -192,6 +202,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
   // 会った記録で state が変わっても、顔ぶれは数え直さない
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const guests = useMemo(() => getPresentGuests(state, time), [placed, prayers, time]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const islandGuests = useMemo(() => getIslandGuests(state, time), [state.islands, time]);
   const { meetGuests, returnHome } = game;
   useEffect(() => {
     if (!document.hidden) returnHome();
@@ -199,6 +211,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
   useEffect(() => {
     if (!document.hidden) meetGuests(guests.map(guest => guest.id));
   }, [guests, meetGuests]);
+  // 小島の来客とは、渡って姿を見たら、会ったことになる
+  useEffect(() => {
+    if (islandId && !document.hidden) meetGuests(islandGuests.filter(guest => guest.islandId === islandId).map(({ id }) => id));
+  }, [islandId, islandGuests, meetGuests]);
   const isNew = (id: GuestId) => isFirstMeeting(state.guests[id], time);
   const shownGuest = focusGuest && guests.some(guest => guest.id === focusGuest) ? getGuest(focusGuest) : null;
   const { traces } = state.away;
@@ -223,17 +239,39 @@ const MyShrine: React.FC<MyShrineProps> = ({
     return cells;
   }, [activePart, stage.radius, state]);
 
+  const { sound } = state.settings;
+  const respondToPlace = useCallback(() => {
+    if (sound) {
+      unlockSound();
+      playPlace();
+    }
+    tapLightly();
+  }, [sound]);
   const placeAt = useCallback(
     (cell: Cell) => {
-      if (!activePart || !game.placePart(activePart, cell.x, cell.y)) return;
-      if (game.state.settings.sound) {
-        unlockSound();
-        playPlace();
-      }
-      tapLightly();
+      if (activePart && game.placePart(activePart, cell.x, cell.y)) respondToPlace();
     },
-    [activePart, game]
+    [activePart, game, respondToPlace]
   );
+
+  const islands = useMemo(
+    () =>
+      ISLANDS.map(({ id }) => ({
+        id,
+        isOpen: isIslandOpen(state, id),
+        shrines: listIslandShrines(state, id),
+        guest: islandGuests.find(guest => guest.islandId === id)
+      })),
+    [state, islandGuests]
+  );
+  const visitIsland = (id: IslandId | null) => {
+    onSelectPart(null);
+    setFocusCell(null);
+    clearVisitors();
+    setIslandSlot(null);
+    setIslandGuest(null);
+    setIslandId(id);
+  };
 
   const handleCellTap = (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => {
     if (activePart) {
@@ -267,7 +305,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     placed: state.placed,
     sky,
     season,
-    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
+    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : islandId ? { top: 72, bottom: isShort ? 246 : 322, left: 0, right: 0 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
     openCells,
     focusCell,
     kou: kou.index,
@@ -281,6 +319,17 @@ const MyShrine: React.FC<MyShrineProps> = ({
       isLit: hasVisitedToday(state, ujigami.shrineId, time)
     },
     onUjigamiTap: () => setIsUjigamiOpen(true),
+    islands,
+    islandId,
+    islandSlot: islandId && islandSlot === null && isIslandOpen(state, islandId) ? findOpenSlot(state, islandId) : islandSlot,
+    onIslandTap: hit => {
+      if (!hit || hit.id !== islandId) {
+        visitIsland(hit?.id ?? null);
+        return;
+      }
+      setIslandSlot(hit.slot);
+      setIslandGuest(hit.guest);
+    },
     onCellTap: handleCellTap,
     guests,
     focusGuest: shownGuest?.id ?? null,
@@ -296,6 +345,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
   });
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (islandId) {
+      if (event.key === 'Escape') visitIsland(null);
+      return;
+    }
     const arrow = ARROWS[event.key];
     if (arrow) {
       event.preventDefault();
@@ -351,6 +404,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const findFromCard = (id: PartId) => {
     setTreeCard(null);
     setGoenCard(null);
+    const shrine = state.islands.shrines.find(({ partId }) => partId === id);
+    if (shrine) {
+      visitIsland(shrine.islandId);
+      setIslandSlot(shrine.slot);
+      return;
+    }
     onSelectPart(null);
     setFocusCell(findCell(id));
   };
@@ -440,6 +499,17 @@ const MyShrine: React.FC<MyShrineProps> = ({
     if (!ujigami && prayers.length + state.visits.length > 0) {
       return { picture: 'kami-ubusuna', lead: '祈りに、神さまをお迎えする', title: '氏神さまを決める', onOpen: () => setIsUjigamiOpen(true) };
     }
+    // 渡れるようになった小島に、まだ何も祀っていない
+    const [firstIsland] = listOpenIslands(state);
+    if (firstIsland && !state.islands.shrines.length) {
+      return {
+        picture: toIslandPicture(firstIsland.id),
+        lead: `${getIslandName(state, firstIsland.id)}へ渡れます`,
+        title: '島に社を祀る',
+        isPinned: true,
+        onOpen: () => visitIsland(firstIsland.id)
+      };
+    }
     // もうすぐ届く、手を合わせた日の贈り物
     const days = countPrayedDays(state);
     const gift = getNextPrayerGift(days);
@@ -449,6 +519,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
     const wish = state.bookmarks[state.bookmarks.length - 1];
     if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
     const milestone = getNextMilestone(state);
+    const nextIsland = getNextIsland(state);
+    if (nextIsland && (!milestone || nextIsland.shrines <= milestone.shrines)) {
+      return {
+        picture: toIslandPicture(nextIsland.id),
+        lead: `あと${nextIsland.shrines - countRewardedShrines(state)}社の参拝で渡れる`,
+        title: nextIsland.name,
+        onOpen: () => visitIsland(nextIsland.id)
+      };
+    }
     if (milestone) {
       const part = milestone.parts[0] as PartId;
       return { picture: part, lead: `あと${milestone.shrines - countRewardedShrines(state)}社の参拝で`, title: getPart(part).name, onOpen: onExplore };
@@ -509,6 +588,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
         {shrineName}
       </button>
 
+      {islandId ? (
+        <button type="button" className="island-leave" onClick={() => visitIsland(null)}>
+          <Icon name="chevron" size={20} />
+          境内へ戻る
+        </button>
+      ) : (
+      <>
       <div className="my-shrine-growth">
         <p className="my-shrine-stage">{stage.name}</p>
         {nextStage && (
@@ -562,12 +648,42 @@ const MyShrine: React.FC<MyShrineProps> = ({
         </button>
       </div>
 
-      <button type="button" className="my-shrine-koyomi" onClick={() => setIsKoyomiOpen(true)} aria-label={`暦。いまは${kou.name}、${kou.reading}`}>
-        <span>{festival?.name ?? kou.name}</span>
-        <small>{festival?.reading ?? kou.reading}</small>
-      </button>
+      <div className="my-shrine-side">
+        <button type="button" className="my-shrine-koyomi" onClick={() => setIsKoyomiOpen(true)} aria-label={`暦。いまは${kou.name}、${kou.reading}`}>
+          <span>{festival?.name ?? kou.name}</span>
+          <small>{festival?.reading ?? kou.reading}</small>
+        </button>
+        {countRewardedShrines(state) > 0 && (
+          <button type="button" className="my-shrine-islands" onClick={() => visitIsland((listOpenIslands(state).pop() ?? (ISLANDS[0] as Island)).id)}>
+            <PartThumb id={toIslandPicture('hana')} size={40} />
+            小島
+          </button>
+        )}
+      </div>
+      </>
+      )}
 
       <section className="my-shrine-panel">
+        {islandId ? (
+          <IslandPanel
+            key={islandId}
+            game={game}
+            id={islandId}
+            slot={islandSlot}
+            guest={islandGuest}
+            shrines={others.filter(canEnshrine)}
+            describePart={describePart}
+            getCardOpener={getCardOpener}
+            onSelectSlot={slot => {
+              setIslandSlot(slot);
+              setIslandGuest(null);
+            }}
+            onMove={visitIsland}
+            onEnshrine={respondToPlace}
+            onExplore={onExplore}
+          />
+        ) : (
+          <>
         {activePart ? (
           <div className="my-shrine-guide">
             <p>
@@ -767,6 +883,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
             </span>
             <Icon name="chevron" size={20} />
           </button>
+        )}
+          </>
         )}
       </section>
 
