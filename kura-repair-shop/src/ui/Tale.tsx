@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { L } from '../engine';
 import { say, t } from './i18n';
 import { stir } from './scene/Beat';
-import { DRAW, DUST, HIT, GUEST_IN, SEAT, SNAP, TAPS, VERSES, brushAt, film, seenAt, verseAt } from './scene/film';
+import { DRAW, HIT, GUEST_IN, SEAT, SHINE, SNAP, TAPS, VERSES, brushAt, film, seenAt, verseAt } from './scene/film';
 import { taleKit } from './scene/textures';
 import { useSettings } from './settings';
 import { hushKoto, pluck, rub, sfx } from './sound';
@@ -12,19 +12,19 @@ import { useStore, type TaleId } from './store';
 const l = (ja: string, en: string): L => ({ ja, en });
 /** ここに書く文化の話は、docs/SOURCES.md で裏づけの取れたものだけ。節の数は film の VERSES と揃える */
 const WORDS: Record<TaleId, readonly L[]> = {
-  intro: [l('器は、\nいつか割れる。', 'In time,\nevery vessel breaks.'), l('割れた器を捨てずに、\n漆で継ぐ。', 'Instead of throwing it away,\nit is joined with lacquer.'), l('継ぎ目に、\n金を蒔く。', 'Gold is dusted\nalong the seams.'), l('傷を隠さず、\n「景色」と呼んで楽しむ。', 'The scar is not hidden.\nIt is enjoyed as a landscape, keshiki.')],
-  urushi: [l('漆は、水が抜けて乾くのではない。\n湿り気の中で、ゆっくり固まる。\n雨の日ほど、早い。', 'Lacquer does not dry by losing water.\nIt hardens slowly in damp air,\nand fastest on a rainy day.')],
+  intro: [l('器は、\nいつか割れる。', 'In time,\nevery vessel breaks.'), l('割れた器を捨てずに、\n割れ口に漆を塗って、\n合わせる。', 'Instead of throwing it away,\nthe broken edges are coated\nwith lacquer, and joined.'), l('細く引いた漆が\n乾く前に、金を蒔く。', 'A fine line of lacquer is drawn,\nand before it sets,\ngold is dusted on.'), l('乾いたら、磨く。\n金は、そこで初めて光る。', 'Once dry, it is burnished.\nOnly then does the gold shine.'), l('傷を隠さず、\n「景色」と呼んで楽しむ。', 'The scar is not hidden.\nIt is enjoyed as a landscape, keshiki.')],
+  urushi: [l('漆は、水が抜けて乾くのではない。\n湿り気の中で、ゆっくり固まる。\n雨の日ほど、早い。', 'Lacquer does not dry by losing water.\nIt hardens slowly in damp air,\nand fastest on a rainy day.'), l('塗っては乾かし、乾かしては塗る。\nほんとうの金継ぎは、三か月ほどかかる。\nこの店の暦では、ほんの幾晩か。', 'Coat, wait, and coat again.\nReal kintsugi takes about three months.\nIn this shop, it is only a few nights.')],
   keshiki: [l('金の線を川の流れに見立て、\n茶人は、割れた器に\n新しい景色を見た。', 'Tea masters saw a flowing river\nin the golden line,\na new landscape in a broken bowl.')],
   yobi: [l('足りない所に、\nよその器のかけらを迎える。\n「呼継ぎ」という。', 'Where a piece is missing,\na shard of another vessel is welcomed in.\nThis is yobitsugi.')],
 };
 /** 導入の結びに出す題と、出る時刻 */
-const NAME = l('金継ぎ', 'Kintsugi'), NAMED = 30.4;
+const NAME = l('金継ぎ', 'Kintsugi'), NAMED = 33;
 type Cue = readonly [t: number, f: () => void];
 const notes = (...n: readonly (readonly [number, number, number?])[]): Cue[] => n.map(([at, i, g]) => [at, () => pluck(i, g)]);
 const CUES: Record<TaleId, readonly Cue[]> = {
-  intro: [[0.25, () => sfx.hang()], [HIT, () => sfx.burst()], [SEAT - 0.04, () => sfx.peg()], ...SNAP.map((s): Cue => [s - 0.05, () => sfx.snap()]), [DRAW[0] - 0.15, () => sfx.dip()], ...TAPS.map((s): Cue => [s, () => sfx.flick()]), [DUST[1] - 0.2, () => sfx.full()], [NAMED, () => sfx.done()],
-    ...notes([0.5, 0], [1.6, 3], [7.1, 0], [7.9, 1], [9.55, 2], [10.05, 3], [10.55, 4], [11, 5], [11.5, 6], [12.5, 5], [13.3, 4], [14.1, 3], [15, 1], [16.9, 3], [17.75, 4], [18.6, 5], [19.45, 6], [20.3, 7], [23.1, 5], [23.7, 6], [24.3, 5], [25.5, 3], [26.7, 4], [27.3, 3], [28.8, 2], [NAMED, 0, 0.09], [NAMED + 0.12, 5, 0.08])],
-  urushi: [[5.4, () => sfx.door()], [1.8, () => sfx.drop()], [4.1, () => sfx.drop()], ...notes([0.6, 4], [1.5, 3], [3, 1], [4.6, 0], [7.8, 2], [8.6, 0])],
+  intro: [[0.25, () => sfx.hang()], [HIT, () => sfx.burst()], [SEAT - 0.04, () => sfx.peg()], ...SNAP.map((s): Cue => [s - 0.05, () => sfx.snap()]), [DRAW[0] - 0.15, () => sfx.dip()], ...TAPS.map((s): Cue => [s, () => sfx.flick()]), [SHINE[0] + 0.2, () => sfx.glint()], [SHINE[1] - 0.2, () => sfx.full()], [NAMED, () => sfx.done()],
+    ...notes([0.5, 0], [1.6, 3], [7.1, 0], [7.9, 1], [9.55, 2], [10.05, 3], [10.55, 4], [11, 5], [11.5, 6], [12.5, 5], [13.3, 4], [14.1, 3], [15, 1], [16.9, 3], [17.75, 4], [18.6, 5], [19.45, 6], [20.3, 7], [23.1, 5], [23.7, 6], [24.3, 7], [25.5, 6], [26.7, 5], [28, 3], [29.2, 4], [29.8, 3], [31.3, 2], [NAMED, 0, 0.09], [NAMED + 0.12, 5, 0.08])],
+  urushi: [[5.4, () => sfx.door()], [1.8, () => sfx.drop()], [4.1, () => sfx.drop()], ...notes([0.6, 4], [1.5, 3], [3, 1], [4.6, 0], [7.8, 2], [8.6, 0], [10, 1], [11.2, 3], [12.6, 2], [14, 0])],
   keshiki: [[0.3, () => sfx.glint()], [8.6, () => sfx.done()], ...notes([0.5, 5], [1.1, 6], [1.7, 5], [2.9, 3], [4.1, 4], [4.7, 3], [5.9, 2], [7.4, 3], [8.6, 0, 0.09], [8.7, 5])],
   yobi: [[GUEST_IN - 0.05, () => sfx.snap()], [GUEST_IN + 3.2, () => sfx.full()], ...notes([0.5, 1], [1.4, 2], [2.6, 3], [GUEST_IN, 5], [5, 4], [5.6, 5], [6.8, 6], [8.2, 5], [9.4, 3])],
 };

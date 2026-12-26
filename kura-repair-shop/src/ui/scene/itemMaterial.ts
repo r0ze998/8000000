@@ -11,6 +11,8 @@ const HEAD = /* glsl */ `
 uniform sampler2D uMask, uMap2, uDetail, uMark, uZone;
 /* 来歴：わけ（1 打った・2 火・3 年月）、前の手（1 膠・2 漆）、固めたか、差し込みの工程の番号、使われた姿（1 浮き・2 燻み） */
 uniform float uCauseK, uPastK, uFirm, uStage, uWorn;
+/* 割れ目に詰めたもの（1 麦漆・2 研いだ錆漆）、欠けを埋めたか、語りの場面での金の磨き上がり */
+uniform float uFill, uKoku, uShine;
 uniform float uStep, uTime, uGuide, uHandR, uHandTone, uLeft, uMarkOn, uCoat, uRich, uDone, uMicro;
 uniform vec3 uLine, uHand, uClay;
 uniform vec4 uMarkUv;
@@ -26,6 +28,8 @@ vec4 kMask(vec2 uv){ vec4 m=texture2D(uMask,uv);
   vec2 q=texture2D(uZone,uv).rg; m.g=(1.-smoothstep(.25,1.65,(1.-m.g)*4.))*smoothstep(q.r-.004,q.r+.008,uFront.x); m.b=smoothstep(q.g-.02,q.g+.06,uFront.y);
   #endif
   return m; }
+/* 錆漆の色 */
+vec3 kSabi(float g){ return vec3(.17,.108,.07)*(.72+.56*g); }
 vec3 kDet(float s){ vec3 w=pow(abs(vObjN)+.001,vec3(4.)); w/=w.x+w.y+w.z; vec3 p=vObj*s; return texture2D(uDetail,p.zy).rgb*w.x+texture2D(uDetail,p.xz).rgb*w.y+texture2D(uDetail,p.xy).rgb*w.z; }
 float kEdge(float g,float n){ return smoothstep(.33,.47,g+(n-.5)*.05); }
 /* 汚れの縁を、細かな粒で崩す。粗いマスクでも、際がぼけない */
@@ -37,7 +41,8 @@ float kH(vec2 uv,float n){
   #endif
   #if KIND==0
     float pit=uCauseK>.5&&uCauseK<1.5?texture2D(uZone,uv).g*(1.-smoothstep(.2,.6,m.g))*(1.-vWall)*(.85+.3*n):0.;
-    return -.016*pit+ kGrime(m.r,n)*(.006+.006*n)+.011*smoothstep(.12,1.,m.g)*(1.-vWall)-.004*smoothstep(.86,.97,s.r)*(1.-m.g);
+    pit*=1.-uKoku*step(3.5,uStep); float flat_=step(2.5,uStep)*step(uStep,3.5)*m.b;
+    return -.016*pit+ kGrime(m.r,n)*(.006+.006*n)+.013*smoothstep(.12,1.,m.g)*(1.-.8*flat_)*(1.-vWall)-.004*smoothstep(.86,.97,s.r)*(1.-m.g)*(1.-.45*uFill);
   #elif KIND==1
     return (s.a-.5)*.055*(1.-m.b)-.006*smoothstep(.86,.95,s.r)*(1.-m.g)+.003*smoothstep(.2,.6,m.g);
   #elif KIND==2
@@ -64,7 +69,7 @@ float old=step(.5,uStep)*step(.5,uPastK)*smoothstep(.05,.22,zn.r)*(1.-tarn), kWe
   float L=kEdge(mk.g,grain)*(1.-step(.5,vWall)); float V=kGrime(mk.r,grain);
   if(tarn>.5) V=0.;
   /* 打った欠け・火の脆さ・年月の染み */
-  { float chip=isBlow*smoothstep(.35,.7,zn.g+(grain-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,uClay*(.55+.75*grain),chip*(1.-L)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.77,.7),isBlow*smoothstep(.1,.4,zn.g)*(1.-chip)*step(.52,det2.b)*.7*(1.-L));
+  { float chip=isBlow*smoothstep(.35,.7,zn.g+(grain-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,mix(uClay*(.55+.75*grain),kSabi(grain),uKoku*step(3.5,uStep)),chip*(1.-L)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.77,.7),isBlow*(1.-uKoku*step(3.5,uStep))*smoothstep(.1,.4,zn.g)*(1.-chip)*step(.52,det2.b)*.7*(1.-L));
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(uClay*.42,vec3(.045,.036,.032),det.b)*(.6+.8*grain),isFire*smoothstep(.15,.85,zn.g+(grain-.5)*.7)*mix(.85,.5,uFirm)*(1.-L));
     diffuseColor.rgb*=mix(vec3(1.),vec3(.56,.36,.2),isTime*zn.g*.8*(1.-L)); }
   vec3 dust=mix(vec3(.3,.25,.185),vec3(.04,.034,.028),st.b); dust=mix(dust,vec3(.1,.075,.045),smoothstep(.35,.7,st.g)*.8); dust=mix(dust,vec3(.075,.105,.03),smoothstep(.72,.95,st.g)*smoothstep(.35,.7,st.b)*.85);
@@ -74,7 +79,7 @@ float old=step(.5,uStep)*step(.5,uPastK)*smoothstep(.05,.22,zn.r)*(1.-tarn), kWe
   diffuseColor.rgb=mix(diffuseColor.rgb,dust*(.6+.8*grain),V*.96); diffuseColor.rgb=mix(diffuseColor.rgb,dust*1.3,smoothstep(0.,.3,mk.r)*.34*(.5+grain)*(1.-V));
   diffuseColor.rgb*=1.-.3*wet;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.48,.45),mk.a*.4*(.4+det2.b));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.008,.006),seam*(1.-L)*.92);
+  diffuseColor.rgb=mix(diffuseColor.rgb,uFill<1.5?mix(vec3(.012,.008,.006),vec3(.1,.052,.024)*(.6+.8*grain),uFill):kSabi(grain),seam*(1.-L)*.92);
   kDirt=V*(1.-.9*old); kGloss=max(wet,V*old);
 #elif KIND==1
   float L=kEdge(mk.g,grain)*(1.-soaking); float V=mk.r*(1.-old), tape=old*smoothstep(.12,.3,mk.r)*(gl_FrontFacing?1.:0.);
@@ -131,25 +136,35 @@ float kMetal=0., kRough=-1.;
 #if KIND==0 || KIND==2
 {
   /* 線：濡れた漆 → 研いだ漆 → 蒔いた金属 */
-  vec3 ur=vec3(.022,.009,.005); float sand=mk.b, pow_=0.;
+  vec3 ur=vec3(.022,.009,.005); float sand=mk.b, shine=1., sink=0.;
   #if KIND==0
-    float gilt=step(3.5,uStep)*smoothstep(.25,.75,mk.b+(grain-.5)*.35);
-    kRough=uStep<2.5?.07:mix(.55,.2,uStep>3.5?1.:sand);
+    /* 錆漆（埋める・研ぐ）→ 弁柄を混ぜた漆の薄い線 → 蒔いたままの粉 → 磨いた金。厚く溜まった漆には、粉が沈んで赤が勝つ */
+    float gilt=uStep<4.5?0.:uStep<5.5?smoothstep(.25,.75,mk.b+(grain-.5)*.35):smoothstep(.2,.42,mk.b+(grain-.5)*.1); shine=uStep<5.5?0.:smoothstep(.56,.94,mk.b);
+    float thick=smoothstep(.56,.82,mk.g+(grain-.5)*.06); sink=smoothstep(.7,.84,mk.g+(grain-.5)*.16+(det2.b-.5)*.1);
+    if(uStep>1.5&&uStep<3.5){ ur=mix(kSabi(grain),kSabi(grain)*1.25,sand); kRough=mix(.92,.6,sand); }
+    else if(uStep>3.5){ ur=uRich<-.5&&uRich>-1.5?uLine*mix(1.12,.5,thick):mix(vec3(.2,.024,.012),vec3(.052,.006,.004),thick); kRough=mix(.2,.035,thick); }
+    else kRough=.07;
     #ifdef TALE
     /* 金の下に引く、弁柄を混ぜた赤い漆。蒔くまでは濡れて光る。粉の着いたばかりの際は明るい */
-    ur=vec3(.115,.011,.006); kRough=mix(.06,.2,gilt); { vec2 q=texture2D(uZone,vMapUv).rg; float e=(uFront.y-q.g)/.05, w=fract(q.r-uFront.w+.5)-.5; kGlow+=vec3(1.,.6,.2)*L*gilt*(step(uFront.y,1.1)*.7*exp(-e*e)+step(.001,uFront.w)*.42*exp(-w*w*(w>0.?2600.:120.))*(.6+.8*det2.b)); }
+    gilt=smoothstep(.25,.75,mk.b+(grain-.5)*.35); shine=uShine; sink=0.; ur=vec3(.115,.011,.006); kRough=.06; { vec2 q=texture2D(uZone,vMapUv).rg; float e=(uFront.y-q.g)/.05, w=fract(q.r-uFront.w+.5)-.5; kGlow+=vec3(1.,.6,.2)*L*gilt*(step(uFront.y,1.1)*.7*exp(-e*e)+step(.001,uFront.w)*.42*exp(-w*w*(w>0.?2600.:120.))*(.6+.8*det2.b)); }
     #endif
   #else
     float gilt=1.; kRough=.3;
   #endif
-  vec3 lc=mix(ur,uLine,gilt); { float tr=tarn*smoothstep(.1,.75,mk.r+(grain-.5)*.35); lc=mix(lc,mix(vec3(.085,.07,.078),vec3(.2,.13,.09),det.b),tr); kRough=mix(kRough,.5,tr); }
+  vec3 lc=mix(ur,uLine*mix(vec3(.5,.44,.42)*(.8+.4*grain),vec3(1.),shine),gilt*(1.-.86*sink)); gilt*=1.-.86*sink; { float tr=tarn*smoothstep(.1,.75,mk.r+(grain-.5)*.35); lc=mix(lc,mix(vec3(.085,.07,.078),vec3(.2,.13,.09),det.b),tr); kRough=mix(kRough,.5,tr); }
   diffuseColor.rgb=mix(diffuseColor.rgb,lc,L); kLine=L;
   /* 共直し：釉の色を合わせて、線を消す。近くで見ると、ほんの少しだけ明るい */
   if(uRich<-1.5&&gilt>0.){ diffuseColor.rgb=mix(diffuseColor.rgb,mix(ur,kBase*vec3(1.05,1.03,.98),gilt),L); kLine=L*.35; kRough=.24; }
-  else if(uRich>=0.){ kMetal=gilt*.88; kRough=mix(kRough,.3+.2*det2.b,gilt); } else kRough=mix(kRough,.12,gilt);
+  else if(uRich>=0.){ kMetal=gilt*mix(.3,.88,shine); kRough=mix(kRough,mix(.86,.3+.2*det2.b,shine),gilt); } else kRough=mix(kRough,mix(.6,.12,shine),gilt);
 }
 #endif
-if(vWall>.5){ diffuseColor.rgb=uClay*(.6+.8*grain); }
+/* 割れ口。麦漆を塗った所は、飴色に濡れる */
+float glued=0.;
+if(vWall>.5){ glued=smoothstep(1.25,1.7,vWall+(grain-.5)*.3);
+#ifdef TALE
+glued=min(uFill,1.)*smoothstep(.2,.6,uFill+grain*.4);
+#endif
+diffuseColor.rgb=mix(uClay*(.6+.8*grain),vec3(.15,.07,.028)*(.6+.8*det2.b),glued); if(uStep>.5&&uStep<1.5&&uStage<.5) kGlow+=vec3(1.,.6,.2)*uGuide*(1.-glued)*(.17+.13*sin(uTime*3.)); }
 /* 隠れた銘。ルーペの下でだけ浮かぶ */
 { vec2 q=(vMapUv-uMarkUv.xy)*uMarkUv.zw+.5; if(all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))){ float a=texture2D(uMark,vec2(q.x,q.y)).r; float k=a*uMarkOn; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.35+vec3(.10,.03,.015),k*.8); kGlow+=vec3(1.,.62,.2)*a*max(0.,uMarkOn-.55)*(.55+.45*sin(uTime*2.4)); } }
 /* 手がかりの跡。いつも見えているが、小さい。レンズの下では、まだ見ていない跡の縁が光る */
@@ -162,7 +177,11 @@ if(uStep>2.5) kGlow+=vec3(1.,.55,.2)*uGuide*smoothstep(.2,.5,st.b)*(1.-smoothste
 if(uStage>.5){
   float todo=uStage<2.5?zn.r*smoothstep(.06,.2,mk.r):uStage<3.5?smoothstep(.1,.4,zn.g)*(1.-smoothstep(.2,.5,KIND==1?mk.g:mk.b)):uStage<5.5?smoothstep(.1,.4,zn.g)*(1.-smoothstep(.3,.5,mk.g)):uWorn<1.5?smoothstep(.84,.95,st.r)*(1.-smoothstep(.3,.5,mk.g)):0.;
   kGlow+=vec3(1.,.6,.2)*uGuide*todo*(.085+.075*sin(uTime*3.))*(KIND==2?.16:1.); } else
-kGlow+=vec3(1.,.6,.2)*uGuide*smoothstep(.84,.95,st.r)*(1.-smoothstep(.3,.5,uStep>3.5&&KIND==0?mk.b:(uStep>2.5&&KIND==0?mk.b:mk.g)))*(uStep>2.5&&KIND==0?smoothstep(.2,.32,mk.g):1.)*(.5+.4*sin(uTime*3.+vObj.y*9.));
+{ float todo=1.-smoothstep(.3,.5,mk.g);
+#if KIND==0
+  float on=smoothstep(.2,.32,mk.g); if(uStep<1.5) todo=0.; else if((uStep>2.5&&uStep<3.5)||(uStep>4.5&&uStep<5.5)) todo=on*(1.-smoothstep(.3,.5,mk.b)); else if(uStep>5.5) todo=on*smoothstep(.3,.4,mk.b)*(1.-smoothstep(.62,.84,mk.b))*.35;
+#endif
+  kGlow+=vec3(1.,.6,.2)*uGuide*smoothstep(.84,.95,st.r)*todo*(.5+.4*sin(uTime*3.+vObj.y*9.)); }
 #endif
 if(uHandR>0.){ float d=distance(vObj,uHand); kGlow+=mix(vec3(.55,.75,.85)*.28,vec3(1.,.6,.2)*.7,uHandTone)*smoothstep(.014,.0,abs(d-uHandR)); }
 /* あと少しのとき、落とし残した汚れが、ほのかに息をする */
@@ -188,7 +207,7 @@ const SURFACE = /* glsl */ `
 #if KIND==0 || KIND==2
   roughnessFactor=mix(roughnessFactor,kRough,kLine); metalnessFactor=mix(metalnessFactor,kMetal,kLine);
 #endif
-if(vWall>.5){ roughnessFactor=1.; metalnessFactor=0.; }
+if(vWall>.5){ roughnessFactor=mix(1.,.22,glued); metalnessFactor=0.; }
 `;
 const NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
@@ -198,7 +217,7 @@ const NORMAL = /* glsl */ `
   float sp=kLine*kMetal; if(sp>0.){ vec3 j=vec3(det2.b-.5,kDet(9.).b-.5,det2.r-.5); normal=normalize(normal+j*.62*sp); } }
 `;
 
-export type ItemUniforms = Record<'uZone' | 'uCauseK' | 'uPastK' | 'uFirm' | 'uStage' | 'uWorn' | 'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandTone' | 'uLeft' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uMicro' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow' | 'uFront', THREE.IUniform>;
+export type ItemUniforms = Record<'uZone' | 'uCauseK' | 'uPastK' | 'uFirm' | 'uStage' | 'uWorn' | 'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandTone' | 'uLeft' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uMicro' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow' | 'uFront' | 'uFill' | 'uKoku' | 'uShine', THREE.IUniform>;
 const COAT: Record<FormId, [number, number]> = { raku: [0.35, 0.3], shino: [0.45, 0.22], seiji: [0.85, 0.05], imari: [1, 0.03], bizen: [0, 0.5], sansui: [0, 1], sho: [0, 1], natsume: [1, 0.03], kinrinji: [1, 0.04], wan: [1, 0.05], tetsubin: [0, 1], kodo: [0, 1], ninsei: [0.7, 0.1], kenzan: [0.4, 0.22], byobu: [0, 1] };
 const CLAY: Partial<Record<FormId, number>> = { raku: 0x6b4a36, shino: 0xb59a78, seiji: 0x9b958a, imari: 0xe4e0d6, bizen: 0x6e4230, ninsei: 0xc9b79a, kenzan: 0xa98d6a };
 /** 近づいたときだけ見える、肌の粒の深さ */
@@ -218,7 +237,7 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
     const s = glaze(form)!, kind = { ceramic: 0, scroll: 1, lacquer: 2, metal: 3, screen: 1 }[kindOf(form)], screen = kindOf(form) === 'screen', [cc, cr] = COAT[form];
     super({ map: s.map, normalMap: s.normal, roughnessMap: s.orm, metalnessMap: s.orm, roughness: 1, metalness: 1, clearcoat: cc, clearcoatRoughness: cr, side: kind === 1 ? THREE.DoubleSide : THREE.FrontSide, envMapIntensity: 1 });
     this.u = {
-      uZone: { value: BLANK }, uCauseK: { value: 0 }, uPastK: { value: 0 }, uFirm: { value: 0 }, uStage: { value: 0 }, uWorn: { value: 0 },
+      uZone: { value: BLANK }, uCauseK: { value: 0 }, uPastK: { value: 0 }, uFirm: { value: 0 }, uFill: { value: 0 }, uKoku: { value: 0 }, uShine: { value: 1 }, uStage: { value: 0 }, uWorn: { value: 0 },
       uMask: { value: mask }, uMap2: { value: map2 }, uDetail: { value: tile('detail').map }, uMark: { value: markTex(form) }, uStep: { value: 0 }, uTime: { value: 0 }, uGuide: { value: 0 }, uHandR: { value: 0 }, uHandTone: { value: 0 }, uLeft: { value: 0 }, uMarkOn: { value: 0 },
       uCoat: { value: cc }, uMicro: { value: MICRO[form] ?? 0 }, uRich: { value: 0 }, uDone: { value: 0 }, uLine: { value: new THREE.Color(LINE_COLOR.gold) }, uHand: { value: new THREE.Vector3() }, uClay: { value: new THREE.Color(CLAY[form] ?? 0x888888) }, uMarkUv: { value: new THREE.Vector4(...mark) },
       uClues: { value: clueTex(kindOf(form)) }, uClueUv: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uClueCell: { value: [0, 1, 2].map(() => new THREE.Vector2()) }, uClueOn: { value: new THREE.Vector3() }, uClueSeen: { value: new THREE.Vector3() }, uClueGlow: { value: 0 }, uFront: { value: new THREE.Vector4(1.1, 1.2, 1, 0) },
@@ -244,7 +263,7 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
   /** 工程と仕上げを反映する */
   dress(step: number, finish: FinishId | null, done: boolean, richGold: boolean) {
     const k = kindOf(this.form), u = this.u;
-    u.uStep.value = step; u.uDone.value = done && step >= STEPS[k].length ? 1 : 0;
+    u.uStep.value = step; if (k === 'ceramic') u.uFill.value = step > 3 ? 2 : step > 1 ? 1 : 0; u.uDone.value = done && step >= STEPS[k].length ? 1 : 0;
     (u.uLine.value as THREE.Color).set(finish === 'gold' && richGold ? 0xf2a630 : LINE_COLOR[finish ?? 'gold'] ?? 0xf0b445);
     // 朱漆は金属ではないので負の値で知らせる。鉄では椿油の艶を表す
     u.uRich.value = finish === 'red' || finish === 'scar' ? -1 : finish === 'tomo' ? -2 : finish === 'oil' ? 1 : finish === 'toned' ? 0.5 : 0;
@@ -252,7 +271,7 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
   /** 来歴と、いまの工程を反映する。地図がなければ、何も残っていない品として描く */
   history(zone: THREE.Texture | null, t: Trace | null, now: StepId | null) {
     const u = this.u; u.uZone.value = zone ?? BLANK; u.uCauseK.value = t && zone ? { blow: 1, fire: 2, time: 3 }[t.cause] : 0; u.uPastK.value = t && zone ? { none: 0, glue: 1, urushi: kindOf(this.form) === 'ceramic' ? 2 : 0 }[t.past] : 0;
-    u.uFirm.value = t?.did.includes('katame') ? 1 : 0; u.uStage.value = (now && STAGE[now]) ?? 0; u.uWorn.value = t?.worn === 'tarnish' ? 2 : t?.worn === 'open' ? 1 : 0;
+    u.uFirm.value = t?.did.includes('katame') ? 1 : 0; u.uKoku.value = t?.did.includes('koku') ? 1 : 0; u.uStage.value = (now && STAGE[now]) ?? 0; u.uWorn.value = t?.worn === 'tarnish' ? 2 : t?.worn === 'open' ? 1 : 0;
   }
   /** 品に残る跡を、読みの組み合わせに合わせて貼る。上から素性・わけ・手 */
   sign(truth: Truth, seed: number, uv: readonly (readonly [number, number, number, number])[]) {

@@ -11,13 +11,13 @@ import { FURO, type P3 } from './places';
 import { mat } from './Room';
 import { paperTag } from './textures';
 
-const W = 5.8, D = 2.9, H = 2.55, BAY = [-1.42, 1.42] as const;
+const W = 5.8, D = 2.9, H = 2.55, BAY = [-1.86, 0, 1.86] as const;
 /** 品を置く所。下の段の左から */
 const SLOT: P3[] = [0, 1].flatMap((y) => BAY.map((x): P3 => [x, 0.52 + y * H, 0.02]));
 /** 湿し布。棒に掛けて二つに折り、裾ほど水を含んで重く暗い */
 function cloth(k: Kit, p: P3, seed: number) {
   const m = sheet('furo/nuno', 64, 128, (g) => { const s = g.createLinearGradient(0, 0, 0, 128); s.addColorStop(0, '#d8d1bd'); s.addColorStop(0.45, '#bdb7a2'); s.addColorStop(1, '#7f7c6c'); g.fillStyle = s; g.fillRect(0, 0, 64, 128); const r = roll(3); for (let i = 0; i < 128; i += 2) { g.fillStyle = `rgba(255,255,255,${r() * 0.09})`; g.fillRect(0, i, 64, 1); g.fillStyle = `rgba(40,36,26,${r() * 0.09})`; g.fillRect(i / 2, 0, 1, 128); } }, 0.5);
-  for (const [z, h] of [[0.06, 1.02], [-0.05, 0.8]] as const) { const g = new THREE.PlaneGeometry(1.9, h, 26, 8), a = g.attributes.position!; for (let i = 0; i < a.count; i++) { const x = a.getX(i), t = 0.5 - a.getY(i) / h; a.setZ(i, (0.05 * Math.sin(x * 9 + seed) + 0.03 * Math.sin(x * 17 + seed * 2)) * t + z); a.setY(i, a.getY(i) - 0.035 * t * Math.sin(x * 4 + seed)); } g.computeVertexNormals(); k.add(g, m, [p[0], p[1] - h / 2 + 0.03, p[2]]); }
+  for (const [z, h] of [[0.06, 1.02], [-0.05, 0.8]] as const) { const g = new THREE.PlaneGeometry(1.32, h, 20, 8), a = g.attributes.position!; for (let i = 0; i < a.count; i++) { const x = a.getX(i), t = 0.5 - a.getY(i) / h; a.setZ(i, (0.05 * Math.sin(x * 9 + seed) + 0.03 * Math.sin(x * 17 + seed * 2)) * t + z); a.setY(i, a.getY(i) - 0.035 * t * Math.sin(x * 4 + seed)); } g.computeVertexNormals(); k.add(g, m, [p[0], p[1] - h / 2 + 0.03, p[2]]); }
 }
 /** 語りの場面でも同じ箱を使う */
 export function box(k: Kit, tiers: number) {
@@ -33,16 +33,16 @@ export function box(k: Kit, tiers: number) {
   // 中は、湿りを吸って黒ずんだ杉。板の継ぎ目と、壁に付いた露
   k.box(stuff(0x120b07, 0.9), [W - 0.1, h, 0.04], [0, h / 2 + 0.3, -D / 2 + 0.03]); for (let i = 0; i < 6; i++) k.box(i % 2 ? wet : stuff(0x664430, 0.4), [(W - 0.2) / 6 - 0.012, h, 0.08], [-(W - 0.2) / 2 + ((i + 0.5) * (W - 0.2)) / 6, h / 2 + 0.3, -D / 2 + 0.08]);
   for (let t = 0; t <= tiers; t++) { const lid = t === tiers; k.box(w, [W + (lid ? 0.24 : 0), 0.16, D + (lid ? 0.16 : -0.04)], [0, 0.3 + t * H, 0]); if (lid) { k.box(end, [W + 0.26, 0.05, 0.05], [0, 0.4 + t * H, D / 2 + 0.07]); continue; }
-    const y = 0.38 + t * H; k.box(stuff(0x3a2417, 0.75), [W - 0.24, 0.012, D - 0.24], [0, y + 0.006, 0]); k.box(w, [0.14, H - 0.16, D - 0.3], [0, y + (H - 0.16) / 2, -0.1]); k.box(end, [0.16, H - 0.16, 0.05], [0, y + (H - 0.16) / 2, D / 2 - 0.24]);
+    const y = 0.38 + t * H; k.box(stuff(0x3a2417, 0.75), [W - 0.24, 0.012, D - 0.24], [0, y + 0.006, 0]); for (const x of [-0.93, 0.93]) { k.box(w, [0.09, H - 0.16, D - 0.3], [x, y + (H - 0.16) / 2, -0.1]); k.box(end, [0.11, H - 0.16, 0.05], [x, y + (H - 0.16) / 2, D / 2 - 0.24]); }
     // 敷居と鴨居の溝。蓋の戸はここへ落とし込む
     for (const q of [0.02, H - 0.2]) k.box(end, [W - 0.2, 0.05, 0.07], [0, y + q, D / 2 - 0.05]);
     for (const x of BAY) {
       // 品は桟の上に載せて、裏からも湿りを回す
-      for (const z of [-0.75, 0.75]) k.box(end, [2.4, 0.07, 0.1], [x, y + 0.045, z]); for (let i = 0; i < 6; i++) k.box(pale, [0.13, 0.05, 1.9], [x - 1 + i * 0.4, y + 0.105, 0]);
+      for (const z of [-0.75, 0.75]) k.box(end, [1.66, 0.07, 0.1], [x, y + 0.045, z]); for (let i = 0; i < 5; i++) k.box(pale, [0.12, 0.05, 1.9], [x - 0.68 + i * 0.34, y + 0.105, 0]);
       // 湿し布と、それを受ける水の皿
-      const by = y + H - 0.42; k.rod(mat('kiri', { tint: 0xa98a50 }), 0.035, 0.035, 2.6, [x, by, -D / 2 + 0.3], [0, 0, Math.PI / 2], 7); for (const q of [-1.27, 1.27]) k.box(end, [0.1, 0.2, 0.16], [x + q, by - 0.04, -D / 2 + 0.27]); cloth(k, [x, by + 0.04, -D / 2 + 0.3], x + t * 2.3);
-      k.at([x + 0.86, y + 0.13, -D / 2 + 0.42], [0, 0, 0], 1, () => { k.turn(stuff(0x9c6b4a, 0.8), [[0, 0], [0.2, 0], [0.28, 0.1], [0.26, 0.1], [0.19, 0.03], [0, 0.03]], undefined, undefined, 1, 18); k.turn(stuff(0x2c393a, 0.35), [[0, 0.07], [0.24, 0.07]], undefined, undefined, 1, 18); });
-      for (let i = 0; i < 26; i++) { const s = 0.012 + r() ** 2 * 0.026, side = r(); if (side < 0.5) k.ball(bead, s, [x + (r() - 0.5) * 2.4, y + 0.5 + r() * (H - 1), -D / 2 + 0.128], [1, 1.5, 0.6], undefined, 5); else k.ball(bead, s, [x + (x < 0 ? -1.36 : 1.36), y + 0.4 + r() * (H - 0.8), (r() - 0.5) * 2.2], [0.6, 1.5, 1], undefined, 5); }
+      const by = y + H - 0.42; k.rod(mat('kiri', { tint: 0xa98a50 }), 0.035, 0.035, 1.74, [x, by, -D / 2 + 0.3], [0, 0, Math.PI / 2], 7); for (const q of [-0.83, 0.83]) k.box(end, [0.1, 0.2, 0.16], [x + q, by - 0.04, -D / 2 + 0.27]); cloth(k, [x, by + 0.04, -D / 2 + 0.3], x + t * 2.3);
+      k.at([x + 0.52, y + 0.13, -D / 2 + 0.42], [0, 0, 0], 0.85, () => { k.turn(stuff(0x9c6b4a, 0.8), [[0, 0], [0.2, 0], [0.28, 0.1], [0.26, 0.1], [0.19, 0.03], [0, 0.03]], undefined, undefined, 1, 18); k.turn(stuff(0x2c393a, 0.35), [[0, 0.07], [0.24, 0.07]], undefined, undefined, 1, 18); });
+      for (let i = 0; i < 26; i++) { const s = 0.012 + r() ** 2 * 0.026, side = r(); if (side < 0.5) k.ball(bead, s, [x + (r() - 0.5) * 1.6, y + 0.5 + r() * (H - 1), -D / 2 + 0.128], [1, 1.5, 0.6], undefined, 5); else k.ball(bead, s, [x + (x < 0 ? -0.9 : 0.9), y + 0.4 + r() * (H - 0.8), (r() - 0.5) * 2.2], [0.6, 1.5, 1], undefined, 5); }
     }
   }
   // 外した蓋の戸を、上に寝かせる。桟と、指を掛ける切り欠き
@@ -82,12 +82,12 @@ function Days({ n, p }: { n: number; p: P3 }) {
   return <group ref={g} position={p as [number, number, number]}><mesh position-y={-0.1}><cylinderGeometry args={[0.008, 0.008, 0.22, 4]} /><meshStandardMaterial color={0x8f2f22} /></mesh><mesh material={m} position-y={-0.62}><planeGeometry args={[0.38, 0.82]} /></mesh></group>;
 }
 export function Furo() {
-  const st = useStore(), near = st.view === 'furo', tiers = useSel((s) => (s.game && furoSize(s.game) > 2 ? 2 : 1)), body = useMemo(() => build((k) => box(k, tiers)), [tiers]); useEffect(() => () => discard(body), [body]);
+  const st = useStore(), near = st.view === 'furo', tiers = useSel((s) => (s.game && furoSize(s.game) > 3 ? 2 : 1)), body = useMemo(() => build((k) => box(k, tiers)), [tiers]); useEffect(() => () => discard(body), [body]);
   const list = st.mode === 'play' && st.game ? inFuro(st.game).filter((i) => i.id !== st.item?.id).slice(0, SLOT.length) : [], day = st.game?.day ?? 1;
   return (
     <group position={FURO as [number, number, number]} rotation-y={0.3} scale={0.85}>
-      <primitive object={body} /><Needle y={tiers * H + 0.34} />{near && Array.from({ length: tiers }, (_, t) => BAY.map((x, i) => <Drip key={`${t}${i}`} p={[x + 0.86, 0.38 + t * H + H - 1.42, -D / 2 + 0.38]} wait={4.3 + i * 1.9 + t} />))}
-      {list.map((i, k) => <group key={i.id}><group position={SLOT[k] as [number, number, number]}><ItemView item={slim(i)} scale={scaleOf(i.form, 1.05)} close={near} dim={0.3} /></group><Days n={daysToDry(i, day)} p={[SLOT[k]![0] + (k % 2 ? 1.08 : -1.08), SLOT[k]![1] + H - 0.36, D / 2 - 0.12]} /></group>)}
+      <primitive object={body} /><Needle y={tiers * H + 0.34} />{near && Array.from({ length: tiers }, (_, t) => BAY.map((x, i) => <Drip key={`${t}${i}`} p={[x + 0.52, 0.38 + t * H + H - 1.42, -D / 2 + 0.38]} wait={4.3 + i * 1.9 + t} />))}
+      {list.map((i, k) => <group key={i.id}><group position={SLOT[k] as [number, number, number]}><ItemView item={slim(i)} scale={scaleOf(i.form, 0.92)} close={near} dim={0.3} /></group><Days n={daysToDry(i, day)} p={[SLOT[k]![0] + 0.68, SLOT[k]![1] + H - 0.36, D / 2 - 0.12]} /></group>)}
     </group>
   );
 }

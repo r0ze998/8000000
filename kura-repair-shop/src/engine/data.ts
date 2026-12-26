@@ -9,21 +9,21 @@ export const RENT = 1100;
 export const SHELF_BASE = 3;
 export const SHELF_MORE = 6;
 /** 漆風呂に一度に入る数 */
-export const FURO_BASE = 2;
-export const FURO_MORE = 4;
+export const FURO_BASE = 3;
+export const FURO_MORE = 6;
 
 export const KIND_NAME: Record<Kind, L> = {
   ceramic: l('茶碗・陶器', 'Ceramics'), scroll: l('掛け軸・古文書', 'Scrolls'), lacquer: l('漆器・茶入', 'Lacquerware'), metal: l('鉄瓶・古銅', 'Iron & Bronze'), screen: l('屏風', 'Folding Screens'),
 };
 export const STEPS: Record<Kind, readonly StepId[]> = {
-  ceramic: ['dust', 'fit', 'urushi', 'togi', 'maki'],
+  ceramic: ['dust', 'fit', 'sabi', 'togi', 'urushi', 'maki', 'migaki'],
   scroll: ['stain', 'lining', 'press', 'jiku'],
   lacquer: ['polish', 'coat', 'makie'],
   metal: ['rust', 'tea'],
   screen: ['stain', 'lining', 'press', 'haku'],
 };
 export const STEP_NAME: Record<StepId, L> = {
-  dust: l('埃払い・洗浄', 'Dust & Wash'), fit: l('仮合わせ', 'Fit the Shards'), urushi: l('漆継ぎ', 'Urushi Seam'), togi: l('研ぎ', 'Polish the Seam'), maki: l('粉蒔き', 'Gild'),
+  dust: l('埃払い・洗浄', 'Dust & Wash'), fit: l('麦漆で組む', 'Join with Mugi-urushi'), sabi: l('錆漆で埋める', 'Fill with Sabi-urushi'), togi: l('研ぎ', 'Smooth the Seam'), urushi: l('漆の線を引く', 'Draw the Urushi Line'), maki: l('粉蒔き', 'Dust the Powder'), migaki: l('磨き', 'Burnish'),
   stain: l('染み・黴落とし', 'Lift Stains'), lining: l('裏打ち', 'Back the Tears'), press: l('皺伸ばし', 'Smooth Creases'), jiku: l('軸先の取り付け', 'Fit Roller Knobs'),
   polish: l('傷の研磨', 'Polish Scratches'), coat: l('艶出し漆', 'Gloss Coat'), makie: l('蒔絵', 'Maki-e'),
   rust: l('赤錆落とし', 'Lift Red Rust'), tea: l('仕上げの拭き', 'Final Rub'), haku: l('焦げの手当て', 'Tend the Scorches'),
@@ -33,7 +33,7 @@ export const STEP_NAME: Record<StepId, L> = {
 export const FINISHES: Record<Kind, readonly FinishId[]> = {
   ceramic: ['gold', 'silver', 'red', 'tomo', 'yobi'], lacquer: ['gold', 'silver', 'red'], scroll: ['bone', 'ebony', 'vermilion'], metal: ['tannin', 'oil'], screen: ['leaf', 'toned', 'scar'],
 };
-export const FINISH_STEP: Record<Kind, StepId> = { ceramic: 'maki', lacquer: 'makie', scroll: 'jiku', metal: 'tea', screen: 'haku' };
+export const FINISH_STEP: Record<Kind, StepId> = { ceramic: 'urushi', lacquer: 'makie', scroll: 'jiku', metal: 'tea', screen: 'haku' };
 export const FINISH_NAME: Record<FinishId, L> = {
   gold: l('本金', 'Gold'), silver: l('銀', 'Silver'), red: l('朱漆', 'Vermilion Urushi'),
   bone: l('牙白', 'Ivory White'), ebony: l('黒檀', 'Ebony'), vermilion: l('朱塗', 'Red Lacquer'),
@@ -41,6 +41,8 @@ export const FINISH_NAME: Record<FinishId, L> = {
   tomo: l('共直し', 'Tomo-naoshi'), yobi: l('呼継ぎ', 'Yobitsugi'),
   leaf: l('金箔で覆う', 'Cover with Gold Leaf'), toned: l('古色の箔を置く', 'Toned Leaf'), scar: l('焦げを留める', 'Keep the Scorches'),
 };
+/** 粉を蒔かない仕上げ。漆の線を引いたら、そのまま乾かして磨く */
+export const bareLine = (f: FinishId | null | undefined) => f === 'red';
 /** 仕上げの材料代。払うのは、置いたその時 */
 export const FINISH_COST: Record<FinishId, number> = { gold: 700, silver: 250, red: 0, tomo: 0, yobi: 350, bone: 200, ebony: 250, vermilion: 0, tannin: 0, oil: 0, leaf: 900, toned: 500, scar: 0 };
 /** 売るときの値打ち。金は上がり、跡を隠した品は打ち明けて売るぶん下がる */
@@ -54,7 +56,7 @@ export const FINISH_GIVES: Record<FinishId, L> = {
   leaf: l('華やかになる。焦げの話は、下に隠れる', 'Splendid. The story of the burns goes under'), toned: l('両方を立てる。どちらも、半分ずつ', 'Serves both sides, each by half'), scar: l('そのまま伝わる。見栄えは、しない', 'Tells everything. Not much to look at'),
 };
 export const FINISH_NOTE: Record<FinishId, L> = {
-  gold: l('24金の粉。華やかで、海外の客に強い', '24K powder. Radiant, loved abroad'),
+  gold: l('金の丸粉。磨いて光らせる。海外の客に強い', 'Gold powder, burnished until it shines. Loved abroad'),
   silver: l('時とともに燻む銀。侘びた品に合う', 'Mellows with age. Suits quiet pieces'),
   red: l('粉を蒔かず、朱の漆で留める', 'No metal, only red lacquer'),
   bone: l('柔らかな白。書に合う', 'Soft white. Suits calligraphy'), ebony: l('引き締まる黒。山水に合う', 'Deep black. Suits landscapes'), vermilion: l('座敷が明るくなる朱', 'Red that brightens a room'),
@@ -158,6 +160,6 @@ export const UPGRADES: Record<UpgradeId, { name: L; note: L; price: number }> = 
   shelf: { name: l('陳列棚の拡張', 'Extended Shelves'), note: l('並べられる品が3点から6点に', 'Display six pieces instead of three'), price: 8500 },
   andon: { name: l('行灯の照明', 'Andon Lanterns'), note: l('夜なべができる。一日の修理が1回増える', 'Work by lamplight: one more repair a day'), price: 11000 },
   furin: { name: l('ガラスの風鈴', 'Glass Wind Chime'), note: l('音に誘われ、夕方の客が1人増える', 'Its sound draws one more evening visitor'), price: 2800 },
-  furo: { name: l('漆風呂の増し棚', 'Second Shelf for the Curing Cupboard'), note: l('一度に乾かせる漆の品が、2点から4点に', 'Cure four lacquered pieces at once instead of two'), price: 6800 },
+  furo: { name: l('漆風呂の増し棚', 'Second Shelf for the Curing Cupboard'), note: l('一度に乾かせる漆の品が、3点から6点に', 'Cure six lacquered pieces at once instead of three'), price: 6800 },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];

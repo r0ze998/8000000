@@ -13,7 +13,7 @@ const YOBI_RATE = { true: 1, copy: 0.75, fake: 0.4 } as const;
 export const originRate = (o: keyof typeof ORIGIN_RATE, f: FinishId) => (f === 'yobi' ? YOBI_RATE[o] : ORIGIN_RATE[o]);
 /** 工程が、どの軸にどれだけ効くか */
 const WEIGHT: Record<StepId, Craft> = {
-  dust: { clean: 1, precise: 0, patina: 0.4 }, fit: { clean: 0, precise: 0.8, patina: 0 }, urushi: { clean: 0, precise: 1.2, patina: 0 }, togi: { clean: 0.2, precise: 0.6, patina: 0.6 }, maki: { clean: 0.2, precise: 0.6, patina: 0 },
+  dust: { clean: 1, precise: 0, patina: 0.4 }, fit: { clean: 0, precise: 0.8, patina: 0 }, sabi: { clean: 0.1, precise: 0.2, patina: 0 }, togi: { clean: 0.1, precise: 0.2, patina: 0.6 }, urushi: { clean: 0.2, precise: 1.6, patina: 0 }, maki: { clean: 0.1, precise: 0.4, patina: 0 }, migaki: { clean: 0.2, precise: 0.2, patina: 0.2 },
   stain: { clean: 1, precise: 0, patina: 1 }, lining: { clean: 0, precise: 1.2, patina: 0.2 }, press: { clean: 0.4, precise: 0.4, patina: 0.2 }, jiku: { clean: 0, precise: 0.5, patina: 0 },
   polish: { clean: 1, precise: 0.2, patina: 1 }, coat: { clean: 0.7, precise: 0.5, patina: 0 }, makie: { clean: 0, precise: 1.2, patina: 0.2 },
   rust: { clean: 1, precise: 0.5, patina: 1.6 }, tea: { clean: 0.4, precise: 0.6, patina: 0.4 },

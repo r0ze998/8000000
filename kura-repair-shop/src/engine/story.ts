@@ -16,7 +16,7 @@ export interface Case {
 }
 export const CASES: Record<CaseId, Case> = {
   osumi1: {
-    client: 'osumi', form: 'raku', seed: 42, name: 1, truth: { origin: 'true', cause: 'blow', past: 'urushi' }, from: 1, until: 1, days: 2, fee: 1850, place: 'kitchen',
+    client: 'osumi', form: 'raku', seed: 42, name: 1, truth: { origin: 'true', cause: 'blow', past: 'urushi' }, from: 1, until: 1, days: 4, fee: 1850, place: 'kitchen',
     open: [l('隣の豆腐屋の、澄です。……おばあちゃんのお茶碗、割ってしもて。', "I'm Sumi, from the tofu shop next door. ...I broke my grandmother's tea bowl."), l('春に亡くならはってから、毎朝これでお茶を供えてたんです。お母ちゃんは、割れたんが分からんように直してもらい、て言わはるんやけど。', 'Since she passed in spring, I have offered her tea in it every morning. Mother says to have it mended so nobody can tell it broke.')],
     asks: [{ q: l('あなたは、どう直したい？', 'How would you like it mended?'), a: l('……隠さんでも、ええんちゃうかな、て。割ったんは、うちやし。', '...I wonder if it needs hiding at all. I was the one who broke it.') }, { q: l('おばあさんは、どんな方？', 'What was your grandmother like?'), a: l('始末のええ人でした。欠けたお皿も、割れたお鍋も、自分で直して。捨てるとこ、見たことないんです。', 'She wasted nothing. Chipped plates, cracked pots, she mended them all herself. I never once saw her throw anything out.') }, { q: l('お母さんは、なぜ隠したいと？', 'Why does your mother want it hidden?'), a: l('見るたびに、うちが気にするから、て。やさしいんです。ちょっとだけ、さみしいけど。', 'So I will not feel bad each time I see it. She is kind. It is just a little lonely.') }],
     ends: {
@@ -43,7 +43,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('黒ペンキ、と見抜かれましたか。……あの弟子、塗って隠しておったのです。黙っていた私も、同じことですな。', 'So you saw the black paint. ...The pupil painted over the rust to hide it. And I, who said nothing, did the same.'),
   },
   mio1: {
-    client: 'mio', form: 'shino', seed: 907, name: 1, truth: { origin: 'copy', cause: 'blow', past: 'none' }, from: 3, until: 4, days: 3, fee: 950, place: 'studio',
+    client: 'mio', form: 'shino', seed: 907, name: 1, truth: { origin: 'copy', cause: 'blow', past: 'none' }, from: 3, until: 4, days: 4, fee: 950, place: 'studio',
     open: [l('美大で陶芸やってる、澪いいます。これ、河原町の取り壊しの現場で拾たんです。', 'I am Mio. I do ceramics at the art college. I found this at a demolition site on Kawaramachi.'), l('古い家がどんどんビルになるでしょ。捨てるんやったらください、言うて。破片が一枚、どうしても見つからへんくて。', 'All the old houses are turning into office blocks. I said, if you are throwing it out, let me have it. One piece I could never find.')],
     asks: [{ q: l('足りない所を、どうしたい？', 'What about the missing part?'), a: l('そこなんです。きれいに埋めたら、嘘みたいで。別のもんが入ってもええと思いません？', 'That is the thing. Fill it neatly and it feels like a lie. Could something else go there, do you think?') }, { q: l('値打ちものやと思う？', 'Do you think it is valuable?'), a: l('ぜんぜん。普段使いやと思います。でも、誰かが毎日使てたんですよ。', 'Not at all. Everyday ware, I would guess. But somebody used it every single day.') }, { q: l('誰の家やった？', 'Whose house was it?'), a: l('下駄屋さん。もう越さはって。表札だけ、残ってました。', "A clog maker's. They had already moved. Only the nameplate was left.") }],
     ends: {
@@ -57,7 +57,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('えっ、写しやって一目で？　……よかった。値打ちもんやったら、使えへんとこやった。', 'You could tell it was a later copy? ...Good. If it were precious, I could never have used it.'),
   },
   okami1: {
-    client: 'okami', form: 'kenzan', seed: 128, name: 0, truth: { origin: 'true', cause: 'blow', past: 'urushi' }, from: 4, until: 5, days: 2, fee: 2450, place: 'inn',
+    client: 'okami', form: 'kenzan', seed: 128, name: 0, truth: { origin: 'true', cause: 'blow', past: 'urushi' }, from: 4, until: 5, days: 4, fee: 2450, place: 'inn',
     open: [l('祇園で旅館をしております、千鶴と申します。先代からの銹絵のお皿が、このとおりで。', "I am Chizuru. I keep an inn in Gion. This rust-painted dish has been with us since my mother-in-law's day."), l('秋にはオリンピックで、外国のお客様もようけ来はりますやろ。お客様が、お気を遣わはらへんように、しとおくれやす。', 'With the Olympics this autumn we shall have so many guests from abroad. Do see that none of them need feel awkward.')],
     asks: [{ q: l('気を遣う、というと？', 'Awkward in what way?'), a: l('割れたお皿をお出しして、「大事なもんやろうに」て思わはったら、お料理の味がせえしませんやろ。', 'If a guest sees it was broken and thinks, "this must be precious", they will not taste the food, will they?') }, { q: l('金で継ぐと、華やかですよ。', 'Gold would look splendid.'), a: l('まあ、よろしおすなあ。……お皿が主役にならはりますなあ。', 'Oh, how nice that would be. ...The dish would quite become the star.') }, { q: l('先代は、どう使われました？', 'How did your mother-in-law use it?'), a: l('鱧の落としを、三切れだけ。余白がご馳走や、いうのが口癖で。', 'Three slices of pike conger, no more. "The empty space is the feast," she used to say.') }],
     ends: {
@@ -98,7 +98,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('古いもんやない、て……うん、知ってました。はっきり言うてくれはって、おおきに。これで、よう売らんとすみます。', 'Not an old piece... Yes, I knew. Thank you for saying so plainly. Now I need not sell it.'),
   },
   soan2: {
-    client: 'soan', form: 'ninsei', seed: 733, name: 0, truth: { origin: 'fake', cause: 'blow', past: 'glue' }, from: 7, until: 8, days: 2, fee: 3450, place: 'tea', needs: { done: 'soan1' },
+    client: 'soan', form: 'ninsei', seed: 733, name: 0, truth: { origin: 'fake', cause: 'blow', past: 'glue' }, from: 7, until: 8, days: 4, fee: 3450, place: 'tea', needs: { done: 'soan1' },
     open: [l('色絵の茶碗です。底に「仁清」の印。……人から、譲られましてな。', 'A bowl in overglaze enamels. The base bears the seal of Ninsei. ...It was passed on to me.'), l('さて。どう見はります。どう直しはります。', 'Well. What do you see? And how will you mend it?')],
     asks: [{ q: l('どなたから譲られました？', 'Who passed it on to you?'), a: l('昔の友です。暮らしに困って、置いていきました。「仁清や」と、最後まで言い張って。', 'An old friend, in hard times. He insisted to the last that it was a Ninsei.') }, { q: l('ご自分では、どう見立てを？', 'And what is your own reading?'), a: l('それを申しては、試すことになりませんでしょう。', 'If I told you that, it would hardly be a test.') }, { q: l('この茶碗で、茶を点てましたか。', 'Have you made tea in it?'), a: l('毎年、その友の命日に。……今年は、手が滑りました。', 'Every year, on the day he died. ...This year my hand slipped.') }],
     ends: {
@@ -113,7 +113,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('……お見事。私も、三十年前から存じておりました。贋物だと言うてくださる方を、待っておったのかもしれません。', '...Well read. I have known for thirty years. Perhaps I was waiting for someone to say it aloud.'),
   },
   kura1: {
-    client: 'kuramochi', form: 'kodo', seed: 519, name: 1, truth: { origin: 'copy', cause: 'time', past: 'none' }, from: 8, until: 9, days: 2, fee: 6500, place: 'shop',
+    client: 'kuramochi', form: 'kodo', seed: 519, name: 1, truth: { origin: 'copy', cause: 'time', past: 'none' }, from: 9, until: 9, days: 2, fee: 6500, place: 'shop',
     open: [l('寺町の蔵持や。市で会うたな。今日は客として来た。', "Kuramochi, of Teramachi. We met at the fair. Today I'm a customer."), l('この花入、もうちょっと古う見えたら、ええ値になる。茶汁で黒う沈めてくれるだけでええ。修理代は、いつもの倍出す。……あとは、わしが売る。', 'Make this vase look a bit older and it will fetch a price. Just sink it dark with tannin. Double the usual fee. ...The selling is my affair.')],
     asks: [{ q: l('誰に売るんです？', 'Who will you sell it to?'), a: l('外人さんや。喜んで買うてくれはる。誰も困らへん。', 'A foreigner. Happy to buy. Nobody gets hurt.') }, { q: l('なぜ、うちに頼むんです？', 'Why bring it to me?'), a: l('腕がええからや。……下手がやったら、ばれるやろ。', 'Because you are good. ...A clumsy hand would give it away.') }, { q: l('商売は、苦しいんですか。', 'Is business hard?'), a: l('……団地の床の間には、花入は置けへん。床の間が、ないんやからな。', '...You cannot put a vase in the alcove of a new flat. There is no alcove.') }],
     ends: {
@@ -125,7 +125,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('写しやと、とうに見抜いとったんか。……わしも昔は、偽物を見たら腹が立ったもんや。', 'So you knew it was a copy. ...There was a time when a fake would have made me angry too.'),
   },
   mio2: {
-    client: 'mio', form: 'bizen', seed: 288, name: 1, truth: { origin: 'copy', cause: 'fire', past: 'glue' }, from: 9, until: 10, days: 2, fee: 650, place: 'studio', needs: { done: 'mio1' },
+    client: 'mio', form: 'bizen', seed: 288, name: 1, truth: { origin: 'copy', cause: 'fire', past: 'glue' }, from: 8, until: 8, days: 3, fee: 650, place: 'studio', needs: { done: 'mio1' },
     open: [l('これ、うちが焼いたんです。窯の中で割れてしもて。', 'I fired this one myself. It broke in the kiln.'), l('あの茶碗見てから、自分でも直したなって。接着剤でくっつけたら……えらいことに。先生、直してください。', 'After seeing that bowl I wanted to mend something too. I used glue and... well, look at it. Please, fix it.')],
     asks: [{ q: l('なぜ、自分で直したかった？', 'Why did you want to mend it yourself?'), a: l('割れるんが、怖うなくなるかなって。', 'I thought I might stop being afraid of things breaking.') }, { q: l('先生と呼ばなくていい。', 'You need not call me sensei.'), a: l('ほな、師匠。……あかん？', 'Then, master. ...No?') }, { q: l('捨てようとは、思わなかった？', 'Did you think of throwing it out?'), a: l('昔やったら、捨ててました。', 'I would have, before.') }],
     ends: {

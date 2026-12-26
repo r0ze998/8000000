@@ -31,7 +31,12 @@ describe('筆', () => {
     for (let k = 0; k < 5 && dry.ink > 0.03; k++) sweep(dry, 'fude', along(dry, 0.12), 0.6); const g = sum(dry, 1), b = sweep(dry, 'fude', pts, 0.6).laid; expect(dry.ink).toBeLessThan(0.03); expect(sum(dry, 1)).toBeGreaterThanOrEqual(g); expect(b).toBeLessThan(a * 0.5);
   });
   it('速く引くと細く掠れる', () => { const slow = at('seiji', 'urushi'), fast = at('seiji', 'urushi'), pts = along(slow); sweep(slow, 'fude', pts, 0.5); sweep(fast, 'fude', pts, 9); expect(sum(fast, 1)).toBeLessThan(sum(slow, 1) * 0.9); });
-  it('含みを持つのは、塗る工程だけ', () => { expect(Object.keys(CARRY).sort()).toEqual(['coat', 'katame', 'koku', 'lining', 'makie', 'tea', 'tome', 'urushi']); });
+  it('漆の線は、一度なら薄く、重ねると厚くなって粉が沈む。布で拭えばやり直せる', () => {
+    const s = at('seiji', 'urushi'), pts = along(s); sweep(s, 'fude', pts, 0.7); s.lift(); const one = s.thick(); expect(one).toBeLessThan(0.12); for (let k = 0; k < 3; k++) { sweep(s, 'fude', pts, 0.7); s.lift(); } expect(s.thick()).toBeGreaterThan(0.8); const bad = s.judge().precise, g = sum(s, 1); for (let k = 0; k < 4; k++) { sweep(s, 'cloth', pts, 0.7); s.lift(); } expect(sum(s, 1)).toBeLessThan(g * 0.1); sweep(s, 'fude', pts, 0.7); expect(s.thick()).toBeLessThan(0.12); expect(s.judge().precise).toBeGreaterThanOrEqual(bad);
+  });
+  it('線の厚みは、動きの刻みによらない', () => { const a = at('seiji', 'urushi'), b = at('seiji', 'urushi'), pts = along(a); for (let k = 0; k < 2; k++) { sweep(a, 'fude', pts, 0.7); a.lift(); sweep(b, 'fude', pts.filter((_, i) => i % 3 === 0), 0.7); b.lift(); } expect(Math.abs(sum(a, 1) / sum(b, 1) - 1)).toBeLessThan(0.12); });
+  it('蒔いた粉は、磨くまで光らない', () => { const s = at('seiji', 'migaki'), on = () => { let v = 0; for (let i = 2; i < s.mask.length; i += 4) v = Math.max(v, s.mask[i]!); return v; }; expect(on()).toBeLessThan(140); workStep(s, 'careful'); expect(s.progress()).toBeGreaterThan(0.98); expect(on()).toBeGreaterThan(200); });
+  it('含みを持つのは、塗る工程だけ', () => { expect(Object.keys(CARRY).sort()).toEqual(['coat', 'katame', 'koku', 'lining', 'makie', 'sabi', 'tea', 'tome', 'urushi']); });
 });
 describe('効く所と、効かない所', () => {
   it('砥石は漆の盛り上がりに効き、漆の無い所は釉を曇らせるだけ', () => {
@@ -51,7 +56,8 @@ describe('効く所と、効かない所', () => {
 });
 describe('破片と、やり残し', () => {
   it('ずれてはめた破片は、つまみ直せる。合っていれば外れない', () => {
-    const s = at('seiji', 'fit'); expect(s.drop(0, 0.7)).toBe(true); expect(s.shards[0]!.off).toBeGreaterThan(0.5); expect(s.pull(0)).toBe(true); expect(s.shards[0]!.placed).toBe(false); s.drop(0, 0.05); expect(s.shards[0]!.off).toBe(0); expect(s.pull(0)).toBe(false);
+    const s = at('seiji', 'fit'); expect(s.drop(0, 0.05), '麦漆を塗る前は付かない').toBe(false); const m = s.broken.pieces[0]!.mesh!; let was = 0; for (let v = 0; v < m.wall.length && s.shards[0]!.glue < 1; v++) if (m.wall[v] === 1) { s.paste(0, [m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!]); expect(s.shards[0]!.glue).toBeGreaterThanOrEqual(was); was = s.shards[0]!.glue; } expect(was).toBe(1);
+    expect(s.drop(0, 0.7)).toBe(true); expect(s.shards[0]!.off).toBeGreaterThan(0.5); expect(s.pull(0)).toBe(true); expect(s.shards[0]!.placed).toBe(false); s.drop(0, 0.05); expect(s.shards[0]!.off).toBe(0); expect(s.pull(0)).toBe(false);
   });
   it.each([['seiji', 'urushi', 'fude'], ['tetsubin', 'tea', 'cloth']] as const)('%s の %s：手をつけない所は、次へ進んでも仕上がらない', (f, step, tool) => {
     const s = at(f, step); expect(TOOLS[step]).toContain(tool); const c = step === 'urushi' ? 1 : 2, was = sum(s, c); s.close(); const full = at(f, step); workStep(full, 'careful'); full.close(); expect(sum(s, c) - was).toBeLessThan((sum(full, c) - was) * 0.1);

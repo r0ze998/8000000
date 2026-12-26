@@ -1,6 +1,6 @@
 /** 見立てが手順を変える・漆の乾き・帰ってくる品・蔵 */
 import { describe, expect, it } from 'vitest';
-import { CLIENTS, DRY_NEED, FINISHES, FORMS, FORM_IDS, GOODS, HOME, READS, ROWS, STEPS, VAULT_STEPS, apply, createGame, daysToDry, dayOf, feeOf, flawsOf, furoSize, inFuro, itemOf, kindOf, needOf, nowOf, planned, proofOf, readTrace, stepsOf, traceOf, vaultRank, wantsBright, wornOf, type Cause, type ClientId, type FormId, type GameState, type Item, type Kind, type Past, type Truth } from '../src/engine';
+import { CLIENTS, DRY_NEED, FINISHES, FORMS, FORM_IDS, GOODS, HOME, READS, ROWS, STATE_VERSION, STEPS, VAULT_STEPS, apply, createGame, daysToDry, dayOf, feeOf, flawsOf, furoSize, inFuro, itemOf, kindOf, needOf, nowOf, planned, proofOf, readTrace, revive, stepsOf, traceOf, vaultRank, wantsBright, wornOf, type Cause, type ClientId, type FormId, type GameState, type Item, type Kind, type Past, type Truth } from '../src/engine';
 import { PROOF } from '../src/engine/clues';
 import { mend, nextNoon, run } from './play';
 
@@ -56,9 +56,17 @@ describe('乾き', () => {
     const s = mend(shop('raku'), 700, { until: 'togi', wait: false }), wait = itemOf(mend(shop('raku'), 700), 700)!, rush = itemOf(mend(shop('raku'), 700, { wait: false }), 700)!; expect(s).toBeDefined(); expect(wait.result!.flaws).toEqual([]); expect(rush.result!.flaws).toContain('soft'); expect(wait.result!.total).toBeGreaterThan(rush.result!.total);
   });
   it('漆風呂がふさがると、次の漆は塗れない。買い足すと増える', () => {
-    let s = shop('raku'); const one = s.items[0]!; s.hands = 9; s.items = [0, 1, 2].map((k) => ({ ...structuredClone(one), id: 700 + k }));
+    let s = shop('raku'); const one = s.items[0]!; s.hands = 9; s.items = [0, 1, 2, 3].map((k) => ({ ...structuredClone(one), id: 700 + k }));
     const lay = (q: GameState, id: number) => { for (let n = 0; n < 9; n++) { const i = itemOf(q, id)!; if (i.dry !== null) return q; const o = apply(q, { c: 'work', item: id, step: nowOf(i)!, marks: { clean: 90, precise: 90, patina: 90 }, finish: 'gold', mask: '' }); if (o.error) return null; q = o.state; } return q; };
-    s = lay(lay(s, 700)!, 701)!; expect(inFuro(s)).toHaveLength(furoSize(s)); expect(lay(s, 702)).toBeNull(); s.yen = 99999; s = run(s, { c: 'upgrade', id: 'furo' }); expect(lay(s, 702)).not.toBeNull();
+    s = lay(lay(lay(s, 700)!, 701)!, 702)!; expect(inFuro(s)).toHaveLength(furoSize(s)); expect(lay(s, 703)).toBeNull(); s.yen = 99999; s = run(s, { c: 'upgrade', id: 'furo' }); expect(lay(s, 703)).not.toBeNull();
+  });
+  it('麦漆と粉のあとに乾かす。漆の線は、乾く前に粉を蒔く。朱漆だけは、線のまま乾かす', () => {
+    const go = (finish: 'gold' | 'red') => { let q = shop('raku'); const wet: string[] = [], seen: string[] = []; for (let n = 0; n < 40 && !itemOf(q, 700)!.result; n++) { const i = itemOf(q, 700)!; if (i.dry !== null) { q = nextNoon(q); continue; } const step = nowOf(i)!; seen.push(step); q = run(q, { c: 'work', item: 700, step, marks: { clean: 90, precise: 90, patina: 90 }, finish, mask: '' }); if (itemOf(q, 700)!.dry !== null) wet.push(step); } return { wet, seen }; };
+    expect(go('gold')).toEqual({ wet: ['fit', 'maki'], seen: ['dust', 'fit', 'sabi', 'togi', 'urushi', 'maki', 'migaki'] }); expect(go('red')).toEqual({ wet: ['fit', 'urushi'], seen: ['dust', 'fit', 'sabi', 'togi', 'urushi', 'migaki'] });
+  });
+  it('前の版の控えは、同じ手から続けられる', () => {
+    const s = shop('raku'), one = itemOf(s, 700)!, old = [0, 1, 2, 3, 4, 5].map((step, k) => ({ ...structuredClone(one), id: 700 + k, step })), back = revive({ ...structuredClone(s), version: 3, items: old }, STATE_VERSION)!;
+    expect(back.items.map((i) => STEPS.ceramic[i.step] ?? '済み')).toEqual(['dust', 'fit', 'sabi', 'togi', 'urushi', '済み']); expect(back.version).toBe(STATE_VERSION); expect(revive({ version: 2 }, STATE_VERSION)).toBeNull(); expect(revive(null, STATE_VERSION)).toBeNull();
   });
 });
 

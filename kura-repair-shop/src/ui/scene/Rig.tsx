@@ -61,7 +61,7 @@ export function Rig() {
         if (view === 'counter' && store.guest?.back != null) { to.at.y -= 1.5; to.eye.y += 0.5; }
         if (view === 'vault' && tall < 1) { to.eye.x = to.at.x = 0; to.eye.z += 3.2 / tall; to.at.y -= 4; }
         if (view === 'vault' && kept) { const p = VAULT_AT.get(kept)!, hang = kindOf(kept) === 'scroll', d = (hang ? 15 : 9.2) * (tall < 1 ? 1.4 : 1), x = tall < 1 ? 0 : hang ? 4.2 : 2.1, y = hang ? 4 : 0.9; to.at.set(VAULT[0] + p[0] + x, VAULT[1] + p[1] + y - (tall < 1 ? d * 0.13 : 0), VAULT[2] + p[2]); to.eye.set(to.at.x - x * 0.35, VAULT[1] + p[1] + y + (hang ? 0.6 : 1.5) - (tall < 1 ? d * 0.13 : 0), to.at.z + d); to.fov = 40; }
-        if (view === 'furo') { if (store.game && furoSize(store.game) > 2) { to.at.y += 1; to.eye.y += 1; to.eye.z += 3.4; to.eye.x += 1; } if (tall < 1) { to.eye.z += 3.6 / tall; to.eye.x += 1.2 / tall; to.at.y -= 1.6; to.eye.z = Math.min(21.5, to.eye.z); } else to.at.x += 0.9; }
+        if (view === 'furo') { if (store.game && furoSize(store.game) > 3) { to.at.y += 1; to.eye.y += 1; to.eye.z += 3.4; to.eye.x += 1; } if (tall < 1) { to.eye.z += 3.6 / tall; to.eye.x += 1.2 / tall; to.at.y -= 1.6; to.eye.z = Math.min(21.5, to.eye.z); } else to.at.x += 0.9; }
         if (title && moving) { to.eye.x += Math.sin(t * 0.06) * 2.4; to.eye.y += Math.sin(t * 0.045) * 0.5; } if (view === 'street' && moving) to.eye.x += Math.sin(t * 0.08) * 0.8;
         // 鉾は足もとから提灯まで、ゆっくり見上げて、また戻る
         if (view === 'street' && scene === 'hoko') { rise.current += dt; to.at.y += moving ? 9 - 9 * Math.cos(Math.max(0, rise.current - 4) * 0.22) : 4; } else rise.current = 0;

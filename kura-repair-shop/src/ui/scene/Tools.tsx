@@ -102,6 +102,13 @@ function charcoal(k: Kit) {
   const end = sheet('coal/end', 128, 96, (g) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, 128, 96); for (let i = 1; i < 15; i++) { g.strokeStyle = i % 2 ? 'rgba(120,124,130,.35)' : 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(20, 130, i * 11, 0, 7); g.stroke(); } g.strokeStyle = '#000'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(20, 130); g.lineTo(20 + 160 * Math.cos(-0.25 - i * 0.22), 130 + 160 * Math.sin(-0.25 - i * 0.22)); g.stroke(); } }, 0.6), c = stuff(0x1b1c1f, 0.62);
   k.add(plank(0.56, 0.22, 0.3, 0.018, 3), c, [0, 0.11, 0]); for (const s of [-1, 1]) k.face(end, 0.27, 0.2, [s * 0.281, 0.11, 0], [0, s * Math.PI / 2, 0]); const r = roll(12); for (let i = 0; i < 22; i++) { const x = -0.26 + r() * 0.3, z = -0.13 + r() * 0.26; k.box(stuff(i % 3 ? 0x060607 : 0x34363b, 0.8), [0.1 + r() * 0.24, 0.003, 0.004], [Math.min(0.14, x + 0.1), 0.2205, z]); } for (const [x, a] of [[-0.12, 0.1], [0.16, -0.06]] as const) k.box(stuff(0x030303, 1), [0.006, 0.2, 0.31], [x, 0.115, 0], [0, a, 0]);
 }
+/** 鯛の牙。磨きに使う。竹の軸に牙を漆で留め、糸で巻く */
+function tooth(k: Kit) {
+  const g = new THREE.CylinderGeometry(0.03, 0.03, 0.2, 14, 10), p = g.attributes.position!; for (let i = 0; i < p.count; i++) { const y = (p.getY(i) + 0.1) / 0.2, s = 0.3 + 0.7 * Math.sin(Math.min(1, y * 1.5 + 0.12) * Math.PI * 0.5); p.setXYZ(i, p.getX(i) * s + 0.028 * (1 - y) ** 2, y * 0.2, p.getZ(i) * s); } g.computeVertexNormals(); k.add(g, stuff(0xf1e6cb, 0.16, { coat: 1 }));
+  k.turn(lacquer(0x2a100a), [[0.031, 0.165], [0.038, 0.18], [0.039, 0.23], [0.036, 0.25]], undefined, undefined, 1, 14); wound(k, THREAD(0xa33527), 0.038, 0.19, 5, 0.0045);
+  k.turn(stuff(0xb98f4c, 0.45), [[0.034, 0.24], [0.036, 0.26], [0.036, 1.2], [0.033, 1.32], [0, 1.33]], undefined, undefined, 1, 14); for (const y of [0.52, 0.94]) k.ring(stuff(0x8f6a36, 0.6), 0.036, 0.006, [0, y, 0], [Math.PI / 2, 0, 0], undefined, 14);
+  brand(k, 'tai', '鯛牙', '#2a130a', '#b98f4c', 0.0372, 0.72, 0.24);
+}
 /** 小刀。古い継ぎを起こす、片刃の切り出し。柄に藤を巻く */
 function knife(k: Kit) {
   const steel = stuff(0xb9bcc0, 0.22, { metal: 1 }), s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.13, 0.2); s.lineTo(0.13, 0.66); s.lineTo(-0.03, 0.66); s.lineTo(-0.03, 0.05); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }); k.add(g, steel, [0, 0, -0.007]);
@@ -120,7 +127,7 @@ function tube(k: Kit, finish: FinishId) {
   const cut = (g: THREE.BufferGeometry) => { const p = g.attributes.position!; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.13) p.setY(i, p.getY(i) + (p.getX(i) + 0.1) * 0.62); g.computeVertexNormals(); return g; }, pipe = (r: number) => new THREE.CylinderGeometry(r * 0.96, r, 0.92, 26, 8, true).translate(0, 0.46, 0);
   k.add(cut(pipe(0.1)), skin); k.add(cut(pipe(0.086)), stuff(0xe5d3a4, 0.8)); k.add(new THREE.RingGeometry(0.083, 0.0965, 26), stuff(0xe0c88f, 0.8), [0, 0.92, 0], [-Math.PI / 2, 0, 0]); for (const y of [0.4, 0.72]) k.turn(stuff(0xa98548, 0.6), [[0.098, 0], [0.108, 0.008], [0.106, 0.018], [0.098, 0.026]], [0, y, 0], undefined, 1, 24);
   const tilt = Math.atan(0.62); k.add(new THREE.CircleGeometry(0.097, 28), sheet('gauze', 128, 128, (g) => { g.fillStyle = '#e8dcb8'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#8d7a4c'; g.lineWidth = 1.4; for (let i = 0; i < 128; i += 6) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }, 0.9), [0, 0.06, 0], [Math.PI / 2, tilt, 0], [1 / Math.cos(tilt), 1, 1]); for (let i = 0; i < 5; i++) k.at([0, 0.1 + i * 0.012, 0], [0, 0, tilt], [1 / Math.cos(tilt), 1, 1], () => k.ring(THREAD(0xa33527), 0.1015, 0.0055, undefined, [Math.PI / 2, 0, 0], undefined, 24));
-  k.add(new THREE.CircleGeometry(0.084, 20), powderMat(finish), [0, 0.66, 0], [-Math.PI / 2, 0, 0]); k.face(sheet(`slip/${finish}`, 48, 128, (g) => { g.fillStyle = '#efe6cd'; g.fillRect(0, 0, 48, 128); tate(g, { gold: '消金', silver: '消銀', red: '弁柄' }[finish as string] ?? '粉', 24, 64, 38); }), 0.075, 0.2, [0, 0.56, 0.1015]);
+  k.add(new THREE.CircleGeometry(0.084, 20), powderMat(finish), [0, 0.66, 0], [-Math.PI / 2, 0, 0]); k.face(sheet(`slip/${finish}`, 48, 128, (g) => { g.fillStyle = '#efe6cd'; g.fillRect(0, 0, 48, 128); tate(g, { gold: '丸粉', yobi: '丸粉', silver: '銀粉' }[finish as string] ?? '色粉', 24, 64, 38); }), 0.075, 0.2, [0, 0.56, 0.1015]);
 }
 /** ルーペ。刻みのある二重の枠と、締め螺子 */
 function loupe(k: Kit) {
@@ -158,6 +165,7 @@ export function Tool({ id, step, finish = 'gold', wet = false, live = false, fin
     case 'cloth': return <group>{rag.map((g, i) => <mesh key={i} geometry={g} material={ragMat()} castShadow receiveShadow />)}</group>;
     case 'stone': return <Body id="stone" make={whetstone} />;
     case 'coal': return <Body id="coal" make={charcoal} />;
+    case 'tai': return <Body id="tai" make={tooth} />;
     case 'blade': return <Body id="blade" make={knife} />;
     case 'hera': return <Body id="hera" make={spatula} />;
     case 'powder': return <group position-y={live ? 0.2 : 0}><Body id={`tube${finish}`} make={(k) => tube(k, finish)} /></group>;
@@ -167,7 +175,7 @@ export function Tool({ id, step, finish = 'gold', wet = false, live = false, fin
 
 /** 台の上の置き方。[位置, 向き]。平たい刷毛は、寝かせて置く */
 type Rest = readonly [readonly [number, number, number], readonly [number, number, number]];
-export const restOf = (id: ToolId, step?: StepId | null): Rest => { const l = lookOf(id, step); return l === 'coat' || l === 'paste' ? [[2.9, l === 'coat' ? 0.035 : 0.04, -1.03], [Math.PI / 2, 0, 1.52]] : l === 'press' ? [[-1.62, 0.05, -0.5], [Math.PI / 2, 0, 1.25]] : l === 'rust' ? [[-1.72, 0.13, -0.5], [Math.PI / 2, 0, 1.25]] : REST[id]; };
+export const restOf = (id: ToolId, step?: StepId | null): Rest => { const l = lookOf(id, step); return l === 'coat' || l === 'paste' ? [[2.9, l === 'coat' ? 0.035 : 0.04, -1.03], [Math.PI / 2, 0, 1.52]] : l === 'press' ? [[-1.62, 0.05, -0.5], [Math.PI / 2, 0, 1.25]] : l === 'tai' ? [[2.9, 0.04, -0.98], [Math.PI / 2, 0, 1.52]] : l === 'rust' ? [[-1.72, 0.13, -0.5], [Math.PI / 2, 0, 1.25]] : REST[id]; };
 const REST: Record<ToolId, Rest> = {
   brush: [[-1.72, 0.1, -0.5], [Math.PI / 2, 0, 1.25]], cloth: [[-2.25, 0.004, 0.55], [0, 0.35, 0]], fude: [[2.95, 0.18, -0.66], [0, -0.19, 1.641]],
   blade: [[-2.5, 0.045, -0.28], [Math.PI / 2, 0, 1.38]], hera: [[2.95, 0.05, -0.34], [Math.PI / 2, 0, 1.5]],

@@ -51,7 +51,7 @@ describe('一日の流れ', () => {
   });
   it('期日を過ぎた依頼は失われ、評判が下がる', () => {
     let s = run(createGame(2), { c: 'next' }); s.rep = 20; s = run(s, { c: 'answer', order: s.orders[0]!.id, yes: true });
-    for (let i = 0; i < 10; i++) s = run(s, { c: 'next' });
+    for (let i = 0; i < 18; i++) s = run(s, { c: 'next' });
     expect(s.orders[0]!.state).toBe('failed'); expect(s.rep).toBe(12);
   });
   it('修理の手が尽きたら、新しい品には取りかかれない', () => {
@@ -83,7 +83,7 @@ describe('一日の流れ', () => {
     expect(at('gold').value).toBeGreaterThan(at('red').value); expect(at('red').yen - at('gold').yen).toBe(FINISH_COST.gold); expect(at('tomo').value).toBeLessThan(at('red').value); expect(at('yobi').value).toBeLessThan(at('red').value); expect(at('yobi', 'fake').value).toBeGreaterThan(at('gold', 'fake').value);
     // どの種類の品にも、銭がなくても選べる仕上げがある
     for (const k of Object.keys(FINISHES) as (keyof typeof FINISHES)[]) expect(FINISHES[k].some((f) => FINISH_COST[f] === 0), k).toBe(true);
-    const q = mend(s, id, { until: 'maki' }); q.yen = 100; expect(apply(q, { c: 'work', item: id, step: 'maki', marks: good, finish: 'gold', mask: '' }).error).toBeDefined(); expect(apply(q, { c: 'work', item: id, step: 'maki', marks: good, finish: 'red', mask: '' }).error).toBeUndefined();
+    const q = mend(s, id, { until: 'urushi' }); q.yen = 100; expect(apply(q, { c: 'work', item: id, step: 'urushi', marks: good, finish: 'gold', mask: '' }).error).toBeDefined(); expect(apply(q, { c: 'work', item: id, step: 'urushi', marks: good, finish: 'red', mask: '' }).error).toBeUndefined();
   });
   it('乾く前に継いだ店の品は、値を引かれる', () => {
     let s = createGame(5); s.yen = 20000; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); const id = bought(s).id, v = (wait: boolean) => itemOf(mend(s, id, { wait }), id)!.result!.value; expect(v(false)).toBeLessThan(v(true) * 0.75);

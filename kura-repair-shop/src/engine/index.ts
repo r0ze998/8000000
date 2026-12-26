@@ -1,16 +1,16 @@
 /** エンジンの入口。UI も自動プレイもここだけを使う */
 import { LAST_DAY, dayOf } from './calendar';
 import { ROWS } from './clues';
-import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINISH_COST, FINISH_NAME, FINISH_STEP, FORMS, GOODS, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
+import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINISH_COST, FINISH_NAME, FINISH_STEP, FORMS, GOODS, bareLine, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
 import { BACK_AFTER, HOME, UNMENDED, vaultRank, wantsBright, wornOf } from './home';
 import { chance, int, pick, shuffle, weighted } from './rng';
-import { DRY_GAIN, DRY_NEED, EXTRAS, needOf, nowOf, restAfter, restKind, traceOf, vain } from './route';
+import { dryFrom, DRY_GAIN, DRY_NEED, EXTRAS, needOf, nowOf, restAfter, restKind, traceOf, vain } from './route';
 import { RARE_RATE, appraise, gradeOf } from './score';
 import { CASES, CASE_IDS } from './story';
 import { endOf } from './turns';
 import type { CaseId, ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Tier, Truth, Way } from './types';
 
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 class UserError extends Error { constructor(readonly text: L) { super(text.ja); } }
 const fail = (ja: string, en: string): never => { throw new UserError({ ja, en }); };
 interface Ctx { s: GameState; ev: GameEvent[] }
@@ -94,7 +94,7 @@ function callClient(s: GameState) {
   const client = weighted(s, free, (c) => (s.orders.some((o) => o.client === c) ? 0.4 : 1) * Math.max(0.2, 1 + (CLIENTS[c].purse - 0.75) * s.rep / 40));
   if (!client) return;
   const forms = GOODS.filter((f) => CLIENTS[client].ask[kindOf(f)]), form = pick(s, forms);
-  place(s, freshItem(s, form, { mark: false, truth: truthOf(s, 0.06) }), { story: null, client, want: wantOf(client, form), fee: round(FORMS[form].value * (0.18 + int(s, 0, 7) / 100) * CLIENTS[client].purse), due: s.day + 2 });
+  place(s, freshItem(s, form, { mark: false, truth: truthOf(s, 0.06) }), { story: null, client, want: wantOf(client, form), fee: round(FORMS[form].value * (0.18 + int(s, 0, 7) / 100) * CLIENTS[client].purse), due: s.day + (kindOf(form) === 'ceramic' ? 4 : 2) });
 }
 /** 納めた品が、使われた姿で帰ってくる。一日に一つ。浮いた継ぎと燻んだ銀は必ず来て、ただ見せに来るのは一人一度だけ */
 function callBack(s: GameState) {
@@ -171,11 +171,11 @@ function night(x: Ctx) {
   s.history.push({ day: s.day, yen: s.yen, rep: s.rep });
 }
 
-/** 店を継いだとき、漆風呂に残っていた皿。漆は乾いていて、研いで粉を蒔けば仕上がる */
+/** 店を継いだとき、漆風呂に残っていた皿。金まで蒔いてあり、あとは磨くだけ */
 const LEFT: Craft = { clean: 90, precise: 90, patina: 94 };
 function legacy(s: GameState): Item {
   const truth: Truth = { origin: 'true', cause: 'time', past: 'none' };
-  return freshItem(s, 'imari', { seed: 1201, name: 0, mark: false, truth, read: { ...truth }, seen: [...ROWS], tried: [...ROWS], did: ['tome'], step: STEPS.ceramic.indexOf('togi'), marks: { dust: LEFT, tome: LEFT, fit: LEFT, urushi: LEFT } });
+  return freshItem(s, 'imari', { seed: 1201, name: 0, mark: false, truth, read: { ...truth }, seen: [...ROWS], tried: [...ROWS], did: ['tome'], step: STEPS.ceramic.indexOf('migaki'), finish: 'gold', marks: { dust: LEFT, tome: LEFT, fit: LEFT, sabi: LEFT, togi: LEFT, urushi: LEFT, maki: LEFT } });
 }
 export function createGame(seed: number): GameState {
   const s: GameState = {
@@ -299,7 +299,7 @@ function dispatch(x: Ctx, cmd: Command) {
       if (nowOf(i) !== cmd.step) fail('その工程の番ではない。', 'It is not time for that step.');
       if (!okCraft(cmd.marks)) throw new Error('採点が範囲の外');
       if (cmd.step === 'fit' && i.read.past === 'urushi' && !i.old) fail('古い漆の継ぎを、残すか外すか決めてから。', 'First decide whether the old urushi stays.');
-      const rest = restAfter(cmd.step);
+      const rest = restAfter(cmd.step, cmd.finish ?? i.finish);
       if (rest === 'urushi' && inFuro(s).filter((q) => q.id !== i.id).length >= furoSize(s)) fail('漆風呂がいっぱい。先の品が乾くのを待つ。', 'The curing cupboard is full. Wait for a piece to set.');
       // 乾く前に続ければ、仕上がりが縮む
       if (i.dry !== null) { i.dry = null; i.soft = true; }
@@ -319,7 +319,7 @@ function dispatch(x: Ctx, cmd: Command) {
       }
       i.marks[cmd.step] = cmd.marks; i.mask = cmd.mask;
       if (EXTRAS.has(cmd.step)) { i.did.push(cmd.step); return; }
-      i.step++; if (rest) i.dry = 0;
+      i.step += cmd.step === 'urushi' && bareLine(i.finish) ? 2 : 1; if (rest) i.dry = dryFrom(cmd.step);
       if (i.step < steps.length) return;
       const o = orderOf(s, i.order);
       i.result = appraise(i, i.finish!, { taste: o?.story ? endOf(s.keeps, o.story, i.finish!).taste : undefined, read: true, want: o?.want ?? null, weigh: o ? CLIENTS[o.client].weigh : null, richGold: s.upgrades.includes('gold') });
@@ -422,4 +422,5 @@ export * from './turns';
 export * from './night';
 export * from './route';
 export * from './home';
+export * from './revive';
 export { RARE_RATE, appraise, gather, gradeOf } from './score';

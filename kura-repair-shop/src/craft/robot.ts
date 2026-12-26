@@ -38,8 +38,10 @@ export function workStep(s: Session, how: 'careful' | 'rough') {
   const act: Record<StepId, () => void> = {
     dust: () => { sweep('brush', care ? 8 : 2, 0.93, false); if (care) sweep('cloth', 30, 0.985, false); }, stain: () => sweep('cloth', care ? 40 : 14, care ? 0.985 : 2, !care), polish: () => sweep('stone', care ? 40 : 16, care ? 0.985 : 2, !care),
     rust: () => { if (care) { sweep('stone', 3, 0.7, false); sweep('brush', 60, 0.985, false); } else sweep('stone', 14, 2, true); },
-    fit: () => s.shards.forEach((_, i) => s.drop(i, care ? 0.15 : 0.9)), jiku: () => s.shards.forEach((_, i) => s.drop(i, care ? 0.15 : 0.9)),
-    urushi: () => line('fude', care ? 0 : 0.045), makie: () => line('fude', care ? 0 : 0.045), lining: () => line('fude', care ? 0 : 0.12),
+    fit: () => s.shards.forEach((_, i) => { const m = s.broken.pieces[i]!.mesh!; for (let v = 0; v < m.wall.length && s.shards[i]!.glue < 1; v += 3) if (m.wall[v]! > 0.5 && m.wall[v]! < 1.5) s.paste(i, [m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!]); s.drop(i, care ? 0.15 : 0.9); }),
+    sabi: () => { for (let k = 0; k < (care ? 3 : 1) && s.progress() < 1; k++) line('hera', care ? 0 : 0.045); }, migaki: () => { for (let k = 0; k < (care ? 8 : 1) && s.progress() < 1; k++) line('stone', 0); }, jiku: () => s.shards.forEach((_, i) => s.drop(i, care ? 0.15 : 0.9)),
+    urushi: () => { line('fude', care ? 0 : 0.045); if (!care || s.progress() > 0.985) return; /* 引き残した所だけを足す。埋めた欠けは、面で引く */ const { px, py, pz } = s.atlas; for (let y = 0; y < 768; y += 9) for (let x = 0; x < 768; x += 9) { const i = y * 768 + x; if (s.near[i]! > 0.03 || s.need('urushi', i, 'fude') < 0.5) continue; s.lift(); s.touch('fude', [px[i]!, py[i]!, pz[i]!], [NaN, 0, 0], [x / 768, y / 768], gear, (at += 0.2)); } },
+    makie: () => line('fude', care ? 0 : 0.045), lining: () => line('fude', care ? 0 : 0.12),
     togi: () => { for (let k = 0; k < (care ? 4 : 1); k++) line('stone', 0); }, maki: () => { for (let k = 0; k < (care ? 8 : 1); k++) line('powder', 0); },
     press: () => sweep('brush', care ? 12 : 1, 0.99, true), coat: () => sweep('fude', care ? 12 : 1, 0.99, true), tea: () => sweep('cloth', care ? 12 : 1, 0.99, true),
     toku: () => { for (let k = 0; k < (care ? 26 : 4) && s.progress() < 1; k++) { if (s.kind !== 'lacquer') zone(0, 'cloth', 40); zone(0, s.kind === 'lacquer' ? 'cloth' : 'blade', 40); } }, hagi: () => { for (let k = 0; k < (care ? 26 : 4) && s.progress() < 1; k++) zone(0, 'blade', 20); },

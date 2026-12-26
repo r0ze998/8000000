@@ -55,13 +55,13 @@ export function MarketPanel() {
 }
 
 /* ---- 作業台 ---- */
-const hintOf = (s: StepId, k: Kind) => t(s === 'haku' && store.finish === 'scar' ? 'h_haku2' : s === 'care' ? (store.item?.worn === 'open' ? (k === 'metal' ? 'h_care_metal' : 'h_care_open') : 'h_care_shine') : (s === 'toku' || s === 'katame') && k !== 'ceramic' ? (`h_${s}_${k}` as Key) : (`h_${s}` as Key));
+const hintOf = (s: StepId, k: Kind) => t(s === 'fit' && !store.session?.shards.some((q) => !q.placed && q.glue < 1) ? 'h_fit2' : s === 'migaki' && store.finish !== 'gold' && store.finish !== 'yobi' ? 'h_migaki2' : s === 'haku' && store.finish === 'scar' ? 'h_haku2' : s === 'care' ? (store.item?.worn === 'open' ? (k === 'metal' ? 'h_care_metal' : 'h_care_open') : 'h_care_shine') : (s === 'toku' || s === 'katame') && k !== 'ceramic' ? (`h_${s}_${k}` as Key) : (`h_${s}` as Key));
 export const stepName = (s: StepId, k: Kind) => say(callOf(s, k) ?? STEP_NAME[s]);
 /** 前の漆の継ぎを、残すか外すか */
 export function OldChoice() { const st = useStore(), i = st.item!; return <div className="old">{(['keep', 'redo'] as const).map((k) => <button type="button" key={k} data-old={k} className={i.old === k ? 'on' : ''} aria-pressed={i.old === k} onClick={() => st.settle(k)}><b>{t(k === 'keep' ? 'oldKeep' : 'oldRedo')}</b><small>{t(k === 'keep' ? 'oldKeepNote' : 'oldRedoNote')}</small></button>)}</div>; }
 /** 手応えの言葉。工程ごとに言い方が違う */
-const SAID: Partial<Record<Feel, Key>> = { cold: 'f_cold', warm: 'f_warm', vain: 'f_vain', jam: 'f_jam', crumble: 'f_crumble', dent: 'f_dent' };
-const feelOf = (f: Feel, s: StepId): string => SAID[f] ? t(SAID[f]!) : f === 'clean' ? t(WASH.has(s) ? 'feelClean' : s === 'togi' ? 'feelFlat' : s === 'press' ? 'feelSmooth' : s === 'maki' || s === 'haku' ? 'feelGilt' : 'feelLaid') : f === 'off' ? t(s === 'togi' ? 'offTogi' : s === 'maki' ? 'offMaki' : s === 'haku' ? 'offHaku' : 'offLine') : f === 'dry' ? t(s === 'lining' ? 'dryPaste' : s === 'tea' ? 'dryTea' : 'dryUrushi') : f === 'fast' ? t('feelFast') : f === 'loose' ? t('feelLoose') : t('feelStuck');
+const SAID: Partial<Record<Feel, Key>> = { cold: 'f_cold', warm: 'f_warm', vain: 'f_vain', jam: 'f_jam', crumble: 'f_crumble', dent: 'f_dent', thick: 'f_thick', sunk: 'f_sunk' };
+const feelOf = (f: Feel, s: StepId): string => SAID[f] ? t(SAID[f]!) : f === 'clean' ? t(WASH.has(s) ? 'feelClean' : s === 'togi' ? 'feelFlat' : s === 'press' ? 'feelSmooth' : s === 'migaki' ? 'feelShine' : s === 'maki' || s === 'haku' ? 'feelGilt' : 'feelLaid') : f === 'off' ? t(s === 'togi' ? 'offTogi' : s === 'maki' ? 'offMaki' : s === 'migaki' ? 'offMigaki' : s === 'haku' ? 'offHaku' : 'offLine') : f === 'dry' ? t(s === 'lining' ? 'dryPaste' : s === 'tea' ? 'dryTea' : 'dryUrushi') : f === 'fast' ? t('feelFast') : f === 'loose' ? t('feelLoose') : t('feelStuck');
 export function BenchHud() {
   const st = useStore(), it = st.item, ses = st.session, now = ses?.now ?? null; useSettings();
   useEffect(() => { const f = (e: KeyboardEvent) => { if (store.modal || !store.session?.now) return; if (e.key.toLowerCase() === 'n' && store.item) { store.open('notes'); return; } const n = Number(e.key), ts = store.kit; if (n >= 1 && n <= ts.length) store.hold(ts[n - 1]!); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && store.meter.p >= 0.9 && !store.choosing) store.advance(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
@@ -74,15 +74,15 @@ export function BenchHud() {
         <div className="work">
           <p className="hint" key={now + (st.feel ?? '')} data-feel={st.feel ?? undefined}>{st.feel ? feelOf(st.feel, now) : (WASH.has(now) || now === 'press' || now === 'coat' || now === 'tea') && p >= 90 && p < 100 ? t('feelLeft') : hintOf(now, kind)}</p>
           <div className="tray">
-            {st.kit.map((id, i) => <button type="button" key={id} className={st.tool === id && !st.loupe ? 'on' : ''} aria-pressed={st.tool === id && !st.loupe} data-tool={id} onClick={() => st.hold(id)}><Icon n={id} /><span>{t(toolKey(id, now, kind))}</span><kbd>{i + 1}</kbd></button>)}
+            {st.kit.map((id, i) => <button type="button" key={id} className={st.tool === id && !st.loupe ? 'on' : ''} aria-pressed={st.tool === id && !st.loupe} data-tool={id} onClick={() => st.hold(id)}><Icon n={id === 'stone' && now === 'migaki' ? 'tai' : id} /><span>{t(toolKey(id, now, kind))}</span><kbd>{i + 1}</kbd></button>)}
             {st.kit.length > 0 && <hr />}
             <button type="button" className={st.loupe ? 'on' : ''} aria-pressed={st.loupe} data-tool="loupe" onClick={() => st.toggleLoupe()}><Icon n="loupe" /><span>{t('loupe')}</span><kbd>L</kbd></button>
             <button type="button" data-tool="notes" onClick={() => st.open('notes')}><Icon n="ledger" /><span>{t('notes')}<small className="count">{ROWS.filter((r) => it.read[r]).length}/3</small></span><kbd>N</kbd></button>
             {CARRY[now] && <div className="ink" role="meter" aria-label={t('ink')} aria-valuenow={Math.round(st.meter.ink * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ height: `${Math.round(st.meter.ink * 100)}%` }} /><span>{t('ink')}</span></div>}
             <div className={`gauge${p >= 99 ? ' is-full' : ''}`}><div className="gauge-bar" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label={stepName(now, kind)}><i style={{ width: `${p}%` }} /></div><b>{p}<small>%</small></b></div>
-            <button type="button" className={`go${p >= 90 ? '' : ' is-quiet'}`} data-step disabled={p < 50} onClick={() => st.advance()}>{t(at === steps.length - 1 ? 'finish' : 'next')}</button>
+            <button type="button" className={`go${p >= 90 ? '' : ' is-quiet'}`} data-step disabled={st.meter.p < st.enough} onClick={() => st.advance()}>{t(at === steps.length - 1 ? 'finish' : 'next')}</button>
           </div>
-          <p className="warns">{st.meter.spill > 0.18 && <span>{t('spill')} {Math.round(Math.min(1, st.meter.spill) * 100)}%</span>}{st.meter.worn > 6 && <span>{t('wearing')} {Math.round(st.meter.worn)}%</span>}</p>
+          <p className="warns">{st.meter.spill > 0.18 && <span>{t('spill')} {Math.round(Math.min(1, st.meter.spill) * 100)}%</span>}{st.meter.thick > 0.12 && <span>{t('thick')} {Math.round(st.meter.thick * 100)}%</span>}{st.meter.worn > 6 && <span>{t('wearing')} {Math.round(st.meter.worn)}%</span>}</p>
         </div>
       )}
       {st.deciding && !st.choosing && <div className="choose"><h3>{t('oldHead')}</h3><OldChoice /></div>}

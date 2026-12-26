@@ -45,6 +45,14 @@
 | 寺町通の丸太町から三条の間に、古書店や骨董屋が集まる（現在の様子） | https://co-trip.jp/article/524649 |
 | 弘法市は21日、天神市は25日 | https://www.keihan.co.jp/navi/kyoto_tsu/tsu202301.html |
 | 粉筒は筒の先を斜めに切って紗を張る。毛棒・爪盤などの蒔絵道具（検索結果の要約で確認） | https://kotobank.jp/word/%E8%92%94%E7%B5%B5-135695 |
+| 金継ぎの順。麦漆で付け、錆漆で溝を埋めて研ぎ、漆を引き、乾く前に粉を蒔き、固めて磨く | https://discoverjapan-web.com/article/5440 |
+| 割れ口に麦漆を塗ってから組む | https://serai.jp/hobby/356594 |
+| 麦漆が固まるまで二、三週間。湿度は60〜80% | https://scienceportal.jst.go.jp/stories/20231115_w01/ |
+| 漆が厚いと金が沈み、赤く見える | https://chimahaga.com/ja/blogs/journal/typical-mistakes-of-a-kintsugi-beginner |
+| 粉を蒔く漆はごく薄く引く | https://hatoya-f.com/technique/makie-timing01/ |
+| 丸粉は磨いて光らせる。仕上がりまで約三か月 | https://kintsugi.shikataurushi.com/service/ |
+| 消し粉は磨かない（だから筒の札は丸粉にした） | https://hatoya-f.com/real-kintsugi/how-to-keshifun-makie01/ |
+| 早くても三か月 | https://serai.jp/news/33559 |
 | 鯛の牙で金の粉を磨く（同上） | https://hatoya-f.com/make-tools-material/make-taiki-stick/ |
 | 黒楽の箆削り・茶溜り、艶のある釉と艶のない釉があること、高台の目跡（検索結果の要約で確認） | https://online.bunka.go.jp/heritages/detail/166215 ・ https://online.bunka.go.jp/heritages/detail/245158 |
 | 備前の胡麻・緋襷・桟切り（同上） | https://www.okayama-kanko.jp/feature/bizenyaki/2 |
@@ -76,6 +84,7 @@
 - 市の露店の品ぞろえと「百円」の値札、風車や面、裸電球、幟の文字と色、提灯の列、絵馬掛け、茅の輪の大きさ（門に合わせて縮めた）、寺町の店先・自転車・質屋の広告。
 - 蔵の細部。観音扉の段の数、裏白戸と網戸の並び、高窓の金網、棟札の年（文政十年）、棚の作り、共箱と裂の柄、しまい物の取り合わせ。検索では裏づけが取れず、作者の見立てで置いた。
 - 漆風呂の細部。湿し布の掛け方、受け皿、桟、上に置いた霧吹き、外付けの湿度計。見て分かるように、正面を開けたままにしてある（本来は閉めて使う）。
+- 金継ぎの工程のうち、共直し（元の色に寄せる直し）の細かい手順と、1964年の京都の直し屋の様子。資料で確かめられなかった。粉固め（磨く前に漆で粉を留める）と、塗りと研ぎの繰り返しは省いた。
 - 店の間の銭箱。
 - 1964年の弘法市・天神市・寺町の様子。露店の天幕や並び、塔・楼門・石灯籠・牛の位置と形は、雰囲気に寄せた創作で、実際の配置ではない。道具屋の主人も架空。
 - 1964年の祇園祭を見に来た人の服装。検索では裏づけが取れなかった。浴衣の柄と帯結び、カンカン帽、開襟シャツ、ワンピース、学帽の徽章、法被の柄（祭の字・「月鉾町」・市松の裾）は創作で、実在の町や学校のものではない。

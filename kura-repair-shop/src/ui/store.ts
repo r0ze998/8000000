@@ -1,7 +1,7 @@
 /** 画面の状態。engine に操作を送り、結果をどこにどう見せるかを決める。ルールは持たない */
 import { useSyncExternalStore } from 'react';
 import {
-  CASES, FINISHES, caseOf, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, furoSize, inFuro, restAfter,
+  CASES, FINISHES, caseOf, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, bareLine, revive, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, furoSize, inFuro, restAfter,
   type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId,
 } from '../engine';
 import { pack } from '../craft/codec';
@@ -24,7 +24,7 @@ export interface Toast { id: number; text: string; tone: 'plain' | 'good' | 'bad
 const SAVE = 'kura.save';
 
 /** 手応え。もう済んだ所 / この道具では落ちない / 的から外れている / 含みが切れた / 速すぎる / 破片がずれている / まだ冷たい / もう緩んだ / 応えがない / 何か挟まっている / 縁が崩れる / 窪みに届かない */
-export type Feel = 'clean' | 'stuck' | 'off' | 'dry' | 'fast' | 'loose' | 'cold' | 'warm' | 'vain' | 'jam' | 'crumble' | 'dent';
+export type Feel = 'clean' | 'stuck' | 'off' | 'dry' | 'fast' | 'loose' | 'cold' | 'warm' | 'vain' | 'jam' | 'crumble' | 'dent' | 'thick' | 'sunk';
 class Store {
   ready = false;
   progress = 0;
@@ -41,7 +41,7 @@ class Store {
   finish: FinishId | null = null;
   opening = false;
   /** 工程の進みとはみ出し。描画とは別に、ゆっくり更新する */
-  meter = { p: 0, spill: 0, worn: 0, ink: 1 };
+  meter = { p: 0, spill: 0, worn: 0, ink: 1, thick: 0 };
   feel: Feel | null = null;
   sense(f: Store['feel']) { if (f !== this.feel) { this.feel = f; this.poke(); } }
   /** 仕上がりの小さな祝い。数が増えるたびに粉が舞う */
@@ -93,7 +93,7 @@ class Store {
   has(u: Parameters<GameState['upgrades']['includes']>[0]) { return this.mode === 'play' && !!this.game?.upgrades.includes(u); }
 
   /* ---- 保存 ---- */
-  saved(): GameState | null { try { const s = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as GameState | null; return s && s.version === STATE_VERSION ? s : null; } catch { return null; } }
+  saved(): GameState | null { try { return revive(JSON.parse(localStorage.getItem(SAVE) ?? 'null'), STATE_VERSION); } catch { return null; } }
   private save() {
     const g = this.game; if (this.mode !== 'play' || !g) return;
     // 入りきらないときは、もう見せ終えた品の手跡から手放す
@@ -222,9 +222,9 @@ class Store {
   /** 乾きを待たずに進める */
   hurry() { const i = this.early; if (i) void this.work(i); }
   try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], tried: [], rare: false, read: {}, did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
-  private enter() { const s = this.session!; this.tool = this.kit[0] ?? 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1 };
+  private enter() { const s = this.session!; this.tool = this.kit[0] ?? 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1, thick: 0 };
     // 漆を引いてから断らない。始める前に、漆風呂の空きを伝える
-    if (this.mode === 'play' && this.game && this.item && s.now && restAfter(s.now) === 'urushi' && inFuro(this.game).filter((q) => q.id !== this.item!.id).length >= furoSize(this.game)) this.toast(t('furoFull'), 'bad');
+    if (this.mode === 'play' && this.game && this.item && s.now && restAfter(s.now, this.finish) === 'urushi' && inFuro(this.game).filter((q) => q.id !== this.item!.id).length >= furoSize(this.game)) this.toast(t('furoFull'), 'bad');
   }
   /** いまの工程で使う道具 */
   get kit(): readonly ToolId[] { const s = this.session; return s?.now ? toolsOf(s.now, s.kind, s.trace) : []; }
@@ -237,25 +237,27 @@ class Store {
   get choosing(): boolean { return !!this.session && !!this.item && this.session.now === FINISH_STEP[kindOf(this.item.form)] && !this.finish; }
   choose(f: FinishId) { this.finish = f; sfx.glint(); this.poke(); }
   get finishes() { return this.item ? FINISHES[kindOf(this.item.form)] : []; }
-  measure() { const s = this.session; if (!s) return; const p = s.progress(), j = s.judge(), was = this.meter.p; if (p >= 0.985 && was < 0.985 && s.now !== 'fit' && s.now !== 'jiku') sfx.full(); this.meter = { ink: s.ink, p, spill: LINES.has(s.now!) ? s.spill() : 0, worn: LINES.has(s.now!) ? 0 : 100 - j.patina }; this.poke(); }
+  measure() { const s = this.session; if (!s) return; const p = s.progress(), j = s.judge(), was = this.meter.p; if (p >= 0.985 && was < 0.985 && s.now !== 'fit' && s.now !== 'jiku') sfx.full(); this.meter = { ink: s.ink, p, thick: s.now === 'urushi' ? s.thick() : 0, spill: LINES.has(s.now!) ? s.spill() : 0, worn: LINES.has(s.now!) ? 0 : 100 - j.patina }; this.poke(); }
   private stash() { rubStop(); const s = this.session, i = this.item; if (this.mode === 'play' && s && i && !i.result && s.version > 0 && this.game?.phase === 'noon' && workable(this.game).some((w) => w.id === i.id)) this.send({ c: 'stash', item: i.id, mask: pack(s.mask) }); }
   /** 画面を離れるときの控え。作業は続けられる */
   hide() { this.stash(); }
+  /** 次へ進むのに要る進み。組む工程は、すべて嵌まるまで進めない */
+  get enough() { const n = this.session?.now; return n === 'fit' || n === 'jiku' ? 1 : 0.5; }
   advance() {
-    const s = this.session, i = this.item; if (!s || !i || !s.now || this.resting || this.meter.p < 0.5) return;
+    const s = this.session, i = this.item; if (!s || !i || !s.now || this.resting || this.meter.p < this.enough) return;
     const step = s.now, marks = s.judge(), finish = this.finish ?? undefined;
     // 進められないときは、品に手を付ける前に断る。漆風呂がいっぱい、など
     if (this.mode === 'play') { const no = apply(this.game!, { c: 'work', item: i.id, step, marks, finish, mask: '' }).error; if (no) { sfx.no(); this.toast(say(no), 'bad'); return; } }
-    const mask = s.close(); rubStop(); sfx.done(); this.burst++;
+    const mask = s.close(bareLine(this.finish)); rubStop(); sfx.done(); this.burst++;
     if (this.mode === 'play') { if (!this.send({ c: 'work', item: i.id, step, marks, finish, mask })) return; }
     else {
-      const n: Item = { ...i, marks: { ...i.marks, [step]: marks }, mask, step: EXTRAS.has(step) ? i.step : i.step + 1, did: EXTRAS.has(step) ? [...i.did, step] : i.did, finish: this.finish };
+      const n: Item = { ...i, marks: { ...i.marks, [step]: marks }, mask, step: s.step, did: EXTRAS.has(step) ? [...i.did, step] : i.did, finish: this.finish };
       if (n.step >= STEPS[kindOf(n.form)].length) n.result = appraise(n, this.finish!, { want: null, weigh: null, richGold: false });
       this.item = n;
     }
     if (this.item?.home) { const id = this.item.id; window.setTimeout(() => { if (this.item?.id === id && this.item.result) this.deliver(); }, 1500); }
-    else if (this.item && this.item.dry !== null) this.lay(step === 'urushi' && kindOf(i.form) === 'ceramic');
-    else if (this.item?.result) { const g = this.item.result.grade; const id = this.item.id, show = () => { if (this.item?.id !== id || !this.item.result) return; this.modal = 'cert'; sfx.cert(g === 'S'); this.poke(); }, f = this.item.result.finish; window.setTimeout(() => { if (this.item?.id !== id) return; if (kindOf(this.item.form) !== 'ceramic') show(); else if (f === 'yobi') this.tell('yobi', show); else if (f === 'gold') this.tell('keshiki', show); else show(); }, 1500); } else { this.enter(); if (step === 'urushi' && kindOf(i.form) === 'ceramic') this.tell('urushi', () => undefined); }
+    else if (this.item && this.item.dry !== null) this.lay(step === 'fit' && kindOf(i.form) === 'ceramic');
+    else if (this.item?.result) { const g = this.item.result.grade; const id = this.item.id, show = () => { if (this.item?.id !== id || !this.item.result) return; this.modal = 'cert'; sfx.cert(g === 'S'); this.poke(); }, f = this.item.result.finish; window.setTimeout(() => { if (this.item?.id !== id) return; if (kindOf(this.item.form) !== 'ceramic') show(); else if (f === 'yobi') this.tell('yobi', show); else if (f === 'gold') this.tell('keshiki', show); else show(); }, 1500); } else { this.enter(); if (step === 'fit' && kindOf(i.form) === 'ceramic') this.tell('urushi', () => undefined); }
     this.poke();
   }
   /** 漆を引いた品は漆風呂へ、糊を引いた紙は仮張りへ。店へ戻って、乾くのを待つ */
@@ -314,7 +316,7 @@ class Store {
 /** 作業場から離れた、別の場所 */
 const FAR_VIEWS: ReadonlySet<View> = new Set(['market', 'shelf', 'vault']);
 /** はみ出しを測る工程 */
-const LINES = new Set<string>(['urushi', 'makie', 'lining', 'haku', 'tome', 'koku']);
+const LINES = new Set<string>(['sabi', 'urushi', 'makie', 'lining', 'haku', 'tome', 'koku']);
 /** 撮影用の、仕上がった見本。マスクの代わりに step で「完成」を知らせる */
 export const SAMPLE = (form: FormId) => ({ form, seed: 42, step: STEPS[kindOf(form)].length, mask: null as string | null, finish: FORMS[form].suits });
 

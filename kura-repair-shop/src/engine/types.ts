@@ -21,7 +21,7 @@ export type Row = keyof Truth;
 /** ルーペで見つかるもの。mark は隠れた銘 */
 export type Spot = Row | 'mark';
 export type StepId =
-  | 'dust' | 'fit' | 'urushi' | 'togi' | 'maki'
+  | 'dust' | 'fit' | 'sabi' | 'togi' | 'urushi' | 'maki' | 'migaki'
   | 'stain' | 'lining' | 'press' | 'jiku'
   | 'polish' | 'coat' | 'makie'
   | 'rust' | 'tea' | 'haku'

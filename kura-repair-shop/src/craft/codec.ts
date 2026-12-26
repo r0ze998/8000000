@@ -8,6 +8,9 @@ function rle(src: (i: number) => number, n: number, out: number[]) {
   for (let i = 0; i < n; i++) { const x = src(i); if (x === v) run++; else { put(); v = x; run = 1; } }
   put(); out.push(255, 0);
 }
+/** 線の厚みを持つ控えの印。印のない控えは、厚みを持たなかった頃のもの */
+const NEW = '~';
+export const isOld = (text: string) => !text.startsWith(NEW);
 export function pack(m: Uint8Array): string {
   const out: number[] = [];
   for (const c of [0, 2, 3]) rle((i) => {
@@ -18,10 +21,10 @@ export function pack(m: Uint8Array): string {
   rle((i) => Math.round(m[i * 4 + 1]! / 17), N * N, out);
   let s = '';
   for (let i = 0; i < out.length; i += 8192) s += String.fromCharCode(...out.slice(i, i + 8192));
-  return btoa(s);
+  return NEW + btoa(s);
 }
 export function unpack(text: string): Uint8Array {
-  const b = atob(text), m = new Uint8Array(N * N * 4);
+  const b = atob(isOld(text) ? text : text.slice(1)), m = new Uint8Array(N * N * 4);
   let p = 0;
   const read = (put: (i: number, v: number) => void) => { let i = 0; for (;;) { const v = b.charCodeAt(p++), n = b.charCodeAt(p++); if (v === 255 || Number.isNaN(v)) return; for (let k = 0; k < n; k++) put(i++, v * 17); } };
   for (const c of [0, 2, 3]) {

@@ -122,7 +122,7 @@ const V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function Bowl({ id, kit, parts }: { id: TaleId; kit: TaleKit; parts: Parts }) {
   const brush = useRef<THREE.Group>(null), tube = useRef<THREE.Group>(null), list = useMemo(() => [parts.body, ...parts.pieces], [parts]), face = faceOf(id, kit);
   useFrame(() => {
-    const t = film.t, s = shotOf(id, t); (parts.material.u.uFront.value as THREE.Vector4).set(s.ink, s.gold, s.crack, s.flow); parts.material.u.uTime.value = t;
+    const t = film.t, s = shotOf(id, t); (parts.material.u.uFront.value as THREE.Vector4).set(s.ink, s.gold, s.crack, s.flow); parts.material.u.uFill.value = s.fill; parts.material.u.uShine.value = s.shine; parts.material.u.uTime.value = t;
     list.forEach((o, k) => { const p = poseOf(id, kit, k, t); o.position.set(...p.p); o.quaternion.set(...p.q); o.scale.setScalar(SIZE); });
     const b = brushAt(id, t), g = brush.current!; g.visible = !!b; if (b) { const w = penAt(kit.pen, b.at), y: [number, number, number, number] = [0, Math.sin(face / 2), 0, Math.cos(face / 2)], p = turnBy(y, w.p), n = turnBy(y, w.n), off = (1 - b.in) * 2.6; V.set(n[0] * 0.75 + 0.5, 0.95 + n[1] * 0.3, n[2] * 0.75 + 0.35).normalize(); g.quaternion.setFromUnitVectors(UP, V); g.position.set(p[0] * SIZE + n[0] * 0.02 + off * 0.9, p[1] * SIZE + off, p[2] * SIZE + n[2] * 0.02 + off * 0.6); }
     const h = tubeAt(t), c = tube.current!; c.visible = !!h; if (h) { c.rotation.set(0.42, 0, -0.62); V.set(0, 1, 0).applyEuler(c.rotation).multiplyScalar(-0.42); c.position.set(...h.p).add(V); }
@@ -130,7 +130,7 @@ function Bowl({ id, kit, parts }: { id: TaleId; kit: TaleKit; parts: Parts }) {
   return <><group>{list.map((o, i) => <primitive key={i} object={o} />)}</group><group ref={brush} scale={SIZE * 0.92} visible={false}><Tool id="fude" wet fine /></group><group ref={tube} scale={SIZE * 0.8} visible={false}><Tool id="powder" finish="gold" live /></group></>;
 }
 /** 漆風呂。湿し布を掛けた箱に器を据え、蓋の戸を静かに閉める */
-const NICHE: [number, number, number] = [1.42, 0.52, 0.02];
+const NICHE: [number, number, number] = [1.86, 0.52, 0.02];
 function Bath() {
   const g = useMemo(() => assemble((k) => box(k, 1)), []), lid = useMemo(() => assemble((k) => { const w = mat('kiri', { tint: 0x82502f }), e = mat('kiri', { tint: 0x9c653e }); for (let i = 0; i < 4; i++) k.box(w, [0.68, 2.14, 0.07], [-1.04 + i * 0.693, 0, 0]); for (const y of [-0.8, 0.8]) k.box(e, [2.78, 0.16, 0.05], [0, y, 0.055]); k.turn(stuff(0x1b1a1c, 0.5, { metal: 0.7 }), [[0, 0], [0.15, 0], [0.17, 0.025], [0.12, 0.025], [0.1, 0.01], [0, 0.01]], [-1.05, 0, 0.04], [Math.PI / 2, 0, 0], 1, 20); }), []), door = useRef<THREE.Group>(null);
   useEffect(() => () => { discard(g); discard(lid); }, [g, lid]); useFrame(() => { door.current!.position.x = 1.42 + 2.72 * (1 - shotOf('urushi', film.t).lid); door.current!.visible = door.current!.position.x < 4.1; });

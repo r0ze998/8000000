@@ -2,8 +2,8 @@
  * 手順。本来の工程（STEPS）に、見立てが差し込む工程を足す。
  * 差し込むのは「帳面に書いた読み」で、品の本当の来歴ではない。読み違えれば、要らない手を加え、要る手を抜く。
  */
-import { STEPS, kindOf } from './data';
-import type { Cause, Craft, Flaw, FormId, Item, Kind, L, Past, StepId, Truth } from './types';
+import { STEPS, bareLine, kindOf } from './data';
+import type { Cause, Craft, FinishId, Flaw, FormId, Item, Kind, L, Past, StepId, Truth } from './types';
 
 const l = (ja: string, en: string): L => ({ ja, en });
 /** 差し込む工程と、その前に置く本来の工程 */
@@ -23,7 +23,7 @@ const CALL: Partial<Record<StepId, Partial<Record<Kind, L>>>> = {
 export const callOf = (s: StepId, k: Kind): L | undefined => CALL[s]?.[k];
 export const needOf = (k: Kind, v: Cause | Past): StepId | undefined => NEEDS[k][v];
 
-export type Path = Pick<Item, 'form' | 'step' | 'did' | 'read' | 'old'> & { home?: boolean };
+export type Path = Pick<Item, 'form' | 'step' | 'did' | 'read' | 'old'> & { home?: boolean; finish?: FinishId | null };
 /** 帳面の読みから決まる、差し込みの工程。前の漆を残すと決めたら、外す工程は要らない */
 export function planned(i: Path): StepId[] {
   if (i.home) return ['care'];
@@ -42,6 +42,7 @@ export function nowOf(i: Path): StepId | null {
 export function stepsOf(i: Path): { step: StepId; done: boolean }[] {
   const k = kindOf(i.form), plan = planned(i), out: { step: StepId; done: boolean }[] = []; if (i.home) return [{ step: 'care', done: i.did.includes('care') }];
   STEPS[k].forEach((s, n) => {
+    if (s === 'maki' && bareLine(i.finish)) return;
     for (const e of ['toku', 'hagi', 'katame', 'tome', 'koku'] as const) if (BEFORE[k][e] === s && (i.did.includes(e) || (plan.includes(e) && n >= i.step))) out.push({ step: e, done: i.did.includes(e) });
     out.push({ step: s, done: n < i.step });
   });
@@ -72,12 +73,14 @@ export const FLAW_COST: Record<Flaw, Craft> = {
 export const LIFTS: ReadonlySet<Flaw> = new Set(['film', 'over', 'crumb', 'run', 'soft', 'dent']);
 
 /* ---- 乾き ---- */
-/** この工程を終えると、次へ進む前に乾きを待つ */
-const REST: Partial<Record<StepId, 'urushi' | 'paper'>> = { urushi: 'urushi', coat: 'urushi', lining: 'paper' };
-export const restAfter = (s: StepId) => REST[s];
+/** この工程を終えると、次へ進む前に乾きを待つ。漆の線は、乾く前に粉を蒔く。粉を蒔かない仕上げだけが、線のまま乾きを待つ */
+const REST: Partial<Record<StepId, 'urushi' | 'paper'>> = { fit: 'urushi', maki: 'urushi', coat: 'urushi', lining: 'paper' };
+export const restAfter = (s: StepId, f?: FinishId | null) => (s === 'urushi' && bareLine(f) ? 'urushi' : REST[s]);
 /** 漆は湿り気で固まり、紙は晴れて乾く。一日で進む分と、要る分 */
 export const DRY_GAIN = { urushi: { rain: 2, cloud: 2, clear: 1 }, paper: { rain: 1, cloud: 2, clear: 2 } } as const;
 export const DRY_NEED = 2;
+/** 乾き始めの進み。割れ口に挟まった麦漆は遅く、薄く引いた線は一晩で足りる */
+export const dryFrom = (s: StepId) => (s === 'maki' || s === 'urushi' ? 1 : 0);
 export const restKind = (f: FormId): 'urushi' | 'paper' => (['scroll', 'screen'].includes(kindOf(f)) ? 'paper' : 'urushi');
 
 /** 描く側に渡す来歴。文字列にしておくと、同じ品かどうかを比べやすい */
