@@ -22,6 +22,7 @@ import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils
 import { getBirthdayWait, getBirthKou, getBirthStar, getBirthTurn, getOwnFestival, hasNewTurn, isBirthday } from '../../../utils/birth';
 import { getFestival, getKou } from '../../../utils/koyomi';
 import { getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
+import { getMonthLook, getOwnMatsuri, hasNewRope, hasRenewed, isUjigamiFestival } from '../../../utils/matsuri';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
@@ -37,6 +38,7 @@ import {
   findMemory,
   findTreePrayers,
   findYashiroVisit,
+  countOwned,
   getLandStage,
   getNextLandStage,
   countPrayedDays,
@@ -59,6 +61,7 @@ import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
 import GuestBook, { GuestBookView } from './GuestBook';
 import OmikujiBook from '../omikuji/OmikujiBook';
+import MatsuriModal from '../matsuri/MatsuriModal';
 import UjigamiModal from '../ujigami/UjigamiModal';
 import IslandPanel from './IslandPanel';
 import KoyomiModal from './KoyomiModal';
@@ -171,6 +174,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [book, setBook] = useState<GuestBookView | null>(null);
   const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
   const [isKoyomiOpen, setIsKoyomiOpen] = useState(false);
+  const [isMatsuriOpen, setIsMatsuriOpen] = useState(false);
   const [isSlipsOpen, setIsSlipsOpen] = useState(false);
   const [isBirthOpen, setIsBirthOpen] = useState(false);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
@@ -317,6 +321,11 @@ const MyShrine: React.FC<MyShrineProps> = ({
 
   const { mourning, avatar: savedAvatar, visits, tailored, settings } = state;
   const avatar = useMemo(() => getShownAvatar({ avatar: savedAvatar, visits, tailored, settings }), [savedAvatar, visits, tailored, settings]);
+  const matsuri = getOwnMatsuri(state, time);
+  const isRoped = hasNewRope(state, time);
+  // 参道の先が空いているか、敷石だけのときに、神輿を据える
+  const front = placed.find(({ x, y }) => x === 0 && y === 1);
+  const hasMikoshi = countOwned(state, 'mikoshi-1') > 0 && (!front || front.partId === 'path-1');
   const gestures = useMemo(
     () => getOwnGestures({ settings, mourning: isResting ? mourning : null }, ujigami, time),
     // 時刻が進むたびに、作法をやり直さない
@@ -342,13 +351,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
     focusCell,
     kou: kou.index,
     sign: toSignId(now, kou.index, isResting, festival?.id),
-    birthLamps: birth && getBirthKou(birth).index === kou.index ? STARS[getBirthStar(birth) - 1]?.color : undefined,
+    birthLamps: !matsuri && !isRoped && birth && getBirthKou(birth).index === kou.index ? STARS[getBirthStar(birth) - 1]?.color : undefined,
+    dressing: matsuri ? (hasMikoshi ? 'mikoshi' : 'matsuri') : isRoped ? 'rope' : undefined,
     onSignTap: () => setIsKoyomiOpen(true),
     ujigami: ujigami && {
       shrineId: ujigami.shrineId,
       shrineName: ujigami.shrineName,
       stage: getTie(countVisitDays(state.visits, ujigami.shrineId)).index,
-      isLit: hasVisitedToday(state, ujigami.shrineId, time)
+      isLit: hasVisitedToday(state, ujigami.shrineId, time),
+      isFestival: isUjigamiFestival(state, time)
     },
     onUjigamiTap: () => setIsUjigamiOpen(true),
     islands,
@@ -506,6 +517,33 @@ const MyShrine: React.FC<MyShrineProps> = ({
         title: '十二の灯をともす',
         isPinned: true,
         onOpen: () => onPray()
+      };
+    }
+    if (matsuri) {
+      return {
+        picture: 'feast-naorai',
+        lead: `${shrineName}の例祭です`,
+        title: `${matsuri.count}度目の祭り`,
+        isPinned: true,
+        onOpen: () => setIsMatsuriOpen(true)
+      };
+    }
+    if (ujigami && isUjigamiFestival(state, time)) {
+      return {
+        picture: 'flag-1',
+        lead: `${ujigami.shrineName}`,
+        title: '今日は例祭です',
+        isPinned: true,
+        onOpen: () => setIsUjigamiOpen(true)
+      };
+    }
+    if (getMonthLook(state, time) && !hasRenewed(state, time)) {
+      return {
+        picture: 'feast-offering',
+        lead: '新しい月の、はじまりです',
+        title: 'お供えを新しくする',
+        isPinned: true,
+        onOpen: () => setIsMatsuriOpen(true)
       };
     }
     if (birth && hasNewTurn(birth, time)) {
@@ -975,6 +1013,23 @@ const MyShrine: React.FC<MyShrineProps> = ({
           season={season}
           onPray={() => onPray()}
           onClose={() => onOpenRoom(false)}
+        />
+      )}
+
+      {isMatsuriOpen && (
+        <MatsuriModal
+          game={game}
+          shrineName={shrineName}
+          now={time}
+          onPray={() => {
+            setIsMatsuriOpen(false);
+            onPray();
+          }}
+          onRoom={() => {
+            setIsMatsuriOpen(false);
+            onOpenRoom(true);
+          }}
+          onClose={() => setIsMatsuriOpen(false)}
         />
       )}
 

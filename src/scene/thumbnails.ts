@@ -14,6 +14,7 @@ import { buildFind } from './finds';
 import { buildGuest } from './guests';
 import { buildIsland } from './islands';
 import { buildKami } from './kami';
+import { buildFeast, isFeastPicture } from './matsuri';
 import { buildPart } from './models';
 import { buildRoomPicture } from './room';
 import { buildSign, isSignId } from './signs';
@@ -88,6 +89,7 @@ const build = (id: PictureId) => {
   if (wearId !== id && isWearId(wearId)) return buildWear(wearId);
   if (isSignId(id)) return buildSign(id);
   if (isEtoId(id)) return buildEto(id);
+  if (isFeastPicture(id)) return buildFeast(id);
   const islandId = id.replace(/^island-/, '');
   if (islandId !== id && isIslandId(islandId)) return buildIsland(islandId, 'summer', 1);
   const roomId = id.replace(/^room-/, '');

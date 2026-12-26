@@ -19,6 +19,7 @@ import { formatDate } from '../../../utils/formatUtils';
 import { isBirthdayPrayer } from '../../../utils/birth';
 import { getPresentGuests } from '../../../utils/guests';
 import { canDrawOmikuji, findTreePrayers, getNextLandStage, getNextPrayerGift } from '../../../utils/shrineGame';
+import { isYearEnd } from '../../../utils/matsuri';
 import { isMourning } from '../../../utils/mourning';
 import { getSeason } from '../../../utils/skyUtils';
 import { countVisitDays, getTale, getTie, listVisitWords } from '../../../utils/ujigami';
@@ -188,6 +189,15 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           {visit && ujigami?.shrineId === visit.shrineId && <TieNote days={countVisitDays(game.state.visits, visit.shrineId)} />}
           {visit && <VisitWord key={visit.id} visit={visit} game={game} />}
           {visit && !isMemorialShrine(visit.shrineName) && <VowNote visit={visit} game={game} />}
+          {prayer && isYearEnd(prayer.timestamp) && !isResting && (
+            <p className="completion-kami">
+              <PartThumb id="feast-rope" size={64} />
+              <span>
+                <b>社殿に、新しい注連縄を張りました</b>
+                手もとの古いお神札やお守りは、受けた神社に納めて、一年のお礼を。
+              </span>
+            </p>
+          )}
           {waited > 0 && <p className="completion-lead">心に留めてから{waited}日目の参拝です</p>}
           {reward.goen && <GoenNote goen={reward.goen} />}
           {reward.island && (

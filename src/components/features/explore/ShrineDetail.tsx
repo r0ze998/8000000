@@ -11,6 +11,7 @@ import { ArrivalReading } from '../../../types/ledger';
 import { formatDate, formatDistance } from '../../../utils/formatUtils';
 import { isNative } from '../../../utils/native';
 import { getArrival } from '../../../utils/arrival';
+import { describeRule, isRuleDay } from '../../../utils/matsuri';
 import { checkArrival, getDistance, readArrival, requestLocation, UserLocation } from '../../../utils/geoUtils';
 import { countGoen, countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import { canBeUjigami, countVisitDays, listVisitWords } from '../../../utils/ujigami';
@@ -99,6 +100,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
           <p>
             {describeShrine(great)}
             {great.deity && <small>{great.deity}</small>}
+            {great.festival && <small>{isRuleDay(great.festival, Date.now()) ? '今日は例祭です' : `例祭 ${describeRule(great.festival)}`}</small>}
             <b>{findYashiroVisit(game.state, great) ? '写しを授かりました' : '参拝すると、この社の写しを授かります'}</b>
           </p>
         </div>

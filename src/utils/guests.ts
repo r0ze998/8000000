@@ -8,6 +8,7 @@ import { ISLANDS } from '../constants/islands';
 import { getPartKind } from '../constants/trees';
 import { GameState, GuestId, GuestRecord, IslandId, PartId, PlacedPart } from '../types';
 import { hash } from './hash';
+import { getOwnMatsuri } from './matsuri';
 import { getSeason, getSky } from './skyUtils';
 import { dayKey } from './shrineGame';
 
@@ -44,12 +45,15 @@ const findSpots = (guest: Guest, placed: PlacedPart[]): PlacedPart[] => {
   );
 };
 
+/** 自分の神社の例祭に、多く集まる数 */
+const FESTIVAL_GUESTS = 3;
+
 /** 同時に来る数。祈った日と、長く祈った日に増える */
 export const getGuestCapacity = (state: GameState, now: number): number => {
   const prayed = state.prayers
     .filter(prayer => dayKey(prayer.timestamp) === dayKey(now))
     .reduce((sum, prayer) => sum + prayer.duration, 0);
-  return 1 + (prayed > 0 ? 1 : 0) + (prayed >= LONG_PRAYER ? 1 : 0);
+  return 1 + (prayed > 0 ? 1 : 0) + (prayed >= LONG_PRAYER ? 1 : 0) + (getOwnMatsuri(state, now) ? FESTIVAL_GUESTS : 0);
 };
 
 /** いま境内にいる来客。朝・昼・夕・夜と、日付が変わるごとに入れ替わる */

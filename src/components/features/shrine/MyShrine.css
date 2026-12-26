@@ -68,16 +68,24 @@
   left: 16px;
   display: flex;
   align-items: center;
+  max-width: calc(100% - 92px);
   min-height: 44px;
-  padding: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 0 0 4px;
   border-radius: 22px;
   background: var(--surface);
   color: var(--surface-ink);
 }
 
+.my-shrine-guests::-webkit-scrollbar {
+  display: none;
+}
+
 .my-shrine-guests button {
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -88,10 +96,16 @@
   background: var(--gold);
 }
 
+/* 来客が多い日は顔ぶれを横に送り、来客帳はいつも右に出しておく */
 .my-shrine-guests .my-shrine-book {
+  position: sticky;
+  right: 0;
   display: block;
   width: auto;
-  padding: 0 10px;
+  padding: 0 14px 0 10px;
+  border-radius: 0 22px 22px 0;
+  background: var(--surface);
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 700;
 }

@@ -130,6 +130,14 @@ export const getKouDate = (index: number, now: number): number => {
 
 const toYearDay = (year: number, month: number, date: number) => Date.UTC(year, month - 1, date) / DAY;
 
+/** 旧暦の日付。その月の中気（八月なら秋分）を含む月を数える。年をまたがない、一月から十月まで */
+const toLunarDay = (year: number, month: number, date: number) => {
+  const middle = toJapanDay(findSunTime(wrap(300 + month * 30), Date.UTC(year, month, 23)));
+  return toJapanDay(getNewMoon(findNewMoonBefore(endOfDay(middle)))) + date - 1;
+};
+
+export const getLunarDate = (year: number, month: number, date: number): number => toLocal(toLunarDay(year, month, date));
+
 const FINDERS: Record<CalendarFestivalId, (year: number) => number> = {
   newyear: year => toYearDay(year, 1, 1),
   // 立春の前の日
@@ -137,10 +145,7 @@ const FINDERS: Record<CalendarFestivalId, (year: number) => number> = {
   nagoshi: year => toYearDay(year, 6, 30),
   tanabata: year => toYearDay(year, 7, 7),
   // 秋分のある月が旧暦八月。その十五日
-  jugoya: year => {
-    const equinox = toJapanDay(findSunTime(180, Date.UTC(year, 8, 23)));
-    return toJapanDay(getNewMoon(findNewMoonBefore(endOfDay(equinox)))) + 14;
-  },
+  jugoya: year => toLunarDay(year, 8, 15),
   omisoka: year => toYearDay(year, 12, 31)
 };
 

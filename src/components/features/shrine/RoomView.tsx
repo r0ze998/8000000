@@ -5,6 +5,7 @@ import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useRoomScene } from '../../../hooks/useRoomScene';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Avatar, RoomItemId, RoomPlace, Season, Sky } from '../../../types';
+import { hasRenewed } from '../../../utils/matsuri';
 import { tapLightly } from '../../../utils/native';
 import { describeRoomNeed, getRoomChoice, hasRoomItem, listNewRoomItems, listRoomChoices } from '../../../utils/room';
 import { playBow, playClap, playPlace, unlockSound } from '../../../utils/soundUtils';
@@ -59,6 +60,7 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
   const { containerRef, status, isPraying, startPrayer } = useRoomScene({
     isGrand,
     isResting,
+    isRenewed: hasRenewed(state, Date.now()),
     items: shownItems,
     place,
     avatar,

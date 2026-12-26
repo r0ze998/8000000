@@ -57,6 +57,8 @@ export const sanitizeGameState = async (state: GameState, secret: string): Promi
     // 願いの言葉と、不幸があったことは、どんな形でも送らない
     vows: [],
     mourning: null,
+    festivalDay: state.festivalDay,
+    renewedAt: state.renewedAt,
     memory: state.memory,
     ujigami: state.ujigami && !isCustomShrine(state, state.ujigami.shrineId) ? state.ujigami : null,
     birth: null,

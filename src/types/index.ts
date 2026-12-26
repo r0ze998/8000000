@@ -223,6 +223,8 @@ export interface GreatShrine {
   /** 同じ神社の、別の社の番号 */
   branches: string[];
   prefecture: string;
+  /** 例祭の日の決まり。書き方は utils/matsuri.ts。分からなければ空 */
+  festival: string;
 }
 
 // =============================================================================
@@ -251,6 +253,14 @@ export interface Ujigami {
   kamiName: string;
   /** 決めた時刻 */
   since: number;
+  /** 本人が確かめて入れた、例祭の日 */
+  festival?: MonthDay;
+}
+
+/** 毎年めぐってくる日 */
+export interface MonthDay {
+  month: number;
+  date: number;
 }
 
 /** 次に行く社として、心に留めた神社 */
@@ -552,6 +562,10 @@ export interface GameState {
   /** 古い順 */
   vows: Vow[];
   mourning: Mourning | null;
+  /** 自分の神社の例祭。決めなければ、神社をひらいた日 */
+  festivalDay: MonthDay | null;
+  /** 毎月一日のお供えを、最後に新しくした時刻 */
+  renewedAt: number | null;
   memory: ShownMemory | null;
   ujigami: Ujigami | null;
   birth: Birth | null;

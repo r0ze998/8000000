@@ -12,6 +12,7 @@ import { loadReminderHour, REMINDER_HOURS, setReminderHour } from '../../../util
 import { pinWidget } from '../../../utils/widget';
 import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
+import FestivalRow from './FestivalRow';
 import MourningRow from './MourningRow';
 
 interface SettingsProps {
@@ -175,6 +176,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
             <p role="status">{nameGestures(getGestures(state.settings, state.ujigami))}</p>
           </div>
         )}
+        <FestivalRow game={game} />
         <MourningRow game={game} />
         {isNative() && (
           <label className="profile-row">
@@ -240,7 +242,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
 
       <p className="profile-note">
         8000000 バージョン{APP_VERSION}。非公式のアプリで、各神社との提携はありません。ブロックチェーンにはまだつながっておらず、記録は外に送りません。
-        神社の名前と位置は Wikidata（CC0）、大社の様式と祭神はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
+        神社の名前と位置は Wikidata（CC0）、大社の様式と祭神、例祭の日はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
       </p>
 
       <nav className="profile-links" aria-label="このアプリについて">

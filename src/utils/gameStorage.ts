@@ -40,6 +40,7 @@ import {
 } from '../types';
 import { isBirthDate } from './birth';
 import { MOURNING_MAX } from './mourning';
+import { isMonthDay } from './matsuri';
 import { canBeUjigami } from './ujigami';
 import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
@@ -290,6 +291,8 @@ export const parseGameState = (value: unknown): GameState | null => {
     arrival: cleanArrival(value.arrival),
     vows: list(value.vows).filter(isVow).map(cleanVow),
     mourning: cleanMourning(value.mourning),
+    festivalDay: isMonthDay(value.festivalDay) ? { month: value.festivalDay.month, date: value.festivalDay.date } : null,
+    renewedAt: typeof value.renewedAt === 'number' && Number.isFinite(value.renewedAt) ? value.renewedAt : null,
     customShrines: list(value.customShrines).filter(isShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
     ujigami: isUjigami(value.ujigami)
@@ -298,7 +301,8 @@ export const parseGameState = (value: unknown): GameState | null => {
           shrineName: value.ujigami.shrineName,
           kamiId: value.ujigami.kamiId,
           kamiName: value.ujigami.kamiName,
-          since: value.ujigami.since
+          since: value.ujigami.since,
+          ...(isMonthDay(value.ujigami.festival) && { festival: { month: value.ujigami.festival.month, date: value.ujigami.festival.date } })
         }
       : null,
     birth:

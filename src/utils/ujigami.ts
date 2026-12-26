@@ -21,6 +21,7 @@ export const chooseUjigami = (state: GameState, { shrineId, shrineName }: Place,
   const chosen = kami ?? (main && { kamiId: main.id, kamiName: main.name });
   if (!chosen) return state;
   const isSame = state.ujigami?.shrineId === shrineId;
+  const festival = isSame ? state.ujigami?.festival : undefined;
   return {
     ...state,
     ujigami: {
@@ -28,7 +29,8 @@ export const chooseUjigami = (state: GameState, { shrineId, shrineName }: Place,
       shrineName,
       kamiId: chosen.kamiId,
       kamiName: chosen.kamiName,
-      since: isSame ? (state.ujigami as Ujigami).since : now
+      since: isSame ? (state.ujigami as Ujigami).since : now,
+      ...(festival && { festival })
     }
   };
 };

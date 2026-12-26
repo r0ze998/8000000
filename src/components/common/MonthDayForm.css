@@ -1,0 +1,21 @@
+.month-day-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  width: 100%;
+}
+
+.month-day-form select {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--surface-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.month-day-form .button {
+  padding: 0 18px;
+}

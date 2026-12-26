@@ -11,6 +11,8 @@ import { Avatar, RoomItemId, RoomPlace, Season, Sky } from '../types';
 interface RoomSceneOptions {
   isGrand: boolean;
   isResting: boolean;
+  /** 今日、毎月一日のお供えを新しくした */
+  isRenewed: boolean;
   items: Array<{ place: RoomPlace; id: RoomItemId }>;
   /** 寄って見ている所 */
   place: RoomPlace | null;
@@ -75,7 +77,7 @@ interface Placed {
 }
 
 /** 社の中の立体。containerRef を付けた要素の中に描く */
-export function useRoomScene({ isGrand, isResting, items, place, avatar, isTraveling, gestures, sky, season, inset, onTap, onStep }: RoomSceneOptions) {
+export function useRoomScene({ isGrand, isResting, isRenewed, items, place, avatar, isTraveling, gestures, sky, season, inset, onTap, onStep }: RoomSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
   const placedRef = useRef(new Map<RoomPlace, Placed>());
@@ -199,13 +201,13 @@ export function useRoomScene({ isGrand, isResting, items, place, avatar, isTrave
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return undefined;
-    const room = stage.createObject(buildRoom(isGrand, isResting), true, false);
+    const room = stage.createObject(buildRoom(isGrand, isResting, isRenewed), true, false);
     stage.root.add(room);
     return () => {
       stage.root.remove(room);
       disposeObject(room);
     };
-  }, [isGrand, isResting]);
+  }, [isGrand, isResting, isRenewed]);
 
   useEffect(() => {
     const stage = stageRef.current;

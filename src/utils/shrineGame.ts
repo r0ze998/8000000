@@ -93,6 +93,8 @@ export const createInitialState = (): GameState => ({
   arrival: null,
   vows: [],
   mourning: null,
+  festivalDay: null,
+  renewedAt: null,
   memory: null,
   ujigami: null,
   birth: null,

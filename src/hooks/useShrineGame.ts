@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, Mourning, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, MonthDay, Mourning, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
@@ -15,6 +15,7 @@ import * as room from '../utils/room';
 import * as rules from '../utils/shrineGame';
 import { loadSnapshot } from '../utils/billing';
 import { countThreads, tailorWear } from '../utils/wear';
+import * as matsuri from '../utils/matsuri';
 import * as ujigami from '../utils/ujigami';
 import * as vows from '../utils/vows';
 
@@ -139,6 +140,9 @@ export function useShrineGame() {
       reopenVow: (id: string) => commit(vows.reopenVow(current(), id)),
       releaseVow: (id: string) => commit(vows.releaseVow(current(), id)),
       thankVow: (id: string) => commit(vows.thankVow(current(), id, Date.now())),
+      setFestivalDay: (festivalDay: MonthDay | null) => commit({ ...current(), festivalDay }),
+      setUjigamiFestival: (day: MonthDay | null) => commit(matsuri.setUjigamiFestival(current(), day)),
+      renewOfferings: () => commit(matsuri.renewOfferings(current(), Date.now())),
       setMourning: (mourning: Mourning | null) => commit({ ...current(), mourning }),
       toggleBookmark: (shrine: Pick<Shrine, 'id' | 'name'>) => commit(rules.toggleBookmark(current(), shrine, Date.now())),
       drawOmikuji: () => commitResult(rules.drawOmikuji(current(), Date.now())),

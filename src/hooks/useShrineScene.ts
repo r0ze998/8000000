@@ -6,6 +6,7 @@ import { buildFind, buildGlint } from '../scene/finds';
 import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
 import { getAir } from '../scene/air';
 import { buildBirthLamps } from '../scene/lamps';
+import { buildNewRope, buildOwnMatsuri } from '../scene/matsuri';
 import { createLand, createPlaced } from '../scene/precinct';
 import { createAvatar } from '../scene/avatar';
 import { AvatarWalk } from '../scene/avatarWalk';
@@ -42,6 +43,8 @@ interface ShrineSceneOptions {
   onSignTap?: () => void;
   /** 生まれた候なら、社殿の前に灯をともす。その人の星の色 */
   birthLamps?: string;
+  /** 社殿の前の、祭りの飾り */
+  dressing?: 'matsuri' | 'mikoshi' | 'rope';
   /** 向こうに浮かぶ、氏神さまの小島 */
   ujigami?: UjigamiView | null;
   /** 境内のまわりの小島。渡さなければ、飾りの小島を浮かべる */
@@ -84,6 +87,8 @@ export interface UjigamiView extends Pick<Ujigami, 'shrineId' | 'shrineName'> {
   stage: number;
   /** 今日参拝して、灯りがともっている */
   isLit: boolean;
+  /** 今日が例祭 */
+  isFestival: boolean;
 }
 
 type SceneStatus = 'ready' | 'error';
@@ -186,6 +191,7 @@ export function useShrineScene({
   kou,
   sign = null,
   birthLamps,
+  dressing,
   onSignTap,
   ujigami = null,
   onUjigamiTap,
@@ -507,6 +513,18 @@ export function useShrineScene({
     };
   }, [birthLamps]);
 
+  // 祭りの飾り
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !dressing) return undefined;
+    const object = stage.createObject(dressing === 'rope' ? buildNewRope() : buildOwnMatsuri(season, dressing === 'mikoshi'));
+    stage.root.add(object);
+    return () => {
+      stage.root.remove(object);
+      disposeObject(object);
+    };
+  }, [dressing, season]);
+
   // 氏神さまの小島
   const ujigamiKey = JSON.stringify(ujigami);
   useEffect(() => {
@@ -515,7 +533,7 @@ export function useShrineScene({
     const view = JSON.parse(ujigamiKey) as UjigamiView | null;
     stage.setUjigami(view !== null);
     if (!view) return undefined;
-    const islet = stage.createObject(buildUjigami(view, view.stage, view.isLit, season));
+    const islet = stage.createObject(buildUjigami(view, view.stage, view.isLit, season, view.isFestival));
     const t = view.stage / (TIE_STAGES.length - 1);
     const [x, y, z] = UJIGAMI_FROM.at.map((from, i) => THREE.MathUtils.lerp(from, UJIGAMI_TO.at[i] as number, t) * radius) as [number, number, number];
     islet.position.set(x, y, z);
