@@ -1,4 +1,4 @@
-# 8000000 設計メモ（v3.15）
+# 8000000 設計メモ（v3.15.1）
 
 祈りと参拝で、自分の神社を育てるアプリ。中心の流れは1つだけにした。
 
@@ -366,6 +366,7 @@
 | 課金 | [purchases-capacitor](https://github.com/RevenueCat/purchases-capacitor)、[capacitor-native-purchases](https://github.com/Cap-go/capacitor-native-purchases)、[capacitor-revenuecat-supabase-starter](https://github.com/ujockn/capacitor-revenuecat-supabase-starter) | purchases-capacitor を差し込める形だけを作った。鍵が決まるまで、部品は入れない |
 | 分身 | [hinagata](https://github.com/saori-subaru/hinagata)、[three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion)、神さまの姿で比べた3つ | 自作。骨組みに服を貼るのではなく、頭、胴、裾、腕、足を別々に組んで関節で回す。装いは、付ける部分の子にするだけで動きについてくる |
 | 糸の交換 | [Habitica](https://github.com/HabitRPG/habitica)（説明だけを見た） | 自作。習慣を貨幣に替えて品と引き換える考え方は同じ。体力が減る罰、くじ、貨幣の販売は取り入れない |
+| 遅い端末での描画 | [drei の PerformanceMonitor](https://drei.docs.pmnd.rs/performances/performance-monitor)、[three-bvh-mobile-perf-kit](https://github.com/ninjaman0901/three-bvh-mobile-perf-kit)（どちらも説明だけを見た） | 自作（`src/utils/pace.ts`）。何回分かの間隔で判断し、早く下げて慎重に戻し、行き来の回数に上限を置く考え方は同じ。前者は React Three Fiber の部品で、ここでは使っていない |
 | 装いの着せ替え | [r3f-ultimate-character-configurator](https://github.com/wass08/r3f-ultimate-character-configurator)、[human-studio-community](https://github.com/buicongnguyen/human-studio-community)（どちらも説明だけを見た） | 自作。作り込んだ人体の模型に部品を重ねる作りで、手続きで描く小さな人形には合わない。1か所に1つだけ着ける考え方は同じ |
 | 多数の印 | Leaflet.markercluster、PruneCluster、supercluster | supercluster |
 

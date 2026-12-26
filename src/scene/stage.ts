@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PartId, Season, Sky } from '../types';
+import { Pacer } from '../utils/pace';
 import { Drift, SEASON_DRIFT } from './air';
 import { ModelBuilder } from './modelBuilder';
 import { buildPart } from './models';
@@ -129,7 +130,8 @@ export class Stage {
   private readonly observer: ResizeObserver;
   private readonly clock = new THREE.Clock();
   private frameId = 0;
-  private lastDraw = 0;
+  /** 電池を食わないよう、毎秒およそ40回までに抑える */
+  private readonly pacer = new Pacer(22);
   private elapsed = 0;
   private inset: Inset = { top: 0, bottom: 0, left: 0, right: 0 };
   private fitRadius = 3;
@@ -157,7 +159,7 @@ export class Stage {
 
   constructor(private readonly container: HTMLElement, interactive: boolean) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.pacer.getRatio(window.devicePixelRatio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -578,6 +580,7 @@ export class Stage {
   private handleVisibility = () => {
     cancelAnimationFrame(this.frameId);
     if (!document.hidden) {
+      this.pacer.rest();
       this.clock.getDelta();
       this.loop();
     }
@@ -585,10 +588,14 @@ export class Stage {
 
   private loop = () => {
     this.frameId = requestAnimationFrame(this.loop);
-    // 電池を食わないよう、毎秒およそ40回までに抑える
-    const now = performance.now();
-    if (this.isPaused || now - this.lastDraw < 22) return;
-    this.lastDraw = now;
+    if (this.isPaused) {
+      this.pacer.rest();
+      return;
+    }
+    if (!this.pacer.tick(performance.now())) return;
+    const ratio = this.pacer.getRatio(window.devicePixelRatio);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
+    this.renderer.shadowMap.autoUpdate = this.pacer.hasShadow();
 
     const delta = Math.min(this.clock.getDelta(), 0.1);
     this.elapsed += delta;

@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { Season, Sky } from '../types';
+import { Pacer } from '../utils/pace';
 import { createRandom } from './noise';
 import { prefersReducedMotion } from './stage';
 
@@ -176,6 +177,7 @@ export class WaterBasin {
   private texture: THREE.DataTexture | null = null;
   private size = new THREE.Vector2(1, 1);
   private basin = new THREE.Vector2(1, 1);
+  private readonly pacer = new Pacer(0);
   private frameId = 0;
   private last = 0;
   private rest = 0;
@@ -192,7 +194,7 @@ export class WaterBasin {
     private readonly events: { onClear: () => void; onDrop: () => void }
   ) {
     const look = LOOKS[sky];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.pacer.getRatio(window.devicePixelRatio));
     container.appendChild(this.renderer.domElement);
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
@@ -424,6 +426,9 @@ export class WaterBasin {
 
   private loop = (now: number) => {
     this.frameId = requestAnimationFrame(this.loop);
+    if (!this.pacer.tick(now)) return;
+    const ratio = this.pacer.getRatio(window.devicePixelRatio);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
     const delta = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
     this.elapsed += delta;
@@ -446,6 +451,7 @@ export class WaterBasin {
   private handleVisibility = () => {
     cancelAnimationFrame(this.frameId);
     this.last = 0;
+    this.pacer.rest();
     if (!document.hidden) this.frameId = requestAnimationFrame(this.loop);
   };
 
