@@ -8,7 +8,8 @@ import { parseGameState } from './gameStorage';
 import { readArrival } from './geoUtils';
 import { hash } from './hash';
 import { assertPublic, createLedger, PRIVATE_KEYS, recordState, toUploadRows } from './ledger';
-import { clearLedger, loadLedger, noteInLedger } from './ledgerStore';
+import { exportBackup, readBackup } from './backup';
+import { clearLedger, loadLedger, noteInLedger, restoreLedger } from './ledgerStore';
 import { completeRitual, createInitialState, recordVisit } from './shrineGame';
 import { sanitizeGameState } from './snapshot';
 import { chooseUjigami, writeVisitWord } from './ujigami';
@@ -182,6 +183,52 @@ test('端末に保存し、続きから書き足し、消したあとは残ら�
   localStorage.setItem(STORAGE_KEYS.LEDGER, '{"version":1}');
   await noteInLedger(first, { isBackfill: true });
   expect(loadLedger()?.events.length).toBeGreaterThan(0);
+});
+
+test('控えのファイルで新しい端末に移っても、参拝の証拠と来歴が残る', async () => {
+  const { state, ledger } = await play();
+  localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(ledger));
+  const texts: string[] = [];
+  const RealFile = globalThis.File;
+  globalThis.File = class { constructor(parts: string[]) { texts.push(parts.join('')); } } as unknown as typeof File;
+  URL.createObjectURL = jest.fn(() => 'blob:x');
+  URL.revokeObjectURL = jest.fn();
+  const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  await exportBackup(state, '杜');
+  globalThis.File = RealFile;
+  click.mockRestore();
+  localStorage.clear();
+
+  // 新しい端末で、先に少し遊んでいた
+  await noteInLedger(pray(createInitialState(), START + 50 * DAY));
+  const backup = await readBackup({ text: async () => texts[0] } as unknown as File);
+  await restoreLedger(backup.ledger);
+  await noteInLedger(parseGameState(backup.game) as GameState, { isBackfill: true });
+  expect(loadLedger()).toEqual(ledger);
+});
+
+test('古い控え、壊れた台帳、台帳の無い控えでは、いまの台帳を保つ', async () => {
+  const { state, ledger } = await play();
+  await restoreLedger(ledger);
+  await noteInLedger(pray(state, START + 30 * DAY));
+  const longer = localStorage.getItem(STORAGE_KEYS.LEDGER);
+  expect(longer).not.toBe(JSON.stringify(ledger));
+  await restoreLedger(ledger);
+  await restoreLedger(undefined);
+  const other = (await play()).ledger;
+  const edit = (change: (copy: Ledger) => void) => {
+    const copy = JSON.parse(JSON.stringify(other)) as Ledger;
+    change(copy);
+    return restoreLedger(copy);
+  };
+  await edit(copy => { (copy.events[0] as { occurredAt: string }).occurredAt = new Date(0).toISOString(); });
+  await edit(copy => { (copy.evidences[0] as { distanceM: number }).distanceM = 1; });
+  await edit(copy => { (copy.assets[0] as Ledger['assets'][number]).canonicalSpecJson.name = '別の名'; });
+  await edit(copy => { (copy.events[0] as unknown as { payloadJson: object }).payloadJson = { word: WORD }; });
+  await edit(copy => { copy.events = [null] as unknown as Ledger['events']; });
+  expect(localStorage.getItem(STORAGE_KEYS.LEDGER)).toBe(longer);
+  await restoreLedger(other);
+  expect(loadLedger()).toEqual(other);
 });
 
 test('台帳に書けなくても、投げずに終わる', async () => {

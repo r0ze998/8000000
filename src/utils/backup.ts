@@ -7,11 +7,14 @@ import { GameState } from '../types';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
 import { isIos, mayLoseRecords } from './deviceUtils';
 import { formatDate } from './formatUtils';
+import { loadLedger } from './ledgerStore';
 import { isNative } from './native';
 
 export interface Backup {
   game: unknown;
   shrineName?: unknown;
+  /** 台帳。3.10.0 より前の控えには無い */
+  ledger?: unknown;
 }
 
 interface BackupMark {
@@ -41,7 +44,8 @@ export const needsBackup = (state: GameState): boolean => {
 
 /** 書き出せたら true。共有の画面を閉じただけなら false */
 export const exportBackup = async (state: GameState, shrineName: string): Promise<boolean> => {
-  const data = JSON.stringify({ shrineName, game: state });
+  const ledger = loadLedger();
+  const data = JSON.stringify({ shrineName, game: state, ...(ledger && { ledger }) });
   const name = `8000000-${formatDate(Date.now()).replace(/\//g, '-')}.json`;
 
   // アプリの中ではダウンロードができないので、端末の共有の画面から保存や送信をしてもらう

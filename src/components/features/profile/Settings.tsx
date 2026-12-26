@@ -78,7 +78,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
   };
 
   const handleRestore = () => {
-    const restored = game.restore(pendingBackup?.game);
+    const restored = game.restore(pendingBackup?.game, pendingBackup?.ledger);
     if (restored) markBackedUp(restored);
     if (restored && typeof pendingBackup?.shrineName === 'string') onRestoreName(pendingBackup.shrineName.slice(0, 10));
     setBackupMessage(restored ? '記録を読み込みました' : READ_ERROR);

@@ -77,6 +77,10 @@ const toTreeKey = ({ species, seed }: TreeLook) => `tree:${species}/${seed.toStr
 const listOwned = (state: GameState): PartId[] =>
   Array.from(new Set([...state.placed.map(item => item.partId), ...(Object.keys(state.inventory) as PartId[])]));
 
+/** 塩は証拠ごとに違うので、1つを明かしても、ほかの中身は分からない */
+const commitEvidence = async (secret: string, measured: Omit<VisitEvidence, 'commitmentHash'>, occurredAt: string) =>
+  hashJson({ ...measured, occurredAt, salt: await sha256(`${secret}/${measured.id}`) });
+
 export interface RecordOptions {
   now: number;
   /** 台帳ができる前の記録や、読み込んだ控えから補う */
@@ -157,9 +161,7 @@ export const recordState = async (ledger: Ledger, state: GameState, { now, isBac
       // 自分で加えた神社は、比べる場所も自分で決めている。確かめたことにはならない
       evidenceGrade: reading && !shrine.isCustom ? ('verified_gps' as const) : ('self_reported' as const)
     };
-    // 塩は証拠ごとに違うので、1つを明かしても、ほかの中身は分からない
-    const salt = await sha256(`${ledger.secret}/${measured.id}`);
-    const evidence: VisitEvidence = { ...measured, commitmentHash: await hashJson({ ...measured, occurredAt: toIso(visit.timestamp), salt }) };
+    const evidence: VisitEvidence = { ...measured, commitmentHash: await commitEvidence(ledger.secret, measured, toIso(visit.timestamp)) };
     next.evidences.push(evidence);
     evidenceOf.set(eventId, evidence);
 
@@ -306,6 +308,25 @@ export const recordState = async (ledger: Ledger, state: GameState, { now, isBac
   }
 
   return next.events.length > ledger.events.length ? next : ledger;
+};
+
+/** 控えから読んだ台帳が、書いたときのままか。1つでも合わなければ使わない */
+export const isIntact = async ({ secret, events, evidences, assets }: Ledger): Promise<boolean> => {
+  try {
+    [...events, ...evidences, ...assets].forEach(assertPublic);
+    const times = new Map(events.map(event => [event.id, event.occurredAt]));
+    const checks = [
+      ...events.map(async ({ canonicalHash, ...body }) => (await hashJson(body as unknown as JsonValue)) === canonicalHash),
+      ...evidences.map(
+        async ({ commitmentHash, ...measured }) =>
+          (await commitEvidence(secret, measured, times.get(measured.visitEventId) as string)) === commitmentHash
+      ),
+      ...assets.map(async asset => times.has(asset.sourceEventId) && (await hashJson(asset.canonicalSpecJson as unknown as JsonValue)) === asset.specHash)
+    ];
+    return (await Promise.all(checks)).every(Boolean);
+  } catch {
+    return false;
+  }
 };
 
 // =============================================================================

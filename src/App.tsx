@@ -261,7 +261,7 @@ const App: React.FC = () => {
             askToKeepRecords();
           }}
           onRestore={backup => {
-            const restored = game.restore(backup.game);
+            const restored = game.restore(backup.game, backup.ledger);
             if (!restored) return false;
             markBackedUp(restored);
             if (typeof backup.shrineName === 'string') updateShrineName(backup.shrineName.slice(0, 10));

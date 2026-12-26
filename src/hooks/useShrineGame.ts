@@ -7,7 +7,7 @@ import { loadGame, parseGameState } from '../utils/gameStorage';
 import * as away from '../utils/away';
 import { getStarYear, hasNewTurn } from '../utils/birth';
 import { meetGuests } from '../utils/guests';
-import { clearLedger, noteInLedger } from '../utils/ledgerStore';
+import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
 import * as rules from '../utils/shrineGame';
 import * as ujigami from '../utils/ujigami';
 
@@ -103,9 +103,12 @@ export function useShrineGame() {
       updateSettings: (settings: Partial<GameSettings>) =>
         commit({ ...current(), settings: { ...current().settings, ...settings } }),
       /** 書き出したファイルの中身で置き換える。読めなければ null */
-      restore: (value: unknown) => {
+      restore: (value: unknown, ledger?: unknown) => {
         const next = parseGameState(value);
-        if (next) commit(next, { isBackfill: true });
+        if (next) {
+          restoreLedger(ledger);
+          commit(next, { isBackfill: true });
+        }
         return next;
       },
       reset: () => {
