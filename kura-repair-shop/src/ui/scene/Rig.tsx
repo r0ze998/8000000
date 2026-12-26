@@ -5,12 +5,15 @@ import * as THREE from 'three';
 import { settings } from '../settings';
 import { store, useSel, type View } from '../store';
 import { INDOOR, UNMIRRORED } from './Fuse';
+import { stir } from './Beat';
 import { hand } from './hand';
 import { ROOM, STAGE, VAULT, VAULT_AT, VIEWS, type P3, GUEST } from './places';
 import { furoSize, kindOf } from '../../engine';
 
 interface Cam { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
 const cam = (): Cam => ({ eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 45 }), ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+/** 目がこの速さ（画面の高さに対する一秒あたりの割合）より速く動く間は、滑らかに描く */
+const SWEEP = 0.03;
 /** 撮影の動き。0〜1 をくり返す */
 export const reel = { t: 0, spin: 0 };
 
@@ -18,7 +21,7 @@ export const reel = { t: 0, spin: 0 };
 const isAway = (v: View) => v === 'market' || v === 'shelf' || v === 'vault';
 export function Rig() {
   const { camera, gl, size } = useThree(), view = useSel((s) => s.view), offer = useSel((s) => s.offer), title = useSel((s) => s.mode === 'title'), scene = useSel((s) => s.pages[s.page]?.scene ?? ''), bench = useSel((s) => s.session?.form ?? s.item?.form ?? ''), shot = useSel((s) => s.shot), form = useSel((s) => s.photo?.form ?? '');
-  const from = useMemo(cam, []), now = useMemo(cam, []), to = useMemo(cam, []), k = useRef(1), lower = useRef(0.3), rise = useRef(0), look = useMemo(() => ({ x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, on: false, mx: 0, my: 0 }), []);
+  const from = useMemo(cam, []), now = useMemo(cam, []), to = useMemo(cam, []), k = useRef(1), lower = useRef(0.3), rise = useRef(0), look = useMemo(() => ({ x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, on: false, mx: 0, my: 0 }), []), past = useMemo(() => ({ eye: new THREE.Vector3(), dir: new THREE.Vector3(), d: new THREE.Vector3() }), []);
   const near = view === 'bench' || (view === 'market' && offer !== null);
   // 蔵では、選んだ品の前まで寄る
   const kept = useSel((s) => (s.view === 'vault' && s.chosen !== null ? s.game?.vault.find((v) => v.id === s.chosen)?.form ?? null : null));
@@ -68,6 +71,8 @@ export function Rig() {
       now.eye.lerpVectors(from.eye, to.eye, e); now.at.lerpVectors(from.at, to.at, e); now.fov = from.fov + (to.fov - from.fov) * e; if (store.view === 'street' && now.eye.z < ROOM.front - 2) c.layers.disable(INDOOR); else c.layers.enable(INDOOR); c.layers.enable(UNMIRRORED); if (e < 1) now.eye.y += Math.sin(e * Math.PI) * 0.5;
     }
     c.position.copy(now.eye); c.up.set(0, 1, 0); c.lookAt(now.at); if (Math.abs(c.fov - now.fov) > 0.001) { c.fov = now.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    // 目の動きの速さ。首を振った分と、横へ動いた分を合わせる
+    c.getWorldDirection(past.d); const span = (c.fov * Math.PI) / 180, went = (past.d.distanceTo(past.dir) + past.eye.distanceTo(c.position) / Math.max(4, now.eye.distanceTo(now.at))) / span; past.dir.copy(past.d); past.eye.copy(c.position); if (view === 'photo' || went > SWEEP * Math.max(0.008, dt0)) stir(250);
   });
   return null;
 }

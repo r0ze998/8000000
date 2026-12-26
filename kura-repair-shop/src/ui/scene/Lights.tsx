@@ -54,9 +54,9 @@ export function Lights() {
     hemi.current!.color.copy(tint[0].set(HOURS[sky.from].sky)).lerp(tint[1].set(HOURS[sky.to].sky), sky.k).lerp(tint[1].set(0x6b86b4), air.rain * 0.7); hemi.current!.intensity = photo ? 0 : mixHour((h) => h.skyPower) * 2.2 * (1 + 0.25 * air.rain);
     // 影は、要る時にだけ描き直す。手元は作業中だけ毎回、日の影は多くて一秒に八度、遅い機械では五枚に一度。二つが同じ回に重ならないよう、ずらす
     const w8 = tick.current, busy = store.view === 'bench' || store.view === 'photo'; w8.n++; w8.sun += dt; w8.hand += dt; s.shadow.autoUpdate = hand.current!.shadow.autoUpdate = false;
-    // 市と店の間では、しばらく何も入れ替わらなければ、影も動かない。描き直しを一秒に二度まで落とす
-    const key = `${store.view}${store.offer}${store.phase}${store.chosen}${store.visit}${store.modal}${photo}`; if (key !== w8.key) { w8.key = key; w8.still = 0; } w8.still += dt; const calm = (out || sale) && store.offer === null && w8.still > 4 && sky.k >= 1;
-    if (s.intensity > 0.001 && w8.sun > (calm ? 0.5 : 0.125) && w8.n - w8.sunAt > 4) { s.shadow.needsUpdate = true; w8.sun = 0; w8.sunAt = w8.n; } else if (busy || (w8.hand > 0.25 && w8.n - w8.handAt > 4)) { hand.current!.shadow.needsUpdate = true; w8.hand = 0; w8.handAt = w8.n; }
+    // しばらく何も入れ替わらなければ、影もほとんど動かない。市と店の間では一秒に二度、暖簾や葉の揺れる店では四度まで落とす
+    const key = `${store.view}${store.offer}${store.phase}${store.chosen}${store.visit}${store.modal}${photo}`; if (key !== w8.key) { w8.key = key; w8.still = 0; } w8.still += dt; const calm = !busy && store.offer === null && w8.still > 4 && sky.k >= 1, lit = !out && !sale && store.view !== 'vault' && store.view !== 'street'; /* 手元の灯りが画面に入る所か */
+    if (s.intensity > 0.001 && w8.sun > (calm ? (out || sale ? 0.5 : 0.25) : 0.125) && w8.n - w8.sunAt > 4) { s.shadow.needsUpdate = true; w8.sun = 0; w8.sunAt = w8.n; } else if (busy || (lit && w8.hand > (calm ? 0.5 : 0.25) && w8.n - w8.handAt > 4)) { hand.current!.shadow.needsUpdate = true; w8.hand = 0; w8.handAt = w8.n; }
     const near = store.view === 'bench'; hand.current!.intensity += ((photo ? 0 : near ? 210 : 90) - hand.current!.intensity) * Math.min(1, dt * 3);
     // 市の品と、逆光になる客の顔に、手前から灯りを足す
     const at = store.view === 'counter'; fill.current!.position.set(at ? GUEST[0] + 3 : MARKET[0] - 2, at ? GUEST[1] + 12 : MARKET[1] + 7, at ? GUEST[2] + 11 : MARKET[2] + 8);
