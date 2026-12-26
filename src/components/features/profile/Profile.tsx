@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenId, PartId, TreeId } from '../../../types';
 import { getBirthKou } from '../../../utils/birth';
-import { calculateStreak, countGoen, countVisitedShrines } from '../../../utils/shrineGame';
+import { countGoen, countPrayedDays, countVisitedShrines } from '../../../utils/shrineGame';
 import { countVisitDays } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
@@ -69,7 +69,7 @@ const Profile: React.FC<ProfileProps> = ({
     { label: '祈り', value: state.prayers.length, unit: '回' },
     { label: '参拝した神社', value: countVisitedShrines(state), unit: '社' },
     { label: '結んだご縁', value: countGoen(state.visits).size, unit: '' },
-    { label: '続いている日', value: calculateStreak(state, Date.now()), unit: '日' }
+    { label: '手を合わせた日', value: countPrayedDays(state), unit: '日' }
   ];
 
   return (

@@ -282,13 +282,14 @@ export function useShrineScene({
 
     // なぞって回す操作と区別して、軽く押したときだけマスを選ぶ
     const canvas = stage.renderer.domElement;
-    let down: { x: number; y: number; id: number } | null = null;
+    let down: { x: number; y: number; id: number; isSkip: boolean } | null = null;
     const handleDown = (event: PointerEvent) => {
-      down = event.isPrimary ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+      down = event.isPrimary ? { x: event.clientX, y: event.clientY, id: event.pointerId, isSkip: performance.now() - stage.skippedAt < 100 } : null;
     };
     const handleUp = (event: PointerEvent) => {
       if (!down || down.id !== event.pointerId) return;
       const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+      const { isSkip } = down;
       down = null;
       if (moved > 8 || !onCellTapRef.current) return;
 
@@ -311,13 +312,19 @@ export function useShrineScene({
       });
       // 暦の小島は、手前にあって境内の物と重ならない
       const islet = signRef.current;
-      if (islet && raycaster.ray.intersectsBox(new THREE.Box3().setFromObject(islet))) {
+      const isletAt = islet && raycaster.ray.intersectBox(new THREE.Box3().setFromObject(islet), new THREE.Vector3());
+      // 向こう側から見ているときは、土地の陰になる
+      const landAt = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      const isLandFirst =
+        isletAt && landAt && Math.max(Math.abs(landAt.x), Math.abs(landAt.z)) <= radiusRef.current + 0.5 &&
+        landAt.distanceTo(stage.camera.position) < isletAt.distanceTo(stage.camera.position);
+      if (isletAt && !isLandFirst && !isSkip) {
         onSignTapRef.current?.();
         return;
       }
       // 氏神さまの小島は奥にあるので、手前の物に当たったときは譲る
       const home = ujigamiRef.current;
-      if (home && nearest === Infinity && raycaster.ray.distanceToPoint(home.localToWorld(new THREE.Vector3(0, 0.25, 0))) < home.scale.x * UJIGAMI_TAP) {
+      if (home && !isSkip && nearest === Infinity && raycaster.ray.distanceToPoint(home.localToWorld(new THREE.Vector3(0, 0.25, 0))) < home.scale.x * UJIGAMI_TAP) {
         const ground = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
         const isLand = ground && Math.max(Math.abs(ground.x), Math.abs(ground.z)) <= radiusRef.current + 0.5;
         if (!isLand) {
@@ -340,6 +347,8 @@ export function useShrineScene({
           return;
         }
       }
+      // 開いたときの場面を切り上げただけなら、ほかの物は選ばない
+      if (isSkip) return;
       // 小さくて押しにくいので、姿の少し外側でも応える
       let guest: GuestId | null = null;
       visitors.forEach((object, id) => {

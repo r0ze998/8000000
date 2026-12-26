@@ -3,7 +3,7 @@
 import { App } from '@capacitor/app';
 import { registerPlugin } from '@capacitor/core';
 import { GameState, PlacedPart, Season, Sky } from '../types';
-import { calculateStreak, countVisitedShrines, dayKey } from './shrineGame';
+import { countVisitedShrines, dayKey } from './shrineGame';
 import { getFestival, getKou } from './koyomi';
 import { isNative, quietly } from './native';
 import { getSky } from './skyUtils';
@@ -52,17 +52,15 @@ const midnightAfter = (now: number, days: number): number => {
 /** 開かなくても、暦の言葉が移っていく日数 */
 const KOYOMI_DAYS = 40;
 
-/** 開かないまま日が変わっても、続いた日数や今日の祈り、暦がずれないよう、先の分まで決めておく */
+/** 開かないまま日が変わっても、今日の祈りや暦がずれないよう、先の分まで決めておく */
 export const getWidgetLines = (state: GameState, now: number): WidgetLine[] => {
   const isDone = [...state.visits, ...state.prayers].some(item => dayKey(item.timestamp) === dayKey(now));
-  const streak = calculateStreak(state, now);
   const invite = '手を合わせる';
   const lines: WidgetLine[] = [];
   for (let day = 0; day < KOYOMI_DAYS; day += 1) {
     const from = midnightAfter(now, day);
     const title = day === 0 && isDone ? '手を合わせました' : invite;
-    const isLasting = streak > 1 && day < (isDone ? 2 : 1);
-    const note = isLasting ? `${streak}日つづいています` : (getFestival(from) ?? getKou(from)).name;
+    const note = (getFestival(from) ?? getKou(from)).name;
     const last = lines[lines.length - 1];
     // 同じ言葉が続く日は、1つにまとめる
     if (last && last.title === title && last.note === note) last.until = midnightAfter(now, day + 1);

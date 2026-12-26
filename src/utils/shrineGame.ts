@@ -302,19 +302,9 @@ export const hasVisitedToday = (state: GameState, shrineId: string, now: number)
     visit => visit.shrineId === shrineId && dayKey(visit.timestamp) === dayKey(now)
   );
 
-/** 祈りか参拝をした日が、今日または昨日まで何日続いているか */
-export const calculateStreak = (state: GameState, now: number): number => {
-  const days = new Set([...state.visits, ...state.prayers].map(item => dayKey(item.timestamp)));
-  const cursor = new Date(now);
-  if (!days.has(dayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
-
-  let streak = 0;
-  while (days.has(dayKey(cursor.getTime()))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-};
+/** 祈りか参拝をした日の、通算の数。続いたかどうかは見ないので、休んでも減らない */
+export const countPrayedDays = (state: GameState): number =>
+  new Set([...state.visits, ...state.prayers].map(item => dayKey(item.timestamp))).size;
 
 export const getNextMilestone = (state: GameState) => {
   const visited = countRewardedShrines(state);

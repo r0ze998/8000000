@@ -44,10 +44,6 @@ Thumbs.db
 /ios/App/build
 /android/app/src/main/assets/public
 
-# Smart Contracts
-/packages/contracts/target/
-/packages/contracts/Scarb.lock
-
 # Logs
 *.log
 

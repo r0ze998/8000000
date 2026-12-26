@@ -129,6 +129,8 @@ export class Stage {
   private pull = PULL;
   /** 開いたときの場面の残り秒数。0 なら終わっている */
   private opening = 0;
+  /** 開いたときの場面を、触って切り上げた時刻 */
+  skippedAt = -Infinity;
 
   constructor(private readonly container: HTMLElement, interactive: boolean) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -151,6 +153,7 @@ export class Stage {
     this.controls.maxPolarAngle = 1.35;
     this.controls.addEventListener('start', () => {
       if (this.opening > 0) {
+        this.skippedAt = performance.now();
         this.endOpening();
         return;
       }

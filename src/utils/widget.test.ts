@@ -35,17 +35,12 @@ beforeEach(() => {
   mockRender.mockResolvedValue({ day: 'data:image/png;base64,AAAA' });
 });
 
-test('祈った日は労い、日が変わると誘い、1日あくと続いた日数を消す', () => {
+test('祈った日は労い、日が変わると誘う。続いた日数は告げない', () => {
   const state = withPrayers(23, 24, 25);
-  expect(shownAt(state, at(25, 20), at(25, 23))).toMatchObject({ title: '手を合わせました', note: '3日つづいています' });
-  expect(shownAt(state, at(25, 20), at(26, 0))).toMatchObject({ title: '手を合わせる', note: '3日つづいています' });
+  expect(shownAt(state, at(25, 20), at(25, 23))).toMatchObject({ title: '手を合わせました', note: '乃東生' });
+  expect(shownAt(state, at(25, 20), at(26, 0))).toMatchObject({ title: '手を合わせる', note: '乃東生' });
   expect(shownAt(state, at(25, 20), at(27, 0))).toMatchObject({ title: '手を合わせる', note: '麋角解' });
-});
-
-test('昨日まで続いていて今日まだなら、今日のうちだけ日数を出す', () => {
-  const state = withPrayers(23, 24);
-  expect(shownAt(state, at(25), at(25, 23))?.note).toBe('2日つづいています');
-  expect(shownAt(state, at(25), at(26, 1))?.note).toBe('乃東生');
+  expect(JSON.stringify(getWidgetLines(state, at(25)))).not.toMatch(/つづ|続/);
 });
 
 test('開かなくても、暦と行事の日が移っていき、先の分がなくなれば元の言葉に戻る', () => {
