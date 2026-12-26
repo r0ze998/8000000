@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { inFuro } from '../../engine';
 import { settings } from '../settings';
 import { store, useSel, type View } from '../store';
+import { stir } from './Beat';
 import { coarse, type Mood } from './doll';
 import { makeFolk, type Doll } from './folk';
 import { STOPS, Walker, deed, type Place, type Stop } from './life';
@@ -33,7 +34,7 @@ export function Aruji() {
     q.away = here ? 0 : q.away + dt; g.visible = here || (store.mode === 'play' && view !== 'street' && view !== 'letter' && q.away < 0.45); if (!g.visible && q.away > 60 && !store.guest) return;
     const guest = store.phase !== 'evening' && (!!store.guest || !!store.thanks), want = { guest, wet: !!store.game && inFuro(store.game).length > 0, phase: store.phase, work: true };
     if (guest) { if (!g.visible) { if (w.stop !== STOPS.greet || !w.still) w.put(STOPS.greet); } else w.go(STOPS.greet); q.left = 5; } else { q.left -= dt; if (w.stop === STOPS.greet || q.left < 0) { q.n++; q.left = 15 + 8 * Math.abs(Math.sin(q.n * 7.7)); const to = STOPS[choose(q.n, want)]; if (settings().motion) w.go(to); else w.put(to); } }
-    if (settings().motion) w.tick(dt); else w.put(w.stop); if (!g.visible) return; const a = deed(w.stop.deed, settings().motion ? t : 2, w.since); g.position.set(w.x, 0.12 + 0.42 * w.sit * (w.stop.deed === 'mend' || w.stop.deed === 'write' ? 1 : 0), w.z); g.rotation.y = w.ry;
+    if (settings().motion) { w.tick(dt); if (g.visible && w.since === 0) stir(250); } else w.put(w.stop); if (!g.visible) return; const a = deed(w.stop.deed, settings().motion ? t : 2, w.since); g.position.set(w.x, 0.12 + 0.42 * w.sit * (w.stop.deed === 'mend' || w.stop.deed === 'write' ? 1 : 0), w.z); g.rotation.y = w.ry;
     p.move({ pose: { ...a.pose, sit: w.sit * w.sit * (3 - 2 * w.sit), gait: w.gait, step: w.step }, head: a.head }, dt, t, store.thanks && store.thanks.bond > 0 ? 'glad' : 'calm');
   });
   return <group ref={root}><primitive object={d.root} dispose={null} /></group>;

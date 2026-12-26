@@ -85,6 +85,14 @@ export const sfx = {
   hover: () => puff(0.03, { gain: 0.03, freq: 3600, q: 1.4 }),
   page: () => { puff(0.26, { gain: 0.14, freq: 900, to: 3600, q: 0.7, attack: 0.08 }); puff(0.08, { gain: 0.08, freq: 420, at: 0.2 }); },
   walk: () => [0, 0.34, 0.68].forEach((at) => { tone(96 * vary(), 0.09, { gain: 0.14, to: 52, at }); puff(0.12, { gain: 0.05, freq: 1500, at, q: 0.5 }); }),
+  /** 濡れた道を踏む。石と土で変える */
+  step: (road: boolean) => { tone((road ? 120 : 96) * vary(), 0.06, { gain: 0.05, to: 60 }); puff(0.09, { gain: 0.035, freq: road ? 2300 : 1500, q: 0.5 }); puff(0.14, { gain: 0.018, freq: 4200, at: 0.03, q: 0.4 }); },
+  /** 機。踏み木、杼、筬 */
+  loom: (k: number) => { const g = k * k; ring('wood', { gain: 0.11 * g, pitch: 0.72 }); puff(0.12, { gain: 0.035 * g, freq: 1800, to: 900, at: 0.14 }); ring('wood', { gain: 0.16 * g, pitch: 0.52, at: 0.34 }); tone(88, 0.1, { gain: 0.08 * g, to: 54, at: 0.34 }); },
+  /** 市電の鐘を、二つ */
+  tram: () => { for (const at of [0, 0.42]) { ring('rin', { gain: 0.2, pitch: 1.3, at }); ring('coin', { gain: 0.1, pitch: 0.55, at }); } },
+  /** 茅の輪をくぐる。茅の擦れと、遠い鈴 */
+  ring: () => { puff(0.7, { gain: 0.07, freq: 2600, to: 1200, q: 0.4, attack: 0.2 }); ring('furin', { gain: 0.1, pitch: 0.9, at: 0.3 }); ring('furin', { gain: 0.07, pitch: 1.2, at: 0.5 }); },
   pick: () => { ring('wood', { gain: 0.24, pitch: 1.15 * vary() }); puff(0.09, { gain: 0.05, freq: 2400 }); },
   no: () => { ring('wood', { gain: 0.24, pitch: 0.62 }); ring('wood', { gain: 0.18, pitch: 0.58, at: 0.11 }); },
   /** 陶片が嵌まる：擦れて、当たって、器ぜんたいが小さく鳴る */

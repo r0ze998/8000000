@@ -11,6 +11,7 @@ import { loadAll } from './scene/textures';
 import { useSettings } from './settings';
 import { sfx, startAmbient } from './sound';
 import { Tale } from './Tale';
+import { Walk } from './Walk';
 import { store, useStore, type Glow, type Shot } from './store';
 
 const hasGl = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
@@ -56,7 +57,7 @@ function Photo() {
 
 function Hud() {
   const st = useStore(); if (st.view === 'photo') return <Photo />; if (st.mode === 'title') return <Title />;
-  return <>{st.view !== 'street' && st.view !== 'letter' && <TopBar />}{st.view !== 'shop' && st.view !== 'street' && st.view !== 'letter' && !st.modal && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && st.phase !== 'evening' && <ShelfPanel />}{st.view === 'vault' && st.game && !st.modal && <VaultPanel />}{st.view === 'furo' && st.game && !st.modal && <FuroPanel />}{!st.modal && (st.view === 'shop' || ((st.view === 'counter' || st.view === 'shelf') && st.phase !== 'noon' && st.phase !== 'morning') || (st.view === 'counter' && st.phase === 'morning')) && <><Guide /><Advance /></>}</>;
+  return <>{st.view !== 'street' && st.view !== 'letter' && st.view !== 'walk' && <TopBar />}{st.view === 'walk' && <Walk />}{st.view !== 'shop' && st.view !== 'street' && st.view !== 'letter' && !st.modal && !st.meet && !st.page0 && <Back />}{st.view === 'bench' && <BenchHud />}{st.view === 'market' && !st.modal && st.game && <MarketPanel />}{st.view === 'shelf' && st.game && st.phase !== 'evening' && <ShelfPanel />}{st.view === 'vault' && st.game && !st.modal && <VaultPanel />}{st.view === 'furo' && st.game && !st.modal && <FuroPanel />}{!st.modal && (st.view === 'shop' || ((st.view === 'counter' || st.view === 'shelf') && st.phase !== 'noon' && st.phase !== 'morning') || (st.view === 'counter' && st.phase === 'morning')) && <><Guide /><Advance /></>}</>;
 }
 
 export function App() {
@@ -65,7 +66,7 @@ export function App() {
   useEffect(() => { document.documentElement.lang = s.lang; document.documentElement.style.setProperty('--text', String(s.text)); document.title = s.lang === 'ja' ? '蔵の修理屋' : 'KURA REPAIR SHOP'; }, [s.lang, s.text]);
   useEffect(() => {
     const first = () => startAmbient();
-    const key = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest?.('input, select')) return; if (e.key.toLowerCase() === 'h' && !store.modal) store.toggleHud(); if (e.key.toLowerCase() === 'l' && !store.modal && (store.session?.now || (store.view === 'market' && store.offer !== null))) store.toggleLoupe(); if (e.key === 'Escape' && !store.modal) { if (!store.hud) store.toggleHud(); else if (store.view === 'photo') store.endShoot(); else if (store.offer !== null) store.look(null); else if (store.mode !== 'title') { if (store.view === 'shop') store.open('settings'); else store.back(); } } };
+    const key = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest?.('input, select')) return; if (e.key.toLowerCase() === 'h' && !store.modal) store.toggleHud(); if (e.key.toLowerCase() === 'l' && !store.modal && (store.session?.now || (store.view === 'market' && store.offer !== null))) store.toggleLoupe(); if (e.key === 'Escape' && !store.modal) { if (!store.hud) store.toggleHud(); else if (store.view === 'photo') store.endShoot(); else if (store.meet) store.part(); else if (store.page0) store.hail(); else if (store.offer !== null) store.look(null); else if (store.mode !== 'title') { if (store.view === 'shop') store.open('settings'); else store.back(); } } };
     // 途中の仕事は、画面を閉じるときにも取っておく
     const keep = () => { if (document.visibilityState === 'hidden') store.hide(); };
     addEventListener('pointerdown', first, { once: true }); addEventListener('keydown', first, { once: true }); addEventListener('keydown', key); document.addEventListener('visibilitychange', keep);

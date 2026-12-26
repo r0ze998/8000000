@@ -2,6 +2,7 @@
 import { LAST_DAY, dayOf } from './calendar';
 import { ROWS } from './clues';
 import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINISH_COST, FINISH_NAME, FINISH_STEP, FORMS, GOODS, bareLine, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
+import { canEnd } from './kitano';
 import { BACK_AFTER, HOME, UNMENDED, vaultRank, wantsBright, wornOf } from './home';
 import { chance, int, pick, shuffle, weighted } from './rng';
 import { dryFrom, DRY_GAIN, DRY_NEED, EXTRAS, needOf, nowOf, restAfter, restKind, traceOf, vain } from './route';
@@ -10,7 +11,7 @@ import { CASES, CASE_IDS } from './story';
 import { endOf } from './turns';
 import type { CaseId, ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Tier, Truth, Way } from './types';
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 class UserError extends Error { constructor(readonly text: L) { super(text.ja); } }
 const fail = (ja: string, en: string): never => { throw new UserError({ ja, en }); };
 interface Ctx { s: GameState; ev: GameEvent[] }
@@ -179,7 +180,7 @@ function legacy(s: GameState): Item {
 }
 export function createGame(seed: number): GameState {
   const s: GameState = {
-    version: STATE_VERSION, seed: seed | 0, rng: seed | 0, day: 1, phase: 'morning', yen: START_YEN, rep: 0, hands: 2, items: [], offers: [], orders: [], visits: [], bond: {}, keeps: [], upgrades: [],
+    version: STATE_VERSION, seed: seed | 0, rng: seed | 0, day: 1, phase: 'morning', yen: START_YEN, rep: 0, hands: 2, items: [], offers: [], orders: [], visits: [], bond: {}, keeps: [], walked: [], upgrades: [],
     ledger: [], history: [], nextId: 1, stats: { repaired: 0, sold: 0, delivered: 0, best: 0, marks: 0, s: 0, back: 0 }, sent: [], vault: [], under: false, opened: false,
   };
   s.items.push(legacy(s));
@@ -364,6 +365,7 @@ function dispatch(x: Ctx, cmd: Command) {
       return;
     }
     case 'told': { const k = s.keeps.find((q) => q.story === cmd.story); if (k) k.told = true; return; }
+    case 'walk': if (s.phase !== 'morning' || dayOf(s.day).fair !== 'tenjin') return; if (!s.walked.includes(cmd.id) && (cmd.id !== 'hoshi' || canEnd(s.walked))) s.walked.push(cmd.id); return;
     case 'bargain': {
       const v = need(s.visits[cmd.visit]), i = need(itemOf(s, v.item));
       if (v.bought || !v.bid || !i.shelf) return;
@@ -423,4 +425,5 @@ export * from './night';
 export * from './route';
 export * from './home';
 export * from './revive';
+export * from './kitano';
 export { RARE_RATE, appraise, gather, gradeOf } from './score';

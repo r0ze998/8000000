@@ -115,6 +115,11 @@ function Tansu() {
     </group>
   );
 }
+/** 北野を歩いて持ち帰った物。大黒さんの平たい石と、読み終えた先代の帳面 */
+function Keepsakes() {
+  const stone = useSel((s) => s.game?.walked.includes('ishi') ?? false), book = useSel((s) => s.game?.walked.includes('hoshi') ?? false), cover = useMemo(() => new THREE.MeshStandardMaterial({ map: paperTag(['北', '野'], { w: 256, h: 384, size: 104, bg: '#5d6f78' }), roughness: 0.95 }), []), paper = mat('washi'); useEffect(() => () => { cover.map?.dispose(); cover.dispose(); }, [cover]);
+  return <>{book && <group position={[0.1, 2.88, -1.05]} rotation-y={-0.2}><Slab s={[1.3, 0.16, 1.85]} p={[0, 0.08, 0]} m={paper} per={4} /><mesh material={cover} position={[0, 0.167, 0]} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[1.3, 1.85]} /></mesh></group>}{stone && <mesh position={book ? [0.2, 3.17, -1] : [0.2, 3, -1]} rotation-y={0.5} scale={[0.36, 0.13, 0.25]} castShadow><icosahedronGeometry args={[1, 3]} /><meshStandardMaterial color={0x5b6470} roughness={0.35} /></mesh>}</>;
+}
 /** 帳場。結界・文机・大福帳・そろばん */
 function Desk() {
   const w = mat('bench', { tint: 0xb07a50, env: 0.35 }), dark = mat('beam', { tint: 0xc09a80 });
@@ -126,6 +131,7 @@ function Desk() {
     <group position={DESK as [number, number, number]} >
       <Slab s={[8, 0.35, 4]} p={[0, 2.7, 0]} m={w} /><Slab s={[0.35, 2.6, 3.6]} p={[-3.6, 1.35, 0]} m={w} /><Slab s={[0.35, 2.6, 3.6]} p={[3.6, 1.35, 0]} m={w} />
       <Many size={[0.16, 3, 0.16]} at={bars} m={dark} /><Slab s={[11.4, 0.3, 0.36]} p={[0, 3.4, -2.7]} m={dark} /><Slab s={[11.4, 0.26, 0.36]} p={[0, 0.5, -2.7]} m={dark} />
+      <Keepsakes />
       <group position={[-1.7, 2.9, 0.1]} rotation-y={0.12}><Slab s={[2.1, 0.34, 2.9]} p={[0, 0.16, 0]} m={paper} per={4} /><mesh material={cover} position={[0, 0.335, 0]} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[2.1, 2.9]} /></mesh></group>
       <group position={[1.6, 3, 0.3]} rotation-y={-0.18}><Many size={[3.1, 0.2, 0.12]} at={[[0, 0, -0.72], [0, 0, 0.72], [0, 0, -0.24]]} m={dark} /><Many size={[0.12, 0.2, 1.5]} at={[[-1.5, 0, 0], [1.5, 0, 0]]} m={dark} />
         <instancedMesh ref={bead} args={[undefined, undefined, beads.length]} castShadow><octahedronGeometry args={[0.105, 1]} /><meshPhysicalMaterial color={0x2a0f08} roughness={0.25} clearcoat={0.8} /></instancedMesh></group>

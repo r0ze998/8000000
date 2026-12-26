@@ -28,6 +28,7 @@ import { Mise } from './Mise';
 import { Motes, emit } from './Motes';
 import { Aruji, Keeper } from './Aruji';
 import { GIVE } from './life';
+import { Kitano } from './Kitano';
 import { People, arrival } from './People';
 import { BENCH, DESK, FURO, OFFERED, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
 import { nearFirst } from './order';
@@ -168,17 +169,17 @@ function Inside({ children }: { children: React.ReactNode }) { const g = useRef<
 /** 窓の大きさ。画素の上限を決めるのに使う */
 function useWide() { const [v, set] = useState([window.innerWidth, window.innerHeight] as const); useEffect(() => { const f = () => set([window.innerWidth, window.innerHeight]); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []); return v; }
 export function Stage() {
-  const tale = useSel((s) => s.tale), lit = useSel((s) => s.tale !== null && s.lit), photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), vault = useSel((s) => s.view === 'vault'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), [w, h] = useWide(), [ease, setEase] = useState({ k: 1, trim: 0 as 0 | 1 | 2 });
+  const tale = useSel((s) => s.tale), lit = useSel((s) => s.tale !== null && s.lit), photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), vault = useSel((s) => s.view === 'vault'), walk = useSel((s) => s.view === 'walk'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), [w, h] = useWide(), [ease, setEase] = useState({ k: 1, trim: 0 as 0 | 1 | 2 });
   return (
     <Canvas className="stage" frameloop="never" shadows={{ type: THREE.PCFShadowMap }} dpr={dprOf(quality, window.devicePixelRatio || 1, w, h, ease.k)} camera={{ fov: 54, near: 0.25, far: 420, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
       <color attach="background" args={[0x0b0908]} />
       {/* 描く間合いを取る。追いつかないときは、画素と仕上げを少しずつ減らして滑らかさを守る */}
       <Beat key={quality} onEase={setEase} />
       <Boot /><Rig /><Lights />
-      <group visible={!photo && !away && !sale && !vault && !lit}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /><Furo /><Offered /></Inside>{!sale && <><People /><Aruji /></>}<Spots /></>}</group>
+      <group visible={!photo && !away && !sale && !vault && !walk && !lit}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /><Furo /><Offered /></Inside>{!sale && <><People /><Aruji /></>}<Spots /></>}</group>
       {/* 金継ぎの話。舞台が立つまでは、暗幕の裏で店を一度描いておく */}
       {tale && <TaleSet key={tale} id={tale} />}
-      {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <><People at={PATRON} /><Keeper /></>}</>}{vault && <Kura />}{photo && <Studio />}
+      {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <><People at={PATRON} /><Keeper /></>}</>}{vault && <Kura />}{walk && <Kitano />}{photo && <Studio />}
       <Motes /><Lens /><Effects trim={ease.trim} />
     </Canvas>
   );

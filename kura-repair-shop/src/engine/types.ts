@@ -1,4 +1,5 @@
 /** 店の状態。JSON にできる値だけを置く */
+import type { WalkId } from './kitano';
 export interface L { ja: string; en: string }
 
 export type Kind = 'ceramic' | 'scroll' | 'lacquer' | 'metal' | 'screen';
@@ -109,6 +110,8 @@ export interface GameState {
   /** 客ごとの縁の深さ */
   bond: Partial<Record<ClientId, number>>;
   keeps: Keep[];
+  /** 北野でたどった、先代の足あと */
+  walked: WalkId[];
   upgrades: UpgradeId[];
   ledger: Entry[];
   history: { day: number; yen: number; rep: number }[];
@@ -136,6 +139,7 @@ export type Command =
   | { c: 'ask'; order: number; q: number }
   | { c: 'leave'; order: number }
   | { c: 'told'; story: CaseId }
+  | { c: 'walk'; id: WalkId }
   | { c: 'bargain'; visit: number }
   | { c: 'answer'; order: number; yes: boolean }
   | { c: 'touch'; item: number; step: StepId }

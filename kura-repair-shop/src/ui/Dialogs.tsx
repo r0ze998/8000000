@@ -183,6 +183,7 @@ function Sandbox() {
   const st = useStore();
   return (
     <Sheet title={t('sandbox')} sub={t('sandboxNote')} wide close={() => st.toTitle()}>
+      <button type="button" className="outing" data-walk onClick={() => st.go('walk')}><b>{t('walk')}</b><small>{t('walkIn')}</small></button>
       <div className="dojo">{KINDS.map((k) => <section key={k}><h3>{say(KIND_NAME[k])}</h3><ul>{FORM_IDS.filter((f) => kindOf(f) === k).map((f) => <li key={f}><button type="button" data-try={f} onClick={() => st.try(f)}><b>{say(FORMS[f].label)}</b><small>{say(FORMS[f].note)}</small></button></li>)}</ul></section>)}</div>
       <footer className="between"><small /><button type="button" className="plain" onClick={() => st.shoot(null)}><Icon n="camera" />{t('showcase')}</button></footer>
     </Sheet>

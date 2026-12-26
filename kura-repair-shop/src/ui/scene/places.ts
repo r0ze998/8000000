@@ -32,12 +32,14 @@ export const OFFERED: P3 = [-5.2, 0.02, -12.9];
 /** 漆風呂。畳の手前に据えて、乾きを待つ品がいつも見える */
 export const FURO: P3 = [-12.2, 0.12, 4.6];
 /** 通りの地面の高さと、向かいの家並の面 */
+/** 六月二十五日の北野。主が歩く町 */
+export const KITANO: P3 = [0, -900, 0];
 export const STREET = { y: -4.4, far: -98 };
 /** 便りの場面を組む所 */
 export const FAR: P3 = [0, -90, 0];
 
 /** 立ち位置。目・見る先・画角・見回せる幅 */
-export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'sale' | 'screen' | 'close' | 'hoko', { eye: P3; at: P3; fov: number; turn: number }> = {
+export const VIEWS: Record<Exclude<View, 'bench' | 'photo' | 'walk'> | 'title' | 'sale' | 'screen' | 'close' | 'hoko', { eye: P3; at: P3; fov: number; turn: number }> = {
   shop: { eye: [-7, 12.2, 22.8], at: [5.4, 4.5, -13], fov: 55, turn: 0.8 },
   market: { eye: [0.8, -254.6, -47.6], at: [0.8, -256.9, -62], fov: 52, turn: 0.3 },
   shelf: { eye: [-1.2, -430.4, 14.6], at: [2.6, -436, -9], fov: 47, turn: 0.26 },

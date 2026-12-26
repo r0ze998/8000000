@@ -18,7 +18,7 @@ const SWEEP = 0.03;
 export const reel = { t: 0, spin: 0 };
 
 /** 店の作業場から離れた、別の場所か */
-const isAway = (v: View) => v === 'market' || v === 'shelf' || v === 'vault';
+const isAway = (v: View) => v === 'market' || v === 'shelf' || v === 'vault' || v === 'walk';
 export function Rig() {
   const { camera, gl, size } = useThree(), view = useSel((s) => s.view), offer = useSel((s) => s.offer), title = useSel((s) => s.mode === 'title'), scene = useSel((s) => s.pages[s.page]?.scene ?? ''), bench = useSel((s) => s.session?.form ?? s.item?.form ?? ''), shot = useSel((s) => s.shot), form = useSel((s) => s.photo?.form ?? '');
   const from = useMemo(cam, []), now = useMemo(cam, []), to = useMemo(cam, []), k = useRef(1), lower = useRef(0.3), rise = useRef(0), look = useMemo(() => ({ x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, on: false, mx: 0, my: 0 }), []), past = useMemo(() => ({ eye: new THREE.Vector3(), dir: new THREE.Vector3(), d: new THREE.Vector3() }), []);
@@ -39,6 +39,7 @@ export function Rig() {
 
   useFrame(({ clock }, dt0) => {
     if (store.tale && store.lit) { k.current = 1; return; } // 語りの間は、舞台の側が目を運ぶ。幕が開いた時には、もう店の中に着いている
+    if (view === 'walk') { k.current = 1; return; } // 北野では、歩く主に目が付いていく
     const dt = Math.min(0.05, dt0), t = clock.elapsedTime, c = camera as THREE.PerspectiveCamera, moving = settings().motion, tall = size.width / size.height;
     if (view === 'photo') {
       reel.t += dt; const g = reel.t, r = hand.reach * (tall < 1 ? 1 / Math.max(0.55, tall) : 1); lower.current += ((store.hud && !store.recording ? (tall < 1 ? 0.42 : 0.24) : 0.04) - lower.current) * Math.min(1, dt * 4);
@@ -51,7 +52,7 @@ export function Rig() {
         const fov = 30, fit = Math.max(1, 0.98 / tall), d = (hand.reach / Math.tan((fov * Math.PI) / 360)) * 1.06 * hand.zoom * fit, up = view === 'bench' ? 0.5 : 0.22; to.at.copy(hand.pivot); to.eye.set(hand.pivot.x, hand.pivot.y + Math.sin(up) * d, hand.pivot.z + Math.cos(up) * d); to.fov = fov;
         const shift = tall > 1.2 && view === 'market' ? hand.reach * 0.62 * hand.zoom : 0; to.eye.x += shift; to.at.x += shift; to.at.y -= view === 'bench' ? hand.reach * 0.17 * hand.zoom : 0;
       } else {
-        const v = VIEWS[title ? 'title' : view === 'shelf' && store.phase === 'evening' ? 'sale' : view === 'street' && scene === 'screen' ? 'screen' : view === 'street' && scene === 'letter' ? 'close' : view === 'street' && scene === 'hoko' ? 'hoko' : (view as Exclude<typeof view, 'bench'>)], w = title ? 0.35 : 1; to.eye.set(...(v.eye as P3)); to.at.set(...(v.at as P3)); to.fov = v.fov * (tall < 1 ? 1.32 : tall < 1.4 ? 1.12 : 1);
+        const v = VIEWS[title ? 'title' : view === 'shelf' && store.phase === 'evening' ? 'sale' : view === 'street' && scene === 'screen' ? 'screen' : view === 'street' && scene === 'letter' ? 'close' : view === 'street' && scene === 'hoko' ? 'hoko' : (view as Exclude<typeof view, 'bench' | 'walk'>)], w = title ? 0.35 : 1; to.eye.set(...(v.eye as P3)); to.at.set(...(v.at as P3)); to.fov = v.fov * (tall < 1 ? 1.32 : tall < 1.4 ? 1.12 : 1);
         // 縦長の画面では、会話の紙が下半分を占める。客の顔と胸元を、上の半分に収める
         if (view === 'counter' && tall < 1) { const d = 20.5, half = Math.min(0.72, 4.6 / d / tall); to.eye.set(GUEST[0] + 0.15, 6.4, GUEST[2] + d); to.at.set(GUEST[0] + 0.15, 9.4 - half * d, GUEST[2]); to.fov = (Math.atan(half) * 360) / Math.PI; }
         // 市の荷は横に並ぶ。縦長の画面では、両端の品が入るまで下がる

@@ -8,6 +8,7 @@ import { useSel } from '../store';
 import type { Mood } from './doll';
 import { Puppet } from './Aruji';
 import { PARTY, makeFolk, type Folk } from './folk';
+import { stir } from './Beat';
 import { manner } from './life';
 import { GUEST, type P3 } from './places';
 
@@ -34,7 +35,7 @@ function Person({ id, mood, leaving, gone, at, gives }: { at: P3; id: ClientId; 
     const dt = Math.min(0.05, raw), g = root.current!, was = s.k, still = !settings().motion, aim = leaving ? Math.PI : 0.05;
     // 帰りは、向き直ってから歩き出す
     s.turn += Math.sign(aim - s.turn) * Math.min(Math.abs(aim - s.turn), dt * 5); if (still) s.turn = aim; if (!leaving || s.turn > 2.2) s.k += (leaving ? -1 : 1) * dt * (still ? 9 : 0.42); if (s.k < 0 && leaving) { gone(); return; } s.k = Math.max(0, Math.min(1, s.k));
-    const e = (k: number) => 1 - (1 - k) ** 1.7, went = Math.abs(e(s.k) - e(was)) * WAY, v = dt > 0 ? went / dt : 0; s.gait.walk += (Math.min(1, v / 5) - s.gait.walk) * Math.min(1, dt * 9); s.gait.step += went * PACE; s.gait.since = s.k >= 1 && !leaving ? s.gait.since + dt : 0; if (gives) arrival.since = s.gait.since;
+    const e = (k: number) => 1 - (1 - k) ** 1.7, went = Math.abs(e(s.k) - e(was)) * WAY, v = dt > 0 ? went / dt : 0; s.gait.walk += (Math.min(1, v / 5) - s.gait.walk) * Math.min(1, dt * 9); s.gait.step += went * PACE; s.gait.since = s.k >= 1 && !leaving ? s.gait.since + dt : 0; if (went > 0) stir(400); if (gives) arrival.since = s.gait.since;
     g.position.set(at[0] + (1 - e(s.k)) * 0.4, at[1] + 0.12 * s.gait.walk * Math.abs(Math.cos(s.gait.step)), at[2] - (1 - e(s.k)) * WAY); g.rotation.set(0, s.turn, s.gait.walk * Math.sin(s.gait.step) * 0.03); g.visible = s.k > 0.02;
   });
   return <group ref={root}>{party.map((f, i) => <Figure key={f} who={f} mood={mood} beat={i * 0.7} gait={s.gait} gives={gives} at={two ? (i ? [2.15, 1.2] : [-1.85, -0.9]) : [0, 0]} />)}</group>;
