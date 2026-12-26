@@ -157,7 +157,7 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onVisited }) => 
     <div className="explore">
       <div ref={containerRef} className="explore-map" aria-label="神社の地図" onPointerDown={() => setIsSearching(false)} />
 
-      <div className={`explore-panel ${isSearching && !selected ? 'searching' : ''}`}>
+      <div className={`explore-panel ${isSearching && !selected ? 'searching' : ''} ${listStatus === 'loading' && !selected ? 'loading' : ''}`}>
         {selected ? (
           <ShrineDetail
             key={selected.id}

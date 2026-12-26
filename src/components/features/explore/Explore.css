@@ -51,6 +51,13 @@
   }
 }
 
+/* 一覧が届いたときに、検索欄が指の下で動かないよう、先に高さを取っておく */
+@media (max-width: 899px) {
+  .explore-panel.loading:not(.searching) {
+    height: min(46dvh, 400px);
+  }
+}
+
 .explore-search {
   display: flex;
   align-items: center;
