@@ -1,0 +1,60 @@
+# 所作で祈り、手を合わせたあとに神さまが現れることを確かめる。ujigami.yaml のあとに使う
+appId: app.yaoyorozu.shrine
+---
+- tapOn: "祈る"
+- extendedWaitUntil:
+    visible: "祈りを捧げる"
+    timeout: 60000
+- tapOn: "祈りを捧げる"
+- extendedWaitUntil:
+    visible: "ひとすくいで清める"
+    timeout: 60000
+- repeat:
+    times: 12
+    while:
+      visible: "ひとすくいで清める"
+    commands:
+      - tapOn:
+          text: "ひとすくいで清める"
+          optional: true
+- extendedWaitUntil:
+    visible: "胸にしまう"
+    timeout: 60000
+- takeScreenshot: 15-pray-ask
+- tapOn: "胸にしまう"
+- extendedWaitUntil:
+    visible: "押さえて、息を吸う"
+    timeout: 60000
+# 3回の息で、納められるようになる
+- repeat:
+    times: 5
+    while:
+      notVisible: "ここで納める"
+    commands:
+      - longPressOn:
+          point: "50%,50%"
+- takeScreenshot: 16-pray-breath
+- tapOn: "ここで納める"
+# おじぎの間に押した分は数えられないので、神さまが現れるまで押す
+- repeat:
+    times: 15
+    while:
+      notVisible: "おじぎをして、納めます"
+    commands:
+      - tapOn:
+          point: "50%,50%"
+- assertVisible: "天照大御神"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 17-pray-kami
+- tapOn:
+    point: "50%,50%"
+- extendedWaitUntil:
+    visible: ".*を植えました"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 18-pray-done
+- tapOn:
+    text: "閉じる"
+    index: 0
