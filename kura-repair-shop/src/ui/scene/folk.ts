@@ -1,11 +1,12 @@
 /** 十人の客。どの人も、髪・着るもの・持ち物・顔立ちを、暮らしに合わせて一人ずつ組む */
+import { REST, Rig, flex, fold, type Limb, type Pose } from './rig';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ClientId } from '../../engine';
 import { HEAD_R, HEAD_Y, SKULL, around, band, beside, bundleGeo, clothTex, cord, drape, earGeo, faceGeo, faceTex, fibers, grid, hairGeo, headGeo, kegaki, lock, mirror, onFace, paper, seam, sleeveGeo, strandTex, surf, throat, vee, wisps, wrap, type Skull, type Face, type Mood, type P, type Weave } from './doll';
 
-export interface Doll { root: THREE.Group; head: THREE.Group; chest: THREE.Group; mood: (m: Mood) => void; dispose: () => void }
-export type Folk = Exclude<ClientId, 'matsui'> | 'tokujiro' | 'fusa';
+export interface Doll { root: THREE.Group; head: THREE.Group; chest: THREE.Group; mood: (m: Mood) => void; pose: (p: Pose) => void; dispose: () => void }
+export type Folk = Exclude<ClientId, 'matsui'> | 'tokujiro' | 'fusa' | 'aruji';
 type V = [number, number, number];
 const FONT = "'Shippori Mincho', 'Hiragino Mincho ProN', serif";
 const FACE: Face = { open: 1, tilt: 0, iris: '#5b3218', brow: '#2a1914', browW: 13, browH: 0, lip: '#b8483c', lipW: 42, blush: 0.3, old: 0, smile: 0.35, lash: 0 };
@@ -46,10 +47,10 @@ class Maker {
       const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), p = c.getPointAt(0.87), t = c.getTangentAt(0.87), z = new THREE.Vector3(0, 0.12, 1).addScaledVector(t, -t.z).normalize(), y = new THREE.Vector3().crossVectors(z, t); const m = this.ball(r * 0.62, n, g, [0, 0, 0], [1.25, 0.86, 0.34]); m.position.copy(p).addScaledVector(z, r * 0.6); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(t, y, z));
     };
     for (let i = 0; i < 4; i++) { const l = [0.36, 0.42, 0.4, 0.3][i]!; finger([[s * -0.06, 0.2 - i * 0.13, 0.08], [s * (-0.14 - l * 0.4), 0.2 - i * 0.14, 0.17], [s * (-0.12 - l), 0.17 - i * 0.135, 0.07]], 0.104 - (i === 3 ? 0.012 : 0)); }
-    finger([[s * 0.1, 0.16, 0.1], [s * 0.0, 0.34, 0.16], [s * -0.13, 0.42, 0.14]], 0.118); return g;
+    finger([[s * 0.1, 0.16, 0.1], [s * 0.0, 0.34, 0.16], [s * -0.13, 0.42, 0.14]], 0.118); g.traverse((o) => { o.userData.limb = s < 0 ? 'left' : 'right'; }); return g;
   }
   private cuff: V = [0.8, 3.5, 1.6];
-  sleeves(m: THREE.Material, wrist: V, hang: number, fat = 0, lining: THREE.Material | null = null) { this.cuff = [...wrist]; const dark = lining ?? this.mat('#2a1712', 0.9); for (const s of [-1, 1]) { const { tube, mouth } = sleeveGeo(s, new THREE.Vector3(s * wrist[0], wrist[1], wrist[2]), hang, fat); this.put(tube, m); this.put(mouth, dark); } }
+  sleeves(m: THREE.Material, wrist: V, hang: number, fat = 0, lining: THREE.Material | null = null) { this.cuff = [...wrist]; const dark = lining ?? this.mat('#2a1712', 0.9); for (const s of [-1, 1]) { const { tube, mouth } = sleeveGeo(s, new THREE.Vector3(s * wrist[0], wrist[1], wrist[2]), hang, fat); for (const x of [this.put(tube, m), this.put(mouth, dark)]) x.userData.limb = s < 0 ? 'left' : 'right'; } }
   /** 着物。前は本人の左が上。衿・半衿・帯・合わせの線 */
   kimono(body: THREE.Material, sleeve: THREE.Material, eri: THREE.Material, obi: THREE.Material, o: { obi: P; hang: number; wrist: V; eriW?: number; fat?: number; sleeves?: boolean; /** 半衿 */ han?: THREE.Material; /** 伊達衿 */ date?: string; /** 八掛と袖裏 */ ura: string; /** おはしょり */ fold?: boolean; feet?: string }) {
     const [y0, y1] = o.obi, w = o.eriW ?? 0.42, white = o.han ?? this.mat('#f4ede0', 0.75), ura = this.mat(o.ura, 0.7); this.put(wrap(-Math.PI, Math.PI, 0.16, 7.4, drape(0, 0.16, 3)), body); this.put(wrap(-Math.PI, Math.PI, 0.05, 0.24, (u) => drape(0, 0.16, 3)(u, 0) - 0.03), ura); this.put(throat(y1 - 0.1, 0.76), this.skin());
@@ -99,8 +100,12 @@ class Maker {
   /** 頭の上に這わせる房。[角度, 天頂からの角, 浮き] を通る */
   tress(m: THREE.Material, pts: readonly V[], r: number, tip = 0.15, flat = 0.55) { return this.put(lock(pts.map(([a, th, up]) => { const p = onFace(a, th, up); return [p.x, p.y, p.z] as V; }), (t) => r * Math.max(tip * (1 - t), Math.sin(Math.PI * (0.12 + 0.88 * t) ** 0.8) ** 0.7) + 0.004, flat), m, this.head); }
   /** 同じ素材の形を一つにまとめ、描く回数を減らす */
-  private weld(box: THREE.Group) { box.updateMatrixWorld(true); const back = box.matrixWorld.clone().invert(), sets = new Map<THREE.Material, { g: THREE.BufferGeometry[]; cast: boolean }>(); box.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const e = sets.get(o.material as THREE.Material) ?? { g: [], cast: o.castShadow }; e.g.push((o.geometry as THREE.BufferGeometry).clone().applyMatrix4(back.clone().multiply(o.matrixWorld))); sets.set(o.material as THREE.Material, e); }); box.clear(); for (const [m, e] of sets) { const x = new THREE.Mesh(this.keep(mergeGeometries(e.g)), m); x.castShadow = e.cast; x.receiveShadow = true; box.add(x); } }
-  done(size: number, wide = 1): Doll { this.weld(this.chest); this.weld(this.head); this.root.scale.setScalar(size); this.chest.scale.set(wide, 1, wide); return { root: this.root, head: this.head, chest: this.chest, mood: this.mood, dispose: () => { for (const b of this.bin) b.dispose(); } }; }
+  private weld(box: THREE.Group, rig?: Rig) {
+    box.updateMatrixWorld(true); const back = box.matrixWorld.clone().invert(), sets = new Map<THREE.Material, { g: THREE.BufferGeometry[]; cast: boolean }>(), b = new THREE.Box3(), c = new THREE.Vector3();
+    box.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const e = sets.get(o.material as THREE.Material) ?? { g: [], cast: o.castShadow }, g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(back.clone().multiply(o.matrixWorld)); if (rig) { let limb = o.userData.limb as Limb | undefined; if (!limb) { g.computeBoundingBox(); b.copy(g.boundingBox!); b.getCenter(c); limb = b.max.y < 0.75 && c.z > 0.2 ? 'foot' : c.z > 1.9 && b.min.z > 1.3 && b.max.y < 4.75 ? 'held' : 'body'; } flex(g, limb); } e.g.push(g); sets.set(o.material as THREE.Material, e); });
+    box.clear(); for (const [m, e] of sets) { const g = this.keep(mergeGeometries(e.g)), x = rig ? new THREE.SkinnedMesh(fold(g, e.g), m) : new THREE.Mesh(g, m); x.castShadow = e.cast; x.receiveShadow = true; box.add(x); if (rig) rig.add(x as THREE.SkinnedMesh); }
+  }
+  done(size: number, wide = 1): Doll { const rig = new Rig(this.chest, this.head, HEAD_Y); this.weld(this.chest, rig); this.chest.add(...rig.bones); this.weld(this.head); this.root.scale.setScalar(size); this.chest.scale.set(wide, 1, wide); rig.set(REST); return { root: this.root, head: this.head, chest: this.chest, mood: this.mood, pose: (p) => rig.set(p), dispose: () => { rig.skeleton.dispose(); for (const b of this.bin) b.dispose(); } }; }
 }
 /** 髪の厚み。生え際で薄く終わる */
 const thick = (k: number, wave = 0) => (a: number, j: number) => k * Math.sqrt(Math.max(0, 1 - j ** 6)) + 0.006 + wave * Math.sin(a * 9 + j * 5) * (1 - j);
@@ -202,6 +207,26 @@ const MAKE: Record<Folk, () => Doll> = {
     // 手提げの巾着。口を紐で絞る
     { const kin = m.cloth('komon', '#6a3f4d', '#d8b9a0', '#402530'), c = m.mat('#d9c08a', 0.6); m.put(bundleGeo(), kin, m.chest, [-1.05, 2.75, 2.05], [0, 0.4, 0], [0.62, 0.66, 0.5]); m.put(cord([[-1.05, 3.25, 2.05], [-0.95, 3.6, 2.1], [-0.62, 3.8, 2.12]], 0.04, 12), c); m.put(cord([[-1.05, 3.25, 2.05], [-0.8, 3.45, 2.2], [-0.55, 3.72, 2.2]], 0.04, 12), c); m.tassel(c, [-1.3, 3.1, 2.3], 0.35, 0.07, 16); }
     const h = m.hair('#eeeae2'); m.edge(h, [[0, 0.76], [0.4, 0.84], [0.8, 1.08], [1.12, 1.42], [1.4, 1.6]], { half: 1.42, len: 0.14, loose: 40, reach: 0.22 }); m.put(hairGeo(around(mirror([[0, 0.76], [0.4, 0.84], [0.8, 1.08], [1.12, 1.42], [1.4, 1.6], [2, 2], [3.15, 2.3]])), thick(0.07)), h, m.head); for (let i = 0; i < 9; i++) m.tress(h, [[-0.85 + i * 0.21, 0.86 + Math.abs(i - 4) * 0.055, 0.03], [-0.8 + i * 0.2, 0.5, 0.2], [-0.9 + i * 0.22, 0.12, 0.16]], 0.19, 0.2); m.ball(0.74, h, m.head, [0, 2.1, -0.75], [1.1, 0.75, 1]); m.put(new THREE.TorusGeometry(0.62, 0.15, 12, 36), h, m.head, [0, 1.92, -0.72], [Math.PI / 2, 0, 0]); m.rod(0.06, 2.3, m.mat('#33231a', 0.25, { clearcoat: 1 }), m.head, [0.2, 2.15, -0.7], [0, 0, 1.3]); return m.done(0.84, 1.02);
+  },
+  /** 蔵の修理屋の主。藍の作務衣に、漆と金の染みた前掛け。豆絞りの手拭いを額に巻く */
+  aruji() {
+    const m = new Maker('#f6dfca', { full: 1.05, nose: 0.9, brow: 0.15 }); m.face({ ...FACE, open: 1.04, tilt: 0.12, iris: '#4a2f1c', brow: '#1d1411', browW: 15, blush: 0.3, lip: '#b65a4c', lipW: 38, smile: 0.45, lash: 0.25 });
+    const ai = m.cloth('tsumugi', '#2f4668', '#5f7ba3', '#20324d', true, 0.86), as = m.cloth('tsumugi', '#2f4668', '#5f7ba3', '#20324d', false, 0.86), white = m.mat('#ece5d6', 0.8), sole = m.mat('#6b3a26', 0.5), under = m.mat('#1f2c40', 0.85);
+    for (const s of [-1, 1]) { m.put(new THREE.LatheGeometry([[0.5, 0.42], [0.62, 0.5], [0.66, 0.8], [0.8, 1.7], [0.86, 2.7], [0.8, 3.1]].map(([x, y]) => new THREE.Vector2(x, y)), 36), as, m.chest, [s * 0.76, 0, 0]); m.ball(0.5, white, m.chest, [s * 0.76, 0.18, 0.4], [0.86, 0.46, 1.4]); m.put(new THREE.CylinderGeometry(0.45, 0.43, 0.13, 26), sole, m.chest, [s * 0.76, -0.03, 0.46], [0, 0, 0], [0.98, 1, 1.6]); for (const q of [-1, 1]) m.put(lock([[s * 0.68, 0.24, 1.05], [s * 0.76 + q * 0.2, 0.42, 0.72], [s * 0.76 + q * 0.4, 0.16, 0.28]], () => 0.06), m.mat('#8f2f2a', 0.7)); }
+    m.put(wrap(-Math.PI, Math.PI, 2.05, 7.3, (u, v) => -0.02 + 0.2 * (1 - v) ** 2 + 0.03 * Math.sin(u * 44) * (1 - v) ** 1.5), ai); m.put(throat(5.2, 0.7), m.skin());
+    for (const s of [-1, 1]) { m.put(band([[s * 2.7, 7.06], [s * 1.7, 7.08], [s * 0.9, 6.9], [s * 0.44, 6.26], [s * 0.1, 5.6], [s * -0.2, 4.9]], 0.3, 0.1 + (s > 0 ? 0.03 : 0), 0.05), white); m.put(band([[s * 2.7, 6.88], [s * 1.8, 6.9], [s * 1.06, 6.74], [s * 0.62, 6.1], [s * 0.24, 5.42], [s * -0.1, 4.4]], 0.4, 0.17 + (s > 0 ? 0.05 : 0), 0.07), under); }
+    // 前掛け。帆布に店の印。漆の黒と、金の指の跡
+    const ap = m.mat('#ffffff', 0.92, { map: m.keep(paper(1024, 1024, (g) => { g.fillStyle = '#7d5a38'; g.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 1024; i += 5) { g.fillStyle = `rgba(40,24,12,${0.07 + 0.07 * ((i * 0.618) % 1)})`; g.fillRect(i, 0, 2, 1024); g.fillRect(0, i, 1024, 2); } g.strokeStyle = '#efe3c8'; g.lineWidth = 17; g.beginPath(); g.arc(512, 420, 176, 0, 7); g.stroke(); g.fillStyle = '#efe3c8'; g.font = `700 220px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('蔵', 512, 428); for (let i = 0; i < 46; i++) { const x = (i * 397) % 1024, y = 560 + ((i * 211) % 440), r = 5 + ((i * 73) % 26); g.globalAlpha = 0.65; g.fillStyle = i % 5 === 0 ? '#d8aa45' : i % 3 ? '#1d0f0a' : '#7c1f16'; g.beginPath(); g.ellipse(x, y, r, r * (0.6 + 0.5 * ((i * 0.37) % 1)), i, 0, 7); g.fill(); } g.globalAlpha = 1; })) });
+    m.put(wrap(-1.0, 1.0, 0.85, 4.25, (u, v) => 0.27 + 0.05 * Math.sin(u * 15) * (1 - v), true), ap); m.put(wrap(-Math.PI, Math.PI, 4.12, 4.46, (_, v) => 0.26 + 0.04 * Math.sin(Math.PI * v)), white); for (const s of [-1, 1]) m.put(lock([[s * 0.06, 4.3, 2.02], [s * 0.34, 4.42, 2.08], [s * 0.4, 4.05, 2.06], [s * 0.18, 3.7, 2.08]], () => 0.075, 0.6), white).userData.limb = 'body';
+    m.sleeves(as, [0.9, 3.55, 1.62], 0.52, -0.04, under); m.hand(-1, [-0.72, 3.42, 2.02], [0, 0.45, 0.4]); m.hand(1, [0.72, 3.42, 2.02], [0, -0.45, -0.4]);
+    // 襟に掛けた細筆
+    m.rod(0.045, 1.5, m.mat('#3a1c14', 0.3, { clearcoat: 1 }), m.chest, [0.78, 5.5, 1.62], [-0.1, 0, -0.12]);
+    const h = m.hair('#1b1311'), line: readonly P[] = [[0, 0.92], [0.35, 0.98], [0.8, 1.16], [1.12, 1.5], [1.4, 1.86], [2, 2.1], [3.15, 2.2]]; m.edge(h, [[0, 0.92], [0.35, 0.98], [0.8, 1.16], [1.12, 1.5], [1.4, 1.86]], { len: 0.17, loose: 60, reach: 0.28, sweep: 0.2 }); m.put(hairGeo(around(mirror(line)), thick(0.13, 0.02)), h, m.head);
+    for (let i = 0; i < 15; i++) { const a = -1.05 + i * 0.15, q = Math.sin(i * 2.7); m.tress(h, [[a * 0.5 + 0.15, 0.3, 0.18], [a * 0.85 + 0.06, 0.78, 0.25], [a + 0.08 * q, 1.24 + 0.09 * q + Math.abs(a) * 0.16, 0.05]], 0.2, 0.08, 0.5); } for (let i = 0; i < 9; i++) { const a = 1.7 + i * 0.36; m.tress(h, [[a, 0.5, 0.2], [a, 1.4, 0.2], [a + 0.05, 2.15 + 0.08 * Math.sin(i * 3), 0.06]], 0.26, 0.1, 0.5); }
+    // 豆絞り。額に回して、横で結ぶ
+    const mame = m.mat('#fff', 0.85, { map: m.keep((() => { const t = paper(512, 128, (g) => { g.fillStyle = '#f3eee2'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#2b4a80'; for (let y = 0; y < 4; y++) for (let x = 0; x < 16; x++) { g.beginPath(); g.arc(x * 32 + 16, y * 32 + 16, 8.5, 0, 7); g.fill(); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 1); return t; })()) });
+    m.put(grid(96, 12, (u, v, o) => { const a = (u - 0.5) * Math.PI * 2, th = 0.98 + 0.22 * (0.5 - 0.5 * Math.cos(a)), p = onFace(a, th - 0.13 + 0.26 * v, 0.36 + 0.09 * Math.sin(Math.PI * v) + 0.02 * Math.sin(a * 9 + v * 6), m.old); o.copy(p); }), mame, m.head); { const k = onFace(-1.25, 1.04, 0.42, m.old); m.ball(0.2, mame, m.head, [k.x, k.y, k.z]); for (const q of [-1, 1]) m.put(lock([[k.x, k.y, k.z], [k.x - 0.32, k.y + q * 0.28 + 0.1, k.z + 0.12], [k.x - 0.6, k.y + q * 0.52 + 0.06, k.z + 0.02]], (t) => 0.1 + 0.15 * t, 0.35), mame, m.head); }
+    return m.done(0.98);
   },
   /** 澪。絵具だらけの上っ張りに赤いベレー、首巻き。耳に筆を挟む */
   mio() {

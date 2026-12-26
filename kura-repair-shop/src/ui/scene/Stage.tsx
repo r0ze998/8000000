@@ -26,7 +26,9 @@ import { Kura } from './Kura';
 import { Lights } from './Lights';
 import { Mise } from './Mise';
 import { Motes, emit } from './Motes';
-import { People } from './People';
+import { Aruji, Keeper } from './Aruji';
+import { GIVE } from './life';
+import { People, arrival } from './People';
 import { BENCH, DESK, FURO, OFFERED, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
 import { nearFirst } from './order';
 import { Rig, reel } from './Rig';
@@ -115,8 +117,9 @@ function Shelf() {
 const cloth = new THREE.PlaneGeometry(3.9, 3.9, 30, 30).rotateX(-Math.PI / 2); { const p = cloth.attributes.position!; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.max(Math.abs(x), Math.abs(z)) / 1.95; p.setY(i, 0.12 + 0.07 * r * r * (1 + Math.sin(x * 5 + z * 2.3) * Math.cos(z * 4.1 - x)) + 0.01 * Math.sin(x * 9)); p.setX(i, x * (1 - 0.05 * Math.cos(z * 1.6))); } cloth.computeVertexNormals(); }
 function Offered() {
   const st = useStore(), o = st.guest, i = o && st.game?.items.find((q) => q.id === o.item), at = st.view === 'counter' && i ? slim(i) : null, m = useMemo(() => new THREE.MeshStandardMaterial({ color: 0x5d4a86, roughness: 0.75, side: THREE.DoubleSide }), []); useEffect(() => () => m.dispose(), [m]);
+  const box = useRef<THREE.Group>(null); useFrame(() => { const g = box.current; if (!g) return; const k = settings().motion ? Math.max(0, Math.min(1, (arrival.since - GIVE[0]) / (GIVE[1] - GIVE[0]))) : 1, e = k * k * (3 - 2 * k); g.visible = k > 0; g.position.set(OFFERED[0] + (GUEST[0] - OFFERED[0]) * (1 - e), OFFERED[1] + 1.1 * Math.sin(e * Math.PI * 0.5 + Math.PI * 0.5), OFFERED[2] - 3.4 * (1 - e)); });
   if (!at) return null; const tall = kindOf(at.form) === 'scroll' || kindOf(at.form) === 'screen';
-  return <group position={OFFERED as [number, number, number]} rotation-y={0.12}>{!tall && <mesh geometry={cloth} material={m} rotation-y={0.7} receiveShadow castShadow />}<group position-y={0.14}><ItemView close item={at} scale={scaleOf(at.form, tall ? 1.9 : 1.75)} base /></group></group>;
+  return <group ref={box} visible={false} position={OFFERED as [number, number, number]} rotation-y={0.12}>{!tall && <mesh geometry={cloth} material={m} rotation-y={0.7} receiveShadow castShadow />}<group position-y={0.14}><ItemView close item={at} scale={scaleOf(at.form, tall ? 1.9 : 1.75)} base /></group></group>;
 }
 /** 店の間に並べた品 */
 function ForSale() {
@@ -172,10 +175,10 @@ export function Stage() {
       {/* 描く間合いを取る。追いつかないときは、画素と仕上げを少しずつ減らして滑らかさを守る */}
       <Beat key={quality} onEase={setEase} />
       <Boot /><Rig /><Lights />
-      <group visible={!photo && !away && !sale && !vault && !lit}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /><Furo /><Offered /></Inside>{!sale && <People />}<Spots /></>}</group>
+      <group visible={!photo && !away && !sale && !vault && !lit}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /><Furo /><Offered /></Inside>{!sale && <><People /><Aruji /></>}<Spots /></>}</group>
       {/* 金継ぎの話。舞台が立つまでは、暗幕の裏で店を一度描いておく */}
       {tale && <TaleSet key={tale} id={tale} />}
-      {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <People at={PATRON} />}</>}{vault && <Kura />}{photo && <Studio />}
+      {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <><People at={PATRON} /><Keeper /></>}</>}{vault && <Kura />}{photo && <Studio />}
       <Motes /><Lens /><Effects trim={ease.trim} />
     </Canvas>
   );
