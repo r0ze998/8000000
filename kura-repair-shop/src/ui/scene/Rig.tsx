@@ -6,7 +6,8 @@ import { settings } from '../settings';
 import { store, useSel, type View } from '../store';
 import { INDOOR, UNMIRRORED } from './Fuse';
 import { hand } from './hand';
-import { ROOM, STAGE, VIEWS, type P3, GUEST } from './places';
+import { ROOM, STAGE, VAULT, VAULT_AT, VIEWS, type P3, GUEST } from './places';
+import { furoSize, kindOf } from '../../engine';
 
 interface Cam { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
 const cam = (): Cam => ({ eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 45 }), ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -19,9 +20,11 @@ export function Rig() {
   const { camera, gl, size } = useThree(), view = useSel((s) => s.view), offer = useSel((s) => s.offer), title = useSel((s) => s.mode === 'title'), scene = useSel((s) => s.pages[s.page]?.scene ?? ''), bench = useSel((s) => s.session?.form ?? s.item?.form ?? ''), shot = useSel((s) => s.shot), form = useSel((s) => s.photo?.form ?? '');
   const from = useMemo(cam, []), now = useMemo(cam, []), to = useMemo(cam, []), k = useRef(1), lower = useRef(0.3), rise = useRef(0), look = useMemo(() => ({ x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, on: false, mx: 0, my: 0 }), []);
   const near = view === 'bench' || (view === 'market' && offer !== null);
+  // 蔵では、選んだ品の前まで寄る
+  const kept = useSel((s) => (s.view === 'vault' && s.chosen !== null ? s.game?.vault.find((v) => v.id === s.chosen)?.form ?? null : null));
   const was = useRef(view);
   // 市や店の間への行き帰りは暗転のあいだに済ませる。目を飛ばさず、着いた所から始める
-  useEffect(() => { from.eye.copy(now.eye); from.at.copy(now.at); from.fov = now.fov; k.current = was.current !== view && (isAway(view) || isAway(was.current)) ? 1 : 0; was.current = view; look.tx = look.ty = 0; }, [view, near, bench === '', title, scene, from, now, look]); // eslint-disable-line
+  useEffect(() => { from.eye.copy(now.eye); from.at.copy(now.at); from.fov = now.fov; k.current = was.current !== view && (isAway(view) || isAway(was.current)) ? 1 : 0; was.current = view; look.tx = look.ty = 0; }, [view, near, bench === '', title, scene, kept, from, now, look]); // eslint-disable-line
   useEffect(() => { if (view === 'photo') { reel.t = 0; k.current = 1; } }, [view, shot, form]);
   useEffect(() => {
     // 店を見回す。ドラッグで首を振る。手元にいる間は Hold が受け持つ
@@ -53,6 +56,8 @@ export function Rig() {
         if (view === 'shelf' && tall < 1) { const eve = store.phase === 'evening'; to.eye.x = to.at.x = eve ? 5.4 : -3.4; to.eye.z += eve ? 6 : 3.4 / tall; to.at.y -= 5; }
         if (view === 'counter' && store.guest?.back != null) { to.at.y -= 1.5; to.eye.y += 0.5; }
         if (view === 'vault' && tall < 1) { to.eye.x = to.at.x = 0; to.eye.z += 3.2 / tall; to.at.y -= 4; }
+        if (view === 'vault' && kept) { const p = VAULT_AT.get(kept)!, hang = kindOf(kept) === 'scroll', d = (hang ? 15 : 9.2) * (tall < 1 ? 1.4 : 1), x = tall < 1 ? 0 : hang ? 4.2 : 2.1, y = hang ? 4 : 0.9; to.at.set(VAULT[0] + p[0] + x, VAULT[1] + p[1] + y - (tall < 1 ? d * 0.13 : 0), VAULT[2] + p[2]); to.eye.set(to.at.x - x * 0.35, VAULT[1] + p[1] + y + (hang ? 0.6 : 1.5) - (tall < 1 ? d * 0.13 : 0), to.at.z + d); to.fov = 40; }
+        if (view === 'furo') { if (store.game && furoSize(store.game) > 2) { to.at.y += 1; to.eye.y += 1; to.eye.z += 3.4; to.eye.x += 1; } if (tall < 1) { to.eye.z += 3.6 / tall; to.eye.x += 1.2 / tall; to.at.y -= 1.6; to.eye.z = Math.min(21.5, to.eye.z); } else to.at.x += 0.9; }
         if (title && moving) { to.eye.x += Math.sin(t * 0.06) * 2.4; to.eye.y += Math.sin(t * 0.045) * 0.5; } if (view === 'street' && moving) to.eye.x += Math.sin(t * 0.08) * 0.8;
         // 鉾は足もとから提灯まで、ゆっくり見上げて、また戻る
         if (view === 'street' && scene === 'hoko') { rise.current += dt; to.at.y += moving ? 9 - 9 * Math.cos(Math.max(0, rise.current - 4) * 0.22) : 4; } else rise.current = 0;

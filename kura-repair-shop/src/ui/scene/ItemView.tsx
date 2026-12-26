@@ -29,7 +29,7 @@ export function scatter(k: number, n: number, radius: number): { p: THREE.Vector
 }
 export const pieceGap = (it: { form: FormId; step: number }) => { const at = STEPS[kindOf(it.form)].findIndex((s) => s === 'fit' || s === 'jiku'); return at >= 0 && it.step <= at; };
 
-export function ItemView({ item, scale = 1, onClick, name, hover, richGold, base, close }: { item: Shown; scale?: number; onClick?: () => void; name?: string; hover?: (on: boolean) => void; richGold?: boolean; base?: boolean; /** 間近に見せる。細かい面で描く */ close?: boolean }) {
+export function ItemView({ item, scale = 1, onClick, name, hover, richGold, base, close, dim }: { item: Shown; scale?: number; onClick?: () => void; name?: string; hover?: (on: boolean) => void; richGold?: boolean; base?: boolean; /** 間近に見せる。細かい面で描く */ close?: boolean; /** 箱の中など、周りの光が届きにくい所。映り込みを、この割合まで抑える */ dim?: number }) {
   const parts = useParts(item, false, richGold, !close), gap = pieceGap(item);
   const root = useMemo(() => new THREE.Group(), []);
   useEffect(() => {
@@ -37,7 +37,7 @@ export function ItemView({ item, scale = 1, onClick, name, hover, richGold, base
     parts.pieces.forEach((m, k) => { if (gap && kindOf(item.form) === 'ceramic') { const s = scatter(k, parts.pieces.length, parts.body.geometry.boundingSphere!.radius * 0.8), c = new THREE.Vector3(); m.geometry.computeBoundingBox(); m.geometry.boundingBox!.getCenter(c); m.quaternion.copy(s.q); m.position.copy(s.p).sub(c.applyQuaternion(s.q)); } else if (kindOf(item.form) === 'scroll') m.position.set((k ? 1 : -1) * 1.28, -0.06, 0); if (!(gap && kindOf(item.form) === 'scroll')) root.add(m); });
     return () => { root.clear(); };
   }, [parts, root, gap, item.form]);
-  useFrame(({ clock }) => { if (parts) parts.material.u.uTime.value = clock.elapsedTime; });
+  useFrame(({ clock, scene }) => { if (!parts) return; const m = parts.material; m.u.uTime.value = clock.elapsedTime; if (dim !== undefined && scene.environment) { if (!m.envMap) m.needsUpdate = true; m.envMap = scene.environment; m.envMapIntensity = scene.environmentIntensity * dim; } });
   const press = onClick && { onClick: (e: ThreeEvent<MouseEvent>) => { if (e.delta > 6) return; e.stopPropagation(); onClick(); }, onPointerOver: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; hover?.(true); }, onPointerOut: () => { document.body.style.cursor = ''; hover?.(false); } };
   const flat = kindOf(item.form) === 'scroll';
   return <group scale={scale} name={name} {...press}>

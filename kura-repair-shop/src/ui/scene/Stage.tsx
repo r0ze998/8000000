@@ -25,7 +25,7 @@ import { Lights } from './Lights';
 import { Mise } from './Mise';
 import { Motes, emit } from './Motes';
 import { People } from './People';
-import { BENCH, DESK, OFFERED, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
+import { BENCH, DESK, FURO, OFFERED, GUEST, MARKET, PATRON, SALE, SHOW, SLOTS, STAGE, type P3 } from './places';
 import { nearFirst } from './order';
 import { Rig, reel } from './Rig';
 import './shade';
@@ -54,7 +54,7 @@ function Spot({ to, at, size, name, tip, on }: { to: View; at: P3; size: P3; nam
 }
 function Spots() {
   const st = useStore(), on = st.view === 'shop' && st.mode !== 'title' && !st.modal; useSettings();
-  return <><Spot on={on} to="bench" at={[BENCH[0], 3, BENCH[2]]} size={[9, 5, 5]} name="goBench" tip={[BENCH[0], 6.8, BENCH[2] - 1]} /><Spot on={on && st.mode === 'play'} to="shelf" at={[-18, 5, -33]} size={[15, 14, 2]} name="goShelf" tip={[-18, 9, -32]} /><Spot on={on && st.mode === 'play'} to="counter" at={[DESK[0] + 1, 2, DESK[2]]} size={[12, 5, 6]} name={st.guest ? 'goGuest' : 'goCounter'} tip={st.guest ? [GUEST[0], 11.6, GUEST[2]] : [DESK[0], 5.6, DESK[2]]} /><Spot on={on && st.mode === 'play' && summerRoom(st.dayNo)} to="garden" at={[29, 5, -3]} size={[3, 14, 16]} name="goGarden" tip={[29, 9.6, -6]} /><Spot on={on && st.mode === 'play' && st.phase === 'morning'} to="market" at={[0, 4, -33]} size={[18, 15, 2]} name={`out_${st.outing}`} tip={[1.5, 9.4, -32]} /></>;
+  return <><Spot on={on} to="bench" at={[BENCH[0], 3, BENCH[2]]} size={[9, 5, 5]} name="goBench" tip={[BENCH[0], 6.8, BENCH[2] - 1]} /><Spot on={on && st.mode === 'play'} to="shelf" at={[-18, 5, -33]} size={[15, 14, 2]} name="goShelf" tip={[-18, 9, -32]} /><Spot on={on && st.mode === 'play'} to="counter" at={[DESK[0] + 1, 2, DESK[2]]} size={[12, 5, 6]} name={st.guest ? 'goGuest' : 'goCounter'} tip={st.guest ? [GUEST[0], 11.6, GUEST[2]] : [DESK[0], 5.6, DESK[2]]} /><Spot on={on && st.mode === 'play'} to="furo" at={[FURO[0], 1.6, FURO[2]]} size={[5.4, 3.2, 3.4]} name="furo" tip={[FURO[0] - 0.4, 3.9, FURO[2]]} /><Spot on={on && st.mode === 'play' && summerRoom(st.dayNo)} to="garden" at={[29, 5, -3]} size={[3, 14, 16]} name="goGarden" tip={[29, 9.6, -6]} /><Spot on={on && st.mode === 'play' && st.phase === 'morning'} to="market" at={[0, 4, -33]} size={[18, 15, 2]} name={`out_${st.outing}`} tip={[1.5, 9.4, -32]} /></>;
 }
 
 const PIVOT: P3 = [BENCH[0], BENCH[1] + 1.05, BENCH[2]];

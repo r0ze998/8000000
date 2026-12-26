@@ -57,11 +57,14 @@ const T = {
   earlyHead: ['まだ乾いていない', 'It has not set yet'], earlyNote: ['いま進めると、継ぎが甘くなり、鑑定も下がる。いずれ浮いてくるかもしれない', 'Go on now and the join stays weak. The appraisal drops, and it may lift later'], earlyLate: ['このまま待つと、お渡しの日に間に合わない', 'If you wait, it will miss its date'], earlyGo: ['待たずに進める', 'Go on anyway'], earlyWait: ['乾くまで待つ', 'Let it dry'],
   flawsHead: ['見落とし', 'What was missed'], rare: ['名のある品', 'Celebrated piece'], rareNote: ['値は張るが、偽物も多い', 'Dear, and often forged'],
   backSub: ['納めた品が、帰ってきた', 'A piece you mended has come back'], b_open: ['継ぎが浮いている', 'The seam has lifted'], b_tarnish: ['銀が燻んでいる', 'The silver has darkened'], b_use: ['よう使われている', 'It has been well used'], b_care: ['預かって手入れする', 'Take it in and tend it'], b_shine: ['磨いて、光を戻す', 'Polish it bright again'], b_asis: ['この色のまま返す', 'Hand it back as it is'], b_leave: ['手を入れずに返す', 'Hand it back untouched'], b_see: ['見送る', 'See them off'], b_look: ['手に取って見る', 'Take a closer look'], state: ['様子', 'Condition'],
+  furoNone: ['今は何も入っていない。漆を引いた品は、ここで乾くのを待つ', 'Empty for now. Pieces rest here after a coat of urushi'], dampYes: ['今日は湿りがいい。漆は一日で乾く', 'The air is damp today. Urushi sets in a single day'], dampNo: ['今日は空気が乾いている。漆はゆっくり乾く', 'The air is dry today. Urushi sets slowly'], g_wait: ['品はみな漆風呂の中。夕方を待とう', 'Every piece is in the curing cupboard. Wait for evening'],
   vault: ['蔵', 'Storehouse'], vaultHead: ['蔵の棚', 'The Storehouse Shelf'], vaultGo: ['蔵を見る', 'Visit the storehouse'], vaultPut: ['売らずに、蔵へ納める', 'Keep it in the storehouse'], vaultPutNote: ['もう売れないが、店の歴史として残る', 'It can no longer be sold. It stays as the history of the shop'], vaultSwap: ['蔵の品と入れ替える', 'Swap with the one in the storehouse'], vaultNone: ['まだ何もない。直した仕入れ品を、店の間の棚から納める', 'Empty for now. Keep a market find you have mended, from the front shop'], vaultNext: ['あと{n}点で「{s}」', '{n} more for "{s}"'], vaultIn: ['蔵に納めた　{n}点目', 'Kept in the storehouse: piece {n}'], vaultN: ['蔵に残した品', 'Kept in the storehouse'], backN: ['帰ってきた品', 'Pieces that came back'], emptySlot: ['まだない', 'Not yet'], kept2: ['{d}に納めた', 'Kept on {d}'], ranks: ['蔵の格', 'Standing'], fromVault: ['店の間へ', 'To the front shop'],
   g_left: ['漆風呂の皿が乾いている。作業台で、研いで金を蒔く', 'The dish in the curing cupboard is dry. At the bench, smooth it and lay the gold'], leftNote: ['先代が残した継ぎかけ', 'Left half mended by the last keeper'],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Key = keyof typeof T;
 export const t = (k: Key): string => T[k][settings().lang === 'ja' ? 0 : 1];
+/** 日数の入る文。英語では、一日だけ単数にする */
+export const tDays = (k: Key, n: number): string => { const s = t(k); return (n === 1 && settings().lang !== 'ja' ? s.replace(/\bdays\b/, 'day') : s).replace('{n}', String(n)); };
 export const say = (l: L): string => l[settings().lang];
 /** 言葉が切り替わったら描き直す */
 export const useLang = () => useSettings().lang;

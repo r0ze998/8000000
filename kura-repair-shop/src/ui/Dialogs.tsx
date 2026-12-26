@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { CASES, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, feeOf, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Kind, type L, type Order, type Row, type Way } from '../engine';
 import { Bar, Icon, Seal, Sheet } from './bits';
 import { LangButton, OldChoice, stepName } from './Hud';
-import { dateOf, say, t, yen } from './i18n';
+import { dateOf, say, t, yen, tDays } from './i18n';
 import { setSettings, useSettings, type Settings } from './settings';
 import { sfx } from './sound';
 import { store, useStore } from './store';
@@ -44,7 +44,7 @@ function Pick() {
     <Sheet title={t('benchHead')} close={shut}>
       {!all.length && !done.length && <p className="lead">{t('benchNone')}</p>}
       <ul className="picks">{list.map((i) => { const o = orderOf(g!, i.order), dots = stepsOf(i); return <li key={i.id}><button type="button" data-pick={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small>{o ? `${t('order')}・${say(CLIENTS[o.client].name)}・${t('due').replace('{n}', dateOf(o.due))}${i.home ? `・${t(`b_${i.worn ?? 'use'}`)}` : ''}` : i.cost ? t('own') : t('leftNote')}</small></span><span className="dots">{dots.map((d) => <i key={d.step} className={d.done ? 'on' : ''} />)}</span><em>{t(i.step || i.mask ? 'continueIt' : 'bench2')}</em></button></li>; })}</ul>
-      {wet.length > 0 && <><h3>{t('restHead')}<small>{t('furo')} {inFuro(g!).length}/{furoSize(g!)}</small></h3><ul className="picks">{wet.map((i) => { const o = orderOf(g!, i.order), n = daysToDry(i, g!.day), late = !!o && g!.day + n > o.due; return <li key={i.id}><button type="button" data-wet={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small className={late ? 'late' : ''}>{t(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa').replace('{n}', String(n))}{o && `・${t('due').replace('{n}', dateOf(o.due))}`}</small></span><em>{t('earlyGo')}</em></button></li>; })}</ul><p className="quiet">{t('wetRain')}</p></>}
+      {wet.length > 0 && <><h3>{t('restHead')}<small>{t('furo')} {inFuro(g!).length}/{furoSize(g!)}</small></h3><ul className="picks">{wet.map((i) => { const o = orderOf(g!, i.order), n = daysToDry(i, g!.day), late = !!o && g!.day + n > o.due; return <li key={i.id}><button type="button" data-wet={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small className={late ? 'late' : ''}>{tDays(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa', n)}{o && `・${t('due').replace('{n}', dateOf(o.due))}`}</small></span><em>{t('earlyGo')}</em></button></li>; })}</ul><p className="quiet">{t('wetRain')}</p></>}
       {done.length > 0 && <><h3>{t('ready2')}</h3><ul className="picks">{done.map((i) => <li key={i.id}><button type="button" onClick={() => { st.item = i; st.session = null; if (i.order === null) st.toShelf(); else st.open('cert'); }}><Seal g={i.result!.grade} /><span><b>{say(titleOf(i))}</b><small>{say(FINISH_NAME[i.result!.finish])}</small></span><em>{t(i.order === null ? 'toShelf' : 'deliver')}</em></button></li>)}</ul></>}
     </Sheet>
   );
@@ -53,7 +53,7 @@ function Pick() {
 /** 乾く前に手を付けるか。継ぎが甘くなることと、期日を並べて見せる */
 function Early() {
   const st = useStore(), g = st.game!, i = st.early!, o = orderOf(g, i.order), n = daysToDry(i, g.day), stop = () => { st.early = null; st.open(null); };
-  return <Sheet title={t('earlyHead')} sub={say(titleOf(i))} close={stop}><p className="lead">{t(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa').replace('{n}', String(n))}</p><p>{t('earlyNote')}</p>{o && g.day + n > o.due && <p className="late">{t('earlyLate')}　{t('due').replace('{n}', dateOf(o.due))}</p>}<footer><button type="button" className="plain" data-early onClick={() => st.hurry()}>{t('earlyGo')}</button><button type="button" className="go" data-wait onClick={stop}>{t('earlyWait')}</button></footer></Sheet>;
+  return <Sheet title={t('earlyHead')} sub={say(titleOf(i))} close={stop}><p className="lead">{tDays(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa', n)}</p><p>{t('earlyNote')}</p>{o && g.day + n > o.due && <p className="late">{t('earlyLate')}　{t('due').replace('{n}', dateOf(o.due))}</p>}<footer><button type="button" className="plain" data-early onClick={() => st.hurry()}>{t('earlyGo')}</button><button type="button" className="go" data-wait onClick={stop}>{t('earlyWait')}</button></footer></Sheet>;
 }
 function Cert() {
   const st = useStore(), i = st.item!, r = i.result!, o = st.order, shelf = st.game && onShelf(st.game).length >= shelfSize(st.game);
@@ -162,7 +162,7 @@ function Ledger() {
           {past.length > 1 && <div className="trend" role="img" aria-label={past.map((h) => `${h.day}: ${yen(h.yen)}`).join(', ')}>{past.map((h) => <div key={h.day}><i style={{ height: `${Math.max(3, (h.yen / top) * 100)}%` }} /><small>{dayOf(h.day).date}</small></div>)}</div>}</section>
         <section><h3>{t('upgrades')}</h3><ul className="ups">{UPGRADE_IDS.map((u) => { const own = g.upgrades.includes(u), d = UPGRADES[u]; return <li key={u}><button type="button" data-upgrade={u} disabled={own || g.yen < d.price} onClick={() => st.send({ c: 'upgrade', id: u })}><span><b>{say(d.name)}</b><small>{say(d.note)}</small></span><em>{own ? t('owned') : yen(d.price)}</em></button></li>; })}</ul></section>
       </div>
-      {g.phase === 'night' && <footer className="between"><small>{g.day < LAST_DAY && t('until2').replace('{n}', String((dayOf(LAST_DAY).month - dayOf(g.day).month) * 30 + dayOf(LAST_DAY).date - dayOf(g.day).date))}</small><button type="button" className="go" data-next onClick={() => st.next()}>{t('toMorning')}</button></footer>}
+      {g.phase === 'night' && <footer className="between"><small>{g.day < LAST_DAY && tDays('until2', (dayOf(LAST_DAY).month - dayOf(g.day).month) * 30 + dayOf(LAST_DAY).date - dayOf(g.day).date)}</small><button type="button" className="go" data-next onClick={() => st.next()}>{t('toMorning')}</button></footer>}
     </Sheet>
   );
 }

@@ -1,6 +1,6 @@
 /** 店の寸法と、立ち位置と、時刻ごとの光。長さの単位は 10cm */
 import * as THREE from 'three';
-import type { Phase } from '../../engine';
+import { GOODS, kindOf, type FormId, type Phase } from '../../engine';
 import type { View } from '../store';
 
 export type P3 = readonly [number, number, number];
@@ -22,6 +22,9 @@ export const PATRON: P3 = [11.2, -440, -9.5];
 export const STAGE: P3 = [0, 80, 0];
 /** 蔵。売らずに残した品を並べる、土壁の部屋 */
 export const VAULT: P3 = [0, -620, 0];
+export const VAULT_WALL = -10;
+/** 蔵の中の、形ごとの決まった置き場所。軸は両脇の壁に掛ける */
+export const VAULT_AT: ReadonlyMap<FormId, P3> = (() => { const roll = (f: FormId) => kindOf(f) === 'scroll', m = new Map<FormId, P3>(); GOODS.filter((f) => !roll(f)).forEach((f, i) => m.set(f, [[-5.25, -1.75, 1.75, 5.25][i % 4]!, [9.98, 6.48, 2.98][Math.floor(i / 4)]!, VAULT_WALL + 1.75])); GOODS.filter(roll).forEach((f, i) => m.set(f, [i ? 9.9 : -9.9, 3.5, VAULT_WALL + 0.7])); return m; })();
 /** 客が差し出した品を置く、上がり口 */
 export const OFFERED: P3 = [-5.2, 0.02, -12.9];
 /** 漆風呂。畳の手前に据えて、乾きを待つ品がいつも見える */
@@ -38,7 +41,8 @@ export const VIEWS: Record<Exclude<View, 'bench' | 'photo'> | 'title' | 'sale' |
   shelf: { eye: [-1.2, -430.4, 14.6], at: [2.6, -436, -9], fov: 47, turn: 0.26 },
   // 夕方の売り場。品と客を並べて見る
   sale: { eye: [5, -430.4, 14.6], at: [5.4, -434.6, -9], fov: 47, turn: 0.2 },
-  vault: { eye: [4.6, -612, 17.5], at: [5.2, -612.8, -9], fov: 46, turn: 0.24 },
+  vault: { eye: [4, -611.6, 18.5], at: [4.2, -612.5, -9], fov: 48, turn: 0.3 },
+  furo: { eye: [-8.7, 4.3, 14.9], at: [-11.6, 1.5, 4.8], fov: 31, turn: 0.34 },
   garden: { eye: [24.4, 8, 1.6], at: [46, 2.4, -3.6], fov: 62, turn: 0.5 },
   // 外。表紙は雨の宵の店先、street は宵山の通り
   title: { eye: [21, 3.4, -86], at: [10.5, 9.4, -36], fov: 46, turn: 0.2 },

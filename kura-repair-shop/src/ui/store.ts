@@ -6,14 +6,14 @@ import {
 } from '../engine';
 import { pack } from '../craft/codec';
 import { toolsOf, type Session } from '../craft/session';
-import { say, t } from './i18n';
+import { say, t, tDays } from './i18n';
 import { openSession } from './scene/textures';
 import { settings } from './settings';
 import { rubStop, setHour, setScene, sfx } from './sound';
 
 /** 朝の出先。弘法市と天神市の日は境内へ、ほかの日は寺町の道具屋へ */
 export type Outing = 'kobo' | 'tenjin' | 'tera';
-export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'garden' | 'vault' | 'photo' | 'street' | 'letter';
+export type View = 'shop' | 'market' | 'bench' | 'shelf' | 'counter' | 'garden' | 'vault' | 'furo' | 'photo' | 'street' | 'letter';
 /** 金継ぎの話。導入と、初めての節目 */
 export type TaleId = 'intro' | 'urushi' | 'keshiki' | 'yobi';
 const TOLD = 'kura.tales';
@@ -125,6 +125,8 @@ class Store {
     if (v === 'shop' && this.mode === 'sandbox') this.modal = 'sandbox';
     this.poke();
   }
+  /** 一つ手前へ。蔵で品に寄っていれば、まず棚の前まで下がる */
+  back() { if (this.view === 'vault' && this.chosen !== null) { this.chosen = null; sfx.tap(); this.poke(); } else this.go(this.view === 'vault' ? 'shelf' : 'shop'); }
   /** 市や店の間へ行く、作業場へ戻る。暗くしてから場所を替え、描き終えてから明ける */
   private travel(v: View) {
     if (this.trip || (v === 'market' && this.phase !== 'morning')) return; const trip = (this.trip = v === 'market' ? 'out' : v === 'shelf' ? 'sale' : v === 'vault' ? 'vault' : 'home'); this.modal = null; this.loupe = false; if (trip === 'out') sfx.door(); else if (trip === 'vault') sfx.vault(); else sfx.walk(); this.poke();
@@ -258,7 +260,7 @@ class Store {
   }
   /** 漆を引いた品は漆風呂へ、糊を引いた紙は仮張りへ。店へ戻って、乾くのを待つ */
   private lay(tale: boolean) {
-    const i = this.item!, days = daysToDry(i, this.game!.day), go = () => { if (this.item?.id !== i.id) return; this.putAway('shop'); sfx.peg(); this.toast(t(restKind(i.form) === 'urushi' ? 'dryIn' : 'dryIn2').replace('{n}', String(days)), 'good'); };
+    const i = this.item!, days = daysToDry(i, this.game!.day), go = () => { if (this.item?.id !== i.id) return; this.putAway('shop'); sfx.peg(); this.toast(tDays(restKind(i.form) === 'urushi' ? 'dryIn' : 'dryIn2', days), 'good'); };
     this.resting = true; window.setTimeout(() => { this.resting = false; if (this.item?.id !== i.id) return; if (tale) this.tell('urushi', go); else go(); }, 1500);
   }
   /** 乾かしに移すまでの間。手元の札を隠す */

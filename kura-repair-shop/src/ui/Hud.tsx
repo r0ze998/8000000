@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { CLIENTS, FINISH_NAME, FINISH_NOTE, FORMS, GOODS, RARE_RATE, ROWS, STEP_NAME, TIERS, VAULT_STEPS, callOf, furoSize, howOf, inFuro, daysToDry, kindOf, onShelf, planned, priceOf, saleOdds, shelfSize, signOf, stepsOf, testOf, titleOf, vaultRank, workable, type Item, type Kind, type StepId, type Tier } from '../engine';
 import { CARRY, WASH } from '../craft/session';
 import { Icon, Seal } from './bits';
-import { dateOf, say, t, yen, type Key } from './i18n';
+import { dateOf, say, t, yen, type Key, tDays } from './i18n';
 import { setSettings, useSettings } from './settings';
 import { sfx } from './sound';
 import { store, useStore, type Feel } from './store';
@@ -25,16 +25,16 @@ export function TopBar() {
 /** 次にすること。初日は一言だけ、金の印で示す */
 export function Guide() {
   const st = useStore(), g = st.game; if (st.mode === 'play' && g && g.day > 1 && g.phase === 'morning' && st.view === 'shop' && !st.modal) return <p className="guide koyomi"><i />{say(st.today.note)}</p>; if (st.mode !== 'play' || !g || g.day > 1 || st.modal || st.view === 'bench' || st.offer !== null) return null;
-  const own = g.items.find((i) => i.order === null && i.cost > 0), left = g.items.find((i) => i.order === null && !i.cost && !i.result), done = g.items.find((i) => i.result && !i.shelf && i.order === null), k: Key | null = g.phase === 'morning' ? (own ? 'g_open' : 'g_start') : g.phase !== 'noon' ? null : st.guest ? 'g_accept' : left ? 'g_left' : done ? 'g_shelve' : workable(g).some((i) => i.dry === null && (g.hands > 0 || i.step > 0)) ? 'g_work' : 'g_close';
+  const own = g.items.find((i) => i.order === null && i.cost > 0), left = g.items.find((i) => i.order === null && !i.cost && !i.result), done = g.items.find((i) => i.result && !i.shelf && i.order === null), k: Key | null = g.phase === 'morning' ? (own ? 'g_open' : 'g_start') : g.phase !== 'noon' ? null : st.guest ? 'g_accept' : left ? 'g_left' : done ? 'g_shelve' : workable(g).some((i) => i.dry === null && (g.hands > 0 || i.step > 0)) ? 'g_work' : g.hands > 0 && inFuro(g).length ? 'g_wait' : 'g_close';
   return k && <p className="guide" key={k}><i />{t(k)}</p>;
 }
 /** 店を見渡しているときの、時を進める札 */
 export function Advance() {
   const st = useStore(), g = st.game; if (st.mode === 'sandbox') return <button type="button" className="go" onClick={() => st.open('sandbox')}>{t('another')}</button>; if (!g) return null;
   const k = ({ morning: 'toNoon', noon: 'toEvening', evening: 'toNight', night: 'toMorning' } as const)[g.phase], left = g.phase === 'noon' && workable(g).some((i) => i.dry === null && (g.hands > 0 || i.step > 0)), got = g.items.some((i) => i.order === null && i.cost > 0), wet = inFuro(g), next = wet.length ? Math.min(...wet.map((i) => daysToDry(i, g.day))) : 0;
-  return <div className="acts">{wet.length > 0 && (g.phase === 'noon' || g.phase === 'morning') && <span className="furo" title={t('wetRain')} data-furo><small>{t('furo')}</small><b>{wet.length}/{furoSize(g)}</b><small>{t('inDays').replace('{n}', String(next))}</small></span>}{g.phase === 'noon' && <span className="hands"><small>{t('hands')}</small>{Array.from({ length: Math.max(g.hands, st.has('andon') ? 3 : 2) }, (_, i) => <i key={i} className={i < g.hands ? 'on' : ''} />)}</span>}{g.phase === 'morning' && g.offers.some((o) => !o.sold) && <button type="button" className={`go${got ? ' is-quiet' : ''}`} data-out onClick={() => st.go('market')}>{t(`out_${st.outing}`)}</button>}<button type="button" className={`go${left || (g.phase === 'morning' && g.offers.some((o) => !o.sold) && !got) ? ' is-quiet' : ''}`} data-next onClick={() => (g.phase === 'evening' ? st.toEvening() : g.phase === 'night' ? st.open('ledger') : st.next())}>{t(k)}</button></div>;
+  return <div className="acts">{wet.length > 0 && (g.phase === 'noon' || g.phase === 'morning') && <button type="button" className="furo" title={t('wetRain')} data-furo onClick={() => st.go('furo')}><small>{t('furo')}</small><b>{wet.length}/{furoSize(g)}</b><small>{tDays('inDays', next)}</small></button>}{g.phase === 'noon' && <span className="hands"><small>{t('hands')}</small>{Array.from({ length: Math.max(g.hands, st.has('andon') ? 3 : 2) }, (_, i) => <i key={i} className={i < g.hands ? 'on' : ''} />)}</span>}{g.phase === 'morning' && g.offers.some((o) => !o.sold) && <button type="button" className={`go${got ? ' is-quiet' : ''}`} data-out onClick={() => st.go('market')}>{t(`out_${st.outing}`)}</button>}<button type="button" className={`go${left || (g.phase === 'morning' && g.offers.some((o) => !o.sold) && !got) ? ' is-quiet' : ''}`} data-next onClick={() => (g.phase === 'evening' ? st.toEvening() : g.phase === 'night' ? st.open('ledger') : st.next())}>{t(k)}</button></div>;
 }
-export function Back() { const st = useStore(); return <button type="button" className="back" onClick={() => (st.offer !== null ? st.look(null) : st.go(st.view === 'vault' ? 'shelf' : 'shop'))}><Icon n="back" />{t(st.view === 'market' && st.offer === null ? 'goHome' : st.view === 'shelf' ? 'toWork' : st.view === 'vault' ? 'fromVault' : 'back')}</button>; }
+export function Back() { const st = useStore(); return <button type="button" className="back" onClick={() => (st.offer !== null ? st.look(null) : st.back())}><Icon n="back" />{t(st.view === 'market' && st.offer === null ? 'goHome' : st.view === 'shelf' ? 'toWork' : st.view === 'vault' && st.chosen === null ? 'fromVault' : 'back')}</button>; }
 /** 出かける・帰る間の幕 */
 export function Trip() { const st = useStore(); return <div className={`trip${st.trip ? ' is-on' : ''}`} role="status">{st.trip && <p>{t(st.trip === 'out' ? `at_${st.outing}` : st.trip === 'sale' ? 'at_sale' : st.trip === 'vault' ? 'vault' : 'toWork')}</p>}</div>; }
 
@@ -116,6 +116,17 @@ export function VaultPanel() {
       {now && <div className="rank"><b>{say(now.name)}</b><small>{say(now.note)}</small></div>}
       {next && <p className="next">{t('vaultNext').replace('{n}', String(next.at - n)).replace('{s}', say(next.name))}<small className="block">{say(next.note)}</small></p>}
       {sel && <div className="sign"><div className="kept-one"><Seal g={sel.grade} /><span><b>{say(titleOf(sel))}</b><small>{say(FINISH_NAME[sel.finish])}{sel.found && `・${t('found')}`}{sel.rare && `・${t('rare')}`}</small><small>{t('kept2').replace('{d}', dateOf(sel.day, false))}</small></span></div><button type="button" className="plain" onClick={() => st.shoot(sel, false, 'vault')}><Icon n="camera" />{t('shootIt')}</button></div>}
+    </aside>
+  );
+}
+/** 漆風呂を近くで見る。乾きを待つ品と、今日の湿り */
+export function FuroPanel() {
+  const st = useStore(), g = st.game!, wet = inFuro(g), damp = st.today.weather !== 'clear';
+  return (
+    <aside className="panel furo-panel">
+      <h2>{t('furo')}<small>{wet.length} / {furoSize(g)}</small></h2>
+      {wet.length ? <ul>{wet.map((i) => <li key={i.id}><span>{say(titleOf(i))}</span><b>{tDays('inDays', daysToDry(i, g.day))}</b></li>)}</ul> : <p>{t('furoNone')}</p>}
+      <p className="damp">{t(damp ? 'dampYes' : 'dampNo')}</p>
     </aside>
   );
 }
