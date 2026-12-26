@@ -41,6 +41,15 @@
   opacity: calc(var(--bow, 0) * 0.5);
 }
 
+/* 分身がおじぎをするので、目の前は少しだけ寄る */
+.with-avatar .ritual-scene {
+  transform: translateY(calc(var(--bow, 0) * -4%)) scale(calc(1 + var(--bow, 0) * 0.08));
+}
+
+.with-avatar .ritual-scene::after {
+  opacity: calc(var(--bow, 0) * 0.16);
+}
+
 /* いまどこにいるか */
 .ritual-bar {
   position: absolute;

@@ -1,0 +1,672 @@
+{
+ "shrine_events": [
+  {
+   "id": "01a4e7d8-a800-7183-9da6-1953c5d414e2",
+   "event_type": "tree_planted",
+   "occurred_at": "2027-01-05T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-7182-b341-059b8c13da3e",
+    "species": "sakura",
+    "variety": 0,
+    "height": 3,
+    "growth": 1
+   },
+   "schema_version": 1,
+   "canonical_hash": "479797cc263b3c93a304817b73bb8d2b0746badea025f33aab77e63d6c537816",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7184-8950-6575066720c8",
+   "event_type": "prayer_offered",
+   "occurred_at": "2027-01-05T08:00:00.000Z",
+   "payload_json": {
+    "prayerType": "gratitude",
+    "durationSec": 90,
+    "treeAssetId": "01a4e7d8-a800-7182-b341-059b8c13da3e"
+   },
+   "schema_version": 1,
+   "canonical_hash": "e299c600e32d2026f02b403046802d57acee68e19a73d08fdf64ae387472884d",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7185-87d1-34531c2d3339",
+   "event_type": "prayer_offered",
+   "occurred_at": "2027-01-06T08:00:00.000Z",
+   "payload_json": {
+    "prayerType": "gratitude",
+    "durationSec": 90,
+    "treeAssetId": "01a4e7d8-a800-7182-b341-059b8c13da3e"
+   },
+   "schema_version": 1,
+   "canonical_hash": "433f9396892686e9d38bc9139cca711eb332e2bd82cfaa3d04db747412079fd6",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7186-88b6-4096af4d5b5d",
+   "event_type": "tree_grown",
+   "occurred_at": "2027-01-06T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-7182-b341-059b8c13da3e",
+    "height": 3,
+    "growth": 2,
+    "stage": "若木"
+   },
+   "schema_version": 1,
+   "canonical_hash": "32288cef372d8bd0c8a1d094750db64ef3eb22d862a1ef4c99b77aa17c9ab66a",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7187-89f4-fddc5ef7c111",
+   "event_type": "prayer_offered",
+   "occurred_at": "2027-01-07T08:00:00.000Z",
+   "payload_json": {
+    "prayerType": "gratitude",
+    "durationSec": 90,
+    "treeAssetId": "01a4e7d8-a800-7182-b341-059b8c13da3e"
+   },
+   "schema_version": 1,
+   "canonical_hash": "883eccbbcb1ea9ec1a05ae00bc3867364352399e2027f30829b20c9daccc3684",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7188-bcb1-9a4eb595ede1",
+   "event_type": "tree_grown",
+   "occurred_at": "2027-01-07T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-7182-b341-059b8c13da3e",
+    "height": 3,
+    "growth": 3,
+    "stage": "若木"
+   },
+   "schema_version": 1,
+   "canonical_hash": "4d44a7ff972279a8ec5d7097c098cedcac962ce84546e0b308eba69c01f28a0d",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7189-9c28-d207279faced",
+   "event_type": "prayer_offered",
+   "occurred_at": "2027-01-08T08:00:00.000Z",
+   "payload_json": {
+    "prayerType": "gratitude",
+    "durationSec": 90,
+    "treeAssetId": "01a4e7d8-a800-7182-b341-059b8c13da3e"
+   },
+   "schema_version": 1,
+   "canonical_hash": "f8374d14745e9474c0bdd3080b548f2af68b6afb170a1978e49324cace0e1346",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-718a-a632-17710b3ba13a",
+   "event_type": "tree_grown",
+   "occurred_at": "2027-01-08T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-7182-b341-059b8c13da3e",
+    "height": 3,
+    "growth": 4,
+    "stage": "若木"
+   },
+   "schema_version": 1,
+   "canonical_hash": "a1f5bab498e12a8e1278c36e14644a441e35b6b3b7113ca145a1796afde52f67",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-718b-bf6e-26c72d78ddf0",
+   "event_type": "prayer_offered",
+   "occurred_at": "2027-01-09T08:00:00.000Z",
+   "payload_json": {
+    "prayerType": "gratitude",
+    "durationSec": 90,
+    "treeAssetId": "01a4e7d8-a800-7182-b341-059b8c13da3e"
+   },
+   "schema_version": 1,
+   "canonical_hash": "2e10e03575182b3f8fd4ad268925332407c30657c96cba3494239119ed6044d0",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-718c-aa78-6a32e737a9e8",
+   "event_type": "tree_grown",
+   "occurred_at": "2027-01-09T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-7182-b341-059b8c13da3e",
+    "height": 3,
+    "growth": 5,
+    "stage": "成木"
+   },
+   "schema_version": 1,
+   "canonical_hash": "4e00e58c76db879ef2be91477c4ee2fab9246ed643145277c831d59278486d1f",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-718d-b293-b99b85b060df",
+   "event_type": "visit_recorded",
+   "occurred_at": "2027-01-10T08:00:00.000Z",
+   "payload_json": {
+    "shrineId": "Q287165",
+    "shrineName": "明治神宮"
+   },
+   "schema_version": 1,
+   "canonical_hash": "1d52acbda804aec162912fae1fa0fcc55197ec7bcf05642f6f0ac83686abac05",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7191-9f58-cb0d4f8463c9",
+   "event_type": "yashiro_received",
+   "occurred_at": "2027-01-10T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-7190-8682-9ac01b285f8d",
+    "shrineId": "Q287165",
+    "shrineName": "明治神宮",
+    "visitEventId": "01a4e7d8-a800-718d-b293-b99b85b060df"
+   },
+   "schema_version": 1,
+   "canonical_hash": "7e873414f5b5916967193cddffafee2622131734a729e3bc890060cef883b0dc",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7193-ab23-0c3d30626215",
+   "event_type": "goen_promoted",
+   "occurred_at": "2027-01-10T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-7192-af14-bc36c08f5860",
+    "goenId": "local",
+    "level": 1,
+    "shrines": 1,
+    "visitEventId": "01a4e7d8-a800-718d-b293-b99b85b060df"
+   },
+   "schema_version": 1,
+   "canonical_hash": "1a0eb78a7e032062a8f7740d33f2dc41aed0ae25dc3a7cd59f2295cc2b6369dc",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7194-bdae-4d83f3b921b6",
+   "event_type": "visit_recorded",
+   "occurred_at": "2027-01-11T08:00:00.000Z",
+   "payload_json": {
+    "shrineId": "Q219810",
+    "shrineName": "靖国神社",
+    "isMemorial": true
+   },
+   "schema_version": 1,
+   "canonical_hash": "7c3ba932208e55c3775da524d1516f05f60f90923cb9af96719976b3b2b84c7c",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7197-8b4d-26e000d58b33",
+   "event_type": "visit_recorded",
+   "occurred_at": "2027-01-12T08:00:00.000Z",
+   "payload_json": {
+    "shrineId": "custom_1",
+    "isCustom": true
+   },
+   "schema_version": 1,
+   "canonical_hash": "aa93d7e5035eb87fce9026b0eedbeeb055b4991f9af30597ccc2bea3c4c6c6e5",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-719a-84b1-eb5e75356c45",
+   "event_type": "visit_recorded",
+   "occurred_at": "2027-01-13T08:00:00.000Z",
+   "payload_json": {
+    "shrineId": "inari1",
+    "shrineName": "1丁目稲荷神社"
+   },
+   "schema_version": 1,
+   "canonical_hash": "46dcb6b14e6a875e5e9010b756f9cf749ec1b6a594748dd257650a95aaa73c79",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-719e-8350-805ce2c73f62",
+   "event_type": "goen_promoted",
+   "occurred_at": "2027-01-13T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-719d-90c3-8ec252762f3b",
+    "goenId": "inari",
+    "level": 1,
+    "shrines": 1,
+    "visitEventId": "01a4e7d8-a800-719a-84b1-eb5e75356c45"
+   },
+   "schema_version": 1,
+   "canonical_hash": "dcbe5cbb2d745ba2c5fd3ab162b7b7fbc60c092cc75acf85ca48c24aa3aa0bc1",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-719f-9628-d84d060d3328",
+   "event_type": "visit_recorded",
+   "occurred_at": "2027-01-14T08:00:00.000Z",
+   "payload_json": {
+    "shrineId": "inari2",
+    "shrineName": "2丁目稲荷神社"
+   },
+   "schema_version": 1,
+   "canonical_hash": "25d4603328ff92e4f32859af9a26edf6f2befc7d84fdb7a638af5e4408dfd72e",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a2-9238-1dc0ebef9ca6",
+   "event_type": "visit_recorded",
+   "occurred_at": "2027-01-15T08:00:00.000Z",
+   "payload_json": {
+    "shrineId": "inari3",
+    "shrineName": "3丁目稲荷神社"
+   },
+   "schema_version": 1,
+   "canonical_hash": "72aa016307d4c31e06d37ee9f7bcfc820d90efc35ab9efa2555574a075e37daf",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a6-bc98-1df2034349ab",
+   "event_type": "goen_promoted",
+   "occurred_at": "2027-01-15T08:00:00.000Z",
+   "payload_json": {
+    "assetId": "01a4e7d8-a800-71a5-9be8-9c1ec226196d",
+    "goenId": "inari",
+    "level": 2,
+    "shrines": 3,
+    "visitEventId": "01a4e7d8-a800-71a2-9238-1dc0ebef9ca6"
+   },
+   "schema_version": 1,
+   "canonical_hash": "1c0cf15bc8f974f917ee96d33076c6a0d9a640b051201bd796bec533c56fe192",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a7-9e76-990e7f0711c6",
+   "event_type": "ujigami_chosen",
+   "occurred_at": "2027-01-16T08:00:00.000Z",
+   "payload_json": {
+    "shrineId": "custom_1",
+    "isCustom": true,
+    "kamiId": "ubusuna"
+   },
+   "schema_version": 1,
+   "canonical_hash": "4c1a4c28a133a7f1ff7d561bc106e4dc22ece957ab244015c65fae6b898fe475",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  }
+ ],
+ "visit_evidences": [
+  {
+   "id": "01a4e7d8-a800-718e-bf96-7d4427933ea3",
+   "visit_event_id": "01a4e7d8-a800-718d-b293-b99b85b060df",
+   "shrine_id": "Q287165",
+   "verification_method": "gps",
+   "distance_m": 111,
+   "accuracy_m": 12,
+   "evidence_grade": "verified_gps",
+   "commitment_hash": "9953522b642a69d823fb8f3368d45ca0d9f3e9107f155d3771cc54fab3d6757d",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7195-95bd-c711e4f54c97",
+   "visit_event_id": "01a4e7d8-a800-7194-bdae-4d83f3b921b6",
+   "shrine_id": "Q219810",
+   "verification_method": "gps",
+   "distance_m": 111,
+   "accuracy_m": 12,
+   "evidence_grade": "verified_gps",
+   "commitment_hash": "ec6227bde325b6bcb56cf590e89813db828ad3796c84b2c80466163a9715de89",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7198-b85a-06b8361139e0",
+   "visit_event_id": "01a4e7d8-a800-7197-8b4d-26e000d58b33",
+   "shrine_id": "custom_1",
+   "verification_method": "gps",
+   "distance_m": 111,
+   "accuracy_m": 12,
+   "evidence_grade": "self_reported",
+   "commitment_hash": "dc9f764c3e0b187997e112552c59adfa8e029fbb75177aef54aa15b71bf3f4a4",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-719b-a825-79ae0f12b27e",
+   "visit_event_id": "01a4e7d8-a800-719a-84b1-eb5e75356c45",
+   "shrine_id": "inari1",
+   "verification_method": "gps",
+   "distance_m": 111,
+   "accuracy_m": 12,
+   "evidence_grade": "verified_gps",
+   "commitment_hash": "b19ca5efc1cf7c628647f4aeb3c91788b67dd0ad05728a14ce1a263263c9b2fb",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a0-bda2-891232ae2abf",
+   "visit_event_id": "01a4e7d8-a800-719f-9628-d84d060d3328",
+   "shrine_id": "inari2",
+   "verification_method": "gps",
+   "distance_m": 111,
+   "accuracy_m": 12,
+   "evidence_grade": "verified_gps",
+   "commitment_hash": "1be829b4c799edee1dcfea59998af616af3ec069764dfc4d2e4661e58b8b7b92",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a3-8988-ae06db784b6b",
+   "visit_event_id": "01a4e7d8-a800-71a2-9238-1dc0ebef9ca6",
+   "shrine_id": "inari3",
+   "verification_method": "gps",
+   "distance_m": 111,
+   "accuracy_m": 12,
+   "evidence_grade": "verified_gps",
+   "commitment_hash": "f3ef795d7a50b8455ccfa8016a49919e6659bc73daccc92dc4d1ee6129938d78",
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  }
+ ],
+ "provenance_assets": [
+  {
+   "id": "01a4e7d8-a800-7182-b341-059b8c13da3e",
+   "asset_kind": "tree",
+   "local_ref_id": "tree-ref-a24744f696e4589b967d17c9bbe18e83",
+   "source_event_id": "01a4e7d8-a800-7183-9da6-1953c5d414e2",
+   "evidence_id": null,
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "tree",
+    "name": "染井吉野",
+    "description": "祈りから育った、1本ずつ違う木",
+    "attributes": [
+     {
+      "trait_type": "species",
+      "value": "sakura"
+     },
+     {
+      "trait_type": "variety",
+      "value": 0
+     },
+     {
+      "trait_type": "planted_at",
+      "value": "2027-01-05T08:00:00.000Z"
+     },
+     {
+      "trait_type": "look_commitment",
+      "value": "6da8a1686e0b2ee365ec9876a769cc92cc8535425ec5ccb96e6f2055dc3beb32"
+     }
+    ]
+   },
+   "spec_hash": "b48c5e895a06af3e5fa03553db0882bc998767aaea16bd119f3a396a01e52f74",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-718f-9458-76701e8fa17e",
+   "asset_kind": "visit",
+   "local_ref_id": "visit_1799568000000",
+   "source_event_id": "01a4e7d8-a800-718d-b293-b99b85b060df",
+   "evidence_id": "01a4e7d8-a800-718e-bf96-7d4427933ea3",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "visit",
+    "name": "明治神宮への参拝",
+    "description": "この神社に参拝した記録",
+    "attributes": [
+     {
+      "trait_type": "shrine_id",
+      "value": "Q287165"
+     },
+     {
+      "trait_type": "visited_at",
+      "value": "2027-01-10T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "e822ecc08f09dd2d86f4087b5d355787d6680f0546a1637719ab4679612294e3",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7190-8682-9ac01b285f8d",
+   "asset_kind": "yashiro",
+   "local_ref_id": "yashiro-Q287165",
+   "source_event_id": "01a4e7d8-a800-7191-9f58-cb0d4f8463c9",
+   "evidence_id": "01a4e7d8-a800-718e-bf96-7d4427933ea3",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "yashiro",
+    "name": "明治神宮の写し",
+    "description": "参拝して授かった、社の写し",
+    "attributes": [
+     {
+      "trait_type": "shrine_id",
+      "value": "Q287165"
+     },
+     {
+      "trait_type": "received_at",
+      "value": "2027-01-10T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "c650530ffeb9c1c311e38656d7ea7bac5da20bce352a56d9a4a62494ab19682a",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7192-af14-bc36c08f5860",
+   "asset_kind": "goen",
+   "local_ref_id": "goen-local-1",
+   "source_event_id": "01a4e7d8-a800-7193-ab23-0c3d30626215",
+   "evidence_id": "01a4e7d8-a800-718e-bf96-7d4427933ea3",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "goen",
+    "name": "土地の神さまの祠",
+    "description": "同じ神さまの社をめぐって育った、ご縁の社",
+    "attributes": [
+     {
+      "trait_type": "goen_id",
+      "value": "local"
+     },
+     {
+      "trait_type": "level",
+      "value": 1
+     },
+     {
+      "trait_type": "reached_at",
+      "value": "2027-01-10T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "23e6d2ec28692f754db3d2517f111dc52695ae06eb76a2de87f9982316a8f474",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7196-8104-cc8ffb190508",
+   "asset_kind": "visit",
+   "local_ref_id": "visit_1799654400000",
+   "source_event_id": "01a4e7d8-a800-7194-bdae-4d83f3b921b6",
+   "evidence_id": "01a4e7d8-a800-7195-95bd-c711e4f54c97",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "visit",
+    "name": "靖国神社への参拝",
+    "description": "この神社に参拝した記録",
+    "attributes": [
+     {
+      "trait_type": "shrine_id",
+      "value": "Q219810"
+     },
+     {
+      "trait_type": "visited_at",
+      "value": "2027-01-11T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "78cab5bfabfc4dc0a22e22b1fc4e0cb7b94f90d54fcdb292db658780224de1a1",
+   "transferable": false,
+   "mint_eligible": false,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-7199-87e9-adc44e97d1df",
+   "asset_kind": "visit",
+   "local_ref_id": "visit_1799740800000",
+   "source_event_id": "01a4e7d8-a800-7197-8b4d-26e000d58b33",
+   "evidence_id": "01a4e7d8-a800-7198-b85a-06b8361139e0",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "visit",
+    "name": "地図にない神社への参拝",
+    "description": "この神社に参拝した記録",
+    "attributes": [
+     {
+      "trait_type": "shrine_id",
+      "value": "custom_1"
+     },
+     {
+      "trait_type": "visited_at",
+      "value": "2027-01-12T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "32ea98d011a093798d49b9cc7153d3698498c66f0b489d47d098549b99c43209",
+   "transferable": false,
+   "mint_eligible": false,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-719c-a217-d78f4cc5400a",
+   "asset_kind": "visit",
+   "local_ref_id": "visit_1799827200000",
+   "source_event_id": "01a4e7d8-a800-719a-84b1-eb5e75356c45",
+   "evidence_id": "01a4e7d8-a800-719b-a825-79ae0f12b27e",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "visit",
+    "name": "1丁目稲荷神社への参拝",
+    "description": "この神社に参拝した記録",
+    "attributes": [
+     {
+      "trait_type": "shrine_id",
+      "value": "inari1"
+     },
+     {
+      "trait_type": "visited_at",
+      "value": "2027-01-13T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "e43193bb054f5cb6384852b5e51d3b84d5f73c16d64f452e7cd7a98ac4d2c15c",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-719d-90c3-8ec252762f3b",
+   "asset_kind": "goen",
+   "local_ref_id": "goen-inari-1",
+   "source_event_id": "01a4e7d8-a800-719e-8350-805ce2c73f62",
+   "evidence_id": "01a4e7d8-a800-719b-a825-79ae0f12b27e",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "goen",
+    "name": "お稲荷さんの祠",
+    "description": "同じ神さまの社をめぐって育った、ご縁の社",
+    "attributes": [
+     {
+      "trait_type": "goen_id",
+      "value": "inari"
+     },
+     {
+      "trait_type": "level",
+      "value": 1
+     },
+     {
+      "trait_type": "reached_at",
+      "value": "2027-01-13T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "e4ebd3e829705101361baaf42f4a4b11406630e6fa6a72830014331e938a6ace",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a1-a8d1-02b6c29fdc1e",
+   "asset_kind": "visit",
+   "local_ref_id": "visit_1799913600000",
+   "source_event_id": "01a4e7d8-a800-719f-9628-d84d060d3328",
+   "evidence_id": "01a4e7d8-a800-71a0-bda2-891232ae2abf",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "visit",
+    "name": "2丁目稲荷神社への参拝",
+    "description": "この神社に参拝した記録",
+    "attributes": [
+     {
+      "trait_type": "shrine_id",
+      "value": "inari2"
+     },
+     {
+      "trait_type": "visited_at",
+      "value": "2027-01-14T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "b00b43ab3f0646709d0febd7b2b81367f72fcbc6d81649de48274468b935458b",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a4-9382-dab2c2818777",
+   "asset_kind": "visit",
+   "local_ref_id": "visit_1800000000000",
+   "source_event_id": "01a4e7d8-a800-71a2-9238-1dc0ebef9ca6",
+   "evidence_id": "01a4e7d8-a800-71a3-8988-ae06db784b6b",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "visit",
+    "name": "3丁目稲荷神社への参拝",
+    "description": "この神社に参拝した記録",
+    "attributes": [
+     {
+      "trait_type": "shrine_id",
+      "value": "inari3"
+     },
+     {
+      "trait_type": "visited_at",
+      "value": "2027-01-15T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "07cc95255f150a27eb27cd28597b77e3f50d57be23b17276b56323abfb32d855",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  },
+  {
+   "id": "01a4e7d8-a800-71a5-9be8-9c1ec226196d",
+   "asset_kind": "goen",
+   "local_ref_id": "goen-inari-2",
+   "source_event_id": "01a4e7d8-a800-71a6-bc98-1df2034349ab",
+   "evidence_id": "01a4e7d8-a800-71a3-8988-ae06db784b6b",
+   "canonical_spec_json": {
+    "specVersion": 1,
+    "kind": "goen",
+    "name": "お稲荷さんの社",
+    "description": "同じ神さまの社をめぐって育った、ご縁の社",
+    "attributes": [
+     {
+      "trait_type": "goen_id",
+      "value": "inari"
+     },
+     {
+      "trait_type": "level",
+      "value": 2
+     },
+     {
+      "trait_type": "reached_at",
+      "value": "2027-01-15T08:00:00.000Z"
+     }
+    ]
+   },
+   "spec_hash": "27ac8cf10d5de8d23159af6fbfd7d579d30bc24caabf5d48a3f00a812ff0f2a0",
+   "transferable": false,
+   "mint_eligible": true,
+   "account_id": "01900000-0000-7000-8000-000000000001"
+  }
+ ]
+}

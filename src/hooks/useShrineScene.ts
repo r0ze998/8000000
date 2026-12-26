@@ -5,12 +5,17 @@ import { TIE_STAGES } from '../constants/ujigami';
 import { buildFind, buildGlint } from '../scene/finds';
 import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
 import { getAir } from '../scene/air';
+import { buildBirthLamps } from '../scene/lamps';
 import { createLand, createPlaced } from '../scene/precinct';
+import { createAvatar } from '../scene/avatar';
+import { AvatarWalk } from '../scene/avatarWalk';
 import { buildSign, SignId } from '../scene/signs';
-import { disposeObject, Inset, Stage } from '../scene/stage';
+import { disposeObject, FOLLOW_DISTANCE, Inset, Stage, toFollowDirection } from '../scene/stage';
 import { buildUjigami } from '../scene/ujigami';
-import { GuestId, PartId, PlacedPart, Season, Sky, Trace, Ujigami } from '../types';
+import { Gesture } from '../constants/manner';
+import { Avatar, GuestId, PartId, PlacedPart, Season, Sky, Trace, Ujigami } from '../types';
 import { PresentGuest } from '../utils/guests';
+import { Act, Plan, Spot } from '../utils/stroll';
 
 export interface Cell {
   x: number;
@@ -32,6 +37,8 @@ interface ShrineSceneOptions {
   /** 手前に浮かぶ、暦の小島の景色 */
   sign?: SignId | null;
   onSignTap?: () => void;
+  /** 生まれた候なら、本殿の前に灯をともす。その人の星の色 */
+  birthLamps?: string;
   /** 向こうに浮かぶ、氏神さまの小島 */
   ujigami?: UjigamiView | null;
   onUjigamiTap?: () => void;
@@ -42,6 +49,18 @@ interface ShrineSceneOptions {
   /** 留守の間に来た生きものが残したもの */
   traces?: Trace[];
   focusTrace?: GuestId | null;
+  /** 境内を歩く分身。null なら出さない */
+  avatar?: Avatar | null;
+  /** 今日、実際の神社に参拝した。旅姿になる */
+  isTraveling?: boolean;
+  /** 分身が本殿の前で行う作法 */
+  gestures?: Gesture[];
+  /** 分身に寄って、追いかける */
+  isAvatarFocused?: boolean;
+  /** 開いたときに、分身のそばから見せる */
+  isOpening?: boolean;
+  onAvatarTap?: () => void;
+  onAvatarAct?: (act: Act) => void;
   interactive?: boolean;
   autoRotate?: boolean;
 }
@@ -68,6 +87,75 @@ const UJIGAMI_TO = { at: [0.1, 0.16, -1.62], scale: 0.3 } as const;
 const NO_CELLS: Cell[] = [];
 const NO_GUESTS: PresentGuest[] = [];
 const NO_TRACES: Trace[] = [];
+const NO_GESTURES: Gesture[] = [];
+/** 分身を押せる範囲の半径と、その中心の高さ */
+/** これより長く離れていたら、戻ったときにも開く場面を見せる */
+const REOPEN_AFTER = 5 * 60 * 1000;
+/** 開く場面で比べる、道の数 */
+const OPENING_DRAFTS = 40;
+/** 進む向きから見た視点の方角。0 は真正面 */
+const OPENING_TURNS = [0.6, 1, 1.4, 1.8, 2.3, 2.8].flatMap(turn => [turn, -turn]);
+/** 視点の高さ。物に囲まれているときは、上から見る */
+const OPENING_RISES = [0.42, 0.75];
+/** これより良い組み合わせが見つかったら、比べるのをやめる */
+const OPENING_ENOUGH = 0.12;
+const HONDEN_BOX = new THREE.Box3(new THREE.Vector3(-0.85, 0, -0.85), new THREE.Vector3(0.85, 2, 0.85));
+
+const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+interface Opening {
+  plan: Plan;
+  view: THREE.Vector3;
+}
+
+/**
+ * 物に隠れず、顔の見える道と視点の組み合わせを選ぶ。
+ * 形そのものと比べると開くのが遅れるので、物を囲む箱で確かめる
+ */
+const chooseOpening = (walk: AvatarWalk, objects: THREE.Object3D[]): Opening | null => {
+  // 敷石のような低い物は、隠さない
+  const boxes = [HONDEN_BOX, ...objects.map(object => new THREE.Box3().setFromObject(object))].filter(({ max }) => max.y > 0.15);
+  const ray = new THREE.Ray();
+  const hit = new THREE.Vector3();
+  const isHidden = ({ x, y }: Spot, view: THREE.Vector3) =>
+    [0.75, 0.45, 0.15].some(height => {
+      ray.origin.set(x, height, y);
+      ray.direction.copy(view);
+      return boxes.some(box => ray.intersectBox(box, hit) !== null && hit.distanceTo(ray.origin) < FOLLOW_DISTANCE);
+    });
+  let best: Opening | null = null;
+  let least = Infinity;
+  for (let i = 0; i < OPENING_DRAFTS && least > OPENING_ENOUGH; i += 1) {
+    const plan = walk.draftOpening();
+    if (!plan) break;
+    // そばにいる間に通る所は、どこでも見えること。角を曲がっても、後ろ姿にならないこと
+    const near = plan.route.slice(0, 3);
+    const from = near[0] as Spot;
+    const steps = near.length > 1 ? near.slice(1).map((spot, k) => [near[k] as Spot, spot] as const) : [[from, plan.face as Spot] as const];
+    const facings = steps.map(([a, b]) => Math.atan2(b.x - a.x, b.y - a.y));
+    const facing = facings[0] as number;
+    const spots = near.length > 1 ? [from, ...steps.flatMap(([a, b]) => [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b])] : [from];
+    for (const rise of OPENING_RISES) {
+      for (const turn of OPENING_TURNS) {
+        const angle = facing + turn;
+        const back = Math.max(...facings.map(other => turnBetween(angle, other)));
+        let score = Math.max(0, back - 1.2) * 0.5 + (rise - 0.42) * 0.3;
+        if (score >= least) continue;
+        const view = toFollowDirection(angle, rise);
+        for (const spot of spots) {
+          if (score >= least) break;
+          if (isHidden(spot, view)) score += 2 / spots.length;
+        }
+        if (score < least) {
+          least = score;
+          best = { plan, view };
+        }
+      }
+    }
+  }
+  return best;
+};
+const AVATAR_TAP = { radius: 0.4, height: 0.36 } as const;
 const cellKey = ({ x, y }: Cell) => `${x},${y}`;
 
 /** 境内の立体。containerRef を付けた要素の中に描く */
@@ -81,6 +169,7 @@ export function useShrineScene({
   focusCell = null,
   kou,
   sign = null,
+  birthLamps,
   onSignTap,
   ujigami = null,
   onUjigamiTap,
@@ -89,6 +178,13 @@ export function useShrineScene({
   focusGuest = null,
   traces = NO_TRACES,
   focusTrace = null,
+  avatar = null,
+  isTraveling = false,
+  gestures = NO_GESTURES,
+  isAvatarFocused = false,
+  isOpening = false,
+  onAvatarTap,
+  onAvatarAct,
   interactive = true,
   autoRotate = false,
 }: ShrineSceneOptions) {
@@ -105,6 +201,11 @@ export function useShrineScene({
   const ujigamiRef = useRef<THREE.Group | null>(null);
   const onSignTapRef = useRef(onSignTap);
   const onUjigamiTapRef = useRef(onUjigamiTap);
+  const walkRef = useRef<AvatarWalk | null>(null);
+  const onAvatarTapRef = useRef(onAvatarTap);
+  const onAvatarActRef = useRef(onAvatarAct);
+  const isPlacingRef = useRef(false);
+  isPlacingRef.current = openCells.length > 0;
   const radiusRef = useRef(radius);
   radiusRef.current = radius;
   const [status, setStatus] = useState<SceneStatus>('ready');
@@ -113,7 +214,9 @@ export function useShrineScene({
     onCellTapRef.current = onCellTap;
     onSignTapRef.current = onSignTap;
     onUjigamiTapRef.current = onUjigamiTap;
-  }, [onCellTap, onSignTap, onUjigamiTap]);
+    onAvatarTapRef.current = onAvatarTap;
+    onAvatarActRef.current = onAvatarAct;
+  }, [onCellTap, onSignTap, onUjigamiTap, onAvatarTap, onAvatarAct]);
 
   // 舞台
   useEffect(() => {
@@ -156,6 +259,7 @@ export function useShrineScene({
       if (islet && !stage.calm) islet.position.y = (islet.userData.y as number) + Math.sin(elapsed * 0.8) * 0.05;
       const home = ujigamiRef.current;
       if (home && !stage.calm) home.position.y = (home.userData.y as number) + Math.sin(elapsed * 0.5 + 2) * 0.06;
+      walkRef.current?.update(elapsed, delta);
       if (!stage.calm) visitors.forEach(object => moveGuest(object, elapsed));
       if (!stage.calm) {
         finds.forEach(object => {
@@ -178,13 +282,14 @@ export function useShrineScene({
 
     // なぞって回す操作と区別して、軽く押したときだけマスを選ぶ
     const canvas = stage.renderer.domElement;
-    let down: { x: number; y: number; id: number } | null = null;
+    let down: { x: number; y: number; id: number; isSkip: boolean } | null = null;
     const handleDown = (event: PointerEvent) => {
-      down = event.isPrimary ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+      down = event.isPrimary ? { x: event.clientX, y: event.clientY, id: event.pointerId, isSkip: performance.now() - stage.skippedAt < 100 } : null;
     };
     const handleUp = (event: PointerEvent) => {
       if (!down || down.id !== event.pointerId) return;
       const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+      const { isSkip } = down;
       down = null;
       if (moved > 8 || !onCellTapRef.current) return;
 
@@ -207,13 +312,19 @@ export function useShrineScene({
       });
       // 暦の小島は、手前にあって境内の物と重ならない
       const islet = signRef.current;
-      if (islet && raycaster.ray.intersectsBox(new THREE.Box3().setFromObject(islet))) {
+      const isletAt = islet && raycaster.ray.intersectBox(new THREE.Box3().setFromObject(islet), new THREE.Vector3());
+      // 向こう側から見ているときは、土地の陰になる
+      const landAt = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      const isLandFirst =
+        isletAt && landAt && Math.max(Math.abs(landAt.x), Math.abs(landAt.z)) <= radiusRef.current + 0.5 &&
+        landAt.distanceTo(stage.camera.position) < isletAt.distanceTo(stage.camera.position);
+      if (isletAt && !isLandFirst && !isSkip) {
         onSignTapRef.current?.();
         return;
       }
       // 氏神さまの小島は奥にあるので、手前の物に当たったときは譲る
       const home = ujigamiRef.current;
-      if (home && nearest === Infinity && raycaster.ray.distanceToPoint(home.localToWorld(new THREE.Vector3(0, 0.25, 0))) < home.scale.x * UJIGAMI_TAP) {
+      if (home && !isSkip && nearest === Infinity && raycaster.ray.distanceToPoint(home.localToWorld(new THREE.Vector3(0, 0.25, 0))) < home.scale.x * UJIGAMI_TAP) {
         const ground = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
         const isLand = ground && Math.max(Math.abs(ground.x), Math.abs(ground.z)) <= radiusRef.current + 0.5;
         if (!isLand) {
@@ -221,6 +332,23 @@ export function useShrineScene({
           return;
         }
       }
+      // 部品を置いている間は、足もとのマスを選べるよう譲る
+      const walk = walkRef.current;
+      if (walk?.root.visible && !isPlacingRef.current && onAvatarTapRef.current) {
+        const center = walk.root.position.clone();
+        center.y += AVATAR_TAP.height;
+        // 物の上を押したときは、姿そのものに当たったときだけ。何もない所なら、少し外側でも応える
+        const isHit = partCell
+          ? (raycaster.intersectObject(walk.root, true)[0]?.distance ?? Infinity) < nearest
+          : raycaster.ray.intersectsSphere(new THREE.Sphere(center, AVATAR_TAP.radius));
+        if (isHit) {
+          walk.greet(stage.camera.position);
+          onAvatarTapRef.current();
+          return;
+        }
+      }
+      // 開いたときの場面を切り上げただけなら、ほかの物は選ばない
+      if (isSkip) return;
       // 小さくて押しにくいので、姿の少し外側でも応える
       let guest: GuestId | null = null;
       visitors.forEach((object, id) => {
@@ -304,6 +432,18 @@ export function useShrineScene({
       disposeObject(islet);
     };
   }, [sign, radius]);
+
+  // 生まれた候の灯
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !birthLamps) return undefined;
+    const lamps = stage.createObject(buildBirthLamps(birthLamps));
+    stage.root.add(lamps);
+    return () => {
+      stage.root.remove(lamps);
+      disposeObject(lamps);
+    };
+  }, [birthLamps]);
 
   // 氏神さまの小島
   const ujigamiKey = JSON.stringify(ujigami);
@@ -416,14 +556,84 @@ export function useShrineScene({
     });
   }, [guestKey, traceKey, groundKey, radius]);
 
-  // 選んだ来客か跡に寄り、やめたら全体に戻る
+  // 分身。姿が変わったら、同じ場所で作り直す
+  const avatarKey = JSON.stringify(avatar);
+  const gestureKey = gestures.join();
+  const avatarSpotRef = useRef<THREE.Vector3 | null>(null);
+  const isNight = sky === 'night';
+  useEffect(() => {
+    const stage = stageRef.current;
+    const look = JSON.parse(avatarKey) as Avatar | null;
+    if (!stage || !look) return undefined;
+    const walk = new AvatarWalk(createAvatar(stage, look, isTraveling), stage.calm, act => onAvatarActRef.current?.(act), avatarSpotRef.current);
+    walkRef.current = walk;
+    stage.root.add(walk.root);
+    return () => {
+      avatarSpotRef.current = walk.root.position.clone();
+      walkRef.current = null;
+      stage.root.remove(walk.root);
+      disposeObject(walk.root);
+    };
+  }, [avatarKey, isTraveling]);
+
+  useEffect(() => {
+    const cellOf = (object: THREE.Object3D) => {
+      const [x, y] = object.userData.cell as [number, number];
+      return { x, y };
+    };
+    const visitors = Array.from(guestsRef.current).map(([id, object]) => ({ id, ...cellOf(object), motion: object.userData.motion as string }));
+    walkRef.current?.setGround({
+      radius,
+      placed,
+      guests: visitors,
+      high: visitors.filter(({ motion }) => motion === 'hover' || motion === 'perch'),
+      taken: Array.from(tracesRef.current.values()).map(cellOf),
+      isNight,
+      gestures: gestureKey ? (gestureKey.split(',') as Gesture[]) : []
+    });
+  }, [avatarKey, isTraveling, radius, placed, guestKey, traceKey, isNight, gestureKey]);
+
+  // 開いたときと、しばらく離れて戻ったとき、分身のそばから見せる
+  const isBusyRef = useRef(false);
+  isBusyRef.current = openCells.length > 0 || focusCell !== null || Boolean(focusGuest || focusTrace) || isAvatarFocused;
+  useEffect(() => {
+    if (!isOpening) return undefined;
+    const show = () => {
+      const [stage, walk] = [stageRef.current, walkRef.current];
+      if (!stage || !walk?.root.visible || isBusyRef.current) return;
+      const opening = chooseOpening(walk, Array.from(partsRef.current.values()).map(({ object }) => object));
+      if (!opening) return;
+      walk.open(opening.plan);
+      stage.open(walk.root, opening.view);
+    };
+    show();
+    let leftAt = 0;
+    const handleVisibility = () => {
+      if (document.hidden) leftAt = Date.now();
+      else if (leftAt && Date.now() - leftAt > REOPEN_AFTER && !isBusyRef.current) {
+        show();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+    // はじめの1度だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // 置く所を選びはじめたら、場面を切り上げる
+  useEffect(() => {
+    if (openCells.length > 0 || focusCell) stageRef.current?.endOpening();
+  }, [openCells, focusCell]);
+
+  // 選んだ分身か来客か跡に寄り、やめたら全体に戻る
   const wasFocused = useRef(false);
   useEffect(() => {
     const object = (focusGuest && guestsRef.current.get(focusGuest)) || (focusTrace && tracesRef.current.get(focusTrace));
-    if (object) stageRef.current?.focus(object.userData.home as THREE.Vector3);
+    const walk = isAvatarFocused ? walkRef.current : null;
+    if (walk) stageRef.current?.follow(walk.root);
+    else if (object) stageRef.current?.focus(object.userData.home as THREE.Vector3);
     else if (wasFocused.current) stageRef.current?.focus(null);
-    wasFocused.current = Boolean(object);
-  }, [focusGuest, focusTrace]);
+    wasFocused.current = Boolean(walk || object);
+  }, [focusGuest, focusTrace, isAvatarFocused, avatarKey, isTraveling]);
 
   // 置ける場所の印
   useEffect(() => {

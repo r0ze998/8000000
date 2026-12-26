@@ -1,0 +1,32 @@
+# 生まれた日を選んで、札ができることを確かめる。pray.yaml のあとに使う
+appId: app.yaoyorozu.shrine
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "参拝帳"
+      - extendedWaitUntil:
+          visible: ".*まだつくっていません.*"
+          timeout: 15000
+- tapOn: ".*まだつくっていません.*"
+- extendedWaitUntil:
+    visible: "札をつくる"
+    timeout: 15000
+# いちばん上の年は今年なので、日付は1月1日にする
+- tapOn: "年"
+- tapOn: "20.*（.*年）"
+- tapOn: "月"
+- tapOn: "1月"
+- tapOn: "日"
+- tapOn: "1日"
+- takeScreenshot: 19-birth-form
+- tapOn: "札をつくる"
+- extendedWaitUntil:
+    visible: "九年の巡り"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 20-birth-card
+- tapOn:
+    text: "閉じる"
+    index: 0

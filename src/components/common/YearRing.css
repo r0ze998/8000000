@@ -48,6 +48,10 @@
   dominant-baseline: central;
 }
 
+.year-ring-own {
+  fill: var(--gold);
+}
+
 .year-ring-today {
   fill: var(--accent);
 }

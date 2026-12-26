@@ -2,7 +2,10 @@
 
 import { Question } from './questions';
 
-export type FestivalId = 'newyear' | 'setsubun' | 'nagoshi' | 'tanabata' | 'jugoya' | 'omisoka';
+/** 暦で決まる行事 */
+export type CalendarFestivalId = 'newyear' | 'setsubun' | 'nagoshi' | 'tanabata' | 'jugoya' | 'omisoka';
+/** 誕生日の中身は constants/birth.ts */
+export type FestivalId = CalendarFestivalId | 'birthday';
 
 export interface Festival {
   id: FestivalId;
@@ -16,7 +19,7 @@ export interface Festival {
   question: Question;
 }
 
-export const FESTIVALS: Festival[] = [
+export const FESTIVALS: Array<Festival & { id: CalendarFestivalId }> = [
   {
     id: 'newyear',
     name: '元日',

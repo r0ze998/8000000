@@ -2,10 +2,10 @@ import { ORNAMENT_POOL } from '../constants/shrineParts';
 import { GameState, Shrine } from '../types';
 import { parseGameState } from './gameStorage';
 import {
-  calculateStreak,
   canDrawOmikuji,
   canPlaceAt,
   completePrayer,
+  countPrayedDays,
   createInitialState,
   drawOmikuji,
   getLandStage,
@@ -118,15 +118,14 @@ describe('参拝', () => {
     expect(visit(state, 'd', at(6, 10)).reward.parts).toEqual(['torii-1', 'lantern-stone']);
   });
 
-  test('続いている日は、今日まだでも昨日までを数える', () => {
+  test('手を合わせた日は通算で数え、同じ日は1日、休んでも減らない', () => {
     let state = createInitialState();
-    expect(calculateStreak(state, at(6, 10))).toBe(0);
-    [28, 29, 30].forEach(day => {
+    expect(countPrayedDays(state)).toBe(0);
+    [10, 11, 20].forEach(day => {
       state = visit(state, 'a', at(6, day)).state;
+      state = visit(state, 'b', at(6, day)).state;
     });
-    expect(calculateStreak(state, at(6, 30))).toBe(3);
-    expect(calculateStreak(state, at(7, 1))).toBe(3);
-    expect(calculateStreak(state, at(7, 2))).toBe(0);
+    expect(countPrayedDays(state)).toBe(3);
   });
 });
 

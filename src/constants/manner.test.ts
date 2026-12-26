@@ -29,7 +29,7 @@ test('自分で決めた回数になる。拍手を0にすると合掌になる'
 
 test('前の版の記録は自動になり、壊れた値は範囲に収まる', () => {
   const load = (value: unknown) => parseGameState({ ...createInitialState(), settings: value })?.settings;
-  expect(load({ sound: false, sky: 'day' })).toEqual({ sound: false, sky: 'day', manner: 'auto', ownManner: DEFAULT_OWN });
+  expect(load({ sound: false, sky: 'day' })).toEqual({ sound: false, sky: 'day', manner: 'auto', ownManner: DEFAULT_OWN, showAvatar: true });
   expect(load({ manner: 'x', ownManner: { bows: -4, claps: 99, lastBows: 'a', isHushed: 1 } })).toMatchObject({
     manner: 'auto',
     ownManner: { bows: 0, claps: 8, lastBows: 1, isHushed: false }

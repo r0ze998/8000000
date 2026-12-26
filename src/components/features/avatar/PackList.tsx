@@ -1,0 +1,64 @@
+import React from 'react';
+import { listPack, PACKS } from '../../../constants/wear';
+import type { useBilling } from '../../../hooks/useBilling';
+import { WearId } from '../../../types';
+import { PartThumb } from '../../common/PartList';
+
+interface PackListProps {
+  billing: ReturnType<typeof useBilling>;
+  owned: Set<WearId>;
+  onTry: (id: WearId) => void;
+}
+
+/** 買い切りの組。中身はすべて見せて、着けてから決められる */
+const PackList: React.FC<PackListProps> = ({ billing, owned, onTry }) => {
+  const { isAvailable, offers, isBusy, message, purchase, restore } = billing;
+  return (
+    <section className="avatar-packs">
+      <h3>装いの組</h3>
+      <p>
+        {isAvailable
+          ? '一度の買い切りで、くじはありません。'
+          : '販売の準備中です。一度の買い切りで、くじはありません。いまは試着だけできます。'}
+      </p>
+      {PACKS.map(({ id, name, note }) => {
+        const items = listPack(id);
+        const productKey = `pack_${id}`;
+        const offer = offers.find(item => item.productKey === productKey);
+        const isOwned = items.every(item => owned.has(item.id));
+        return (
+          <article key={id}>
+            <h4>
+              {name}
+              <small>{note}</small>
+            </h4>
+            <div className="avatar-pack-items">
+              {items.map(item => (
+                <button key={item.id} type="button" aria-label={`${item.name}を着けてみる`} onClick={() => onTry(item.id)}>
+                  <PartThumb id={`wear-${item.id}`} size={56} />
+                </button>
+              ))}
+            </div>
+            {isOwned ? (
+              <p className="avatar-pack-owned">手もとにあります</p>
+            ) : (
+              offer && (
+                <button type="button" className="button" disabled={isBusy} onClick={() => purchase(productKey)}>
+                  {offer.priceText}で求める
+                </button>
+              )
+            )}
+          </article>
+        );
+      })}
+      {isAvailable && (
+        <button type="button" className="avatar-restore" disabled={isBusy} onClick={restore}>
+          以前のお求めを確かめる
+        </button>
+      )}
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
+};
+
+export default PackList;

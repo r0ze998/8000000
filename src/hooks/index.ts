@@ -5,6 +5,7 @@ export { useLocalStorage } from './useLocalStorage';
 export { useDebounce } from './useDebounce';
 export { useShrineGame } from './useShrineGame';
 export { useShrineScene } from './useShrineScene';
+export { useAvatarPreview } from './useAvatarPreview';
 export { usePrayerScene } from './usePrayerScene';
 export { usePrayerClock } from './usePrayerClock';
 export { usePartThumbnail } from './usePartThumbnails';

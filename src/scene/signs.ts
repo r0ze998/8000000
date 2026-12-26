@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { FestivalId } from '../constants/festivals';
 import { fireflies, dragonfly, smallBird, sparrow } from './guests';
+import { drawAndon } from './lamps';
 import { ModelBuilder } from './modelBuilder';
 import { createNoise, createRandom } from './noise';
 import { drawAnimal } from './shrineFeatures';
@@ -1134,6 +1135,19 @@ const SIGNS: Sign[] = [
 // =============================================================================
 
 const FESTIVAL_SIGNS: Record<FestivalId, Sign> = {
+  birthday: ['spring', b => {
+    // 行灯と、紅白の餅
+    [[-0.5, -0.1, 1.15, 0.3], [0.5, -0.2, 1.3, -0.3], [-0.02, -0.52, 1.55, 0.1]].forEach(([x, z, scale, turn]) => {
+      const lamp = b.fresh();
+      drawAndon(lamp, true);
+      b.graft(lamp, { at: [x as number, 0, z as number], scale, turn });
+    });
+    b.box(0.3, 0.16, 0.3, '#e0b984', { at: [0, 0.08, 0.36] });
+    b.box(0.5, 0.03, 0.42, '#edcb99', { at: [0, 0.175, 0.36] });
+    [-1, 1].forEach(s => b.ball(0.12, s < 0 ? '#f2a3ae' : '#fffdf6', { at: [s * 0.115, 0.245, 0.36], size: [1, 0.62, 1], ground: true }, 18));
+    leafPlate(b, [0, 0.32, 0.42], 0.12, 0.06, 0.4, 0.3, '#4f9150');
+    meadow(b, '#86b854', 6, 10);
+  }],
   newyear: ['snow', b => {
     // 門松と、鏡餅
     [-0.46, 0.46].forEach(x => {

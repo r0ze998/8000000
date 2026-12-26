@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_AVATAR, toAvatarPicture } from '../../../constants/avatar';
+import { BIRTHDAY, STARS } from '../../../constants/birth';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getFind, toFindId } from '../../../constants/finds';
 import { getGuest, GUESTS } from '../../../constants/guests';
 import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
 import type { FestivalId } from '../../../constants/festivals';
+import { getGestures } from '../../../constants/manner';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -14,14 +17,18 @@ import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
 import type { SignId } from '../../../scene/signs';
 import { AwayPhoto, GoenId, GuestId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
 import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
+import { getBirthdayWait, getBirthKou, getBirthStar, getBirthTurn, getOwnFestival, hasNewTurn, isBirthday } from '../../../utils/birth';
 import { getFestival, getKou } from '../../../utils/koyomi';
 import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
+import type { Act } from '../../../utils/stroll';
+import { getShownAvatar } from '../../../utils/wear';
 import {
   canPlaceAt,
   countGoen,
   countInventory,
+  dayKey,
   countRewardedShrines,
   findMemory,
   findTreePrayers,
@@ -38,6 +45,8 @@ import {
 import { countVisitDays, getTie } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import AvatarModal from '../avatar/AvatarModal';
+import BirthModal from '../birth/BirthModal';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
 import GuestBook, { GuestBookView } from './GuestBook';
@@ -65,6 +74,9 @@ interface MyShrineProps {
   /** 参拝帳の社記を開く */
   onOpenChronicle: () => void;
 }
+
+/** アプリを開いて、はじめて境内を見せるまで false。画面を行き来するたびには寄らない */
+let hasOpened = false;
 
 type Tray = 'tree' | 'building' | 'other';
 
@@ -126,8 +138,16 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [book, setBook] = useState<GuestBookView | null>(null);
   const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
   const [isKoyomiOpen, setIsKoyomiOpen] = useState(false);
+  const [isBirthOpen, setIsBirthOpen] = useState(false);
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
+  const [isAvatarFocused, setIsAvatarFocused] = useState(false);
+  const [isAvatarOpen, setIsAvatarOpen] = useState(false);
+  const [act, setAct] = useState<Act>({ kind: 'stand' });
+  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart);
+  useEffect(() => {
+    hasOpened = true;
+  }, []);
   const isWide = useMediaQuery('(min-width: 900px)');
   const isShort = useMediaQuery('(max-height: 640px)');
 
@@ -165,8 +185,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
   // 来客。境内を開いて姿を見たら、会ったことになる
   const time = now.getTime();
   const kou = getKou(time);
-  const festival = getFestival(time);
-  const { placed, prayers, ujigami } = state;
+  const { placed, prayers, ujigami, birth } = state;
+  const festival = isBirthday(birth, time) ? BIRTHDAY : getFestival(time);
   // 会った記録で state が変わっても、顔ぶれは数え直さない
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const guests = useMemo(() => getPresentGuests(state, time), [placed, prayers, time]);
@@ -187,6 +207,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusGuest(null);
     setFocusTrace(null);
     setPicked(null);
+    setIsAvatarFocused(false);
   };
 
   const openCells = useMemo(() => {
@@ -228,6 +249,17 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusCell(target);
   };
 
+  const { avatar: savedAvatar, visits, settings } = state;
+  const avatar = useMemo(() => getShownAvatar({ avatar: savedAvatar, visits, settings }), [savedAvatar, visits, settings]);
+  const gestures = useMemo(() => getGestures(settings, ujigami), [settings, ujigami]);
+  const today = dayKey(time);
+  const isTraveling = useMemo(() => visits.some(visit => dayKey(visit.timestamp) === today), [visits, today]);
+  const focusAvatar = (isFocused: boolean) => {
+    setFocusCell(null);
+    clearVisitors();
+    setIsAvatarFocused(isFocused);
+  };
+
   const { containerRef, status } = useShrineScene({
     radius: stage.radius,
     placed: state.placed,
@@ -238,6 +270,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     focusCell,
     kou: kou.index,
     sign: toSignId(now, kou.index, festival?.id),
+    birthLamps: birth && getBirthKou(birth).index === kou.index ? STARS[getBirthStar(birth) - 1]?.color : undefined,
     onSignTap: () => setIsKoyomiOpen(true),
     ujigami: ujigami && {
       shrineId: ujigami.shrineId,
@@ -250,7 +283,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
     guests,
     focusGuest: shownGuest?.id ?? null,
     traces,
-    focusTrace: shownTrace?.guestId ?? null
+    focusTrace: shownTrace?.guestId ?? null,
+    avatar,
+    isTraveling,
+    gestures,
+    isAvatarFocused,
+    isOpening,
+    onAvatarTap: () => focusAvatar(true),
+    onAvatarAct: setAct
   });
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -313,6 +353,25 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusCell(findCell(id));
   };
 
+  const describeAct = (): string => {
+    switch (act.kind) {
+      case 'walk':
+        return '境内を歩いています';
+      case 'rest':
+        return `${nameOf(act.partId)}のそばで、休んでいます`;
+      case 'guest':
+        return `${getGuest(act.guestId).name}を見ています`;
+      case 'look':
+        return '空を見上げています';
+      case 'greet':
+        return 'こちらに気づいて、手を振りました';
+      case 'pray':
+        return '本殿の前で、手を合わせています';
+      default:
+        return 'ひと息ついています';
+    }
+  };
+
   const describeCell = () => {
     if (!focusCell) return '';
     if (focusCell.x === 0 && focusCell.y === 0) return '本殿';
@@ -326,8 +385,28 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const activeOpener = activePart && getCardOpener(activePart);
   const focusedOpener = focused && getCardOpener(focused.partId);
 
-  // 次にすること。ひとつだけ見せる
-  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
+  // 次にすること。ひとつだけ見せる。isPinned は、背の低い画面でも出す
+  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; isPinned?: boolean; onOpen: () => void } | null => {
+    const birthday = getBirthdayWait(state, time);
+    // 過ぎた誕生日と暦の行事が重なる日は、行事が先
+    if (birthday && getOwnFestival(state, time) === BIRTHDAY) {
+      return {
+        picture: 'sign-birthday',
+        lead: birthday.isToday ? '今日は、お誕生日です' : '過ぎたお誕生日を、お祝いします',
+        title: '十二の灯をともす',
+        isPinned: true,
+        onOpen: () => onPray()
+      };
+    }
+    if (birth && hasNewTurn(birth, time)) {
+      return {
+        picture: 'sign-0',
+        lead: '春が立ち、年の星が替わりました',
+        title: `「${getBirthTurn(birth, time).year.mark}」の年へ`,
+        isPinned: true,
+        onOpen: () => setIsBirthOpen(true)
+      };
+    }
     const memory = findMemory(state, time);
     const treeId = memory?.prayer.treeId;
     if (memory && treeId) {
@@ -335,8 +414,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: treeId,
         lead: `${memory.label}、残した言葉`,
         title: memory.prayer.word ?? '',
-        // 背の低い画面でも、これだけは出す
         isMemory: true,
+        isPinned: true,
         onOpen: () => {
           game.noteMemory(true);
           setTreeCard(treeId);
@@ -361,6 +440,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
     }
     const wish = state.bookmarks[state.bookmarks.length - 1];
     if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
+    // 分身の姿は、決めるまで勧める。選ばなくても、はじめの姿で歩く
+    if (avatar && !savedAvatar) {
+      return { picture: toAvatarPicture(DEFAULT_AVATAR, 'body'), lead: '境内を、あなたの分身が歩いています', title: '姿を選ぶ', onOpen: () => setIsAvatarOpen(true) };
+    }
     const milestone = getNextMilestone(state);
     if (milestone) {
       const part = milestone.parts[0] as PartId;
@@ -383,7 +466,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
   };
   const goal = findGoal();
   const isAway = unopened.length > 0 || traces.length > 0;
-  const isGoalShown = !isAway && goal && (goal.isMemory || isWide || !isShort || !isSplit);
+  // 背の低い画面で部品も多いと、暦の札に重なる。下の帯からも行ける「祈る」「参拝に行く」に替えて出す
+  const isTight = isShort && !isWide && isSplit;
+  const isIdle = !isAvatarFocused && !activePart && !shownGuest && !shownTrace && !picked && !focused;
+  const isGoalShown = !isAway && goal && (!isTight || isIdle) && (goal.isPinned || !isTight);
 
   // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
   const isMemoryShown = Boolean(isGoalShown && goal?.isMemory);
@@ -435,7 +521,20 @@ const MyShrine: React.FC<MyShrineProps> = ({
         )}
       </div>
 
-      <div className="my-shrine-guests" role="group" aria-label="来客">
+      <div className="my-shrine-guests" role="group" aria-label="境内にいるもの">
+        {avatar && (
+          <button
+            type="button"
+            aria-label="分身に近づく"
+            aria-pressed={isAvatarFocused}
+            onClick={() => {
+              onSelectPart(null);
+              focusAvatar(!isAvatarFocused);
+            }}
+          >
+            <PartThumb id={toAvatarPicture(avatar)} size={40} />
+          </button>
+        )}
         {guests.map(({ id }) => (
           <button
             key={id}
@@ -480,6 +579,20 @@ const MyShrine: React.FC<MyShrineProps> = ({
             )}
             <button type="button" className="button button-small" onClick={() => onSelectPart(null)}>
               やめる
+            </button>
+          </div>
+        ) : isAvatarFocused && avatar ? (
+          <div className="my-shrine-guide">
+            <PartThumb id={toAvatarPicture(avatar)} size={52} />
+            <p>
+              <b>
+                あなたの分身
+                {isTraveling && <em>参拝の日</em>}
+              </b>
+              {describeAct()}
+            </p>
+            <button type="button" className="button button-small" onClick={() => setIsAvatarOpen(true)}>
+              着替える
             </button>
           </div>
         ) : shownGuest ? (
@@ -572,7 +685,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
               <span className={focusedOpener ? 'visually-hidden' : ''}>しまう</span>
             </button>
           </div>
-        ) : (
+        ) : isTight && (isAway || isGoalShown) ? null : (
           <div className="my-shrine-actions">
             <button type="button" className="button button-primary" onClick={() => onPray()}>
               祈って木を育てる
@@ -668,8 +781,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
         <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
       )}
       {isKoyomiOpen && (
-        <KoyomiModal game={game} now={now} onPray={() => onPray()} onClose={() => setIsKoyomiOpen(false)} />
+        <KoyomiModal
+          game={game}
+          now={now}
+          onPray={() => onPray()}
+          onOpenBirth={() => {
+            setIsKoyomiOpen(false);
+            setIsBirthOpen(true);
+          }}
+          onClose={() => setIsKoyomiOpen(false)}
+        />
       )}
+      {isAvatarOpen && <AvatarModal game={game} initialView={savedAvatar ? 'wear' : 'look'} onExplore={onExplore} onClose={() => setIsAvatarOpen(false)} />}
+      {isBirthOpen && <BirthModal game={game} now={now} onClose={() => setIsBirthOpen(false)} />}
       {book && (
         <GuestBook
           game={game}

@@ -336,11 +336,85 @@ export interface AwayPhoto {
   isOpened: boolean;
 }
 
+/** 生まれた日。入れた人だけにあり、いつでも消せる */
+export interface Birth {
+  year: number;
+  /** 1 から 12 */
+  month: number;
+  date: number;
+  /** 年の星が替わったことを、最後に見た年 */
+  seenYear: number;
+}
+
 /** 残した言葉を見せた日。続けて何度も見せないために覚えておく */
 export interface ShownMemory {
   at: number;
   /** 開いて読んだ */
   isOpened: boolean;
+}
+
+export type AvatarHair = 'short' | 'crop' | 'curl' | 'bob' | 'long' | 'tail' | 'bun' | 'none';
+export type AvatarHairColor = 'black' | 'brown' | 'chestnut' | 'flax' | 'ash' | 'white';
+export type AvatarSkin = 'snow' | 'peach' | 'wheat' | 'amber' | 'cocoa';
+export type AvatarRobe = 'indigo' | 'madder' | 'leaf' | 'wisteria' | 'gold' | 'sakura' | 'ink' | 'linen';
+
+/** 分身の姿。人のほかに、生きものと木霊がいる */
+export type AvatarKind = 'person' | 'fox' | 'tanuki' | 'cat' | 'rabbit' | 'kodama';
+/** 毛や体の色。KINDS の coats の番号 */
+export type AvatarCoat = 'a' | 'b' | 'c';
+
+/** 装いを着ける所。1か所に1つ */
+export type WearSlot = 'head' | 'mask' | 'outer' | 'hand' | 'back';
+/** 装い。中身は constants/wear.ts */
+export type WearId =
+  | 'sugegasa'
+  | 'bow'
+  | 'fox-mask'
+  | 'cock-mask'
+  | 'plum'
+  | 'wood-sword'
+  | 'fan'
+  | 'happi'
+  | 'crow-mask'
+  | 'monkey-mask'
+  | 'staff'
+  | 'tengu-mask'
+  | 'cloud-haori'
+  | 'mino'
+  | 'antlers'
+  | 'leaf-umbrella'
+  | 'biwa'
+  | 'rabbit-hood'
+  | 'furoshiki'
+  | 'fishing-rod'
+  | 'big-sack'
+  | 'hachimaki'
+  | 'hyottoko-mask'
+  | 'okame-mask'
+  | 'candy-apple'
+  | 'beret'
+  | 'glasses'
+  | 'hoodie'
+  | 'satchel'
+  | 'flower-crown'
+  | 'paper-umbrella'
+  | 'maple-haori'
+  | 'scarf';
+export type Wear = Partial<Record<WearSlot, WearId>>;
+
+/** 境内を歩く分身。選べるものは constants/avatar.ts */
+export interface Avatar {
+  kind: AvatarKind;
+  /** 人のほかの姿で使う */
+  coat: AvatarCoat;
+  /** 髪と肌は、人の姿で使う */
+  hair: AvatarHair;
+  hairColor: AvatarHairColor;
+  skin: AvatarSkin;
+  robe: AvatarRobe;
+  wear: Wear;
+  /** お面を、頭の横に寄せずに顔へかぶる */
+  isMasked: boolean;
 }
 
 export type SkySetting = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
@@ -364,6 +438,8 @@ export interface GameSettings {
   sky: SkySetting;
   manner: MannerSetting;
   ownManner: OwnManner;
+  /** 分身を、境内と祈りの場に出す */
+  showAvatar: boolean;
 }
 
 export interface GameState {
@@ -386,6 +462,9 @@ export interface GameState {
   omikuji: OmikujiResult | null;
   memory: ShownMemory | null;
   ujigami: Ujigami | null;
+  birth: Birth | null;
+  /** まだ選んでいなければ null。はじめの姿で歩く */
+  avatar: Avatar | null;
   customShrines: Shrine[];
   activePrayer: ActivePrayer | null;
   settings: GameSettings;
@@ -401,6 +480,8 @@ export interface Reward {
   tree?: TreeReward;
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
+  /** はじめて結んだご縁から授かった、分身の装い */
+  wear?: WearId;
 }
 
 export interface TreeReward {

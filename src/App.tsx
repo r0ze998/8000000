@@ -29,6 +29,7 @@ import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 
 // Types
 import { GameState, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward } from './types';
+import { ArrivalReading } from './types/ledger';
 
 // Utils
 import { loadFromLocalStorage, saveToLocalStorage } from './utils';
@@ -36,7 +37,8 @@ import { markBackedUp } from './utils/backup';
 import { askToKeepRecords, mayLoseRecords } from './utils/deviceUtils';
 import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward } from './utils/native';
 import { notifyPrayerEnd, syncReminder } from './utils/reminders';
-import { getFestival, getMoonPhase } from './utils/koyomi';
+import { getOwnFestival } from './utils/birth';
+import { getMoonPhase } from './utils/koyomi';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell } from './utils/soundUtils';
 import { dayKey, getQuietTree, getTreeLabel } from './utils/shrineGame';
@@ -97,7 +99,7 @@ const App: React.FC = () => {
   const season = getSeason(now);
   // 月の形は、1日に何度も描き直すほどは変わらない
   const moon = Math.round(getMoonPhase(now.getTime()) * 120) / 120;
-  const festival = getFestival(now.getTime());
+  const festival = getOwnFestival(state, now.getTime());
 
   // 時刻に合わせて空を変える
   useEffect(() => {
@@ -223,8 +225,8 @@ const App: React.FC = () => {
   );
 
   const handleVisited = useCallback(
-    (shrine: Shrine) => {
-      const result = recordVisit(shrine);
+    (shrine: Shrine, reading: ArrivalReading) => {
+      const result = recordVisit(shrine, reading);
       if (!result) return;
       askToKeepRecords();
       tapForReward();
@@ -259,7 +261,7 @@ const App: React.FC = () => {
             askToKeepRecords();
           }}
           onRestore={backup => {
-            const restored = game.restore(backup.game);
+            const restored = game.restore(backup.game, backup.ledger);
             if (!restored) return false;
             markBackedUp(restored);
             if (typeof backup.shrineName === 'string') updateShrineName(backup.shrineName.slice(0, 10));

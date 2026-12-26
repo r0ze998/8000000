@@ -66,6 +66,20 @@ const createGlowTexture = () => {
 /** 手前に浮かぶ暦の小島まで寄れるように、視点の動く範囲を広げる幅 */
 const KOYOMI_REACH = 2;
 
+/** 分身を追うときの、視点の近さと、見る高さ */
+export const FOLLOW_DISTANCE = 7.4;
+const FOLLOW_NEAREST = 4.6;
+const FOLLOW_HEIGHT = 0.42;
+
+/** 開いたときに、分身のそばにいる長さと、そのあと島全体へ引く速さ */
+const OPENING_SECONDS = 4;
+const OPENING_PULL = 1.5;
+/** 触られたときは待たせずに引く */
+const PULL = 4.5;
+
+/** 分身を見る視点の方角。rise は見下ろす強さ */
+export const toFollowDirection = (angle: number, rise = 0.42) => new THREE.Vector3(Math.sin(angle) * 0.93, rise, Math.cos(angle) * 0.93).normalize();
+
 type Frame = (elapsed: number, delta: number) => void;
 
 /** 光・空気・カメラ・描画の繰り返しをまとめた舞台。中身は使う側が root に入れる */
@@ -107,8 +121,16 @@ export class Stage {
   private fitRadius = 3;
   private userMoved = false;
   private fitDistance = 20;
+  private nearest = 5;
+  /** 寄ったまま追いかける相手 */
+  private followed: { object: THREE.Object3D; last: THREE.Vector3 } | null = null;
   /** 寄っていく先。着くか、触られるまで近づける */
   private goal: { target: THREE.Vector3; position: THREE.Vector3 } | null = null;
+  private pull = PULL;
+  /** 開いたときの場面の残り秒数。0 なら終わっている */
+  private opening = 0;
+  /** 開いたときの場面を、触って切り上げた時刻 */
+  skippedAt = -Infinity;
 
   constructor(private readonly container: HTMLElement, interactive: boolean) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -130,6 +152,11 @@ export class Stage {
     this.controls.minPolarAngle = 0.35;
     this.controls.maxPolarAngle = 1.35;
     this.controls.addEventListener('start', () => {
+      if (this.opening > 0) {
+        this.skippedAt = performance.now();
+        this.endOpening();
+        return;
+      }
       this.userMoved = true;
       this.goal = null;
       this.controls.autoRotate = false;
@@ -206,12 +233,58 @@ export class Stage {
     });
   }
 
+  /** 動くものに寄り、そのまま追いかける。向きと距離は、見る人が変えられる */
+  follow(object: THREE.Object3D) {
+    this.opening = 0;
+    this.pull = PULL;
+    this.followed = { object, last: object.position.clone() };
+    this.controls.minDistance = Math.min(this.controls.minDistance, FOLLOW_NEAREST);
+    const target = object.position.clone().setY(FOLLOW_HEIGHT);
+    // いまの向きのまま近づき、低い視点に下りる
+    const direction = this.camera.position.clone().sub(this.controls.target).setY(0).normalize().multiplyScalar(0.93).setY(0.42);
+    this.goal = { target, position: target.clone().addScaledVector(direction.normalize(), FOLLOW_DISTANCE) };
+    this.userMoved = true;
+    if (this.calm) this.approach(1);
+  }
+
+  /** 開いたとき。分身のそばから始め、しばらくして島全体へ引く。direction は、分身から見たカメラの方角 */
+  open(object: THREE.Object3D, direction: THREE.Vector3) {
+    if (this.calm) return;
+    this.follow(object);
+    this.goal = null;
+    this.controls.target.copy(object.position).setY(FOLLOW_HEIGHT);
+    this.camera.position.copy(this.controls.target).addScaledVector(direction, FOLLOW_DISTANCE);
+    this.opening = OPENING_SECONDS;
+  }
+
+  /** 開いたときの場面を切り上げる */
+  endOpening(pull = PULL) {
+    if (this.opening <= 0) return;
+    this.focus(null);
+    this.pull = pull;
+  }
+
+  private chase() {
+    if (!this.followed) return;
+    const { object, last } = this.followed;
+    const moved = object.position.clone().sub(last).setY(0);
+    last.copy(object.position);
+    this.controls.target.add(moved);
+    this.camera.position.add(moved);
+    this.goal?.target.add(moved);
+    this.goal?.position.add(moved);
+  }
+
   /** その場所へ寄る。null なら島全体に戻る */
   focus(point: THREE.Vector3 | null) {
+    this.opening = 0;
+    this.pull = PULL;
+    // 近さの限りは、引き終えてから戻す。先に戻すと、視点が跳ぶ
+    this.followed = null;
     const target = point ? point.clone().setY(Math.min(point.y, 0.5)) : new THREE.Vector3();
     // 寄るときは、手前の物に隠れないよう高めから見る
     const direction = point ? VIEW_ABOVE : VIEW;
-    const distance = point ? Math.max(this.controls.minDistance, this.fitDistance * 0.42) : this.fitDistance;
+    const distance = point ? Math.max(this.nearest, this.fitDistance * 0.42) : this.fitDistance;
     this.goal = { target, position: target.clone().addScaledVector(direction.clone().normalize(), distance) };
     this.userMoved = point !== null;
     if (this.calm) this.approach(1);
@@ -382,7 +455,8 @@ export class Stage {
     const needWidth = (this.fitRadius + 0.5) * 1.28 + 0.2;
     const needHeight = (this.fitRadius + 0.5) * 0.95 + 1;
     const distance = Math.max((needWidth * height) / (freeWidth * half), (needHeight * height) / (freeHeight * half));
-    this.controls.minDistance = Math.min(distance * 0.35, 9);
+    this.nearest = Math.min(distance * 0.35, 9);
+    this.controls.minDistance = this.followed || this.goal ? Math.min(this.nearest, FOLLOW_NEAREST) : this.nearest;
     this.controls.maxDistance = distance * 1.3;
     this.fitDistance = distance;
     this.camera.far = distance * 3;
@@ -422,7 +496,11 @@ export class Stage {
     }
     this.updateDrift();
     this.frames.forEach(frame => frame(this.elapsed, delta));
-    this.approach(1 - Math.exp(-delta * 4.5));
+    this.chase();
+    if (this.opening > 0 && this.opening <= delta) this.endOpening(OPENING_PULL);
+    else this.opening = Math.max(0, this.opening - delta);
+    this.approach(1 - Math.exp(-delta * this.pull));
+    if (!this.followed && !this.goal) this.controls.minDistance = this.nearest;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };

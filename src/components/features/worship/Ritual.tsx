@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BIRTHDAY_TALE } from '../../../constants/birth';
 import { Festival } from '../../../constants/festivals';
 import { getKami } from '../../../constants/kami';
 import { Gesture, getGestures, nameGestures } from '../../../constants/manner';
+import { getShownAvatar } from '../../../utils/wear';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
 import { parseTree } from '../../../constants/trees';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
-import { usePrayerScene } from '../../../hooks/usePrayerScene';
+import { AvatarAct, usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../../types';
+import { isBirthdayPrayer } from '../../../utils/birth';
 import { tapLightly } from '../../../utils/native';
 import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
@@ -101,6 +104,9 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
   const [answer, setAnswer] = useState<{ word: string; startedAt: number } | null>(null);
   const [pulse, setPulse] = useState(0);
   const [bow, setBow] = useState(0);
+  const [claps, setClaps] = useState(0);
+  const [offering, setOffering] = useState<AvatarAct>('stand');
+  const avatar = getShownAvatar(state);
 
   const breath = useBreath(count => {
     tapLightly();
@@ -134,6 +140,10 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
     pulse,
     kamiId: ujigami?.kamiId,
     isKamiShown,
+    avatar,
+    avatarAct: step === 'breathe' ? 'breathe' : step === 'offer' ? offering : 'stand',
+    bow,
+    claps,
     radius: step === 'ask' || isShort ? 1.5 : 1.12,
     sky,
     season,
@@ -159,7 +169,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
   }, [answer, step, onStep]);
 
   return (
-    <div className="ritual-step ritual-sanctuary" style={{ '--bow': bow } as React.CSSProperties}>
+    <div className={`ritual-step ritual-sanctuary ${avatar ? 'with-avatar' : ''}`} style={{ '--bow': bow } as React.CSSProperties}>
       <div ref={containerRef} className="ritual-scene" />
       {step === 'ask' && !answer && <Ask question={question} isPlanting={!treeId} onAnswer={handleAnswer} />}
       {step === 'ask' && answer?.word && (
@@ -173,12 +183,16 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
           sound={sound}
           gestures={getGestures(state.settings, ujigami)}
           onBow={setBow}
-          kami={ujigami && { name: ujigami.kamiName, reading: describeReading(ujigami.kamiName, ujigami.kamiId), tale: getTale(getKami(ujigami.kamiId), state.prayers.length) }}
+          onGesture={setOffering}
+          kami={ujigami && { name: ujigami.kamiName, reading: describeReading(ujigami.kamiName, ujigami.kamiId), tale: isBirthdayPrayer({ question: question.text }) ? BIRTHDAY_TALE : getTale(getKami(ujigami.kamiId), state.prayers.length) }}
           onAppear={() => {
             setPulse(value => value + 1);
             setIsKamiShown(true);
           }}
-          onClap={() => setPulse(value => value + 1)}
+          onClap={() => {
+            setPulse(value => value + 1);
+            setClaps(value => value + 1);
+          }}
           onDone={() => onFinish({ prayerType, ...(treeId && { treeId }), question: question.text, breaths: count, ...answer })}
         />
       )}
@@ -230,7 +244,7 @@ const Ask: React.FC<{ question: Question; isPlanting: boolean; onAnswer: (word: 
           {isPlanting ? '種に込める' : '木に託す'}
         </button>
       </div>
-      <p className="ritual-note">言葉はこの端末にだけ残り、いつか木のそばで読み返せます</p>
+      <p className="ritual-note">{isBirthdayPrayer({ question: question.text }) ? 'この言葉は、次の誕生日に自分へ届きます' : '言葉はこの端末にだけ残り、いつか木のそばで読み返せます'}</p>
     </form>
   );
 };
@@ -331,12 +345,14 @@ interface OfferProps {
   /** 手を合わせたあとに現れる神さま */
   kami: { name: string; reading: string; tale: string } | null;
   onAppear: () => void;
+  /** 次の所作に移った。すべて終えると done */
+  onGesture: (gesture: Gesture | 'done') => void;
   onBow: (depth: number) => void;
   onClap: () => void;
   onDone: () => void;
 }
 
-const Offer: React.FC<OfferProps> = ({ gestures, sound, kami, onAppear, onBow, onClap, onDone }) => {
+const Offer: React.FC<OfferProps> = ({ gestures, sound, kami, onAppear, onGesture, onBow, onClap, onDone }) => {
   const [index, setIndex] = useState(0);
   const downY = useRef<number | null>(null);
   const isBusy = useRef(false);
@@ -344,6 +360,7 @@ const Offer: React.FC<OfferProps> = ({ gestures, sound, kami, onAppear, onBow, o
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const gesture = gestures[index];
+  useEffect(() => onGesture(gesture ?? 'done'), [gesture, onGesture]);
   // 手を合わせ終えると神さまが現れ、残りの拝はその前で行う
   const lastHand = gestures.length - 1 - [...gestures].reverse().findIndex(item => item !== 'bow');
   const isPresent = kami !== null && index > lastHand;

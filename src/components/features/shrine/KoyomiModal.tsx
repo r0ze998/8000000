@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { BIRTHDAY } from '../../../constants/birth';
 import { getKouByIndex, KOU_COUNT } from '../../../constants/koyomi';
 import { ShrineGame } from '../../../hooks/useShrineGame';
+import { getBirthKou, getNextBirthday, getOwnFestival } from '../../../utils/birth';
 import { formatSpan } from '../../../utils/formatUtils';
-import { getComingFestivals, getFestival, getKou, getKouDate, getKouIndex } from '../../../utils/koyomi';
+import { getComingFestivals, getKou, getKouDate, getKouIndex } from '../../../utils/koyomi';
 import Icon from '../../common/Icon';
 import Modal from '../../common/Modal';
 import { PartThumb } from '../../common/PartList';
@@ -13,6 +15,7 @@ interface KoyomiModalProps {
   game: ShrineGame;
   now: Date;
   onPray: () => void;
+  onOpenBirth: () => void;
   onClose: () => void;
 }
 
@@ -21,12 +24,14 @@ const DAY = 86400000;
 const WORDS_SHOWN = 5;
 
 /** 暦。いまの候と、一年の景色をたどる */
-const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onClose }) => {
+const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onOpenBirth, onClose }) => {
   const time = now.getTime();
   const today = getKou(time);
-  const festival = getFestival(time);
+  const festival = getOwnFestival(game.state, time);
   const [selected, setSelected] = useState(today.index);
-  const { prayers } = game.state;
+  const { prayers, birth } = game.state;
+  const own = birth ? getBirthKou(birth).index : undefined;
+  const coming = [...getComingFestivals(time), ...(birth ? [{ festival: BIRTHDAY, at: getNextBirthday(birth, time) }] : [])].sort((a, b) => a.at - b.at);
   const byKou = useMemo(() => prayers.map(prayer => ({ prayer, index: getKouIndex(prayer.timestamp) })), [prayers]);
   const prayed = useMemo(() => new Set(byKou.map(({ index }) => index)), [byKou]);
 
@@ -59,7 +64,7 @@ const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onClose })
         )}
 
         <div className="koyomi-wheel">
-          <YearRing selected={selected} today={today.index} marked={prayed} onSelect={setSelected} />
+          <YearRing selected={selected} today={today.index} own={own} marked={prayed} onSelect={setSelected} />
           <PartThumb key={selected} id={`sign-${selected}`} size={174} />
         </div>
 
@@ -88,6 +93,7 @@ const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onClose })
             </button>
           )}
         </p>
+        {selected === own && <p className="koyomi-own">あなたが生まれた候{isToday && '。本殿の前に、灯がともっています'}</p>}
         <p className="koyomi-meaning">{kou.meaning}</p>
         <p className="koyomi-note">{kou.note}</p>
 
@@ -105,10 +111,19 @@ const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onClose })
           </section>
         )}
 
+        <button type="button" className="koyomi-birth" onClick={onOpenBirth}>
+          <PartThumb id={own === undefined ? 'sign-birthday' : `sign-${own}`} size={64} />
+          <span>
+            <b>生まれの札</b>
+            {birth ? `${getBirthKou(birth).name}の生まれ` : '生まれた日の季節を、1枚の札に'}
+          </span>
+          <Icon name="chevron" size={20} />
+        </button>
+
         <section className="koyomi-coming">
           <h3>その日だけの所作がある日</h3>
           <ul>
-            {getComingFestivals(time).map(({ festival: { id, name, step }, at }) => (
+            {coming.map(({ festival: { id, name, step }, at }) => (
               <li key={id}>
                 <span>
                   {new Date(at).getMonth() + 1}月{new Date(at).getDate()}日

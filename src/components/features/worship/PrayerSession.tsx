@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { getShownAvatar } from '../../../utils/wear';
 import { getKami } from '../../../constants/kami';
 import { PRAYER_TYPES } from '../../../constants/prayerTypes';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -49,6 +50,8 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
     breath,
     kamiId: ujigami?.kamiId,
     isKamiShown,
+    avatar: getShownAvatar(state),
+    avatarAct: 'seated',
     sky,
     season,
     inset: { top: isWide ? 150 : 190, bottom: isWide ? 190 : 210, left: 0, right: 0 }

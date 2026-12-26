@@ -50,6 +50,18 @@
   font-size: 14px;
 }
 
+.shrine-detail-action {
+  position: sticky;
+  /* 下の余白のぶんも覆い、裏の説明をのぞかせない */
+  bottom: -16px;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 8px 20px 12px;
+  background: var(--surface);
+}
+
 .shrine-detail-sub {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -120,4 +132,11 @@
 
 .shrine-detail-ujigami.chosen b {
   color: var(--accent-text);
+}
+
+.shrine-detail-wear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
 }

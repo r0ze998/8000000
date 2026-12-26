@@ -78,7 +78,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
   };
 
   const handleRestore = () => {
-    const restored = game.restore(pendingBackup?.game);
+    const restored = game.restore(pendingBackup?.game, pendingBackup?.ledger);
     if (restored) markBackedUp(restored);
     if (restored && typeof pendingBackup?.shrineName === 'string') onRestoreName(pendingBackup.shrineName.slice(0, 10));
     setBackupMessage(restored ? '記録を読み込みました' : READ_ERROR);
@@ -100,6 +100,19 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
             className="profile-switch"
             checked={state.settings.sound}
             onChange={event => game.updateSettings({ sound: event.target.checked })}
+          />
+        </label>
+        <label className="profile-row">
+          <span>
+            分身
+            <small>境内を歩き、祈りの場にも立ちます</small>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="profile-switch"
+            checked={state.settings.showAvatar}
+            onChange={event => game.updateSettings({ showAvatar: event.target.checked })}
           />
         </label>
         <label className="profile-row">
@@ -198,6 +211,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
                 : '記録はこの端末のブラウザにだけあります。ブラウザのデータを消すか、端末を替えると失われます。'}
               ときどき書き出し、新しい端末で読み込んでください。
             </small>
+            {state.birth && <small>控えには、生まれた日も入ります。人に渡すときはご注意ください。</small>}
             <small>{mark ? `前回の控え: ${formatDate(mark.timestamp)}` : 'まだ控えを書き出していません'}</small>
           </span>
           <div>

@@ -1,0 +1,258 @@
+.birth {
+  display: grid;
+  gap: 16px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.birth h2 {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 400;
+}
+
+.birth-lead {
+  font-size: 15px;
+  text-wrap: balance;
+}
+
+.birth-note {
+  color: var(--surface-sub);
+  font-size: 12px;
+  text-align: left;
+}
+
+/* 記入 */
+.birth-form,
+.birth-form > div {
+  display: grid;
+  gap: 12px;
+}
+
+.birth-form > div {
+  grid-template-columns: 1fr 1fr;
+}
+
+.birth-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.birth-form label:first-child {
+  grid-column: 1 / -1;
+}
+
+.birth-form select {
+  width: 100%;
+  height: 52px;
+  font-size: 17px;
+}
+
+/* 札。空の色によらず、紙の色で見せる */
+.birth-card {
+  --tint: #fbdde4;
+  --mark: #a83a5c;
+
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 16px 14px 18px;
+  border: 1px solid var(--mark);
+  border-radius: 4px;
+  outline: 1px solid var(--mark);
+  outline-offset: -6px;
+  background: linear-gradient(180deg, #fffcf4 0%, #fffcf4 26%, var(--tint) 50%, #fffcf4 74%);
+  color: #2c2430;
+}
+
+.birth-card[data-season='1'] {
+  --tint: #d3ecd6;
+  --mark: #2c7547;
+}
+
+.birth-card[data-season='2'] {
+  --tint: #fbe0c4;
+  --mark: #a4511a;
+}
+
+.birth-card[data-season='3'] {
+  --tint: #d6e5f6;
+  --mark: #2f629c;
+}
+
+.birth-date {
+  color: var(--mark);
+  font-weight: 700;
+}
+
+.birth-view {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 0 6px;
+}
+
+.birth-view .part-thumb {
+  justify-self: center;
+  width: min(226px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.birth-view h3 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 200px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-align: left;
+  writing-mode: vertical-rl;
+}
+
+.birth-view small {
+  color: var(--mark);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.birth-meaning {
+  font-size: 15px;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.birth-card dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px dashed var(--mark);
+  border-bottom: 1px dashed var(--mark);
+}
+
+.birth-card dt {
+  color: var(--mark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.birth-card dd {
+  display: grid;
+  justify-items: center;
+  font-size: 11px;
+}
+
+.birth-card dd > * {
+  margin: 4px 0;
+}
+
+.birth-card dd b {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.birth-card dd .part-thumb {
+  object-fit: contain;
+}
+
+/* 星は、その色の玉で見せる */
+.birth-card dd i {
+  width: 52px;
+  height: 52px;
+  margin: 10px 0;
+  border: 1px solid rgb(44 36 48 / 0.24);
+  border-radius: 50%;
+  box-shadow: inset -7px -8px 14px rgb(44 36 48 / 0.2), inset 5px 6px 9px rgb(255 255 255 / 0.55);
+}
+
+.birth-days b {
+  margin: 0 3px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+/* 九年の巡り */
+.birth-turn {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.birth-turn h3 {
+  font-size: 14px;
+}
+
+.birth-turn ol {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  align-items: center;
+  gap: 3px;
+  list-style: none;
+}
+
+.birth-turn li {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--field);
+  color: var(--surface-sub);
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
+.birth-turn li[aria-current] {
+  background: var(--accent);
+  color: #fff;
+  font-size: 19px;
+}
+
+.birth-year b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.birth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.birth-actions p {
+  width: 100%;
+}
+
+@media (max-width: 359px) {
+  .birth-view h3 {
+    font-size: 28px;
+  }
+
+  .birth-turn li {
+    font-size: 13px;
+  }
+
+  .birth-turn li[aria-current] {
+    font-size: 16px;
+  }
+
+  .birth-card dd b {
+    font-size: 16px;
+  }
+}

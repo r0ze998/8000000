@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
+import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
 import * as away from '../utils/away';
+import { getStarYear, hasNewTurn } from '../utils/birth';
 import { meetGuests } from '../utils/guests';
+import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
 import * as rules from '../utils/shrineGame';
 import * as ujigami from '../utils/ujigami';
 
@@ -15,11 +18,21 @@ export function useShrineGame() {
   const [saveFailed, setSaveFailed] = useState(false);
   const stateRef = useRef(state);
 
-  const commit = useCallback((next: GameState) => {
-    if (next === stateRef.current) return;
+  const commit = useCallback((next: GameState, options?: Parameters<typeof noteInLedger>[1]) => {
+    const before = stateRef.current;
+    if (next === before) return;
     stateRef.current = next;
     setState(next);
     setSaveFailed(!saveToLocalStorage(STORAGE_KEYS.GAME, next));
+    // 台帳に書くことは、どれも祈りか参拝か氏神さまから生まれる
+    if (next.visits !== before.visits || next.prayers !== before.prayers || next.ujigami !== before.ujigami) {
+      noteInLedger(next, options);
+    }
+  }, []);
+
+  // 台帳ができる前の記録と、書きそびれた分を補う
+  useEffect(() => {
+    noteInLedger(stateRef.current, { isBackfill: true });
   }, []);
 
   // 別のタブでの変更を取り込み、古い状態で上書きしないようにする
@@ -59,6 +72,15 @@ export function useShrineGame() {
         commit(ujigami.writeVisitWord(current(), visitId, word, question)),
       chooseUjigami: (shrine: { shrineId: string; shrineName: string }, kami?: Pick<Ujigami, 'kamiId' | 'kamiName'>) =>
         commit(ujigami.chooseUjigami(current(), shrine, Date.now(), kami)),
+      /** 生まれた日を決める。null なら消す */
+      setBirth: (date: Pick<Birth, 'year' | 'month' | 'date'> | null) =>
+        commit({ ...current(), birth: date && { ...date, seenYear: getStarYear(Date.now()) } }),
+      setAvatar: (avatar: Avatar) => commit({ ...current(), avatar }),
+      /** 年の星が替わったことを見た */
+      seeTurn: () => {
+        const { birth } = current();
+        if (birth && hasNewTurn(birth, Date.now())) commit({ ...current(), birth: { ...birth, seenYear: getStarYear(Date.now()) } });
+      },
       meetGuests: (ids: GuestId[]) => commit(meetGuests(current(), ids, Date.now())),
       returnHome: () => commit(away.returnHome(current(), Date.now())),
       pickTrace: (id: GuestId) => commit(away.pickTrace(current(), id, Date.now())),
@@ -69,7 +91,12 @@ export function useShrineGame() {
       completeRitual: (ritual: Ritual) => commitResult(rules.completeRitual(current(), ritual)),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
       completePrayer: () => commitResult(rules.completePrayer(current(), Date.now())),
-      recordVisit: (shrine: Shrine) => commitResult(rules.recordVisit(current(), shrine, Date.now())),
+      recordVisit: (shrine: Shrine, reading?: ArrivalReading) => {
+        const result = rules.recordVisit(current(), shrine, Date.now());
+        const visit = result?.state.visits[result.state.visits.length - 1];
+        if (result && visit) commit(result.state, reading && { arrival: { visitId: visit.id, reading } });
+        return result;
+      },
       toggleBookmark: (shrine: Shrine) => commit(rules.toggleBookmark(current(), shrine, Date.now())),
       drawOmikuji: () => commitResult(rules.drawOmikuji(current(), Date.now())),
       addShrine: (shrine: Shrine) =>
@@ -77,12 +104,18 @@ export function useShrineGame() {
       updateSettings: (settings: Partial<GameSettings>) =>
         commit({ ...current(), settings: { ...current().settings, ...settings } }),
       /** 書き出したファイルの中身で置き換える。読めなければ null */
-      restore: (value: unknown) => {
+      restore: (value: unknown, ledger?: unknown) => {
         const next = parseGameState(value);
-        if (next) commit(next);
+        if (next) {
+          restoreLedger(ledger);
+          commit(next, { isBackfill: true });
+        }
         return next;
       },
-      reset: () => commit(rules.createInitialState())
+      reset: () => {
+        commit(rules.createInitialState());
+        clearLedger();
+      }
     };
   }, [commit]);
 

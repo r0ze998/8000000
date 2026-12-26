@@ -1,7 +1,7 @@
 {
   "name": "8000000",
-  "version": "3.9.3",
-  "description": "神社参拝習慣化アプリ - Hooked Model による文化体験向上システム",
+  "version": "3.11.0",
+  "description": "祈りと参拝で、自分の神社を育てるアプリ",
   "private": true,
   "dependencies": {
     "@capacitor-community/keep-awake": "^9.0.0",
@@ -28,7 +28,6 @@
     "leaflet": "^1.9.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.3.0",
     "react-scripts": "5.0.1",
     "supercluster": "^8.0.1",
     "three": "^0.160.1",

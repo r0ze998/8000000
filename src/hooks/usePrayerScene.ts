@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { parseTree } from '../constants/trees';
+import { Gesture } from '../constants/manner';
+import { bowPose, clapPose, createAvatar, ease, isBlinking, PALMS, Pose, SEIZA, STAND } from '../scene/avatar';
 import { buildKami } from '../scene/kami';
 import { buildPart } from '../scene/models';
 import { createRandom } from '../scene/noise';
 import { disposeObject, Inset, Stage } from '../scene/stage';
 import { buildIslet } from '../scene/terrain';
-import { KamiId, PartId, Season, Sky } from '../types';
+import { Avatar, KamiId, PartId, Season, Sky } from '../types';
+
+/** 分身がしていること。納めるときは、いまの所作 */
+export type AvatarAct = 'stand' | 'breathe' | 'seated' | 'done' | Gesture;
 
 interface PrayerSceneOptions {
   /** 見せる木。まだ決まっていなければ null で、光る種だけが見える */
@@ -24,6 +29,13 @@ interface PrayerSceneOptions {
   /** 木の前に現れる神さま。組み立てておき、isKamiShown で降りてくる */
   kamiId?: KamiId | null;
   isKamiShown?: boolean;
+  /** 木の前で祈る分身 */
+  avatar?: Avatar | null;
+  avatarAct?: AvatarAct;
+  /** おじぎの深さ (0〜1) */
+  bow?: number;
+  /** 手を打つか合わせるたびに増える */
+  claps?: number;
   sky: Sky;
   season: Season;
   inset: Inset;
@@ -47,18 +59,24 @@ const KAMI_AT = [0.32, 0.1, 1.0] as const;
 const KAMI_SECONDS = 1.9;
 /** 空ごとの、神さま自身の明るさ */
 const KAMI_GLOW: Record<Sky, number> = { dawn: 0.2, day: 0.06, dusk: 0.3, night: 0.62 };
+/** 分身の立つ場所。神さまと木を、横から仰ぐ */
+const AVATAR_AT = [-0.62, 0.01, 1.0] as const;
+const AVATAR_TURN = 1.85;
+const AVATAR_SIZE = 0.64;
+/** 手が合っている長さ */
+const CLAP_SECONDS = 0.16;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /** 舞い上がるひとひらの色 */
 const SPARK_COLORS: Record<string, string> = { sakura: '#ffd9e3', maple: '#f6a25a', pine: '#a8d08a', cedar: '#a8d08a', bamboo: '#d3ec94' };
 
 /** 祈っているあいだ、小島に木が育っていく立体 */
-export function usePrayerScene({ partId, isStanding = false, progress, breath, stretch = 1, pulse = 0, kamiId = null, isKamiShown = false, sky, season, inset, radius = 1.5 }: PrayerSceneOptions) {
+export function usePrayerScene({ partId, isStanding = false, progress, breath, stretch = 1, pulse = 0, kamiId = null, isKamiShown = false, avatar = null, avatarAct = 'stand', bow = 0, claps = 0, sky, season, inset, radius = 1.5 }: PrayerSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [status, setStatus] = useState<'ready' | 'error'>('ready');
-  const targetRef = useRef({ progress, breath, stretch, isStanding, isKamiShown });
-  targetRef.current = { progress, breath, stretch, isStanding, isKamiShown };
+  const targetRef = useRef({ progress, breath, stretch, isStanding, isKamiShown, avatarAct, bow, claps });
+  targetRef.current = { progress, breath, stretch, isStanding, isKamiShown, avatarAct, bow, claps };
   const treeRef = useRef<{
     group: THREE.Group;
     chunks: TreeChunk[];
@@ -311,6 +329,38 @@ export function usePrayerScene({ partId, isStanding = false, progress, breath, s
     };
   }, [stage, kamiId]);
 
+  // 分身。画面でした所作を、そのままなぞる
+  const avatarKey = JSON.stringify(avatar);
+  useEffect(() => {
+    const look = JSON.parse(avatarKey) as Avatar | null;
+    if (!stage || !look) return undefined;
+    const figure = createAvatar(stage, look);
+    figure.root.position.set(...AVATAR_AT);
+    figure.root.rotation.y = AVATAR_TURN;
+    figure.root.scale.setScalar(AVATAR_SIZE);
+    stage.root.add(figure.root);
+    let seen = targetRef.current.claps;
+    let clapAge = 9;
+    let isFirst = true;
+    const stopFrame = stage.onFrame((elapsed, delta) => {
+      const target = targetRef.current;
+      if (target.claps !== seen) clapAge = 0;
+      seen = target.claps;
+      clapAge += delta;
+      const act = target.avatarAct;
+      const rate = isFirst || stage.calm ? 1 : ease(delta, act === 'clap' || act === 'hush' ? 26 : act === 'bow' ? 12 : 6);
+      isFirst = false;
+      figure.pose(getAvatarPose(act, target.bow, target.breath, clapAge), rate);
+      const isPraying = act === 'seated' || act === 'breathe' || (act === 'palms' && clapAge < 9) || (act === 'bow' && target.bow > 0.3);
+      figure.setEyes(!isPraying && (stage.calm || !isBlinking(elapsed)));
+    });
+    return () => {
+      stopFrame();
+      stage.root.remove(figure.root);
+      disposeObject(figure.root);
+    };
+  }, [stage, avatarKey]);
+
   useEffect(() => {
     if (pulse > 0) pulseRef.current();
   }, [pulse]);
@@ -327,6 +377,26 @@ export function usePrayerScene({ partId, isStanding = false, progress, breath, s
 
   return { containerRef, status };
 }
+
+/** 祈りの場では、持ち物を置き、面を外して横に掛ける */
+const getAvatarPose = (act: AvatarAct, bow: number, breath: number, clapAge: number): Pose => {
+  switch (act) {
+    case 'bow':
+      return bowPose(bow);
+    case 'clap':
+    case 'hush':
+      return clapPose(clapAge < CLAP_SECONDS ? 0 : 1);
+    case 'palms':
+      return clapAge < 9 ? PALMS : clapPose(0.5);
+    case 'seated':
+      return { ...SEIZA, chest: breath * 0.07 };
+    case 'breathe':
+      // 吸うと胸がふくらみ、腕がひらく
+      return { ...STAND, busy: 1, chest: breath * 0.12, headX: -breath * 0.12, leftOut: 0.4 + breath * 0.5, rightOut: 0.4 + breath * 0.5 };
+    default:
+      return { ...STAND, busy: 1, headX: act === 'done' ? -0.14 : -0.08 };
+  }
+};
 
 /** 神さまの後ろに満ちる、やわらかい光と光の筋 */
 const createHalo = () => {

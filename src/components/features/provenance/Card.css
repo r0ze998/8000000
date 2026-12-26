@@ -176,3 +176,21 @@
   flex: none;
   color: var(--surface-sub);
 }
+
+.card-wear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.card-wear b {
+  display: block;
+  font-size: 15px;
+}
+
+.card-wear.away img {
+  opacity: 0.6;
+}

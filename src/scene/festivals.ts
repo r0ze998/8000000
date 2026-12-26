@@ -5,19 +5,26 @@ import * as THREE from 'three';
 import type { FestivalId } from '../constants/festivals';
 import type { Sky } from '../types';
 import { Drift } from './air';
+import { drawAndon } from './lamps';
 import { ModelBuilder } from './modelBuilder';
 import { buildPart } from './models';
 import { createRandom } from './noise';
-import { drawBamboo, drawChinowa, drawDango, drawIslet, drawOni, drawPampas, drawPyre, TANZAKU } from './signs';
+import { buildSign, drawBamboo, drawChinowa, drawDango, drawIslet, drawOni, drawPampas, drawPyre, TANZAKU } from './signs';
 import { Inset, Stage } from './stage';
 
 export type StagedFestival = Exclude<FestivalId, 'newyear'>;
+
+/** 誕生日の舞台に使う、生まれた日の候と月 */
+export interface BirthView {
+  kou: number;
+  moon: number;
+}
 
 export interface FestivalEvents {
   /** ひとつ進んだ */
   onStep: (count: number) => void;
   /** 動きに合わせて鳴らす音 */
-  onSound: (sound: 'beans' | 'pass' | 'hang' | 'wind' | 'fire' | 'bright', strength: number) => void;
+  onSound: (sound: 'beans' | 'pass' | 'hang' | 'wind' | 'fire' | 'light' | 'bright', strength: number) => void;
   onDone: () => void;
 }
 
@@ -720,9 +727,145 @@ class Omisoka extends FestivalScene {
   }
 }
 
+// =============================================================================
+// 誕生日。生まれた候の小島を、ひと月にひとつ、十二の灯で照らす
+// =============================================================================
+
+export const BIRTH_LAMPS = 12;
+
+/** 満ち欠けを描いた月 */
+const createMoon = (phase: number): THREE.Sprite => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const edge = Math.cos(phase * Math.PI * 2);
+  const isWaxing = phase < 0.5;
+  context.translate(64, 64);
+  context.rotate(0.4);
+  context.fillStyle = 'rgba(255,246,214,0.13)';
+  context.beginPath();
+  context.arc(0, 0, 54, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = '#fff3cf';
+  context.beginPath();
+  context.arc(0, 0, 54, -Math.PI / 2, Math.PI / 2, !isWaxing);
+  // 欠けぎわは、横につぶれた半円
+  context.ellipse(0, 0, Math.abs(edge) * 54, 54, 0, Math.PI / 2, -Math.PI / 2, isWaxing === (edge > 0));
+  context.fill();
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
+};
+
+interface Lamp {
+  group: THREE.Group;
+  dark: THREE.Group;
+  lit: THREE.Group;
+  halo: THREE.Sprite;
+  home: THREE.Vector3;
+  /** ともってからの秒。まだなら null */
+  age: number | null;
+}
+
+class Birthday extends FestivalScene {
+  private readonly lamps: Lamp[];
+  private readonly islet: THREE.Group;
+  private readonly warmth: THREE.PointLight;
+  private light = 0;
+  private doneAge = 0;
+
+  constructor(container: HTMLElement, events: FestivalEvents, { kou, moon }: BirthView) {
+    super(container, 'night', events, [0, 5.4, 10], 1.32);
+    const { stage } = this;
+    this.addStars(110);
+    const orb = createMoon(moon);
+    orb.position.set(-1.7, 0.35, -5);
+    orb.scale.setScalar(0.95);
+    stage.root.add(orb);
+    this.islet = stage.createObject(buildSign(`sign-${kou}`));
+    this.islet.scale.setScalar(1.12);
+    this.islet.rotation.y = 0.2;
+    stage.root.add(this.islet);
+    this.warmth = this.shine('#ffc27a', 0, [0, 2.1, 1.9]);
+    // 手前から、時計回りに
+    this.lamps = Array.from({ length: BIRTH_LAMPS }, (_, i) => {
+      const a = Math.PI / 2 + ((i + 0.5) / BIRTH_LAMPS) * Math.PI * 2;
+      const home = new THREE.Vector3(Math.cos(a) * 1.6, -0.28 + Math.sin(a) * -0.12, Math.sin(a) * 1.62);
+      const group = new THREE.Group();
+      const [dark, lit] = [false, true].map(isLit => {
+        const object = this.add(b => drawAndon(b, isLit), false);
+        group.add(object);
+        return object;
+      }) as [THREE.Group, THREE.Group];
+      lit.visible = false;
+      const halo = createGlow('#ffb35c');
+      halo.position.set(0, 0.25, 0);
+      halo.scale.setScalar(0);
+      group.add(halo);
+      group.position.copy(home);
+      group.rotation.y = -a + Math.PI / 2;
+      stage.root.add(group);
+      return { group, dark, lit, halo, home, age: null };
+    });
+  }
+
+  private kindle(lamp: Lamp) {
+    lamp.age = 0;
+    lamp.dark.visible = false;
+    lamp.lit.visible = true;
+    const count = this.lamps.filter(({ age }) => age !== null).length;
+    this.events.onSound('light', count);
+    this.events.onStep(count);
+  }
+
+  down(x: number, y: number) {
+    this.touch(x, y, 0.6);
+  }
+
+  move(x: number, y: number) {
+    this.touch(x, y, 0.32);
+  }
+
+  /** 指の近くの灯をともす */
+  private touch(x: number, y: number, reach: number) {
+    const { ray } = this.aim(x, y);
+    const near = this.lamps
+      .filter(({ age }) => age === null)
+      .map(lamp => ({ lamp, distance: ray.distanceToPoint(lamp.home.clone().setY(lamp.home.y + 0.22)) }))
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (near && near.distance < reach) this.kindle(near.lamp);
+  }
+
+  help() {
+    const next = this.lamps.find(({ age }) => age === null);
+    if (next) this.kindle(next);
+  }
+
+  protected update(elapsed: number, delta: number) {
+    const { calm } = this.stage;
+    const count = this.lamps.filter(({ age }) => age !== null).length;
+    this.light += (count / BIRTH_LAMPS - this.light) * Math.min(1, delta * 2.6);
+    this.warmth.intensity = this.light * 15;
+    this.lamps.forEach((lamp, i) => {
+      if (lamp.age !== null) lamp.age += delta;
+      const age = lamp.age ?? 0;
+      const pop = calm || age > 0.5 ? 1 : 1 + Math.sin(Math.min(1, age / 0.5) * Math.PI) * 0.26;
+      lamp.group.scale.setScalar(1.08 * pop);
+      lamp.halo.scale.setScalar(lamp.age === null ? 0 : Math.min(1, age * 3) * (1.15 + (calm ? 0 : Math.sin(elapsed * 2.3 + i * 1.7) * 0.07)));
+      lamp.group.position.y = lamp.home.y + (calm ? 0 : Math.sin(elapsed * 0.9 + i * 0.9) * 0.035) + (this.isDone && !calm ? smoothstep(this.doneAge - i * 0.06, 0, 2.6) * 0.5 : 0);
+    });
+    if (!calm) this.islet.position.y = Math.sin(elapsed * 0.6) * 0.025;
+    if (this.isDone) this.doneAge += delta;
+    else if (this.lamps.every(({ age }) => age !== null && age > 0.7)) {
+      this.stage.setAtmosphere('night', 'summer', LUCK);
+      this.finish();
+    }
+  }
+}
+
 /** 夏越だけは、いまの空の下で行う。ほかは夜の行事 */
-export const createFestivalScene = (id: StagedFestival, container: HTMLElement, sky: Sky, events: FestivalEvents): FestivalScene => {
+export const createFestivalScene = (id: StagedFestival, container: HTMLElement, sky: Sky, events: FestivalEvents, birth: BirthView = { kou: 0, moon: 0.5 }): FestivalScene => {
   switch (id) {
+    case 'birthday':
+      return new Birthday(container, events, birth);
     case 'setsubun':
       return new Setsubun(container, events);
     case 'nagoshi':

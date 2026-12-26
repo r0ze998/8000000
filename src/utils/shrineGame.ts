@@ -11,11 +11,13 @@ import {
   VISIT_CAPITAL,
   VISIT_MILESTONES
 } from '../constants/shrineParts';
+import { BIRTHDAY } from '../constants/birth';
 import { OMIKUJI } from '../constants/omikuji';
 import { findGoen, getGoenLevel, parseGoenPart, toGoenPart } from '../constants/goen';
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
 import { isMemorialShrine } from '../constants/memorialShrines';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
+import { findGoenWear } from '../constants/wear';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { getTreeName, getTreeStage, getVarietyFor, growLook, isTreeId, parseTree, toTreeId, TREE_SPECIES, TREE_STAGES, TreeLook } from '../constants/trees';
 import {
@@ -81,9 +83,11 @@ export const createInitialState = (): GameState => ({
   omikuji: null,
   memory: null,
   ujigami: null,
+  birth: null,
+  avatar: null,
   customShrines: [],
   activePrayer: null,
-  settings: { sound: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false } }
+  settings: { sound: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false }, showAvatar: true }
 });
 
 // =============================================================================
@@ -298,19 +302,9 @@ export const hasVisitedToday = (state: GameState, shrineId: string, now: number)
     visit => visit.shrineId === shrineId && dayKey(visit.timestamp) === dayKey(now)
   );
 
-/** 祈りか参拝をした日が、今日または昨日まで何日続いているか */
-export const calculateStreak = (state: GameState, now: number): number => {
-  const days = new Set([...state.visits, ...state.prayers].map(item => dayKey(item.timestamp)));
-  const cursor = new Date(now);
-  if (!days.has(dayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
-
-  let streak = 0;
-  while (days.has(dayKey(cursor.getTime()))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-};
+/** 祈りか参拝をした日の、通算の数。続いたかどうかは見ないので、休んでも減らない */
+export const countPrayedDays = (state: GameState): number =>
+  new Set([...state.visits, ...state.prayers].map(item => dayKey(item.timestamp))).size;
 
 export const getNextMilestone = (state: GameState) => {
   const visited = countRewardedShrines(state);
@@ -468,7 +462,8 @@ export const findMemory = (state: GameState, now: number): { prayer: PrayerRecor
     const rested = countDays(state.memory.at, now);
     if (rested === 0 ? state.memory.isOpened : rested > 0 && rested < MEMORY_REST) return null;
   }
-  const written = state.prayers.filter(prayer => prayer.word);
+  // 誕生日に自分へ宛てた言葉は、次の誕生日まで見せない
+  const written = state.prayers.filter(prayer => prayer.word && prayer.question !== BIRTHDAY.question.text);
   const today = new Date(now);
   const sameDay = (date: Date) => {
     const found = written.filter(prayer => dayKey(prayer.timestamp) === dayKey(date.getTime()));
@@ -608,7 +603,9 @@ export const recordVisit = (
   if (yashiro) kept.unshift(yashiro);
 
   const { state: next, reward } = applyReward(visited, isFirstVisit ? VISIT_CAPITAL.first : VISIT_CAPITAL.again, kept);
-  return { state: syncGoen(next), reward: goen ? { ...reward, goen } : reward, isFirstVisit };
+  // はじめて結んだご縁なら、分身の装いも授かる
+  const wear = goen?.isGrown && goen.level === 1 ? findGoenWear(goen.id)?.id : undefined;
+  return { state: syncGoen(next), reward: { ...reward, ...(goen && { goen }), ...(wear && { wear }) }, isFirstVisit };
 };
 
 // =============================================================================

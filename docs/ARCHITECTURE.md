@@ -18,19 +18,37 @@ public/*.html              利用規約、プライバシーポリシー、お�
 scripts/                   データを作るスクリプトと、Android の動作確認
 android/、ios/             スマホアプリの外側。画面は `npm run app:sync` で `build/` から入れる
 .maestro/                  iPhone の動作確認
+supabase/migrations/       将来のクラウドの表。まだどこにもつないでいない
+scripts/db-test/           その表の決まりの確認
 src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
 ├── components/
 │   ├── common/            どの画面でも使う部品
-│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、provenance（木の来歴とご縁）
+│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、birth（生まれの札）、avatar（分身）、provenance（木の来歴とご縁）
 ├── constants/             部品、報酬、祈りの種類などの数値と文
-├── contracts/             Cairo の試作。アプリからは使っていない
 ├── data/                  大きな神社の様式と特徴
 ├── hooks/                 状態、立体、地図、時計などの React フック
 ├── scene/                 立体の形、光、カメラ。React に依存しない
-├── types/                 型
+├── types/                 型。ledger.ts（台帳と来歴）と billing.ts（課金）は、supabase/ の表と列をそろえる
 └── utils/                 規則、保存、位置、空の計算。React に依存しない
 ```
+
+`useShrineGame` は、祈り、参拝、氏神さまが変わるたびに、別の場所（`shrineLedger`）の台帳にも書き足す。遊びの保存が先で、台帳に書けなくても遊びは止まらない。
+
+## 台帳と課金の土台
+
+いまは端末の中だけで動き、何も送らない。設計の理由は [DESIGN.md](DESIGN.md) の「台帳と来歴」と「課金」にある。
+
+| ファイル | 役目 |
+| --- | --- |
+| `utils/canonical.ts` | 正規化 JSON（RFC 8785）、SHA-256、UUIDv7 |
+| `utils/ledger.ts` | 記録から、できごと、参拝の証拠、来歴を作る純粋な関数。`toUploadRows` が表の行に直す |
+| `utils/ledgerStore.ts` | 台帳の保存と、書き足す順番 |
+| `utils/snapshot.ts` | 言葉などを除いた、クラウド用の控え |
+| `utils/billing.ts` | `hasEntitlement` と、店につなぐ `BillingProvider`。鍵が無ければ `NoopBillingProvider` |
+| `supabase/migrations/` | 上に対応する表、RLS、書き足すだけにする引き金 |
+
+表の列や決まりを変えたら `bash scripts/db-test/run.sh` を走らせる（PostgreSQL 16 以上）。アプリが作った行（`ledger.json`）を実際に入れて確かめる。型と列のずれは `ledger.test.ts` が見つける。
 
 `Library/`、`attached_assets/`、`zeppan-island/` は、このアプリの配備には使っていない。
 
@@ -66,5 +84,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する
