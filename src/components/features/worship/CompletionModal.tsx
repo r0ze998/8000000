@@ -12,7 +12,7 @@ import { findSlip } from '../../../constants/omikuji';
 import { getVisitQuestion } from '../../../constants/ujigami';
 import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
-import { getWear } from '../../../constants/wear';
+import { getWear, THREADS_PER_WEAR } from '../../../constants/wear';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenProgress, IslandId, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord, WearId } from '../../../types';
 import { formatDate, toKanjiNumber } from '../../../utils/formatUtils';
@@ -21,7 +21,9 @@ import { getPresentGuests } from '../../../utils/guests';
 import { canDrawOmikuji, findTreePrayers, getNextLandStage, getNextPrayerGift } from '../../../utils/shrineGame';
 import { getSeason } from '../../../utils/skyUtils';
 import { countVisitDays, getTale, getTie, listVisitWords } from '../../../utils/ujigami';
-import { toggleWear } from '../../../utils/wear';
+import { loadSnapshot } from '../../../utils/billing';
+import { countThreads, listTailorable, toggleWear } from '../../../utils/wear';
+import ThreadMeter from '../avatar/ThreadMeter';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
 import Phrase from '../../common/Phrase';
@@ -48,12 +50,14 @@ interface CompletionModalProps {
   onFind: (id: PartId) => void;
   /** 渡れるようになった小島を見にいく */
   onVisitIsland: (id: IslandId) => void;
+  /** 着替えの画面で、装いを仕立てる */
+  onOpenAvatar: () => void;
   /** 社の中に届いた品を見にいく */
   onOpenRoom: () => void;
   onClose: () => void;
 }
 
-const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onVisitIsland, onOpenRoom, onClose }) => {
+const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onVisitIsland, onOpenAvatar, onOpenRoom, onClose }) => {
   const { title, reward } = completion;
   // 言葉を書き足せるので、いまの記録を読む
   const prayer = completion.prayer && game.state.prayers.find(item => item.id === completion.prayer?.id);
@@ -225,6 +229,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             </div>
           )}
           {reward.wear && game.state.settings.showAvatar && <WearNote id={reward.wear} game={game} />}
+          {reward.thread && game.state.settings.showAvatar && <ThreadNote game={game} onOpen={onOpenAvatar} />}
           {!firstPart && <p className="completion-lead">参拝帳に記録しました</p>}
           {firstPart && getNextLandStage(game.state.culturalCapital) && (
             <p className="completion-lead">文化資本 +{reward.culturalCapital}</p>
@@ -334,6 +339,26 @@ const GoenNote: React.FC<{ goen: GoenProgress }> = ({ goen: { id, shrines, level
       )}
       {next && <small>あと{next.shrines - shrines}社で「{next.suffix}」に育ちます</small>}
     </p>
+  );
+};
+
+/** その日の糸が1本増えたこと。10本そろえば、仕立てにいける */
+const ThreadNote: React.FC<{ game: ShrineGame; onOpen: () => void }> = ({ game, onOpen }) => {
+  const threads = countThreads(game.state);
+  if (!listTailorable(game.state, loadSnapshot()).length) return null;
+  return (
+    <div className="completion-kami completion-wear">
+      <ThreadMeter count={threads} />
+      <p>
+        {threads >= THREADS_PER_WEAR ? '装いを1つ、仕立てられます' : `あと${THREADS_PER_WEAR - threads}本で、装いを1つ仕立てられます`}
+        <b>今日の糸が1本</b>
+      </p>
+      {threads >= THREADS_PER_WEAR && (
+        <button type="button" className="button button-small" onClick={onOpen}>
+          選ぶ
+        </button>
+      )}
+    </div>
   );
 };
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { listPack, PACKS } from '../../../constants/wear';
+import { isInPeriod, listPack, PACKS } from '../../../constants/wear';
 import type { useBilling } from '../../../hooks/useBilling';
 import { WearId } from '../../../types';
 import { PartThumb } from '../../common/PartList';
@@ -18,14 +18,16 @@ const PackList: React.FC<PackListProps> = ({ billing, owned, onTry }) => {
       <h3>装いの組</h3>
       <p>
         {isAvailable
-          ? '一度の買い切りで、くじはありません。'
-          : '販売の準備中です。一度の買い切りで、くじはありません。いまは試着だけできます。'}
+          ? '一度の買い切りで、4つがそろいます。くじはありません。糸で1つずつ仕立てることもできます。'
+          : '販売の準備中です。一度の買い切りで、くじはありません。糸で1つずつ仕立てることもできます。'}
       </p>
       {PACKS.map(({ id, name, note }) => {
         const items = listPack(id);
         const productKey = `pack_${id}`;
         const offer = offers.find(item => item.productKey === productKey);
+        const kept = items.filter(item => owned.has(item.id)).length;
         const isOwned = items.every(item => owned.has(item.id));
+        const isOnSale = items.every(item => isInPeriod(item, Date.now()));
         return (
           <article key={id}>
             <h4>
@@ -39,10 +41,11 @@ const PackList: React.FC<PackListProps> = ({ billing, owned, onTry }) => {
                 </button>
               ))}
             </div>
+            {kept > 0 && !isOwned && <p className="avatar-pack-owned">{items.length}つのうち{kept}つは、もう手もとにあります</p>}
             {isOwned ? (
               <p className="avatar-pack-owned">手もとにあります</p>
             ) : (
-              offer && (
+              offer && isOnSale && (
                 <button type="button" className="button" disabled={isBusy} onClick={() => purchase(productKey)}>
                   {offer.priceText}で求める
                 </button>

@@ -9,6 +9,7 @@ import type { FestivalId } from '../../../constants/festivals';
 import { getGestures } from '../../../constants/manner';
 import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constants/islands';
 import { toRoomPicture } from '../../../constants/room';
+import { THREADS_PER_WEAR } from '../../../constants/wear';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -25,7 +26,8 @@ import { getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting } from '.
 import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import type { Act } from '../../../utils/stroll';
-import { getShownAvatar } from '../../../utils/wear';
+import { loadSnapshot } from '../../../utils/billing';
+import { countThreads, getShownAvatar, listTailorable } from '../../../utils/wear';
 import {
   canPlaceAt,
   countGoen,
@@ -74,6 +76,9 @@ interface MyShrineProps {
   foundPart: PartId | null;
   /** 開いたときに渡る小島 */
   initialIsland?: IslandId | null;
+  /** 着替えの画面を開いている */
+  isAvatarOpen: boolean;
+  onOpenAvatar: (isOpen: boolean) => void;
   /** 社の中に入っている */
   isRoomOpen: boolean;
   onOpenRoom: (isOpen: boolean) => void;
@@ -131,6 +136,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
   selectedPart,
   foundPart,
   initialIsland,
+  isAvatarOpen,
+  onOpenAvatar,
   isRoomOpen,
   onOpenRoom,
   onSelectPart,
@@ -158,13 +165,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const [isAvatarFocused, setIsAvatarFocused] = useState(false);
-  const [isAvatarOpen, setIsAvatarOpen] = useState(false);
   const [act, setAct] = useState<Act>({ kind: 'stand' });
   const foundShrine = state.islands.shrines.find(({ partId }) => partId === foundPart);
   const [islandId, setIslandId] = useState<IslandId | null>(initialIsland ?? foundShrine?.islandId ?? null);
   const [islandSlot, setIslandSlot] = useState<number | null>(foundShrine?.slot ?? null);
   const [islandGuest, setIslandGuest] = useState<GuestId | null>(null);
-  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart && !initialIsland && !isRoomOpen);
+  const [isOpening] = useState(() => !hasOpened && !selectedPart && !foundPart && !initialIsland && !isRoomOpen && !isAvatarOpen);
   useEffect(() => {
     hasOpened = true;
   }, []);
@@ -297,8 +303,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusCell(target);
   };
 
-  const { avatar: savedAvatar, visits, settings } = state;
-  const avatar = useMemo(() => getShownAvatar({ avatar: savedAvatar, visits, settings }), [savedAvatar, visits, settings]);
+  const { avatar: savedAvatar, visits, tailored, settings } = state;
+  const avatar = useMemo(() => getShownAvatar({ avatar: savedAvatar, visits, tailored, settings }), [savedAvatar, visits, tailored, settings]);
   const gestures = useMemo(() => getGestures(settings, ujigami), [settings, ujigami]);
   const today = dayKey(time);
   const isTraveling = useMemo(() => visits.some(visit => dayKey(visit.timestamp) === today), [visits, today]);
@@ -543,6 +549,11 @@ const MyShrine: React.FC<MyShrineProps> = ({
         onOpen: () => onOpenRoom(true)
       };
     }
+    // 糸がはじめてそろったときだけ知らせる。貯めておく人を急かさない
+    const [firstWear] = avatar && !tailored.length && countThreads(state) >= THREADS_PER_WEAR ? listTailorable(state, loadSnapshot()) : [];
+    if (firstWear) {
+      return { picture: `wear-${firstWear}`, lead: `糸が${THREADS_PER_WEAR}本そろいました`, title: '装いを仕立てる', onOpen: () => onOpenAvatar(true) };
+    }
     const [coming] = listUpcomingRoomItems(state, 2);
     if (coming && !hasPrayedOn(state, time)) {
       return { picture: toRoomPicture(coming.item.id), lead: `あと${coming.rest}日手を合わせると、社の中に`, title: coming.item.name, onOpen: () => onPray() };
@@ -747,7 +758,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
               </b>
               {describeAct()}
             </p>
-            <button type="button" className="button button-small" onClick={() => setIsAvatarOpen(true)}>
+            <button type="button" className="button button-small" onClick={() => onOpenAvatar(true)}>
               着替える
             </button>
           </div>
@@ -965,7 +976,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           onClose={() => setIsKoyomiOpen(false)}
         />
       )}
-      {isAvatarOpen && <AvatarModal game={game} onExplore={onExplore} onClose={() => setIsAvatarOpen(false)} />}
+      {isAvatarOpen && <AvatarModal game={game} onExplore={onExplore} onClose={() => onOpenAvatar(false)} />}
       {isBirthOpen && <BirthModal game={game} now={now} onClose={() => setIsBirthOpen(false)} />}
       {book && (
         <GuestBook

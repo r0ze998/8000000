@@ -496,6 +496,8 @@ export interface GameState {
   /** 小島に祀った社と、付け替えた島の名 */
   islands: { shrines: IslandShrine[]; names: Partial<Record<IslandId, string>> };
   room: Room;
+  /** 糸で仕立てた装い。仕立てた順 */
+  tailored: WearId[];
   /** 木に付けた名前 */
   treeNames: Record<TreeId, string>;
   bookmarks: Bookmark[];
@@ -531,6 +533,8 @@ export interface Reward {
   goen?: GoenProgress;
   /** 社の中に、新しく届いた品 */
   roomItems?: RoomItemId[];
+  /** 装いを仕立てる糸が1本届いた。その日の1度目だけ */
+  thread?: true;
   /** この参拝で渡れるようになった小島 */
   island?: IslandId;
   /** はじめて結んだご縁から授かった、分身の装い */

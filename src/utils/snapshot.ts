@@ -26,6 +26,7 @@ export const sanitizeGameState = async (state: GameState, secret: string): Promi
     // 島に付けた名は、木の名と同じく送らない
     islands: { shrines: state.islands.shrines, names: {} },
     room: state.room,
+    tailored: state.tailored,
     visits: state.visits.map(({ id, shrineId, shrineName, address, timestamp, wishedAt }) => ({
       id,
       shrineId,

@@ -30,6 +30,13 @@
   text-align: center;
 }
 
+/* 低い画面では、一覧の見える分を残す */
+@media (max-height: 640px) {
+  .avatar-stage {
+    height: 144px;
+  }
+}
+
 .avatar-view {
   position: absolute;
   inset: 0;
@@ -191,6 +198,51 @@
 .avatar-packs > p {
   color: var(--surface-sub);
   font-size: 12px;
+}
+
+/* 糸の数と、仕立てるボタン */
+.avatar-threads {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.avatar-threads b {
+  display: block;
+  font-size: 15px;
+}
+
+.avatar-tailor {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+}
+
+.avatar-tailor p {
+  grid-column: 1 / -1;
+}
+
+.thread-meter {
+  flex: none;
+}
+
+.thread-meter .frame {
+  fill: none;
+  stroke: #a97a4a;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.thread-meter .rest {
+  stroke: color-mix(in srgb, var(--surface-sub) 34%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 1 3;
+}
+
+.thread-meter .thread {
+  stroke-width: 3;
+  stroke-linecap: round;
 }
 
 .avatar-slot h3,

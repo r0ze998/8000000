@@ -78,6 +78,7 @@ export const createInitialState = (): GameState => ({
   placed: [],
   islands: { shrines: [], names: {} },
   room: { items: {}, seen: [] },
+  tailored: [],
   visits: [],
   prayers: [],
   treeNames: {},

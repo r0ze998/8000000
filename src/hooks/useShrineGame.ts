@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, PartId, Reward, Ritual, RoomItemId, RoomPlace, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
@@ -12,6 +12,8 @@ import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
 import { isMemorialShrine } from '../constants/memorialShrines';
 import * as room from '../utils/room';
 import * as rules from '../utils/shrineGame';
+import { loadSnapshot } from '../utils/billing';
+import { countThreads, tailorWear } from '../utils/wear';
 import * as ujigami from '../utils/ujigami';
 
 /** 境内と記録の状態。変わるたびに端末へ保存する。App で1度だけ使い、props で配る */
@@ -61,10 +63,12 @@ export function useShrineGame() {
       if (result) commit(result.state);
       return result;
     };
-    /** この祈りか参拝で、社の中に届いた品を添える */
-    const withRoomItems = <T extends { state: GameState; reward: Reward }>(result: T | null): T | null => {
+    /** この祈りか参拝で届いた、社の中の品と糸を添える */
+    const withArrivals = <T extends { state: GameState; reward: Reward }>(result: T | null): T | null => {
       const roomItems = result ? room.findArrivedItems(current(), result.state) : [];
-      return result && roomItems.length ? { ...result, reward: { ...result.reward, roomItems } } : result;
+      if (!result) return null;
+      const hasThread = countThreads(result.state) > countThreads(current());
+      return { ...result, reward: { ...result.reward, ...(roomItems.length && { roomItems }), ...(hasThread && { thread: true as const }) } };
     };
     return {
       placePart: (id: PartId, x: number, y: number) => {
@@ -92,6 +96,11 @@ export function useShrineGame() {
       /** 生まれた日を決める。null なら消す */
       setBirth: (date: Pick<Birth, 'year' | 'month' | 'date'> | null) =>
         commit({ ...current(), birth: date && { ...date, seenYear: getStarYear(Date.now()) } }),
+      tailorWear: (id: WearId) => {
+        const before = current();
+        commit(tailorWear(before, id, loadSnapshot()));
+        return current() !== before;
+      },
       setAvatar: (avatar: Avatar) => commit({ ...current(), avatar }),
       /** 年の星が替わったことを見た */
       seeTurn: () => {
@@ -105,13 +114,13 @@ export function useShrineGame() {
       noteMemory: (isOpened: boolean) => commit(rules.noteMemory(current(), Date.now(), isOpened)),
       startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
         commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),
-      completeRitual: (ritual: Ritual) => commitResult(withRoomItems(rules.completeRitual(current(), ritual))),
+      completeRitual: (ritual: Ritual) => commitResult(withArrivals(rules.completeRitual(current(), ritual))),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
-      completePrayer: () => commitResult(withRoomItems(rules.completePrayer(current(), Date.now()))),
+      completePrayer: () => commitResult(withArrivals(rules.completePrayer(current(), Date.now()))),
       recordVisit: (shrine: Shrine, reading?: ArrivalReading) => {
         const visited = rules.recordVisit(current(), shrine, Date.now());
         // 慰霊の神社では何も授からない
-        const result = isMemorialShrine(shrine.name) ? visited : withRoomItems(visited);
+        const result = isMemorialShrine(shrine.name) ? visited : withArrivals(visited);
         const visit = result?.state.visits[result.state.visits.length - 1];
         if (result && visit) commit(result.state, reading && { arrival: { visitId: visit.id, reading } });
         return result;

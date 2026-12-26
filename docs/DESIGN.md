@@ -1,4 +1,4 @@
-# 8000000 設計メモ（v3.14）
+# 8000000 設計メモ（v3.15）
 
 祈りと参拝で、自分の神社を育てるアプリ。中心の流れは1つだけにした。
 
@@ -280,13 +280,27 @@
 | 手に入れ方 | 点数 | 決まり |
 | --- | --- | --- |
 | ご縁をはじめて結ぶ | 21 | 21のご縁に1つずつ。お稲荷さんなら狐の面、天神さまなら梅の枝。前の参拝の分も、記録からさかのぼって授かる |
-| 買い切りの組 | 12 | 祭りの日、街歩き、四季の装いの3組に4つずつ。杜の会の会員は、続けているあいだ3組とも着られる |
+| 糸で仕立てるか、買い切りの組 | 12 | 糸10本で好きな1つ。組で求めると4つがそろう。祭りの日、街歩き、四季の装いの3組に4つずつ。杜の会の会員は、続けているあいだ3組とも着られる |
 
 - 見た目だけのもので、強さや珍しさの差はない。くじにもしない。
 - 参拝で授かるものは売らない。売るものは、参拝では授からない。お守りなど、神社の授与品にあたるものは作らない。
 - 手もとに無い装いも、姿の画面で試着できる。決めるときに外れる。
-- 持っている装いは保存しない。授かった分は参拝の記録から、買った分は店で確かめた結果から、毎回数える（`src/utils/wear.ts`）。
+- 持っている装いは、授かった分は参拝の記録から、買った分は店で確かめた結果から、毎回数える（`src/utils/wear.ts`）。保存するのは、糸で仕立てた分だけ（`tailored`）。
 - 面は頭の横に掛ける。「顔にかぶる」にすると、祈るとき以外は顔に着ける。
+
+**糸**は、祈るか参拝した日に1本届く。
+
+- 1日に1本まで。慰霊の神社への参拝では届かない。続けた日数は見ず、休んでも減らず、期限もない。前の版で手を合わせた日の分も届いている。
+- 残りの数は保存しない。手を合わせた日の通算から、仕立てた数×10を引いて出すので、記録とずれない。
+- 糸は売らない。売ると、毎日の祈りの値段を決めることになる。参拝で授かる装いにも使えない。行った人だけのものにする。
+- 仕立てる前にもう一度確かめる。仕立てた装いは、糸に戻せない。
+- そろったことを境内で知らせるのは、はじめの1回だけ。あとは祈りを終えた画面で伝え、貯めておく人を急かさない。
+
+**品を増やすとき**は、`src/constants/wear.ts` の1点ごとに決める。
+
+- `isPaidOnly`: 組を求めたときだけ手に入り、糸では仕立てられない。見た目だけの違いにとどめる。
+- `period`: 新しく手に入れられる期間。毎年めぐってくる形だけを用意し、二度と手に入らないものは作らない。手に入れた装いは、期間の外でも着られる。
+- いまの12点には、どちらも付けていない。
 
 ## 慰霊の神社
 
@@ -351,6 +365,7 @@
 | UUIDv7 | [uuidv7](https://github.com/LiosK/uuidv7)、[uuid](https://github.com/uuidjs/uuid)、[postgres-uuidv7-sql](https://github.com/dverite/postgres-uuidv7-sql) | 自作。時刻のうしろを数えて、同じミリ秒でも並びを守る考え方を参考にした |
 | 課金 | [purchases-capacitor](https://github.com/RevenueCat/purchases-capacitor)、[capacitor-native-purchases](https://github.com/Cap-go/capacitor-native-purchases)、[capacitor-revenuecat-supabase-starter](https://github.com/ujockn/capacitor-revenuecat-supabase-starter) | purchases-capacitor を差し込める形だけを作った。鍵が決まるまで、部品は入れない |
 | 分身 | [hinagata](https://github.com/saori-subaru/hinagata)、[three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion)、神さまの姿で比べた3つ | 自作。骨組みに服を貼るのではなく、頭、胴、裾、腕、足を別々に組んで関節で回す。装いは、付ける部分の子にするだけで動きについてくる |
+| 糸の交換 | [Habitica](https://github.com/HabitRPG/habitica)（説明だけを見た） | 自作。習慣を貨幣に替えて品と引き換える考え方は同じ。体力が減る罰、くじ、貨幣の販売は取り入れない |
 | 装いの着せ替え | [r3f-ultimate-character-configurator](https://github.com/wass08/r3f-ultimate-character-configurator)、[human-studio-community](https://github.com/buicongnguyen/human-studio-community)（どちらも説明だけを見た） | 自作。作り込んだ人体の模型に部品を重ねる作りで、手続きで描く小さな人形には合わない。1か所に1つだけ着ける考え方は同じ |
 | 多数の印 | Leaflet.markercluster、PruneCluster、supercluster | supercluster |
 

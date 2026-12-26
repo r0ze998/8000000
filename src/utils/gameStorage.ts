@@ -14,6 +14,7 @@ import { getRoomItem, isRoomItemId, isRoomPlace } from '../constants/room';
 import { findSlip, OMIKUJI } from '../constants/omikuji';
 import { LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
 import { isTreeId } from '../constants/trees';
+import { getWear, isTailorable, isWearId } from '../constants/wear';
 import {
   ActivePrayer,
   AwayPhoto,
@@ -202,6 +203,9 @@ export const parseGameState = (value: unknown): GameState | null => {
       }),
     islands: cleanIslands(value.islands),
     room: cleanRoom(value.room),
+    tailored: list(value.tailored)
+      .filter(isWearId)
+      .filter((id, i, all) => isTailorable(getWear(id)) && all.indexOf(id) === i),
     visits: list(value.visits).filter(isVisit).map(cleanVisit),
     prayers: list(value.prayers).filter(isPrayer).map(cleanPrayer),
     treeNames: Object.fromEntries(
