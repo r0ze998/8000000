@@ -35,24 +35,28 @@ const scheduleDaily = (hour: number) =>
     ]
   });
 
-/** 毎日の時刻を決める。null でやめる。通知が許可されていなければ false */
-export const setReminderHour = async (hour: number | null): Promise<boolean> => {
+/** 毎日の時刻を決める。null でやめる。通知が許可されていなければ false。isResting なら覚えるだけで、まだ鳴らさない */
+export const setReminderHour = async (hour: number | null, isResting: boolean): Promise<boolean> => {
   await cancel(DAILY_ID);
   if (hour !== null) {
     if ((await LocalNotifications.requestPermissions()).display !== 'granted') {
       saveToLocalStorage(STORAGE_KEYS.REMINDER, null);
       return false;
     }
-    await scheduleDaily(hour);
+    if (!isResting) await scheduleDaily(hour);
   }
   saveToLocalStorage(STORAGE_KEYS.REMINDER, hour);
   return true;
 };
 
-/** 端末を替えたあとなど、設定だけが残っているときに予約し直す */
-export const syncReminder = (): void => {
+/** 端末を替えたあとなど、設定だけが残っているときに予約し直す。忌中のあいだは止める */
+export const syncReminder = (isResting: boolean): void => {
   const hour = loadReminderHour();
   if (!isNative() || hour === null) return;
+  if (isResting) {
+    quietly(cancel(DAILY_ID));
+    return;
+  }
   quietly(isAllowed().then(allowed => (allowed ? scheduleDaily(hour) : undefined)));
 };
 

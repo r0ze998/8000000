@@ -1,0 +1,98 @@
+.visit-scene {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--sky);
+  color: var(--ink);
+  overflow: hidden;
+  transition: opacity 0.35s;
+  animation: visit-scene-in 0.45s ease both;
+}
+
+.visit-scene.leaving {
+  opacity: 0;
+}
+
+.visit-scene::backdrop {
+  background: transparent;
+}
+
+.visit-scene-stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+
+.visit-scene.ready .visit-scene-stage {
+  opacity: 1;
+}
+
+.visit-scene header {
+  position: absolute;
+  top: calc(56px + env(safe-area-inset-top));
+  right: 24px;
+  left: 24px;
+  text-align: center;
+}
+
+/* 高い木に重なっても読めるよう、空の色でふちどる */
+.visit-scene header > * {
+  text-shadow: 0 0 6px var(--halo), 0 0 14px var(--halo), 0 0 22px var(--halo);
+}
+
+.visit-scene {
+  --halo: #a9dcee;
+}
+
+[data-sky='dawn'] .visit-scene {
+  --halo: #e0d5e8;
+}
+
+[data-sky='dusk'] .visit-scene {
+  --halo: #54568f;
+}
+
+[data-sky='night'] .visit-scene {
+  --halo: #0c1533;
+}
+
+.visit-scene header p {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.visit-scene h1 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.visit-scene > button {
+  position: absolute;
+  bottom: calc(32px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+@media (max-height: 520px) {
+  .visit-scene header {
+    top: calc(12px + env(safe-area-inset-top));
+  }
+
+  .visit-scene > button {
+    bottom: 12px;
+  }
+}
+
+@keyframes visit-scene-in {
+  from {
+    opacity: 0;
+  }
+}

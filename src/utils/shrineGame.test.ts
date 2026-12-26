@@ -1,4 +1,3 @@
-import { ORNAMENT_POOL } from '../constants/shrineParts';
 import { GameState, Shrine } from '../types';
 import { parseGameState } from './gameStorage';
 import {
@@ -8,6 +7,9 @@ import {
   countPrayedDays,
   createInitialState,
   drawOmikuji,
+  keepOmikuji,
+  listSlips,
+  tieOmikuji,
   getLandStage,
   grantMissingYashiro,
   placePart,
@@ -62,7 +64,7 @@ describe('境内', () => {
   });
 
   test('文化資本で広がる', () => {
-    expect([0, 99, 100, 300, 700, 1500, 9999].map(n => getLandStage(n).radius)).toEqual([2, 2, 3, 4, 5, 6, 6]);
+    expect([0, 99, 100, 300, 700, 1500, 3999, 4000].map(n => getLandStage(n).radius)).toEqual([2, 2, 3, 4, 5, 6, 6, 7]);
   });
 });
 
@@ -75,8 +77,9 @@ describe('祈り', () => {
     const result = completePrayer(state, now + 600000);
     expect(result?.reward).toEqual({
       culturalCapital: 20,
-      parts: [expect.stringMatching(/^tree-sakura1-07-/), 'path-1'],
+      parts: [expect.stringMatching(/^tree-sakura1-07-/), 'gravel-1'],
       grownTo: null,
+      prayedDays: { count: 1, gifts: [] },
       tree: { id: result?.reward.parts[0], isNew: true, isGrown: true, isPromoted: false }
     });
     expect(completePrayer(result!.state, now + 600001)).toBeNull();
@@ -136,24 +139,32 @@ describe('おみくじ', () => {
     const { state } = visit(createInitialState(), 'a', now);
     const drawn = drawOmikuji(state, now, () => 0)!;
     expect(drawn.result.rank).toBe('大吉');
-    expect(drawn.parts).toHaveLength(1);
     expect(canDrawOmikuji(drawn.state, now)).toBe(false);
     expect(canDrawOmikuji(drawn.state, at(6, 11))).toBe(false);
   });
 
-  test('小物が添えられるのは大吉と中吉だけ。持ちすぎると、もう増えない', () => {
+  test('どの運勢でも、もらえる品は同じ。はじめて結ぶときだけ、結び所を授かる', () => {
     const { state } = visit(createInitialState(), 'a', at(6, 10));
-    const all = Array.from({ length: 200 }, (_, i) => drawOmikuji(state, at(6, 10), () => i / 200)!);
-    all.forEach(({ result, parts }) => expect(parts).toHaveLength(['大吉', '中吉', '凶'].includes(result.rank) ? 1 : 0));
-    const inventory = Object.fromEntries(ORNAMENT_POOL.map(id => [id, 6]));
-    expect(drawOmikuji({ ...state, inventory }, at(6, 10), () => 0)?.parts).toEqual([]);
+    [0, 0.5, 0.999].forEach(luck => {
+      const drawn = drawOmikuji(state, at(6, 10), () => luck)!;
+      expect(drawn.state.inventory).toEqual(state.inventory);
+      const tied = tieOmikuji(drawn.state)!;
+      expect(tied.parts).toEqual(['musubi-1']);
+      expect(tied.state).toMatchObject({ tiedSlips: 1, slips: [], omikuji: { fate: 'tied' } });
+      // 1枚は1度しか結べない
+      expect(tieOmikuji(tied.state)).toBeNull();
+      expect(keepOmikuji(tied.state)).toBe(tied.state);
+    });
   });
 
-  test('凶の日は結び所を授かる', () => {
-    const { state } = visit(createInitialState(), 'a', at(6, 10));
-    const drawn = drawOmikuji(state, at(6, 10), () => 0.999)!;
-    expect(drawn.result.rank).toBe('凶');
-    expect(drawn.parts).toEqual(['musubi-1']);
+  test('持ち帰った紙も、決めずに閉じた紙も、次を引いたあとに残る', () => {
+    const { state } = visit(visit(createInitialState(), 'a', at(6, 10)).state, 'a', at(6, 11));
+    const first = drawOmikuji(state, at(6, 10), () => 0)!.state;
+    const kept = keepOmikuji(first);
+    expect(listSlips(first)).toHaveLength(1);
+    expect(listSlips(kept)).toHaveLength(1);
+    expect(listSlips(drawOmikuji(first, at(6, 11), () => 0)!.state)).toHaveLength(2);
+    expect(listSlips(drawOmikuji(kept, at(6, 11), () => 0)!.state)).toHaveLength(2);
   });
 });
 

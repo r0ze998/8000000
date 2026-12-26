@@ -6,8 +6,10 @@ import { KamiId, Ujigami } from '../../../types';
 import { formatDate } from '../../../utils/formatUtils';
 import { getKouIndex } from '../../../utils/koyomi';
 import { canBeUjigami, countVisitDays, describeReading, getTie, listVisitsTo, listVisitWords } from '../../../utils/ujigami';
+import { describeRule, getNextRuleDay, getUjigamiRule, isRuleDay } from '../../../utils/matsuri';
 import Icon from '../../common/Icon';
 import Modal from '../../common/Modal';
+import MonthDayForm from '../../common/MonthDayForm';
 import { PartThumb } from '../../common/PartList';
 import Phrase from '../../common/Phrase';
 import YearRing from '../../common/YearRing';
@@ -243,6 +245,8 @@ const Book: React.FC<BookProps> = ({ game, onRechoose, onExplore, onOpenShrine }
         <p>{next ? `あと${next.days - days}日のお参りで、${next.gain}` : '小島から境内へ、橋が架かりました'}</p>
       </section>
 
+      <FestivalSection game={game} />
+
       {words.length > 0 && (
         <section>
           <h3>この社に残した言葉</h3>
@@ -273,6 +277,41 @@ const Book: React.FC<BookProps> = ({ game, onRechoose, onExplore, onOpenShrine }
         神さまの姿はアプリの想像です。由緒は社でお確かめください。
       </p>
     </>
+  );
+};
+
+/** 例祭の日。分からない社は、境内の掲示を見て入れてもらう */
+const FestivalSection: React.FC<{ game: ShrineGame }> = ({ game }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const now = Date.now();
+  const rule = getUjigamiRule(game.state);
+  const next = rule ? getNextRuleDay(rule, now) : null;
+  const own = game.state.ujigami?.festival;
+  const isToday = rule !== '' && isRuleDay(rule, now);
+  return (
+    <section>
+      <h3>例祭</h3>
+      {isEditing ? (
+        <MonthDayForm
+          initial={own ?? (next !== null ? { month: new Date(next).getMonth() + 1, date: new Date(next).getDate() } : { month: 10, date: 1 })}
+          onSave={day => {
+            game.setUjigamiFestival(day);
+            setIsEditing(false);
+          }}
+        />
+      ) : (
+        <>
+          <p className="ujigami-festival">
+            {isToday ? <b>今日は例祭です</b> : rule ? <b>{describeRule(rule)}</b> : 'その社で、一年でいちばん大切な祭りの日です。境内の掲示で確かめて、入れておけます。'}
+          </p>
+          {rule && <p>{own ? '入れた日に、小島へ幟が立ちます。' : '日取りや時刻は変わることがあります。出かける前に、社の案内でお確かめください。'}</p>}
+          <div className="ujigami-links">
+            <button type="button" className="button button-small" onClick={() => setIsEditing(true)}>{rule ? '日を直す' : '日を入れる'}</button>
+            {own && <button type="button" className="button button-small button-plain" onClick={() => game.setUjigamiFestival(null)}>入れた日を消す</button>}
+          </div>
+        </>
+      )}
+    </section>
   );
 };
 

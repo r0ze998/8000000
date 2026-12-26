@@ -3,6 +3,9 @@ import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { parseTree, TREE_STAGES, TreeLook } from '../constants/trees';
 import { BasicPartId, PartId, Season, TreeSpecies } from '../types';
+import {
+  drawFuji, drawGravel, drawKagami, drawKikyo, drawMikoshi, drawMoss, drawNanohana, drawSuisen, drawTaiko, drawTakara, drawTsukubai
+} from './gifts';
 import { drawGoen } from './goen';
 import { ModelBuilder } from './modelBuilder';
 import { createRandom } from './noise';
@@ -453,7 +456,7 @@ type TreeKind = `${TreeSpecies}-${1 | 2}`;
 /** 木の種類を代表する1本。遠くの島や、種類の見本に使う */
 const SAMPLE_SEEDS: Record<TreeSpecies, number> = { sakura: 21, maple: 34, pine: 11, cedar: 41, bamboo: 5 };
 
-const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void> = {
+const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder, hung?: number) => void> = {
   'path-1': b => {
     const random = createRandom(3);
     const tones = ['#cfcabb', '#beb9a9', '#d9d4c6', '#c7c2b1', '#d2ccbb'];
@@ -547,8 +550,10 @@ const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void
       b.leaves(at, [0.1, 0.082, 0.1], { count: 62, leaf: [0.036, 0.036], colors: tones[i % 4] as LeafColors, random, core: 0.9, snow: 0.5 })
     );
   },
-  'ema-1': b => {
+  'ema-1': (b, hung = Infinity) => {
     const random = createRandom(9);
+    // はじめから少しは掛かっていて、自分の絵馬がその間に増える
+    const isHung = ([5, 14, 3, 10, 1, 17, 8, 12, 0, 6, 15, 4, 11, 2, 9, 16, 7, 13] as number[]).slice(0, 5 + hung);
     [-1, 1].forEach(x => {
       b.box(0.1, 0.04, 0.14, C.stone, { at: [x * 0.38, 0.02, 0] });
       b.box(0.05, 0.74, 0.05, C.timber, { at: [x * 0.38, 0.4, 0] });
@@ -559,6 +564,7 @@ const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void
         const tilt = (random() - 0.5) * 0.3;
         const z = 0.03 + random() * 0.016;
         const pick = (row + i) % 3;
+        if (!isHung.includes(row * 6 + i)) return;
         // 屋根形の板と、赤い紐、筆のあと
         b.box(0.098, 0.066, 0.012, pick ? C.hinokiLight : C.hinoki, { at: [x, y + 0.042, z], turn: [0, 0, tilt] });
         b.add(new THREE.CylinderGeometry(0.056, 0.056, 0.012, 3), C.hinokiLight, { at: [x, y + 0.083, z], size: [1, 1, 0.55], turn: [Math.PI / 2, 0, tilt + Math.PI] });
@@ -569,22 +575,25 @@ const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void
     );
     shrineRoof(b, { span: 0.4, length: 0.98, height: 0.17, y: 0.79 });
   },
-  'musubi-1': b => {
+  'musubi-1': (b, hung = Infinity) => {
     const random = createRandom(13);
+    const isHung = (row: number, i: number) => ((row * 13 + i) * 16) % 39 < 12 + hung;
     [-1, 1].forEach(x => {
       b.cylinder(0.05, 0.06, 0.04, C.stone, { at: [x * 0.36, 0.02, 0] }, 10);
       b.cylinder(0.026, 0.028, 0.7, C.vermilion, { at: [x * 0.36, 0.37, 0], ground: true }, 12);
       b.ball(0.034, C.gold, { at: [x * 0.36, 0.745, 0] }, 10);
     });
     b.box(0.78, 0.034, 0.04, C.vermilion, { at: [0, 0.68, 0], snow: true });
-    [0.2, 0.36, 0.52].forEach(y => {
+    [0.2, 0.36, 0.52].forEach((y, row) => {
       b.cylinder(0.007, 0.007, 0.72, C.rope, { at: [0, y + 0.05, 0], turn: [0, 0, Math.PI / 2] }, 6);
       for (let i = 0; i < 13; i += 1) {
         const x = -0.31 + i * 0.052 + (random() - 0.5) * 0.012;
         const tilt = (random() - 0.5) * 0.5;
         const paper = i % 5 === 2 ? '#fbdede' : '#fffdf7';
+        const drops = [random(), random()];
+        if (!isHung(row, i)) continue;
         b.ball(0.017, paper, { at: [x, y + 0.05, 0.004], size: [0.9, 1, 1.1], ground: true }, 6);
-        [-1, 1].forEach(side => b.box(0.017, 0.07 + random() * 0.03, 0.006, paper, { at: [x + side * 0.012, y + 0.004, side * 0.012], turn: [0, side * 0.4, tilt + side * 0.2], ground: true }));
+        [-1, 1].forEach((side, k) => b.box(0.017, 0.07 + (drops[k] as number) * 0.03, 0.006, paper, { at: [x + side * 0.012, y + 0.004, side * 0.012], turn: [0, side * 0.4, tilt + side * 0.2], ground: true }));
       }
     });
   },
@@ -621,6 +630,17 @@ const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void
       shide(b, Math.sin(a) * 0.232, 0.45, Math.cos(a) * 0.232, 1.15, a);
     }
   },
+  'gravel-1': drawGravel,
+  'moss-1': drawMoss,
+  'nanohana-1': drawNanohana,
+  'kikyo-1': drawKikyo,
+  'suisen-1': drawSuisen,
+  'tsukubai-1': drawTsukubai,
+  'taiko-1': drawTaiko,
+  'fuji-1': drawFuji,
+  'kagami-1': drawKagami,
+  'mikoshi-1': drawMikoshi,
+  'takara-1': drawTakara,
 };
 
 const getSample = (id: PartId): TreeLook | null => {
@@ -629,7 +649,8 @@ const getSample = (id: PartId): TreeLook | null => {
   return seed ? { species, variety: 0, height: 4, seed, growth: TREE_STAGES[grade === '2' ? 2 : 1].growth } : null;
 };
 
-export const buildPart = (id: PartId, season: Season): ModelBuilder => {
+/** hung は、絵馬や結び所に自分で掛けた数。渡さなければ、いっぱいに掛かった姿 */
+export const buildPart = (id: PartId, season: Season, hung?: number): ModelBuilder => {
   const builder = new ModelBuilder(season === 'winter');
   const shrine = getGreatShrine(id);
   const goen = parseGoenPart(id);
@@ -637,7 +658,7 @@ export const buildPart = (id: PartId, season: Season): ModelBuilder => {
   if (shrine) drawYashiro(builder, shrine);
   else if (goen) drawGoen(builder, goen.goen, goen.level);
   else if (tree) drawTree(builder, tree);
-  else BUILDERS[id as keyof typeof BUILDERS](builder);
+  else BUILDERS[id as keyof typeof BUILDERS](builder, hung);
   return builder;
 };
 

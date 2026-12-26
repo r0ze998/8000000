@@ -62,3 +62,7 @@ appId: app.yaoyorozu.shrine
 - tapOn:
     text: "閉じる"
     index: 0
+# 右上の印で閉じられること。前に、絵の光が重なって押せなかった
+- extendedWaitUntil:
+    visible: "参拝帳"
+    timeout: 15000

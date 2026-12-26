@@ -1,0 +1,158 @@
+.arrival-guide {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--sky);
+  color: var(--ink);
+  overflow: hidden auto;
+  animation: arrival-in 0.45s ease both;
+}
+
+.arrival-guide::backdrop {
+  background: transparent;
+}
+
+/* お参りの間は、手もとで光らないように沈める */
+.arrival-guide.away {
+  background: #0b1127;
+  color: #dfe6f7;
+  transition: background 0.6s;
+}
+
+.arrival-guide.away > :first-child {
+  display: none;
+}
+
+.arrival-body {
+  position: relative;
+  display: grid;
+  align-content: safe center;
+  gap: 20px;
+  width: min(100%, 460px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: calc(28px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+  animation: arrival-in 0.5s ease both;
+}
+
+.arrival-body header {
+  text-align: center;
+}
+
+.arrival-body header p {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.arrival-body h1 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.arrival-body ol {
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  list-style: none;
+}
+
+.arrival-body li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 8px 18px 8px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.arrival-body li + li {
+  border-top: 1px solid var(--line);
+}
+
+.arrival-body li b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.arrival-note {
+  font-size: 13px;
+}
+
+.arrival-body footer {
+  display: grid;
+  gap: 6px;
+}
+
+.arrival-body footer .button-plain {
+  color: inherit;
+}
+
+.arrival-quiet {
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.arrival-quiet p {
+  font-size: 15px;
+}
+
+.arrival-quiet footer {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.arrival-guide.away .button {
+  background: #1b2547;
+  color: #dfe6f7;
+}
+
+@media (max-height: 640px) {
+  .arrival-body {
+    gap: 12px;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .arrival-body h1 {
+    font-size: 26px;
+  }
+
+  .arrival-body li {
+    grid-template-columns: 52px 1fr;
+    min-height: 66px;
+    padding: 4px 14px 4px 10px;
+    font-size: 13px;
+  }
+
+  .arrival-body li .part-thumb {
+    width: 52px !important;
+    height: 52px !important;
+  }
+
+  .arrival-body li b {
+    font-size: 17px;
+  }
+
+  .arrival-quiet > .part-thumb {
+    width: 130px !important;
+    height: 130px !important;
+  }
+}
+
+@keyframes arrival-in {
+  from {
+    opacity: 0;
+  }
+}

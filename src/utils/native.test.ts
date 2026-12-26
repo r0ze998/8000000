@@ -4,7 +4,7 @@ import { Preferences } from '@capacitor/preferences';
 import { STORAGE_KEYS } from '../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
 import { restoreFromDevice } from './native';
-import { loadReminderHour, notifyPrayerEnd, setReminderHour } from './reminders';
+import { loadReminderHour, notifyPrayerEnd, setReminderHour, syncReminder } from './reminders';
 
 jest.mock('@capacitor/preferences', () => ({ Preferences: { get: jest.fn(), set: jest.fn() } }));
 jest.mock('@capacitor/local-notifications', () => ({
@@ -70,13 +70,25 @@ test('ブラウザでは端末の機能に触れない', async () => {
 });
 
 test('毎日のお知らせは、許可されたときだけ予約して覚える', async () => {
-  expect(await setReminderHour(7)).toBe(true);
+  expect(await setReminderHour(7, false)).toBe(true);
   expect(loadReminderHour()).toBe(7);
   expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
 
   isGranted = false;
-  expect(await setReminderHour(18)).toBe(false);
+  expect(await setReminderHour(18, false)).toBe(false);
   expect(loadReminderHour()).toBeNull();
+  expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
+});
+
+test('忌中のあいだは、時刻だけ覚えて鳴らさず、明けたら予約し直す', async () => {
+  expect(await setReminderHour(7, true)).toBe(true);
+  expect(loadReminderHour()).toBe(7);
+  expect(LocalNotifications.schedule).not.toHaveBeenCalled();
+  syncReminder(true);
+  await flush();
+  expect(LocalNotifications.schedule).not.toHaveBeenCalled();
+  syncReminder(false);
+  await flush();
   expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
 });
 

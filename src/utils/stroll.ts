@@ -40,6 +40,10 @@ export const isGate = (id: PartId) => GATES.includes(id);
 /** 下で休める木 */
 export const isShade = (id: PartId) => /^(sakura|maple|pine|cedar|bamboo|goshinboku)-/.test(getPartKind(id));
 
+/** 上を歩ける地面と、どちらからも下に入れる藤棚 */
+const FLOORS: PartId[] = ['path-1', 'gravel-1', 'moss-1', 'fuji-1'];
+const isFloor = (id: PartId) => FLOORS.includes(id);
+
 /** そのマスに立てるか。通り抜けるだけの部品の中では立ち止まらない */
 export const createWalk = ({ radius, placed, guests, taken = [] }: Ground) => {
   const parts = new Map(placed.map(item => [key(item), item]));
@@ -47,7 +51,7 @@ export const createWalk = ({ radius, placed, guests, taken = [] }: Ground) => {
   const canEnter = (spot: Spot) => {
     if (Math.max(Math.abs(spot.x), Math.abs(spot.y)) > radius || (spot.x === 0 && spot.y === 0) || blocked.has(key(spot))) return false;
     const part = parts.get(key(spot));
-    return !part || part.partId === 'path-1' || isGate(part.partId);
+    return !part || isFloor(part.partId) || isGate(part.partId);
   };
   const canStand = (spot: Spot) => canEnter(spot) && !isGate(parts.get(key(spot))?.partId ?? 'path-1');
   const isAlong = (spot: Spot, dx: number) => {

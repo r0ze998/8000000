@@ -203,7 +203,7 @@
 
 .explore-panel .button:not(.button-primary),
 .modal .button:not(.button-primary):not(.button-plain),
-.profile-settings .button,
+.profile-settings .button:not(.button-primary),
 .my-shrine-guide .button {
   background: var(--field);
 }

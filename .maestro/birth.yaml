@@ -27,6 +27,46 @@ appId: app.yaoyorozu.shrine
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 20-birth-card
+# 模擬端末は絵を描くのが遅い。間を置いてもう一度撮り、候と干支の絵が出ることを見る
+- extendedWaitUntil:
+    visible: "描き終わりを待つだけの、出ない文字"
+    timeout: 30000
+    optional: true
+- takeScreenshot: 21-birth-card-drawn
 - tapOn:
     text: "閉じる"
     index: 0
+# 小島へ渡る。まだ1社なので、条件を示す
+- tapOn: "境内"
+- extendedWaitUntil:
+    visible: "小島"
+    timeout: 30000
+- tapOn: "小島"
+- extendedWaitUntil:
+    visible: "境内へ戻る"
+    timeout: 30000
+- assertVisible: "3社の参拝で渡れます"
+- extendedWaitUntil:
+    visible: "描き終わりを待つだけの、出ない文字"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 22-island
+- tapOn: "境内へ戻る"
+# 社の中へ入り、灯りを見る
+- extendedWaitUntil:
+    visible: "社の中"
+    timeout: 30000
+- tapOn: "社の中"
+- extendedWaitUntil:
+    visible: "手を合わせる"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "描き終わりを待つだけの、出ない文字"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 23-room
+- tapOn: "灯り"
+- extendedWaitUntil:
+    visible: "灯明皿"
+    timeout: 15000
+- takeScreenshot: 24-room-light

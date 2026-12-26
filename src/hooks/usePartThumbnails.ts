@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { AvatarPictureId } from '../constants/avatar';
+import type { IslandPictureId } from '../constants/islands';
+import type { RoomPictureId } from '../constants/room';
 import type { EtoId } from '../scene/eto';
+import type { FeastPictureId } from '../scene/matsuri';
 import type { SignId } from '../scene/signs';
 import { FindId, GuestId, KamiId, PartId, WearId } from '../types';
 
 export type KamiPictureId = `kami-${KamiId}`;
-export type PictureId = PartId | GuestId | FindId | SignId | EtoId | KamiPictureId | AvatarPictureId | WearPictureId;
+export type PictureId = PartId | GuestId | FindId | SignId | EtoId | KamiPictureId | AvatarPictureId | WearPictureId | IslandPictureId | RoomPictureId | FeastPictureId;
 
 export type WearPictureId = `wear-${WearId}`;
 type Listener = (image: string) => void;

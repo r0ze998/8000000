@@ -32,7 +32,18 @@ export type BasicPartId =
   | 'fox-1'
   | 'kagura-1'
   | 'senbon-1'
-  | 'goshinboku-1';
+  | 'goshinboku-1'
+  | 'gravel-1'
+  | 'moss-1'
+  | 'nanohana-1'
+  | 'kikyo-1'
+  | 'suisen-1'
+  | 'tsukubai-1'
+  | 'taiko-1'
+  | 'fuji-1'
+  | 'kagami-1'
+  | 'mikoshi-1'
+  | 'takara-1';
 
 /** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
 export type YashiroId = `yashiro-${string}`;
@@ -158,7 +169,7 @@ export interface Part {
   description: string;
 }
 
-/** 本殿を (0, 0) とした位置。境内が広がっても置いた物は動かない */
+/** 社殿を (0, 0) とした位置。境内が広がっても置いた物は動かない */
 export interface PlacedPart {
   x: number;
   y: number;
@@ -212,6 +223,8 @@ export interface GreatShrine {
   /** 同じ神社の、別の社の番号 */
   branches: string[];
   prefecture: string;
+  /** 例祭の日の決まり。書き方は utils/matsuri.ts。分からなければ空 */
+  festival: string;
 }
 
 // =============================================================================
@@ -240,6 +253,14 @@ export interface Ujigami {
   kamiName: string;
   /** 決めた時刻 */
   since: number;
+  /** 本人が確かめて入れた、例祭の日 */
+  festival?: MonthDay;
+}
+
+/** 毎年めぐってくる日 */
+export interface MonthDay {
+  month: number;
+  date: number;
 }
 
 /** 次に行く社として、心に留めた神社 */
@@ -263,6 +284,8 @@ export interface PrayerRecord {
   treeId?: TreeId;
   /** 前の版の「遠くから祈る」で選んだ神社。いまは書き込まない */
   shrineName?: string;
+  /** その日に育つ木がもう決まっていて、木を育てなかった祈り */
+  isExtra?: true;
 }
 
 /** 静かな祈り。終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
@@ -303,6 +326,41 @@ export interface OmikujiResult {
   /** 百番のうちの番号。3.8.0 より前に引いたものには無い */
   number?: number;
   timestamp: number;
+  /** 引いたあと、境内に結んだか、持ち帰ったか */
+  fate?: 'tied' | 'kept';
+}
+
+/** 着いたことを確かめて、お参りが終わるのを待っている社。緯度と経度は持たない */
+export interface Arrival {
+  shrineId: string;
+  shrineName: string;
+  address: string;
+  at: number;
+  distanceM: number;
+  accuracyM: number;
+}
+
+/** 絵馬に掛けた願い。言葉は端末の外へ出さない */
+export interface Vow {
+  id: string;
+  word: string;
+  madeAt: number;
+  /** 実際の社で願ったとき */
+  shrineId?: string;
+  shrineName?: string;
+  /** 叶ったか、形が変わって実ったか。まだなら無い */
+  outcome?: 'granted' | 'changed';
+  closedAt?: number;
+  /** お礼の祈りをした時刻 */
+  thankedAt?: number;
+  /** 願った社へ、お礼参りをした時刻 */
+  returnedAt?: number;
+}
+
+/** 身内に不幸があったとき。since の日から days 日のあいだ、祝いごとを休む */
+export interface Mourning {
+  since: number;
+  days: number;
 }
 
 /** 留守の間に来た生きものが残したもの。読み方は constants/finds.ts */
@@ -442,6 +500,37 @@ export interface GameSettings {
   showAvatar: boolean;
 }
 
+export type IslandId = 'hana' | 'momiji' | 'matsu' | 'taki';
+
+/** 小島に祀った社 */
+export interface IslandShrine {
+  islandId: IslandId;
+  /** 島の何番目の場所か */
+  slot: number;
+  partId: PartId;
+}
+
+export type RoomPlace = 'offering' | 'light' | 'flower' | 'seat' | 'veil' | 'left' | 'right' | 'wall';
+
+/** 社の中に並べる品 */
+export type RoomItemId =
+  | 'rice' | 'mochi' | 'sake' | 'fruit' | 'fish'
+  | 'dish' | 'candle' | 'bonbori' | 'hanging'
+  | 'sakaki' | 'vase' | 'masakaki'
+  | 'round' | 'tatami' | 'felt'
+  | 'rope' | 'blind' | 'curtain'
+  | 'screen' | 'koto' | 'gakudaiko'
+  | 'komainu' | 'byobu' | 'ema'
+  | 'plain' | 'pine' | 'crane';
+
+/** 社の中のしつらえ */
+export interface Room {
+  /** 置く品を選んだ所。none は、何も置かない。選んでいなければ、はじめの品 */
+  items: Partial<Record<RoomPlace, RoomItemId | 'none'>>;
+  /** 届いたことを、もう見た品 */
+  seen: RoomItemId[];
+}
+
 export interface GameState {
   version: 1;
   culturalCapital: number;
@@ -449,6 +538,11 @@ export interface GameState {
   placed: PlacedPart[];
   visits: VisitRecord[];
   prayers: PrayerRecord[];
+  /** 小島に祀った社と、付け替えた島の名 */
+  islands: { shrines: IslandShrine[]; names: Partial<Record<IslandId, string>> };
+  room: Room;
+  /** 糸で仕立てた装い。仕立てた順 */
+  tailored: WearId[];
   /** 木に付けた名前 */
   treeNames: Record<TreeId, string>;
   bookmarks: Bookmark[];
@@ -460,6 +554,18 @@ export interface GameState {
   /** 古い順 */
   photos: AwayPhoto[];
   omikuji: OmikujiResult | null;
+  /** 持ち帰ったおみくじ。古い順 */
+  slips: OmikujiResult[];
+  /** 境内の結び所に結んだ数 */
+  tiedSlips: number;
+  arrival: Arrival | null;
+  /** 古い順 */
+  vows: Vow[];
+  mourning: Mourning | null;
+  /** 自分の神社の例祭。決めなければ、神社をひらいた日 */
+  festivalDay: MonthDay | null;
+  /** 毎月一日のお供えを、最後に新しくした時刻 */
+  renewedAt: number | null;
   memory: ShownMemory | null;
   ujigami: Ujigami | null;
   birth: Birth | null;
@@ -476,10 +582,18 @@ export interface Reward {
   parts: PartId[];
   /** 境内が広がったとき、新しい段階 */
   grownTo: LandStage | null;
+  /** 手を合わせた日の通算と、節目で授かった特別な品 */
+  prayedDays?: { count: number; gifts: PartId[] };
   /** 祈りで植えたか、育てた木 */
   tree?: TreeReward;
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
+  /** 社の中に、新しく届いた品 */
+  roomItems?: RoomItemId[];
+  /** 装いを仕立てる糸が1本届いた。その日の1度目だけ */
+  thread?: true;
+  /** この参拝で渡れるようになった小島 */
+  island?: IslandId;
   /** はじめて結んだご縁から授かった、分身の装い */
   wear?: WearId;
 }
@@ -505,7 +619,7 @@ export interface GoenProgress {
 
 export interface LandStage {
   name: string;
-  /** 本殿から端までのマス数 */
+  /** 社殿から端までのマス数 */
   radius: number;
   requiredCapital: number;
 }

@@ -1,6 +1,7 @@
 // クラウドに置く控えのうち、暗号にしなくてよい形。書いた言葉と、その人だけが分かることを取り除く。いまはどこにも送っていない
 
 import { isMemorialShrine } from '../constants/memorialShrines';
+import { toPublicPrayerType } from '../constants/prayerTypes';
 import { parseTree, toTreeId } from '../constants/trees';
 import { GameState } from '../types';
 import { sha256 } from './canonical';
@@ -23,6 +24,10 @@ export const sanitizeGameState = async (state: GameState, secret: string): Promi
     culturalCapital: state.culturalCapital,
     inventory: state.inventory,
     placed: state.placed,
+    // 島に付けた名は、木の名と同じく送らない
+    islands: { shrines: state.islands.shrines, names: {} },
+    room: state.room,
+    tailored: state.tailored,
     visits: state.visits.map(({ id, shrineId, shrineName, address, timestamp, wishedAt }) => ({
       id,
       shrineId,
@@ -34,7 +39,7 @@ export const sanitizeGameState = async (state: GameState, secret: string): Promi
     // 問いも除く。誕生日の問いから、生まれた日が分かるため
     prayers: state.prayers.map(({ id, prayerType, duration, timestamp, treeId }) => ({
       id,
-      prayerType,
+      prayerType: toPublicPrayerType(prayerType),
       duration,
       timestamp,
       ...(treeId && { treeId })
@@ -46,6 +51,14 @@ export const sanitizeGameState = async (state: GameState, secret: string): Promi
     finds: state.finds,
     photos: state.photos,
     omikuji: state.omikuji,
+    slips: state.slips,
+    tiedSlips: state.tiedSlips,
+    arrival: null,
+    // 願いの言葉と、不幸があったことは、どんな形でも送らない
+    vows: [],
+    mourning: null,
+    festivalDay: state.festivalDay,
+    renewedAt: state.renewedAt,
     memory: state.memory,
     ujigami: state.ujigami && !isCustomShrine(state, state.ujigami.shrineId) ? state.ujigami : null,
     birth: null,

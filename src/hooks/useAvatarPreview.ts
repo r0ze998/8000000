@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AvatarFigure, createAvatar, ease, isBlinking, STAND, wavePose } from '../scene/avatar';
 import { disposeObject, Stage } from '../scene/stage';
 import { buildIslet } from '../scene/terrain';
-import { Avatar, Season, Sky } from '../types';
+import { Avatar, Season } from '../types';
 
 const HOP_SECONDS = 0.5;
 const WAVE_SECONDS = 1.7;
@@ -10,7 +10,7 @@ const WAVE_SECONDS = 1.7;
 const TURN = 0.012;
 
 /** 姿を選ぶあいだ、小島の上に立つ見本。横になぞると回る */
-export function useAvatarPreview(avatar: Avatar, sky: Sky, season: Season) {
+export function useAvatarPreview(avatar: Avatar, season: Season) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [isFailed, setIsFailed] = useState(false);
@@ -78,14 +78,15 @@ export function useAvatarPreview(avatar: Avatar, sky: Sky, season: Season) {
 
   useEffect(() => {
     if (!stage) return undefined;
-    stage.setAtmosphere(sky, season);
+    // 夜でも色を見くらべられるよう、いつも昼の光で見せる
+    stage.setAtmosphere('day', season);
     const islet = stage.createObject(buildIslet(season), false);
     stage.root.add(islet);
     return () => {
       stage.root.remove(islet);
       disposeObject(islet);
     };
-  }, [stage, sky, season]);
+  }, [stage, season]);
 
   useEffect(() => {
     if (!stage) return undefined;

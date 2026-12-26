@@ -68,16 +68,24 @@
   left: 16px;
   display: flex;
   align-items: center;
+  max-width: calc(100% - 92px);
   min-height: 44px;
-  padding: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 0 0 4px;
   border-radius: 22px;
   background: var(--surface);
   color: var(--surface-ink);
 }
 
+.my-shrine-guests::-webkit-scrollbar {
+  display: none;
+}
+
 .my-shrine-guests button {
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -88,10 +96,16 @@
   background: var(--gold);
 }
 
+/* 来客が多い日は顔ぶれを横に送り、来客帳はいつも右に出しておく */
 .my-shrine-guests .my-shrine-book {
+  position: sticky;
+  right: 0;
   display: block;
   width: auto;
-  padding: 0 10px;
+  padding: 0 14px 0 10px;
+  border-radius: 0 22px 22px 0;
+  background: var(--surface);
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 700;
 }
@@ -103,7 +117,8 @@
   font-weight: 500;
 }
 
-/* はじめて会った印 */
+/* はじめて会った印と、新しく届いた印 */
+.my-shrine-islands.new::after,
 .my-shrine-guests .new::after {
   content: '';
   position: absolute;
@@ -116,11 +131,30 @@
   background: var(--accent);
 }
 
-/* 暦の短冊 */
-.my-shrine-koyomi {
+.my-shrine-side {
   position: absolute;
   top: calc(160px + env(safe-area-inset-top));
   left: 18px;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.my-shrine-islands {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 52px;
+  padding: 4px 0 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 暦の短冊 */
+.my-shrine-koyomi {
   min-width: 44px;
   padding: 14px 8px 12px;
   border-radius: 3px;
@@ -148,6 +182,10 @@
 }
 
 @media (max-height: 640px) {
+  .my-shrine-side {
+    grid-auto-flow: column;
+  }
+
   .my-shrine-koyomi small {
     display: none;
   }
@@ -301,9 +339,12 @@
     left: calc(var(--nav-width) + 28px);
   }
 
-  .my-shrine-koyomi {
+  .my-shrine-side {
     top: 200px;
     left: calc(var(--nav-width) + 32px);
+  }
+
+  .my-shrine-koyomi {
     padding: 18px 12px 16px;
   }
 

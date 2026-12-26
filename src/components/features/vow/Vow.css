@@ -1,0 +1,153 @@
+.vow {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.vow h2 {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 400;
+}
+
+.vow h3 {
+  margin-bottom: 8px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.vow section,
+.vow .text-form,
+.vow > .button {
+  width: 100%;
+}
+
+.vow ul {
+  list-style: none;
+}
+
+.ema-card {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  container-type: inline-size;
+  filter: drop-shadow(0 3px 5px rgb(40 24 8 / 0.25));
+}
+
+.ema-card svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 板の色は空によらないので、墨の色も固定する。字の大きさは板の幅に合わせる */
+.ema-word {
+  position: relative;
+  display: -webkit-box;
+  align-self: center;
+  margin-top: 22cqw;
+  padding: 0 8cqw;
+  overflow: hidden;
+  color: #33200f;
+  font-family: var(--font-display);
+  font-size: 11.5cqw;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.ema-card.middle .ema-word {
+  font-size: 9cqw;
+}
+
+.ema-card.long .ema-word {
+  font-size: 7.6cqw;
+  -webkit-line-clamp: 4;
+}
+
+.ema-card.large {
+  width: min(290px, 100%);
+}
+
+.vow-board {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--field);
+}
+
+.vow-board button {
+  display: block;
+  width: 100%;
+}
+
+/* 1枚おきに、少し傾けて掛ける */
+.vow-board li:nth-child(odd) {
+  transform: rotate(-1.6deg);
+}
+
+.vow-board li:nth-child(3n + 2) {
+  transform: rotate(1.8deg);
+}
+
+.vow-done {
+  display: grid;
+  gap: 8px;
+}
+
+.vow-done button {
+  display: grid;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--field);
+  text-align: left;
+}
+
+.vow-done b {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.vow-done small,
+.vow-date {
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+@media (max-width: 350px) {
+  .vow-board {
+    grid-template-columns: 1fr;
+    padding: 14px 24px;
+  }
+}
+
+.vow-date span {
+  display: block;
+}
+
+.vow-choices {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.vow-thanks {
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--field);
+}

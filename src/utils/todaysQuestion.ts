@@ -1,5 +1,6 @@
 // 今日の問いを選ぶ。行事の日と、新しい候に入ってはじめての祈りでは、暦の問いが先に来る
 
+import { REMEMBRANCE } from '../constants/prayerTypes';
 import { getQuestion, Question } from '../constants/questions';
 import { GameState, Season } from '../types';
 import { getOwnFestival } from './birth';
@@ -14,6 +15,7 @@ export interface TodaysQuestion {
 
 /** 一度答えたら、いつもの問いに戻る。同じ問いは、次の年にまた来る */
 export const getTodaysQuestion = (state: GameState, prayerType: string, season: Season, now: number): TodaysQuestion => {
+  if (prayerType === REMEMBRANCE.id) return { question: getQuestion(prayerType, season, now) };
   const { prayers } = state;
   const festival = getOwnFestival(state, now);
   if (festival && !prayers.some(prayer => prayer.question === festival.question.text && dayKey(prayer.timestamp) === dayKey(now))) {

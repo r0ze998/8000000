@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PartId, Season, Sky } from '../types';
+import { Pacer } from '../utils/pace';
 import { Drift, SEASON_DRIFT } from './air';
 import { ModelBuilder } from './modelBuilder';
 import { buildPart } from './models';
@@ -33,6 +34,16 @@ const LIGHTS: Record<Sky, SkyLight> = {
   dusk: { hemiSky: '#ffd6cf', hemiGround: '#7d6a90', hemi: 1.25, sun: '#ffa56a', sunPower: 2.1, sunFrom: [-9, 6, 6], cloud: '#ffe4d6', lamp: 0.75 },
   night: { hemiSky: '#8ea6e6', hemiGround: '#2b3560', hemi: 0.85, sun: '#a9beff', sunPower: 0.85, sunFrom: [-5, 11, 4], cloud: '#8496cc', lamp: 1 },
 };
+
+/** 社の中。空の光は弱く、床板の照り返しと灯りで暖かくする */
+const INDOOR: Record<Sky, SkyLight> = {
+  dawn: { hemiSky: '#fbeef0', hemiGround: '#b08a78', hemi: 1.3, sun: '#ffd9c0', sunPower: 1.25, sunFrom: [4, 10, 7], cloud: '#ffffff', lamp: 0.55 },
+  day: { hemiSky: '#fbfaf6', hemiGround: '#b39878', hemi: 1.3, sun: '#fff3df', sunPower: 1.75, sunFrom: [4, 10, 7], cloud: '#ffffff', lamp: 0.2 },
+  dusk: { hemiSky: '#ffdccb', hemiGround: '#8a6464', hemi: 1.15, sun: '#ffc09a', sunPower: 1.05, sunFrom: [4, 9, 7], cloud: '#ffffff', lamp: 0.85 },
+  night: { hemiSky: '#a9a6da', hemiGround: '#5f4a55', hemi: 0.95, sun: '#ffd3ae', sunPower: 0.55, sunFrom: [3, 10, 7], cloud: '#ffffff', lamp: 1 },
+};
+/** 窓からの光に浮かぶ、細かなちり */
+const DUST: Drift = { shape: 'round', colors: ['#fff3cf', '#ffe3a6'], count: 26, size: 0.011, fall: -0.03, wind: 0.05, isLight: true };
 
 /** 最初にカメラのある向き */
 const FRONT = Math.atan2(13, 9);
@@ -76,6 +87,8 @@ const OPENING_SECONDS = 4;
 const OPENING_PULL = 1.5;
 /** 触られたときは待たせずに引く */
 const PULL = 4.5;
+/** 小島へは、ゆっくり渡る */
+const VISIT_PULL = 2.6;
 
 /** 分身を見る視点の方角。rise は見下ろす強さ */
 export const toFollowDirection = (angle: number, rise = 0.42) => new THREE.Vector3(Math.sin(angle) * 0.93, rise, Math.cos(angle) * 0.93).normalize();
@@ -85,6 +98,8 @@ type Frame = (elapsed: number, delta: number) => void;
 /** 光・空気・カメラ・描画の繰り返しをまとめた舞台。中身は使う側が root に入れる */
 /** はじめの視点の向き */
 const VIEW = new THREE.Vector3(9, 9.4, 13);
+/** 小島を見る向き。奥の木まで入るよう、少し低くする */
+const VISIT_RISE = 0.52;
 const VIEW_ABOVE = new THREE.Vector3(9, 14, 13);
 
 export class Stage {
@@ -115,7 +130,8 @@ export class Stage {
   private readonly observer: ResizeObserver;
   private readonly clock = new THREE.Clock();
   private frameId = 0;
-  private lastDraw = 0;
+  /** 電池を食わないよう、毎秒およそ40回までに抑える */
+  private readonly pacer = new Pacer(22);
   private elapsed = 0;
   private inset: Inset = { top: 0, bottom: 0, left: 0, right: 0 };
   private fitRadius = 3;
@@ -124,6 +140,15 @@ export class Stage {
   private nearest = 5;
   /** 寄ったまま追いかける相手 */
   private followed: { object: THREE.Object3D; last: THREE.Vector3 } | null = null;
+  /** 渡っている小島。視点の動く範囲と影を、そちらへ移す */
+  private visiting: { center: THREE.Vector3; reach: number } | null = null;
+  /** 島の手前にあるものを、どこまで消したか (0〜1) */
+  private cut = 0;
+  private cutAt = 0;
+  private sunFrom: [number, number, number] = [6, 12, 7];
+  /** 社の中にいるときの、視点の動ける範囲 */
+  private indoor: THREE.Box3 | null = null;
+  private isPaused = false;
   /** 寄っていく先。着くか、触られるまで近づける */
   private goal: { target: THREE.Vector3; position: THREE.Vector3 } | null = null;
   private pull = PULL;
@@ -134,7 +159,7 @@ export class Stage {
 
   constructor(private readonly container: HTMLElement, interactive: boolean) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.pacer.getRatio(window.devicePixelRatio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -163,6 +188,17 @@ export class Stage {
     });
     this.controls.addEventListener('change', () => {
       const { target } = this.controls;
+      if (this.indoor) {
+        if (!this.goal) target.clamp(this.indoor.min, this.indoor.max);
+        return;
+      }
+      if (this.visiting) {
+        const { center, reach } = this.visiting;
+        // 渡っていく途中は、行き先まで動けるようにしておく
+        if (!this.goal) target.clamp(center.clone().subScalar(reach * 0.5), center.clone().addScalar(reach * 0.5));
+        return;
+      }
+      if (this.goal) return;
       target.clamp(
         new THREE.Vector3(-this.fitRadius, 0, -this.fitRadius),
         new THREE.Vector3(this.fitRadius, 0.5, this.fitRadius + KOYOMI_REACH)
@@ -183,15 +219,44 @@ export class Stage {
     return () => this.frames.delete(frame);
   }
 
+  /** ほかの画面を重ねている間、描画を休む */
+  setPaused(isPaused: boolean) {
+    this.isPaused = isPaused;
+  }
+
+  /** 社の中の舞台にする。空のものを消し、視点を部屋の正面の側に限る */
+  enterRoom(bounds: THREE.Box3, sky: Sky, season: Season) {
+    this.indoor = bounds;
+    this.islets.visible = false;
+    this.clouds.visible = false;
+    this.controls.enablePan = false;
+    Object.assign(this.controls, { minAzimuthAngle: -0.62, maxAzimuthAngle: 1.12, minPolarAngle: 0.62, maxPolarAngle: 1.42 });
+    this.setAtmosphere(sky, season, DUST, INDOOR[sky]);
+  }
+
+  /** 部屋の中の1点へ寄る。width と height は、見せたい範囲の半分 */
+  lookAt(target: THREE.Vector3, angle: number, rise: number, width: number, height: number, isInstant = false) {
+    const distance = this.measure(width, height);
+    this.controls.minDistance = Math.min(distance, 3.2);
+    this.controls.maxDistance = Math.max(distance * 1.15, this.controls.maxDistance);
+    this.pull = VISIT_PULL;
+    this.goal = {
+      target: target.clone(),
+      position: target.clone().add(new THREE.Vector3(Math.sin(angle) * Math.cos(rise), Math.sin(rise), Math.cos(angle) * Math.cos(rise)).multiplyScalar(distance))
+    };
+    this.userMoved = true;
+    if (this.calm || isInstant) this.approach(1);
+  }
+
   /** drift は、その時期に空から舞うもの。渡さなければ、季節のもの */
-  setAtmosphere(sky: Sky, season: Season, drift: Drift = SEASON_DRIFT[season]) {
-    const light = LIGHTS[sky];
+  setAtmosphere(sky: Sky, season: Season, drift: Drift = SEASON_DRIFT[season], light: SkyLight = LIGHTS[sky]) {
     this.hemi.color.set(light.hemiSky);
     this.hemi.groundColor.set(light.hemiGround);
     this.hemi.intensity = light.hemi;
     this.sun.color.set(light.sun);
     this.sun.intensity = light.sunPower;
-    this.sun.position.set(...light.sunFrom);
+    this.sunFrom = light.sunFrom;
+    this.aimSun();
     this.cloudMaterial.color.set(light.cloud);
     this.glow.color.setScalar(0.82 + light.lamp * 0.5);
     this.halo.opacity = light.lamp * 0.5;
@@ -214,11 +279,54 @@ export class Stage {
     this.buildClouds(radius);
     if (changed || !this.islets.children.length) this.buildIslets(radius);
 
+    this.aimSun();
+    this.resize();
+  }
+
+  /** 影の落ちる範囲を、境内か、渡っている小島に合わせる */
+  private aimSun() {
     const { camera } = this.sun.shadow;
-    const reach = radius * 1.5 + 1;
+    const center = this.visiting?.center ?? new THREE.Vector3();
+    const reach = this.visiting ? this.visiting.reach * 1.5 : this.fitRadius * 1.5 + 1;
     Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 60 });
     camera.updateProjectionMatrix();
-    this.resize();
+    this.sun.target.position.copy(center);
+    this.sun.position.set(...this.sunFrom).add(center);
+  }
+
+  /** 小島へ渡る。reach は見せたい範囲の半径、angle は見る方角 */
+  visit(center: THREE.Vector3, reach: number, angle: number) {
+    this.opening = 0;
+    this.pull = VISIT_PULL;
+    this.followed = null;
+    this.visiting = { center: center.clone(), reach };
+    this.aimSun();
+    const target = center.clone().add(new THREE.Vector3(0, reach * 0.22, 0));
+    const distance = this.measure(reach * 1.12, reach * 1.02);
+    this.controls.minDistance = Math.min(this.controls.minDistance, distance * 0.45);
+    this.goal = { target, position: target.clone().addScaledVector(new THREE.Vector3(Math.sin(angle), VISIT_RISE, Math.cos(angle)).normalize(), distance) };
+    this.userMoved = true;
+    if (this.calm) this.approach(1);
+  }
+
+  /** 着くころに、島と視点の間に入る境内やほかの島を、手前から消す */
+  private cutFront(delta: number) {
+    const isNear = this.visiting && (!this.goal || this.camera.position.distanceTo(this.goal.position) < this.visiting.reach * 1.6);
+    if (!isNear && this.cut === 0) return;
+    this.cut += ((isNear ? 1 : 0) - this.cut) * (this.calm ? 1 : 1 - Math.exp(-delta * 5));
+    if (!isNear && this.cut < 0.01) this.cut = 0;
+    if (this.visiting) this.cutAt = this.camera.position.distanceTo(this.visiting.center) - this.visiting.reach * 1.25;
+    this.camera.near = THREE.MathUtils.lerp(0.5, Math.max(0.5, this.cutAt), this.cut);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** その幅と高さが、隠れない範囲に収まる距離 */
+  private measure(needWidth: number, needHeight: number): number {
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    const { top, bottom, left, right } = this.inset;
+    const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    return Math.max((needWidth * height) / (Math.max(120, width - left - right) * half), (needHeight * height) / (Math.max(120, height - top - bottom) * half));
   }
 
   /** 主役だけを見せる場面で、遠くの小島を消す */
@@ -281,6 +389,11 @@ export class Stage {
     this.pull = PULL;
     // 近さの限りは、引き終えてから戻す。先に戻すと、視点が跳ぶ
     this.followed = null;
+    if (this.visiting) {
+      this.visiting = null;
+      this.pull = VISIT_PULL;
+      this.aimSun();
+    }
     const target = point ? point.clone().setY(Math.min(point.y, 0.5)) : new THREE.Vector3();
     // 寄るときは、手前の物に隠れないよう高めから見る
     const direction = point ? VIEW_ABOVE : VIEW;
@@ -445,18 +558,13 @@ export class Stage {
     this.renderer.setSize(width, height);
 
     const { top, bottom, left, right } = this.inset;
-    const freeWidth = Math.max(120, width - left - right);
-    const freeHeight = Math.max(120, height - top - bottom);
     this.camera.aspect = width / height;
     this.camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
 
     // 斜めから見た島の幅と高さが、空いている範囲に収まる距離
-    const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const needWidth = (this.fitRadius + 0.5) * 1.28 + 0.2;
-    const needHeight = (this.fitRadius + 0.5) * 0.95 + 1;
-    const distance = Math.max((needWidth * height) / (freeWidth * half), (needHeight * height) / (freeHeight * half));
+    const distance = this.measure((this.fitRadius + 0.5) * 1.28 + 0.2, (this.fitRadius + 0.5) * 0.95 + 1);
     this.nearest = Math.min(distance * 0.35, 9);
-    this.controls.minDistance = this.followed || this.goal ? Math.min(this.nearest, FOLLOW_NEAREST) : this.nearest;
+    this.controls.minDistance = this.visiting || this.indoor ? this.controls.minDistance : this.followed || this.goal ? Math.min(this.nearest, FOLLOW_NEAREST) : this.nearest;
     this.controls.maxDistance = distance * 1.3;
     this.fitDistance = distance;
     this.camera.far = distance * 3;
@@ -472,6 +580,7 @@ export class Stage {
   private handleVisibility = () => {
     cancelAnimationFrame(this.frameId);
     if (!document.hidden) {
+      this.pacer.rest();
       this.clock.getDelta();
       this.loop();
     }
@@ -479,10 +588,14 @@ export class Stage {
 
   private loop = () => {
     this.frameId = requestAnimationFrame(this.loop);
-    // 電池を食わないよう、毎秒およそ40回までに抑える
-    const now = performance.now();
-    if (now - this.lastDraw < 22) return;
-    this.lastDraw = now;
+    if (this.isPaused) {
+      this.pacer.rest();
+      return;
+    }
+    if (!this.pacer.tick(performance.now())) return;
+    const ratio = this.pacer.getRatio(window.devicePixelRatio);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
+    this.renderer.shadowMap.autoUpdate = this.pacer.hasShadow();
 
     const delta = Math.min(this.clock.getDelta(), 0.1);
     this.elapsed += delta;
@@ -494,13 +607,18 @@ export class Stage {
         islet.position.y = islet.userData.height + Math.sin(this.elapsed * 0.5 + i * 2) * 0.09;
       });
     }
+    // 渡っている間は、手前に浮かぶ雲を消す
+    this.clouds.children.forEach(cloud => {
+      cloud.visible = !this.visiting || cloud.position.distanceTo(this.camera.position) > this.controls.target.distanceTo(this.camera.position) + this.visiting.reach * 3;
+    });
+    this.cutFront(delta);
     this.updateDrift();
     this.frames.forEach(frame => frame(this.elapsed, delta));
     this.chase();
     if (this.opening > 0 && this.opening <= delta) this.endOpening(OPENING_PULL);
     else this.opening = Math.max(0, this.opening - delta);
     this.approach(1 - Math.exp(-delta * this.pull));
-    if (!this.followed && !this.goal) this.controls.minDistance = this.nearest;
+    if (!this.followed && !this.goal && !this.visiting && !this.indoor) this.controls.minDistance = this.nearest;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };

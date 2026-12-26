@@ -8,7 +8,7 @@ import { drawYashiro } from './yashiro';
 
 /** もとになった社が決まっていない縁の姿。村の鎮守をかたどる */
 const VILLAGE: Omit<GreatShrine, 'features'> = {
-  id: 'Q1', name: '', form: 'naga1', roof: 'M', paint: 'A', torii: 's', style: '', rank: '', deity: '', branches: [], prefecture: ''
+  id: 'Q1', name: '', form: 'naga1', roof: 'M', paint: 'A', torii: 's', style: '', rank: '', deity: '', branches: [], prefecture: '', festival: ''
 };
 
 const SCENERY = ['mountain', 'snowmountain', 'gate'];

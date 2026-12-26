@@ -22,6 +22,8 @@ export const DEFAULT_OWN: OwnManner = { bows: 2, claps: 2, lastBows: 1, isHushed
 /** 四拍手で知られる社。出雲大社は、各地の分院や教会も名前で含める */
 const FOUR_CLAPS = /^出雲大社|^宇佐神宮$|^[弥彌]彦神社$/;
 
+export const isFourClaps = (shrineName: string): boolean => FOUR_CLAPS.test(shrineName);
+
 const build = ({ bows, claps, lastBows, isHushed }: OwnManner): Gesture[] => [
   ...Array<Gesture>(bows).fill('bow'),
   // 手を打たないなら、合掌する
@@ -43,7 +45,7 @@ export const getGestures = ({ manner, ownManner }: GameSettings, ujigami: Pick<U
     case 'two':
       return build(DEFAULT_OWN);
     default:
-      return build({ ...DEFAULT_OWN, claps: ujigami && FOUR_CLAPS.test(ujigami.shrineName) ? 4 : 2 });
+      return build({ ...DEFAULT_OWN, claps: ujigami && isFourClaps(ujigami.shrineName) ? 4 : 2 });
   }
 };
 

@@ -93,7 +93,7 @@ const KoyomiModal: React.FC<KoyomiModalProps> = ({ game, now, onPray, onOpenBirt
             </button>
           )}
         </p>
-        {selected === own && <p className="koyomi-own">あなたが生まれた候{isToday && '。本殿の前に、灯がともっています'}</p>}
+        {selected === own && <p className="koyomi-own">あなたが生まれた候{isToday && '。社殿の前に、灯がともっています'}</p>}
         <p className="koyomi-meaning">{kou.meaning}</p>
         <p className="koyomi-note">{kou.note}</p>
 

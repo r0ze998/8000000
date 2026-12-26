@@ -7,8 +7,8 @@ const PREFIX = 'yashiro-';
 
 /** よく知られた順 */
 export const GREAT_SHRINES: GreatShrine[] = (rows as string[][]).map(row => {
-  const [id, name, form, roof, paint, torii, features, style, rank, deity, branches, prefecture] = row as [
-    string, string, string, string, string, string, string, string, string, string, string, string
+  const [id, name, form, roof, paint, torii, features, style, rank, deity, branches, prefecture, festival] = row as [
+    string, string, string, string, string, string, string, string, string, string, string, string, string
   ];
   return {
     id,
@@ -23,6 +23,7 @@ export const GREAT_SHRINES: GreatShrine[] = (rows as string[][]).map(row => {
     deity,
     branches: branches.split(' ').filter(Boolean),
     prefecture,
+    festival
   };
 });
 

@@ -10,8 +10,8 @@ interface TreePickerProps {
   state: GameState;
   now: number;
   selected: TreeId | null;
-  /** いま植えると育つ木の見本 */
-  sample: TreeId;
+  /** いま植えると育つ木の見本。今日の1本がもう育っていれば null で、植えられない */
+  sample: TreeId | null;
   onSelect: (id: TreeId | null) => void;
   onClose: () => void;
 }
@@ -30,13 +30,17 @@ const TreePicker: React.FC<TreePickerProps> = ({ state, now, selected, sample, o
     <Modal title="祈る木を選ぶ" onClose={onClose}>
       <div className="tree-picker">
         <h2>どの木に祈りますか</h2>
-        <button type="button" className="tree-picker-new" aria-pressed={selected === null} onClick={() => onSelect(null)}>
-          <PartThumb id={sample} size={64} />
-          <span>
-            <b>新しく植える</b>
-            若木から、育てはじめます
-          </span>
-        </button>
+        {sample ? (
+          <button type="button" className="tree-picker-new" aria-pressed={selected === null} onClick={() => onSelect(null)}>
+            <PartThumb id={sample} size={64} />
+            <span>
+              <b>新しく植える</b>
+              若木から、育てはじめます
+            </span>
+          </button>
+        ) : (
+          <p className="tree-picker-done">木が育つのは、1日に1本です。今日の祈りは、選んだ木の年輪に残ります。</p>
+        )}
         <ul>
           {listTrees(state).map(id => (
             <li key={id}>

@@ -1,0 +1,47 @@
+.prayer-gifts {
+  margin-top: 24px;
+  padding: 18px 16px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--surface-ink);
+}
+
+.prayer-gifts h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.prayer-gifts > p {
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+.prayer-gifts ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 12px 6px;
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.prayer-gifts li {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.prayer-gifts li:not(.owned) .part-thumb {
+  opacity: 0.42;
+  filter: grayscale(0.7);
+}
+
+.prayer-gifts b {
+  font-size: 14px;
+}
+
+.prayer-gifts small {
+  color: var(--surface-sub);
+  font-size: 12px;
+}

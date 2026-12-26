@@ -6,6 +6,7 @@ import { findGreatShrine } from '../constants/greatShrines';
 import { TIE_STAGES } from '../constants/ujigami';
 import { GoenLevel, PartId, Season, Ujigami } from '../types';
 import { drawGoen } from './goen';
+import { drawUjigamiFestival } from './matsuri';
 import { ModelBuilder } from './modelBuilder';
 import { buildPart } from './models';
 import { buildIslet } from './terrain';
@@ -16,11 +17,12 @@ const STONE_DARK = '#a3a198';
 const VERMILION = '#d63f26';
 const LAST = TIE_STAGES.length - 1;
 
-/** stage は TIE_STAGES の番号。isLit は、今日参拝して灯りがともっている */
-export const buildUjigami = ({ shrineId, shrineName }: Pick<Ujigami, 'shrineId' | 'shrineName'>, stage: number, isLit: boolean, season: Season): ModelBuilder => {
+/** stage は TIE_STAGES の番号。isLit は、今日参拝して灯りがともっている。isFestival は例祭の日 */
+export const buildUjigami = ({ shrineId, shrineName }: Pick<Ujigami, 'shrineId' | 'shrineName'>, stage: number, isLit: boolean, season: Season, isFestival = false): ModelBuilder => {
   const b = buildIslet(season);
   const add = (id: PartId, at: [number, number, number], scale: number, turn = 0) => b.graft(buildPart(id, season), { at, scale, turn });
 
+  if (isFestival) drawUjigamiFestival(b, season);
   if (stage === 0) {
     add('torii-1', [0, 0, 0.1], 1.1);
     return b;

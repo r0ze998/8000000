@@ -4,8 +4,10 @@
 
 import {
   LAND_STAGES,
-  LUCKY_RANKS,
   ORNAMENT_POOL,
+  DAY_GIFTS,
+  PRAYER_MILESTONES,
+  SEASON_FLOWERS,
   STARTER_PARTS,
   STOCK_LIMITS,
   VISIT_CAPITAL,
@@ -15,8 +17,9 @@ import { BIRTHDAY } from '../constants/birth';
 import { OMIKUJI } from '../constants/omikuji';
 import { findGoen, getGoenLevel, parseGoenPart, toGoenPart } from '../constants/goen';
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
+import { ISLANDS } from '../constants/islands';
 import { isMemorialShrine } from '../constants/memorialShrines';
-import { PRAYER_TYPES } from '../constants/prayerTypes';
+import { findPrayerType, PRAYER_TYPES } from '../constants/prayerTypes';
 import { findGoenWear } from '../constants/wear';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { getTreeName, getTreeStage, getVarietyFor, growLook, isTreeId, parseTree, toTreeId, TREE_SPECIES, TREE_STAGES, TreeLook } from '../constants/trees';
@@ -41,14 +44,15 @@ import {
 } from '../types';
 import { calculateBaseReward, getCurrentSeasonalEvent, getTimeOfDay } from './index';
 import { hash } from './hash';
-import { getSky } from './skyUtils';
+import { getSeason, getSky } from './skyUtils';
+import { returnVows } from './vows';
 
 type Random = () => number;
 
 const pick = <T,>(items: T[], random: Random): T =>
   items[Math.min(items.length - 1, Math.floor(random() * items.length))] as T;
 
-const addParts = (inventory: GameState['inventory'], parts: PartId[]) => {
+export const addParts = (inventory: GameState['inventory'], parts: PartId[]) => {
   const next = { ...inventory };
   parts.forEach(id => {
     next[id] = (next[id] ?? 0) + 1;
@@ -57,7 +61,7 @@ const addParts = (inventory: GameState['inventory'], parts: PartId[]) => {
 };
 
 /** 無くなった部品の行は残さない。木は1本ごとに番号が違い、0の行が増えていくため */
-const takeParts = (inventory: GameState['inventory'], parts: PartId[]) => {
+export const takeParts = (inventory: GameState['inventory'], parts: PartId[]) => {
   const next = { ...inventory };
   parts.forEach(id => {
     const rest = (next[id] ?? 0) - 1;
@@ -72,6 +76,9 @@ export const createInitialState = (): GameState => ({
   culturalCapital: 0,
   inventory: addParts({}, STARTER_PARTS),
   placed: [],
+  islands: { shrines: [], names: {} },
+  room: { items: {}, seen: [] },
+  tailored: [],
   visits: [],
   prayers: [],
   treeNames: {},
@@ -81,6 +88,13 @@ export const createInitialState = (): GameState => ({
   finds: {},
   photos: [],
   omikuji: null,
+  slips: [],
+  tiedSlips: 0,
+  arrival: null,
+  vows: [],
+  mourning: null,
+  festivalDay: null,
+  renewedAt: null,
   memory: null,
   ujigami: null,
   birth: null,
@@ -106,7 +120,7 @@ export const getNextLandStage = (culturalCapital: number): LandStage | null =>
 export const getPlacedAt = (state: GameState, x: number, y: number): PlacedPart | undefined =>
   state.placed.find(item => item.x === x && item.y === y);
 
-/** 本殿か、すでに置いた物の隣にだけ置ける */
+/** 社殿か、すでに置いた物の隣にだけ置ける */
 export const canPlaceAt = (state: GameState, x: number, y: number): boolean => {
   const { radius } = getLandStage(state.culturalCapital);
   if (Math.abs(x) > radius || Math.abs(y) > radius) return false;
@@ -151,8 +165,11 @@ export const storePart = (state: GameState, x: number, y: number): GameState => 
 // 木
 // =============================================================================
 
+/** 境内か小島に置いてある物 */
+const listEnshrined = (state: GameState): Array<{ partId: PartId }> => [...state.placed, ...state.islands.shrines];
+
 const hasPart = (state: GameState, id: PartId): boolean =>
-  (state.inventory[id] ?? 0) > 0 || state.placed.some(item => item.partId === id);
+  (state.inventory[id] ?? 0) > 0 || listEnshrined(state).some(item => item.partId === id);
 
 const listOwnedTrees = (state: GameState): TreeId[] =>
   [...state.placed.map(item => item.partId), ...(Object.keys(state.inventory) as PartId[])].filter(isTreeId);
@@ -194,9 +211,16 @@ export const listTrees = (state: GameState): TreeId[] => {
   return listOwnedTrees(state).sort((a, b) => (prayedAt.get(b) ?? 0) - (prayedAt.get(a) ?? 0));
 };
 
-/** 木は1日に1度だけ育つ。急いでも早くは育たない */
+/** その日に育てた木。植えた木も数える。前の版の記録では、何本もあることがある */
 export const hasGrownOn = (state: GameState, id: TreeId, timestamp: number): boolean =>
-  state.prayers.some(prayer => prayer.treeId === id && dayKey(prayer.timestamp) === dayKey(timestamp));
+  state.prayers.some(prayer => prayer.treeId === id && !prayer.isExtra && dayKey(prayer.timestamp) === dayKey(timestamp));
+
+export const hasPrayedOn = (state: GameState, timestamp: number): boolean =>
+  state.prayers.some(item => dayKey(item.timestamp) === dayKey(timestamp));
+
+/** 祈りを向ける木。その日の1本がもう決まっていれば、新しくは植えず、その木に祈る。無ければ undefined で、植える */
+const findPrayedTree = (state: GameState, treeId: TreeId | undefined, timestamp: number): TreeId | undefined =>
+  treeId && hasPart(state, treeId) ? treeId : listTrees(state).find(id => hasGrownOn(state, id, timestamp));
 
 /** 空にすると、名前を外す */
 export const nameTree = (state: GameState, id: TreeId, name: string): GameState => {
@@ -265,8 +289,8 @@ export const separateTrees = (state: GameState): GameState =>
     return next;
   }, state);
 
-const countOwned = (state: GameState, id: PartId): number =>
-  (state.inventory[id] ?? 0) + state.placed.filter(item => item.partId === id).length;
+export const countOwned = (state: GameState, id: PartId): number =>
+  (state.inventory[id] ?? 0) + listEnshrined(state).filter(item => item.partId === id).length;
 
 /** 持ちすぎている部品を除く */
 const limitParts = (state: GameState, parts: PartId[]): PartId[] =>
@@ -359,10 +383,12 @@ const getGrownTree = (
   { prayerType, timestamp, word = '', treeId }: Seedling,
   { height, lift }: { height: number; lift: number }
 ): TreeId | null => {
-  const look = treeId && hasPart(state, treeId) ? parseTree(treeId) : null;
-  if (look && treeId) return hasGrownOn(state, treeId, timestamp) ? treeId : toTreeId(growLook(look, lift));
+  const known = findPrayedTree(state, treeId, timestamp);
+  const look = known ? parseTree(known) : null;
+  // 植えるのも育てるのも、1日に1本だけ。急いでも早くは育たない
+  if (known && look) return hasPrayedOn(state, timestamp) ? known : toTreeId(growLook(look, lift));
 
-  const type = PRAYER_TYPES.find(item => item.id === prayerType);
+  const type = findPrayerType(prayerType);
   if (!type) return null;
   return plantTree(state, {
     species: type.partId.split('-')[0] as TreeSpecies,
@@ -385,6 +411,19 @@ export const getQuietTree = (state: GameState, { prayerType, treeId, duration, e
   return getGrownTree(state, { prayerType, treeId, timestamp: endsAt }, { height: read(QUIET_HEIGHTS) ?? 3, lift: read(QUIET_LIFTS) ?? 0 });
 };
 
+export const getNextPrayerGift = (days: number) => PRAYER_MILESTONES.find(item => item.days > days) ?? null;
+
+/** 通算の日数で届いた特別な品。前の版で過ぎていた分も、次の祈りでまとめて授かる */
+const listPrayerGifts = (state: GameState, days: number): PartId[] =>
+  PRAYER_MILESTONES.filter(item => item.days <= days && !countOwned(state, item.part)).map(({ part }) => part);
+
+/** その日の品。もう十分に持っていれば、巡りの次の品にする */
+const pickDayGift = (state: GameState, days: number, timestamp: number): PartId[] => {
+  const flower = SEASON_FLOWERS[getSeason(new Date(timestamp))];
+  const turn = DAY_GIFTS.map((_, i) => DAY_GIFTS[(days - 1 + i) % DAY_GIFTS.length] as PartId | 'flower');
+  return limitParts(state, Array.from(new Set(turn.map(id => (id === 'flower' ? flower : id))))).slice(0, 1);
+};
+
 /** from は祈る前からあった木。無ければ、grown を新しく植える */
 const finishPrayer = (
   state: GameState,
@@ -395,14 +434,15 @@ const finishPrayer = (
 ): { state: GameState; reward: Reward } | null => {
   if (!grown) return null;
   const { timestamp } = record;
+  const isFirst = !hasPrayedOn(state, timestamp);
   const at = new Date(timestamp);
   let culturalCapital = calculateBaseReward(rewardSeconds).culturalCapital;
-  if (!hasPrayedOn(state, timestamp)) {
+  if (isFirst) {
     if (getCurrentSeasonalEvent(at)) culturalCapital += 20;
     if (getTimeOfDay(at) === 'morning') culturalCapital += 15;
   }
 
-  const known = from && hasPart(state, from) ? from : null;
+  const known = findPrayedTree(state, from, timestamp) ?? null;
   const stageOf = (id: TreeId) => getTreeStage((parseTree(id) as TreeLook).growth);
   const tree: TreeReward = {
     id: grown,
@@ -411,20 +451,20 @@ const finishPrayer = (
     isPromoted: known !== null && stageOf(known) !== stageOf(grown)
   };
   const tended = known ? replaceTree(state, known, grown) : state;
+  const prayed: GameState = {
+    ...tended,
+    activePrayer: null,
+    prayers: [...tended.prayers, { ...record, id: `prayer_${timestamp}`, treeId: grown, ...(grown === known && { isExtra: true }) }]
+  };
+  const count = countPrayedDays(prayed);
+  const gifts = isFirst ? listPrayerGifts(state, count) : [];
   const { state: next, reward } = applyReward(
-    {
-      ...tended,
-      activePrayer: null,
-      prayers: [...tended.prayers, { ...record, id: `prayer_${timestamp}`, treeId: grown }]
-    },
+    prayed,
     culturalCapital,
-    known ? [] : [grown, ...limitParts(state, ['path-1'])]
+    [...(known ? [] : [grown]), ...gifts, ...(isFirst ? pickDayGift(state, count, timestamp) : [])]
   );
-  return { state: next, reward: { ...reward, tree } };
+  return { state: next, reward: { ...reward, tree, ...(isFirst && { prayedDays: { count, gifts } }) } };
 };
-
-const hasPrayedOn = (state: GameState, timestamp: number): boolean =>
-  state.prayers.some(item => dayKey(item.timestamp) === dayKey(timestamp));
 
 /** 所作の祈りを納める */
 export const completeRitual = (state: GameState, ritual: Ritual) => {
@@ -453,7 +493,7 @@ const MEMORY_DAYS = [100, 30, 7];
 /** 言葉を見せたあと、次まで空ける日数。毎日だと、特別でなくなる */
 const MEMORY_REST = 7;
 
-const countDays = (from: number, to: number) =>
+export const countDays = (from: number, to: number) =>
   Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / 86400000);
 
 /** ちょうど1年前、100日前などに残した言葉。見せた日のうちは、読むまで同じものを返す */
@@ -518,15 +558,16 @@ export const syncGoen = (state: GameState): GameState =>
     const part = toGoenPart(id, getGoenLevel(shrines) || 1);
     if (hasPart(current, part)) return current;
     const isOld = (partId: string) => parseGoenPart(partId)?.goen.id === id;
-    if (current.placed.some(item => isOld(item.partId))) {
-      return { ...current, placed: current.placed.map(item => (isOld(item.partId) ? { ...item, partId: part } : item)) };
+    if (listEnshrined(current).some(item => isOld(item.partId))) {
+      const grow = <T extends { partId: PartId }>(items: T[]) => items.map(item => (isOld(item.partId) ? { ...item, partId: part } : item));
+      return { ...current, placed: grow(current.placed), islands: { ...current.islands, shrines: grow(current.islands.shrines) } };
     }
     const inventory = Object.fromEntries(Object.entries(current.inventory).filter(([partId]) => !isOld(partId)));
     return { ...current, inventory: addParts(inventory, [part]) };
   }, state);
 
 /** 心に留めるか、やめる */
-export const toggleBookmark = (state: GameState, shrine: Shrine, now: number): GameState => {
+export const toggleBookmark = (state: GameState, shrine: Pick<Shrine, 'id' | 'name'>, now: number): GameState => {
   const rest = state.bookmarks.filter(item => item.shrineId !== shrine.id);
   if (rest.length < state.bookmarks.length) return { ...state, bookmarks: rest };
   return { ...state, bookmarks: [...rest, { shrineId: shrine.id, shrineName: shrine.name, timestamp: now }] };
@@ -551,7 +592,7 @@ export const grantMissingYashiro = (state: GameState): GameState =>
 export const findYashiroVisit = (state: GameState, shrine: GreatShrine): VisitRecord | undefined =>
   state.visits.find(visit => findGreatShrine(visit.shrineId) === shrine);
 
-const getProgress = (before: GameState, after: GameState, shrine: Shrine): GoenProgress | undefined => {
+const getProgress = (before: GameState, after: GameState, shrine: Pick<Shrine, 'name'>): GoenProgress | undefined => {
   const goen = findGoen(shrine.name);
   if (!goen) return undefined;
   const shrines = countGoen(after.visits).get(goen.id) ?? 1;
@@ -559,9 +600,10 @@ const getProgress = (before: GameState, after: GameState, shrine: Shrine): GoenP
   return { id: goen.id, shrines, level, isGrown: level !== getGoenLevel(countGoen(before.visits).get(goen.id) ?? 0) };
 };
 
+/** now には、着いたことを確かめた時刻を渡す。日付をまたぐ二年参りも、着いた日の参拝になる */
 export const recordVisit = (
   state: GameState,
-  shrine: Shrine,
+  shrine: Pick<Shrine, 'id' | 'name'> & { location: Pick<Shrine['location'], 'address'> },
   now: number,
   random: Random = Math.random
 ): { state: GameState; reward: Reward; isFirstVisit: boolean } | null => {
@@ -582,7 +624,8 @@ export const recordVisit = (
         ...(wish && { wishedAt: wish.timestamp })
       }
     ],
-    bookmarks: state.bookmarks.filter(item => item !== wish)
+    bookmarks: state.bookmarks.filter(item => item !== wish),
+    vows: returnVows(state.vows, shrine.id, now)
   };
 
   if (isMemorialShrine(shrine.name)) return { ...applyReward(visited, 0, []), isFirstVisit };
@@ -605,7 +648,8 @@ export const recordVisit = (
   const { state: next, reward } = applyReward(visited, isFirstVisit ? VISIT_CAPITAL.first : VISIT_CAPITAL.again, kept);
   // はじめて結んだご縁なら、分身の装いも授かる
   const wear = goen?.isGrown && goen.level === 1 ? findGoenWear(goen.id)?.id : undefined;
-  return { state: syncGoen(next), reward: { ...reward, ...(goen && { goen }), ...(wear && { wear }) }, isFirstVisit };
+  const island = isFirstVisit ? ISLANDS.find(item => item.shrines === countRewardedShrines(visited))?.id : undefined;
+  return { state: syncGoen(next), reward: { ...reward, ...(goen && { goen }), ...(wear && { wear }), ...(island && { island }) }, isFirstVisit };
 };
 
 // =============================================================================
@@ -624,7 +668,7 @@ export const drawOmikuji = (
   state: GameState,
   now: number,
   random: Random = Math.random
-): { state: GameState; result: OmikujiResult; parts: PartId[] } | null => {
+): { state: GameState; result: OmikujiResult } | null => {
   if (!canDrawOmikuji(state, now)) return null;
 
   const total = OMIKUJI.reduce((sum, item) => sum + item.weight, 0);
@@ -635,10 +679,6 @@ export const drawOmikuji = (
       return rest < 0;
     }) ?? pick(OMIKUJI, () => 0);
 
-  let parts: PartId[] = [];
-  if (LUCKY_RANKS.includes(drawn.rank)) parts = pickOrnament(state, random);
-  if (drawn.rank === '凶') parts = limitParts(state, ['musubi-1']);
-
   const slip = pick(drawn.slips, random);
   const result: OmikujiResult = {
     rank: drawn.rank,
@@ -646,9 +686,28 @@ export const drawOmikuji = (
     number: slip.number,
     timestamp: now
   };
+  return { state: { ...state, omikuji: result, slips: listSlips(state) }, result };
+};
+
+/** 手もとにあるおみくじ。結ぶか決めずに閉じた紙も、失わずに残す */
+export const listSlips = ({ slips, omikuji }: Pick<GameState, 'slips' | 'omikuji'>): OmikujiResult[] =>
+  omikuji && !omikuji.fate ? [...slips, omikuji] : slips;
+
+/** 引いたおみくじを、境内に結ぶ。はじめて結ぶときは、運勢によらず結び所を授かる */
+export const tieOmikuji = (state: GameState): { state: GameState; parts: PartId[] } | null => {
+  const { omikuji } = state;
+  if (!omikuji || omikuji.fate) return null;
+  const parts: PartId[] = hasPart(state, 'musubi-1') ? [] : ['musubi-1'];
   return {
-    state: { ...state, omikuji: result, inventory: addParts(state.inventory, parts) },
-    result,
+    state: { ...state, omikuji: { ...omikuji, fate: 'tied' }, tiedSlips: state.tiedSlips + 1, inventory: addParts(state.inventory, parts) },
     parts
   };
+};
+
+/** 持ち帰る。参拝帳で読み返せる */
+export const keepOmikuji = (state: GameState): GameState => {
+  const { omikuji } = state;
+  if (!omikuji || omikuji.fate) return state;
+  const kept: OmikujiResult = { ...omikuji, fate: 'kept' };
+  return { ...state, omikuji: kept, slips: [...state.slips, kept] };
 };

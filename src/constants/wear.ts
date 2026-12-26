@@ -6,6 +6,12 @@ import { GoenId, Wear, WearId, WearSlot } from '../types';
 
 export type PackId = 'matsuri' | 'machi' | 'shiki';
 
+/** 毎年めぐってくる期間。[月, 日] で、両端を含む。年をまたいでもよい */
+export interface YearlyPeriod {
+  from: [number, number];
+  to: [number, number];
+}
+
 export interface WearItem {
   id: WearId;
   slot: WearSlot;
@@ -13,6 +19,10 @@ export interface WearItem {
   note: string;
   /** 授かるご縁か、入っている組 */
   from: { goen: GoenId } | { pack: PackId };
+  /** 組を求めたときだけ手に入り、糸では仕立てられない */
+  isPaidOnly?: true;
+  /** 新しく手に入れられる期間。無ければいつでも。手に入れたものは、期間の外でも着られる */
+  period?: YearlyPeriod;
 }
 
 export const SLOTS: Array<{ id: WearSlot; name: string }> = [
@@ -73,6 +83,18 @@ export const PACKS: Array<{ id: PackId; name: string; note: string }> = [
 ];
 
 export const listPack = (id: PackId): WearItem[] => WEAR.filter(({ from }) => 'pack' in from && from.pack === id);
+/** 装いを1つ仕立てるのに使う糸。手を合わせた日に1本ずつ届く */
+export const THREADS_PER_WEAR = 10;
+/** 糸で仕立てられるのは、組に入っているものだけ。参拝で授かるものは、行った人だけのもの */
+export const isTailorable = ({ from, isPaidOnly }: WearItem): boolean => 'pack' in from && !isPaidOnly;
+/** いま、新しく手に入れられるか */
+export const isInPeriod = ({ period }: Pick<WearItem, 'period'>, now: number): boolean => {
+  if (!period) return true;
+  const at = new Date(now);
+  const day = (at.getMonth() + 1) * 100 + at.getDate();
+  const [from, to] = [period.from, period.to].map(([month, date]) => month * 100 + date) as [number, number];
+  return from <= to ? from <= day && day <= to : day >= from || day <= to;
+};
 export const findGoenWear = (goen: GoenId): WearItem | undefined => WEAR.find(({ from }) => 'goen' in from && from.goen === goen);
 
 /** 今日参拝した分身の旅姿。面と持ち物は、そのまま */

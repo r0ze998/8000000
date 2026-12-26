@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, MonthDay, Mourning, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
+import { arrive, getArrival, leaveArrival } from '../utils/arrival';
 import * as away from '../utils/away';
 import { getStarYear, hasNewTurn } from '../utils/birth';
 import { meetGuests } from '../utils/guests';
+import * as islands from '../utils/islands';
 import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
+import { isMemorialShrine } from '../constants/memorialShrines';
+import * as room from '../utils/room';
 import * as rules from '../utils/shrineGame';
+import { loadSnapshot } from '../utils/billing';
+import { countThreads, tailorWear } from '../utils/wear';
+import * as matsuri from '../utils/matsuri';
 import * as ujigami from '../utils/ujigami';
+import * as vows from '../utils/vows';
 
 /** 境内と記録の状態。変わるたびに端末へ保存する。App で1度だけ使い、props で配る */
 export function useShrineGame() {
@@ -58,6 +66,13 @@ export function useShrineGame() {
       if (result) commit(result.state);
       return result;
     };
+    /** この祈りか参拝で届いた、社の中の品と糸を添える */
+    const withArrivals = <T extends { state: GameState; reward: Reward }>(result: T | null): T | null => {
+      const roomItems = result ? room.findArrivedItems(current(), result.state) : [];
+      if (!result) return null;
+      const hasThread = countThreads(result.state) > countThreads(current());
+      return { ...result, reward: { ...result.reward, ...(roomItems.length && { roomItems }), ...(hasThread && { thread: true as const }) } };
+    };
     return {
       placePart: (id: PartId, x: number, y: number) => {
         const before = current();
@@ -66,6 +81,15 @@ export function useShrineGame() {
       },
       rotatePart: (x: number, y: number) => commit(rules.rotatePart(current(), x, y)),
       storePart: (x: number, y: number) => commit(rules.storePart(current(), x, y)),
+      enshrine: (islandId: IslandId, slot: number, partId: PartId) => {
+        const before = current();
+        commit(islands.enshrine(before, islandId, slot, partId));
+        return current() !== before;
+      },
+      removeShrine: (islandId: IslandId, slot: number) => commit(islands.removeShrine(current(), islandId, slot)),
+      nameIsland: (id: IslandId, name: string) => commit(islands.nameIsland(current(), id, name)),
+      arrangeRoom: (place: RoomPlace, id: RoomItemId | null) => commit(room.arrangeRoom(current(), place, id)),
+      seeRoomItems: (place: RoomPlace) => commit(room.seeRoomItems(current(), place)),
       nameTree: (id: TreeId, name: string) => commit(rules.nameTree(current(), id, name)),
       writeWord: (prayerId: string, word: string) => commit(rules.writeWord(current(), prayerId, word)),
       writeVisitWord: (visitId: string, word: string, question: string) =>
@@ -75,6 +99,11 @@ export function useShrineGame() {
       /** 生まれた日を決める。null なら消す */
       setBirth: (date: Pick<Birth, 'year' | 'month' | 'date'> | null) =>
         commit({ ...current(), birth: date && { ...date, seenYear: getStarYear(Date.now()) } }),
+      tailorWear: (id: WearId) => {
+        const before = current();
+        commit(tailorWear(before, id, loadSnapshot()));
+        return current() !== before;
+      },
       setAvatar: (avatar: Avatar) => commit({ ...current(), avatar }),
       /** 年の星が替わったことを見た */
       seeTurn: () => {
@@ -88,17 +117,37 @@ export function useShrineGame() {
       noteMemory: (isOpened: boolean) => commit(rules.noteMemory(current(), Date.now(), isOpened)),
       startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
         commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),
-      completeRitual: (ritual: Ritual) => commitResult(rules.completeRitual(current(), ritual)),
+      completeRitual: (ritual: Ritual) => commitResult(withArrivals(rules.completeRitual(current(), ritual))),
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
-      completePrayer: () => commitResult(rules.completePrayer(current(), Date.now())),
-      recordVisit: (shrine: Shrine, reading?: ArrivalReading) => {
-        const result = rules.recordVisit(current(), shrine, Date.now());
+      completePrayer: () => commitResult(withArrivals(rules.completePrayer(current(), Date.now()))),
+      /** 着いたことを確かめた。記録は、お参りを終えてから */
+      arrive: (shrine: Shrine, reading: ArrivalReading) => commit(arrive(current(), shrine, reading, Date.now())),
+      leaveArrival: () => commit(leaveArrival(current())),
+      /** お参りを終えて、着いていた社への参拝を記録する */
+      recordVisit: () => {
+        const arrival = getArrival(current(), Date.now());
+        if (!arrival) return null;
+        const { shrineId, shrineName, address, at, distanceM, accuracyM } = arrival;
+        const visited = rules.recordVisit(leaveArrival(current()), { id: shrineId, name: shrineName, location: { address } }, at);
+        // 慰霊の神社では何も授からない
+        const result = isMemorialShrine(shrineName) ? visited : withArrivals(visited);
         const visit = result?.state.visits[result.state.visits.length - 1];
-        if (result && visit) commit(result.state, reading && { arrival: { visitId: visit.id, reading } });
+        if (result && visit) commit(result.state, { arrival: { visitId: visit.id, reading: { distanceM, accuracyM } } });
         return result;
       },
-      toggleBookmark: (shrine: Shrine) => commit(rules.toggleBookmark(current(), shrine, Date.now())),
+      makeVow: (word: string, shrine?: { shrineId: string; shrineName: string }) => commitResult(vows.makeVow(current(), word, Date.now(), shrine)),
+      closeVow: (id: string, outcome: vows.VowOutcome) => commit(vows.closeVow(current(), id, outcome, Date.now())),
+      reopenVow: (id: string) => commit(vows.reopenVow(current(), id)),
+      releaseVow: (id: string) => commit(vows.releaseVow(current(), id)),
+      thankVow: (id: string) => commit(vows.thankVow(current(), id, Date.now())),
+      setFestivalDay: (festivalDay: MonthDay | null) => commit({ ...current(), festivalDay }),
+      setUjigamiFestival: (day: MonthDay | null) => commit(matsuri.setUjigamiFestival(current(), day)),
+      renewOfferings: () => commit(matsuri.renewOfferings(current(), Date.now())),
+      setMourning: (mourning: Mourning | null) => commit({ ...current(), mourning }),
+      toggleBookmark: (shrine: Pick<Shrine, 'id' | 'name'>) => commit(rules.toggleBookmark(current(), shrine, Date.now())),
       drawOmikuji: () => commitResult(rules.drawOmikuji(current(), Date.now())),
+      tieOmikuji: () => commitResult(rules.tieOmikuji(current())),
+      keepOmikuji: () => commit(rules.keepOmikuji(current())),
       addShrine: (shrine: Shrine) =>
         commit({ ...current(), customShrines: [...current().customShrines, shrine] }),
       updateSettings: (settings: Partial<GameSettings>) =>

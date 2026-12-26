@@ -1,0 +1,116 @@
+.island-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: center;
+}
+
+.island-turn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface-ink);
+  transform: scaleX(-1);
+}
+
+.island-turn.next {
+  transform: none;
+}
+
+.island-name {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 34px;
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 25px;
+  line-height: 1.35;
+}
+
+button.island-name {
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 6px;
+}
+
+.island-slots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  list-style: none;
+}
+
+.island-slots button {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.island-slots .empty {
+  border: 2px dashed var(--gold);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.island-slots button[aria-pressed='true'] {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.island-leave {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 16px 0 10px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.island-leave svg {
+  transform: scaleX(-1);
+}
+
+/* 背の低い画面では、島の上で直に選ぶ */
+@media (max-height: 640px) and (max-width: 899px) {
+  .island-slots {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .island-leave {
+    top: 32px;
+    left: calc(var(--nav-width) + 28px);
+  }
+
+  .island-head {
+    margin: 0;
+    color: var(--surface-ink);
+  }
+
+  .island-slots {
+    padding: 0;
+  }
+
+  .island-turn,
+  .island-slots button {
+    background: var(--field);
+  }
+}

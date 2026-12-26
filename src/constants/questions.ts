@@ -70,6 +70,16 @@ export const QUESTIONS: Record<string, Question[]> = {
     { text: '暑さの中で、ひと息つける場所は', words: ['木かげ', '水辺', '部屋'], season: 'summer' },
     { text: '涼しくなって、楽になったことは', words: ['眠り', '歩くこと', '気持ち'], season: 'autumn' },
     { text: '冷えた体を、何で温めますか', words: ['お茶', 'お風呂', '布団'], season: 'winter' }
+  ],
+  // 忌中のあいだの問い。答えなくてもよいものだけにする
+  remembrance: [
+    { text: '思い出すのは、どんな顔ですか', words: ['笑った顔', '横顔', '眠った顔'] },
+    { text: 'いま、伝えたいことは', words: ['ありがとう', 'おつかれさま', 'またね'] },
+    { text: 'どんなふうに、あなたを呼びましたか', words: ['名前で', 'あだ名で', 'やさしい声で'] },
+    { text: '一緒に過ごした場所で、浮かぶのは', words: ['食卓', '帰り道', '旅先'] },
+    { text: '受け取って、いまも残っているものは', words: ['言葉', 'くせ', '手ざわり'] },
+    { text: '今日は、休めそうですか', words: ['少しなら', 'まだ', 'だれかといたい'] },
+    { text: '言葉にならなければ、そのままで', words: ['ここにいます', 'さみしい', 'また明日'] }
   ]
 };
 
@@ -81,6 +91,9 @@ export const getQuestion = (prayerType: string, season: Season, now: number): Qu
   // 週ごとに1つずらし、曜日と問いが決まった組にならないようにする
   return list[(day + Math.floor(day / 7)) % list.length] as Question;
 };
+
+/** 願いが叶ったあとの、お礼の祈りの問い */
+export const THANKS_QUESTION: Question = { text: 'お礼に、何を伝えますか', words: ['ありがとう', '見ていてくれて', 'これからも'] };
 
 /** ひとことの長さ */
 export const WORD_LENGTH = 60;

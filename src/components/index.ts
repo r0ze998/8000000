@@ -2,6 +2,7 @@
 export { default as Backdrop } from './common/Backdrop';
 export { default as Icon } from './common/Icon';
 export { default as Modal } from './common/Modal';
+export { default as AvatarStart } from './features/avatar/AvatarStart';
 export { default as Welcome } from './common/Welcome';
 
 // Feature components
@@ -9,6 +10,7 @@ export { default as Welcome } from './common/Welcome';
 export { default as Worship } from './features/worship/Worship';
 export { default as Ritual } from './features/worship/Ritual';
 export { default as PrayerSession } from './features/worship/PrayerSession';
+export { default as VisitScene } from './features/worship/VisitScene';
 export { default as CompletionModal } from './features/worship/CompletionModal';
 export { default as Profile } from './features/profile/Profile';
 export { default as MyShrine } from './features/shrine/MyShrine';

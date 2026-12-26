@@ -9,6 +9,7 @@
 import { getGoen, getGoenLevel, getGoenPartName, GOEN_LEVELS, toGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { isMemorialShrine } from '../constants/memorialShrines';
+import { toPublicPrayerType } from '../constants/prayerTypes';
 import { getTreeStage, getVariety, isTreeId, parseTree, TreeLook } from '../constants/trees';
 import { GameState, PartId, TreeId } from '../types';
 import {
@@ -46,7 +47,7 @@ export const createLedger = (secret: string = createSecret()): Ledger => ({
 
 /** DB の has_private_key と同じ並び */
 export const PRIVATE_KEYS = [
-  'word', 'question', 'lat', 'lng', 'latitude', 'longitude', 'coords', 'address', 'birth', 'treeid', 'treenames', 'seed', 'secret', 'salt'
+  'word', 'question', 'lat', 'lng', 'latitude', 'longitude', 'coords', 'address', 'birth', 'treeid', 'treenames', 'seed', 'secret', 'salt', 'vows', 'mourning'
 ];
 
 /** 決めごとの見張り。書き方を間違えても、言葉や場所が台帳に入る前に止める */
@@ -275,7 +276,7 @@ export const recordState = async (ledger: Ledger, state: GameState, { now, isBac
     const look = prayer.treeId && parseTree(prayer.treeId);
     const treeAssetId = look ? refs[toTreeKey(look)] : undefined;
     refs[key] = await addEvent('prayer_offered', prayer.timestamp, {
-      prayerType: prayer.prayerType,
+      prayerType: toPublicPrayerType(prayer.prayerType),
       durationSec: Math.round(prayer.duration),
       ...(treeAssetId && { treeAssetId })
     });
