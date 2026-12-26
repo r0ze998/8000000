@@ -49,6 +49,8 @@ export const sanitizeGameState = async (state: GameState, secret: string): Promi
     memory: state.memory,
     ujigami: state.ujigami && !isCustomShrine(state, state.ujigami.shrineId) ? state.ujigami : null,
     birth: null,
+    // 肌や髪の色は、その人の見た目を表すことがある
+    avatar: null,
     customShrines: [],
     activePrayer: null,
     settings: state.settings

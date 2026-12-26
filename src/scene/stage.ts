@@ -66,6 +66,11 @@ const createGlowTexture = () => {
 /** 手前に浮かぶ暦の小島まで寄れるように、視点の動く範囲を広げる幅 */
 const KOYOMI_REACH = 2;
 
+/** 分身を追うときの、視点の近さと、見る高さ */
+const FOLLOW_DISTANCE = 7.4;
+const FOLLOW_NEAREST = 4.6;
+const FOLLOW_HEIGHT = 0.42;
+
 type Frame = (elapsed: number, delta: number) => void;
 
 /** 光・空気・カメラ・描画の繰り返しをまとめた舞台。中身は使う側が root に入れる */
@@ -107,6 +112,9 @@ export class Stage {
   private fitRadius = 3;
   private userMoved = false;
   private fitDistance = 20;
+  private nearest = 5;
+  /** 寄ったまま追いかける相手 */
+  private followed: { object: THREE.Object3D; last: THREE.Vector3 } | null = null;
   /** 寄っていく先。着くか、触られるまで近づける */
   private goal: { target: THREE.Vector3; position: THREE.Vector3 } | null = null;
 
@@ -206,8 +214,35 @@ export class Stage {
     });
   }
 
+  /** 動くものに寄り、そのまま追いかける。向きと距離は、見る人が変えられる */
+  follow(object: THREE.Object3D) {
+    this.followed = { object, last: object.position.clone() };
+    this.controls.minDistance = Math.min(this.controls.minDistance, FOLLOW_NEAREST);
+    const target = object.position.clone().setY(FOLLOW_HEIGHT);
+    // いまの向きのまま近づき、低い視点に下りる
+    const direction = this.camera.position.clone().sub(this.controls.target).setY(0).normalize().multiplyScalar(0.93).setY(0.42);
+    this.goal = { target, position: target.clone().addScaledVector(direction.normalize(), FOLLOW_DISTANCE) };
+    this.userMoved = true;
+    if (this.calm) this.approach(1);
+  }
+
+  private chase() {
+    if (!this.followed) return;
+    const { object, last } = this.followed;
+    const moved = object.position.clone().sub(last).setY(0);
+    last.copy(object.position);
+    this.controls.target.add(moved);
+    this.camera.position.add(moved);
+    this.goal?.target.add(moved);
+    this.goal?.position.add(moved);
+  }
+
   /** その場所へ寄る。null なら島全体に戻る */
   focus(point: THREE.Vector3 | null) {
+    if (this.followed) {
+      this.followed = null;
+      this.controls.minDistance = this.nearest;
+    }
     const target = point ? point.clone().setY(Math.min(point.y, 0.5)) : new THREE.Vector3();
     // 寄るときは、手前の物に隠れないよう高めから見る
     const direction = point ? VIEW_ABOVE : VIEW;
@@ -382,7 +417,8 @@ export class Stage {
     const needWidth = (this.fitRadius + 0.5) * 1.28 + 0.2;
     const needHeight = (this.fitRadius + 0.5) * 0.95 + 1;
     const distance = Math.max((needWidth * height) / (freeWidth * half), (needHeight * height) / (freeHeight * half));
-    this.controls.minDistance = Math.min(distance * 0.35, 9);
+    this.nearest = Math.min(distance * 0.35, 9);
+    this.controls.minDistance = this.followed ? Math.min(this.nearest, FOLLOW_NEAREST) : this.nearest;
     this.controls.maxDistance = distance * 1.3;
     this.fitDistance = distance;
     this.camera.far = distance * 3;
@@ -422,6 +458,7 @@ export class Stage {
     }
     this.updateDrift();
     this.frames.forEach(frame => frame(this.elapsed, delta));
+    this.chase();
     this.approach(1 - Math.exp(-delta * 4.5));
     this.controls.update();
     this.renderer.render(this.scene, this.camera);

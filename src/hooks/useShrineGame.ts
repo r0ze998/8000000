@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Birth, GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, PartId, Ritual, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
@@ -75,6 +75,7 @@ export function useShrineGame() {
       /** 生まれた日を決める。null なら消す */
       setBirth: (date: Pick<Birth, 'year' | 'month' | 'date'> | null) =>
         commit({ ...current(), birth: date && { ...date, seenYear: getStarYear(Date.now()) } }),
+      setAvatar: (avatar: Avatar) => commit({ ...current(), avatar }),
       /** 年の星が替わったことを見た */
       seeTurn: () => {
         const { birth } = current();

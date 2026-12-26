@@ -1,6 +1,7 @@
 // 保存データの読み込みと検証。壊れていても遊べる状態に戻す
 
 import { STORAGE_KEYS } from '../constants';
+import { cleanAvatar } from '../constants/avatar';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
@@ -214,6 +215,7 @@ export const parseGameState = (value: unknown): GameState | null => {
             seenYear: Number.isInteger(value.birth.seenYear) ? value.birth.seenYear : 0
           }
         : null,
+    avatar: cleanAvatar(value.avatar),
     activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,
@@ -224,7 +226,8 @@ export const parseGameState = (value: unknown): GameState | null => {
         claps: cleanCount(settings?.ownManner?.claps, 'claps'),
         lastBows: cleanCount(settings?.ownManner?.lastBows, 'lastBows'),
         isHushed: settings?.ownManner?.isHushed === true
-      }
+      },
+      showAvatar: settings?.showAvatar !== false
     }
   };
   // 前の版の記録に、あとから加わったものを補う

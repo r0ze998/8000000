@@ -1,0 +1,132 @@
+.avatar {
+  display: grid;
+  gap: 18px;
+}
+
+.avatar h2 {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 400;
+  text-align: center;
+}
+
+/* 見本。選んでいる間も見えるよう、上に留める */
+.avatar-stage {
+  position: sticky;
+  z-index: 1;
+  top: 8px;
+  height: 232px;
+  border-radius: 18px;
+  background: var(--sky);
+  color: var(--ink);
+  overflow: hidden;
+  text-align: center;
+}
+
+.avatar-view {
+  position: absolute;
+  inset: 0;
+}
+
+.avatar-turn {
+  position: absolute;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  right: 6px;
+}
+
+.avatar-turn:first-of-type {
+  right: auto;
+  left: 6px;
+  transform: scaleX(-1);
+}
+
+.avatar-choices {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.avatar-choices legend {
+  padding: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.avatar-choices legend span {
+  margin-left: 10px;
+  color: var(--surface-sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.avatar-pictures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.avatar-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.avatar-choices label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.avatar-choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.avatar-pictures label {
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--field);
+}
+
+.avatar-pictures label:has(:checked) {
+  border-color: var(--accent);
+}
+
+.avatar-colors label {
+  width: 44px;
+  height: 44px;
+}
+
+.avatar-colors i {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgb(44 36 48 / 0.24);
+  border-radius: 50%;
+}
+
+.avatar-colors :checked + i {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.avatar-choices label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+.avatar-note {
+  color: var(--surface-sub);
+  font-size: 12px;
+}

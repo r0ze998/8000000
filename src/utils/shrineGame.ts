@@ -83,9 +83,10 @@ export const createInitialState = (): GameState => ({
   memory: null,
   ujigami: null,
   birth: null,
+  avatar: null,
   customShrines: [],
   activePrayer: null,
-  settings: { sound: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false } }
+  settings: { sound: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false }, showAvatar: true }
 });
 
 // =============================================================================

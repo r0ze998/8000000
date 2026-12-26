@@ -353,6 +353,21 @@ export interface ShownMemory {
   isOpened: boolean;
 }
 
+export type AvatarHair = 'short' | 'crop' | 'curl' | 'bob' | 'long' | 'tail' | 'bun' | 'none';
+export type AvatarHairColor = 'black' | 'brown' | 'chestnut' | 'flax' | 'ash' | 'white';
+export type AvatarFace = 'round' | 'gentle' | 'brave' | 'smile';
+export type AvatarSkin = 'snow' | 'peach' | 'wheat' | 'amber' | 'cocoa';
+export type AvatarRobe = 'indigo' | 'madder' | 'leaf' | 'wisteria' | 'gold' | 'sakura' | 'ink' | 'linen';
+
+/** 境内を歩く、2頭身の分身。選べるものは constants/avatar.ts */
+export interface Avatar {
+  hair: AvatarHair;
+  hairColor: AvatarHairColor;
+  face: AvatarFace;
+  skin: AvatarSkin;
+  robe: AvatarRobe;
+}
+
 export type SkySetting = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
 export type Sky = Exclude<SkySetting, 'auto'>;
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -374,6 +389,8 @@ export interface GameSettings {
   sky: SkySetting;
   manner: MannerSetting;
   ownManner: OwnManner;
+  /** 分身を、境内と祈りの場に出す */
+  showAvatar: boolean;
 }
 
 export interface GameState {
@@ -397,6 +414,8 @@ export interface GameState {
   memory: ShownMemory | null;
   ujigami: Ujigami | null;
   birth: Birth | null;
+  /** まだ選んでいなければ null。はじめの姿で歩く */
+  avatar: Avatar | null;
   customShrines: Shrine[];
   activePrayer: ActivePrayer | null;
   settings: GameSettings;

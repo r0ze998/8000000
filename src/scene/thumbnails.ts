@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { parseAvatarPicture } from '../constants/avatar';
 import { parseFind } from '../constants/finds';
 import { isGuestId } from '../constants/guests';
 import { isKamiId } from '../constants/kami';
 import type { PictureId } from '../hooks/usePartThumbnails';
 import { PartId } from '../types';
+import { createAvatar } from './avatar';
 import { buildEto, isEtoId } from './eto';
 import { buildFind } from './finds';
 import { buildGuest } from './guests';
@@ -59,6 +61,14 @@ const frame = (camera: THREE.PerspectiveCamera, object: THREE.Object3D) => {
   camera.setViewOffset(SIZE, SIZE, ((center.x + 1) / 2) * SIZE - side / 2, ((1 - center.y) / 2) * SIZE - side / 2, side, side);
 };
 
+/** 分身の絵。顔の寄りでは、頭だけを大きく切り取る */
+const buildAvatarObject = (stage: Stage, id: string): { object: THREE.Group; subject: THREE.Object3D } | null => {
+  const picture = parseAvatarPicture(id);
+  if (!picture) return null;
+  const { root, head } = createAvatar(stage, picture.avatar);
+  return { object: root, subject: picture.part === 'head' ? head : root };
+};
+
 const closeStudio = () => {
   studio?.stage.dispose();
   studio = null;
@@ -84,16 +94,18 @@ export const renderThumbnail = (id: PictureId): string => {
   idleTimer = setTimeout(closeStudio, IDLE_MS);
 
   const { stage, camera } = studio;
-  const object = stage.createObject(build(id), true, false);
-  // 神さまは、正面に近い向きから
-  const isKami = id.startsWith('kami-');
+  const figure = buildAvatarObject(stage, id);
+  const object = figure?.object ?? stage.createObject(build(id), true, false);
+  const subject = figure?.subject ?? object;
+  // 神さまと分身は、正面に近い向きから
+  const isFacing = figure !== null || id.startsWith('kami-');
   stage.root.add(object);
   try {
-    const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
+    const sphere = new THREE.Box3().setFromObject(subject).getBoundingSphere(new THREE.Sphere());
     const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(10));
-    camera.position.copy(sphere.center).add((isKami ? new THREE.Vector3(0.16, 0.12, 1) : new THREE.Vector3(0.55, 0.5, 1)).normalize().multiplyScalar(distance));
+    camera.position.copy(sphere.center).add((isFacing ? new THREE.Vector3(0.16, 0.12, 1) : new THREE.Vector3(0.55, 0.5, 1)).normalize().multiplyScalar(distance));
     camera.lookAt(sphere.center);
-    frame(camera, object);
+    frame(camera, subject);
     stage.renderer.render(stage.scene, camera);
     return stage.renderer.domElement.toDataURL('image/webp', 0.9);
   } finally {
