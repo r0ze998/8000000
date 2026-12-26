@@ -6,6 +6,7 @@ import { pct, Portrait, yen } from './bits';
 import { Motes } from './fx';
 import { isMain } from './main';
 import { stageUrl } from './rooms';
+import { turnRow } from './main/turn';
 import { L } from './lang';
 
 const KIN: Record<Kin, string> = { child: L('子', 'Child'), stranger: L('他人', 'Stranger'), blank: L('空欄', 'Blank') };
@@ -22,9 +23,10 @@ export function Won({ g, sin, kin, fate, fourth, onNext, onAgain, onTitle }: { g
         <div className="money"><small>{L('あなたの相続分', 'Your inheritance')}</small>{pct(g.self)}<br />{yen(g.self)}</div>
         <table className="led"><tbody>
           {PERSON_IDS.map((p) => (
-            <tr key={p}><td>{PEOPLE[p].name}</td><td>{p === c.ai ? (let_ ? L('自首（AI）', 'Turned self in (AI)') : L('出棺（AI）', 'In the coffin (AI)')) : p === lost(g) ? L('帰らなかった', 'Never came back') : g.stance[p] === 'ally' ? L('取引', 'Deal') : g.stance[p] === 'hostile' ? L('暴露', 'Exposed') : ''}</td><td className="n">{pct(c.people[p].share)} → {pct(g.shares[p])}</td></tr>
+            <tr key={p}><td>{PEOPLE[p].name}</td><td>{p === c.ai ? (let_ ? L('自首（AI）', 'Turned self in (AI)') : L('出棺（AI）', 'In the coffin (AI)')) : p === lost(g) ? L('帰らなかった', 'Never came back') : g.turn?.by === p ? L('開けに来た', 'Came for you') : g.stance[p] === 'ally' ? L('取引', 'Deal') : g.stance[p] === 'hostile' ? L('暴露', 'Exposed') : ''}</td><td className="n">{pct(c.people[p].share)} → {pct(g.shares[p])}</td></tr>
           ))}
           {g.kura && <tr className={`kura ${g.kura.state === 'lost' ? 'unreturned' : ''}`}><td>{L('蔵', 'The storehouse')}</td><td colSpan={2}>{g.kura.state === 'lost' ? L(`${PEOPLE[g.kura.who].short}。朝まで、開かなかった`, `${PEOPLE[g.kura.who].short}. It stayed shut until morning`) : L(`${PEOPLE[g.kura.who].short}。証しを見せて、戸を開けた`, `${PEOPLE[g.kura.who].short}. You showed the proof and opened it`)}</td></tr>}
+          {turnRow(g) && <tr className="kura"><td>{L('あなたの番', 'Your turn')}</td><td colSpan={2}>{turnRow(g)}</td></tr>}
           <tr><td>{L('寺への寄進', 'Donated to the temple')}</td><td /><td className="n">{pct(g.reserve)}</td></tr>
         </tbody></table>
       </section>

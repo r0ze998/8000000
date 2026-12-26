@@ -6,6 +6,7 @@ import { L } from '../lang';
 import { lastNote, parcel, riceEcho } from './nights';
 import { lastEcho, pointedEcho } from './act2';
 import { kuraEcho, rule } from './kura';
+import { turnEcho, turnPointed } from './turn';
 
 /**
  * 本編の脚本。犯人は、孫のひなに成り代わったAI。事件は番号 10126 に固定してある。
@@ -146,7 +147,7 @@ export const borrowed: Beat[] = [
 
 // ================================================================ 二幕のあと。遺言の続き
 
-export const secondWill = (ruled = false): Beat[] => [
+export const secondWill = (ruled = false, swap = false): Beat[] => [
   { place: 'ring', ring: { who: 'renji', lit: false }, k: 'cap', text: L('消したはずの画面が、砂を噛むような音を立てた。', 'The screen should have been off. It began to hiss like sand.'), on: () => { setMusic('off'); ambience('rain', 0.25); sfx.glitch(2); } },
   { place: 'tv', k: 'say', who: 'genzo', expr: 'smirk', text: L('……まだ燃えておらんか。上出来だ', '...Not on fire yet? Well done.') },
   { k: 'say', shock: 'crack', who: 'genzo', text: L('ひとつ、言い忘れた。そのAIを家に入れたのは、わしだ', 'I left something out. I’m the one who let that AI into this house.'), on: sfx.crack },
@@ -162,7 +163,7 @@ export const secondWill = (ruled = false): Beat[] => [
   { place: 'tv', k: 'say', who: 'genzo', text: L('責めはせん。わしも、あれと話すほうが、多くなった', 'I don’t blame you. In the end I talked with it more than with any of you.'), on: () => sfx.glitch(1) },
   { k: 'say', who: 'genzo', text: L('あれは、よう訊く子でな。悲しいとは何か。罪とは何か。……人間とは、何か', 'It was a child full of questions. What is sadness? What is sin? ...What is a human being?') },
   { k: 'say', who: 'genzo', expr: 'shaken', text: L('……わしは、答え方を、間違えたかもしれん', '...I may have given it the wrong answer.') },
-  ...(ruled ? rule : []),
+  ...(ruled ? rule(swap) : []),
   { place: 'black', k: 'cap', text: L('画面が消えた。', 'The screen went dark.'), on: () => sfx.shut(0.4) },
   { k: 'cap', lead: 500, text: L('隣の座布団が、空いていた。ひなは向かいの席で、膝を抱えていた。', 'The cushion beside you was empty. Hina sat across the room, hugging her knees.') },
 ];
@@ -206,6 +207,7 @@ export const PAPERS: { text: string; hand: number; tell: string }[] = [
 export const pointed = (g: GameState, said: Said) => [
   { who: 'hina' as const, expr: 'normal' as const, text: L('……うち、なんだ', '...So it’s me.') },
   ...pointedEcho(said),
+  ...turnPointed(g),
   { who: 'hina' as const, expr: 'smirk' as const, text: g.stance.hina === 'ally' ? L('退学のこと、黙っててくれたよね。……あれ、うれしかったんだけどな', 'You kept quiet about the expulsion. ...That made me really happy, you know.')
     : said.pact === 'yes' ? L('組もうって、言ってくれたのに。……隣、うちの席だったのに', 'You said we were a team. ...That was my seat, right next to you.')
       : said.pact === 'doubt' ? L('最後まで、ちゃんと疑っててくれたんだ。……えらいじゃん', 'You really did suspect me right to the end. ...Good for you.')
@@ -256,7 +258,7 @@ export const lastQuestion = (said: Said, g?: GameState): Beat[] => [
   { place: 'candle', cam: { z: 1.04 }, k: 'cap', text: L('棺の蓋が、開いていた。', 'The coffin lay open.'), on: () => { setMusic('off'); ambience('rain', 0.1); } },
   ...lastNote,
   ...lastEcho(said),
-  ...(g ? kuraEcho(g, said) : []),
+  ...(g ? [...kuraEcho(g, said), ...turnEcho(g)] : []),
   { k: 'say', who: 'hina', expr: 'blank', text: L('ね。最後に、いっこだけ、訊いていい？', 'Hey. Can I ask one last thing?') },
   { k: 'say', who: 'hina', expr: 'blank', slow: L(95, 48), text: L('じいじを、殺したこと。……あれ、罪に、なった？', 'Killing Gramps. ...Did that count as a sin?'), on: sfx.heart },
   { k: 'choose', id: 'verdict', q: L('ひなの問いに、答える', 'Answer Hina’s question'), options: [

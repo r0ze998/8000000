@@ -20,26 +20,31 @@ export type Occupant = 'makabe' | 'chiyo' | 'renji' | 'hisako' | 'haitani';
 type By<T> = Record<Occupant, T>;
 const nm = (p: PersonId) => PEOPLE[p].short;
 
-const shut: Pick<Beat, 'place' | 'room' | 'art' | 'mood' | 'motes'> = { place: 'room', room: 'kura', art: 'kura-shut', mood: 'night', motes: 'rain' };
-const open = { ...shut, art: 'kura-open' as const };
+export const shut: Pick<Beat, 'place' | 'room' | 'art' | 'mood' | 'motes'> = { place: 'room', room: 'kura', art: 'kura-shut', mood: 'night', motes: 'rain' };
+export const open = { ...shut, art: 'kura-open' as const };
 const morning = { ...shut, art: 'kura-dawn' as const, mood: 'dawn' as const, motes: 'dust' as const };
 const phone: Pick<Beat, 'place' | 'keep'> = { place: 'keep', keep: 'phone' };
-const cap = (text: string, more: Partial<Beat> = {}): Beat => ({ k: 'cap', text, ...more }) as Beat;
-const say = (who: PersonId | 'genzo', expr: Expr, text: string, more: Partial<Beat> = {}): Beat => ({ k: 'say', who, expr, text, ...more }) as Beat;
+export const cap = (text: string, more: Partial<Beat> = {}): Beat => ({ k: 'cap', text, ...more }) as Beat;
+export const say = (who: PersonId | 'genzo', expr: Expr, text: string, more: Partial<Beat> = {}): Beat => ({ k: 'say', who, expr, text, ...more }) as Beat;
 /** 円座で、喋る者に灯りを当てる */
-const ring = (who: PersonId, expr: Expr, text: string, more: Partial<Beat> = {}): Beat => say(who, expr, text, { place: 'ring', ring: { who, lit: true }, ...more });
-const near = (who: PersonId, expr: Expr, text: string, z = 1.12, more: Partial<Beat> = {}): Beat => say(who, expr, text, { place: 'close', face: { who, expr }, cam: { z, x: 50, y: 40 }, bare: true, ...more } as Partial<Beat>);
+export const ring = (who: PersonId, expr: Expr, text: string, more: Partial<Beat> = {}): Beat => say(who, expr, text, { place: 'ring', ring: { who, lit: true }, ...more });
+export const near = (who: PersonId, expr: Expr, text: string, z = 1.12, more: Partial<Beat> = {}): Beat => say(who, expr, text, { place: 'close', face: { who, expr }, cam: { z, x: 50, y: 40 }, bare: true, ...more } as Partial<Beat>);
 /** 戸や電話の向こうの声。顔は見えない */
-const voice = (who: PersonId, text: string, more: Partial<Beat> = {}): Beat => say(who, 'normal', text, { bare: true, slow: L(74, 38), ...more } as Partial<Beat>);
+export const voice = (who: PersonId, text: string, more: Partial<Beat> = {}): Beat => say(who, 'normal', text, { bare: true, slow: L(74, 38), ...more } as Partial<Beat>);
 const hush = () => { setMusic('off'); ambience('rain', 0.3); };
 
 // ================================================================ 規則
 
-/** 遺言の続きの、いちばん終わり */
-export const rule: Beat[] = [
+/** 遺言の続きの、いちばん終わり。swap は、出した者が代わりに入る試作の規則（docs/TURN.md） */
+export const rule = (swap = false): Beat[] => [
   say('genzo', 'normal', L('だから、決めごとを、ひとつ足す', 'So I’m adding one more rule.'), { place: 'tv' }),
   say('genzo', 'normal', L('蔵へ、一人入れろ', 'Put one person in the storehouse.'), { shock: 'crack', lead: 500, on: sfx.crack }),
   say('genzo', 'normal', L('人間だと示せた者だけ、出してやれ。証しを香典帳に貼れば、錠は落ちる', 'If you can prove that person is human, let them out. Paste the proof in the Ledger, and the lock will drop.')),
+  ...(swap ? [
+    say('genzo', 'normal', L('出した者が、代わりに入れ', 'Whoever lets them out goes in instead.'), { shock: 'crack', lead: 700, on: sfx.crack }),
+    ring('renji', 'shaken', L('……は？　助けたやつが、入んのかよ', '...What? You save somebody, and then you go in?')),
+    say('genzo', 'normal', L('帳を持つ者は、最後でよい。帳を閉じてから、入れ', 'The one with the Ledger may go last. Close the Ledger first. Then go in.'), { place: 'tv' }),
+  ] : []),
   say('genzo', 'normal', L('示せねば、朝まで開かん', 'If you can’t, it stays shut until morning.'), { shock: 'drain', lead: 500, on: sfx.heart }),
   ring('haitani', 'shaken', L('……蔵に、火の気は、ございません。今夜の冷えでは、朝までは、とても……', '...There is no fire in the storehouse. On a night this cold, no one could last until...')),
   cap(L('灰谷は、その先を言わなかった。', 'Haitani did not finish the sentence.')),
@@ -68,7 +73,7 @@ const DOUBT: Record<Exclude<Occupant, 'makabe'>, Beat[]> = {
   ],
 };
 /** 票を入れる前の話し合い。a は、真壁と名を並べる者 */
-export const split = (a: Exclude<Occupant, 'makabe'>): Beat[] => [
+export const split = (a: Exclude<Occupant, 'makabe'>, swap = false): Beat[] => [
   { place: 'black', k: 'hold', ms: 900, on: hush },
   ...DOUBT[a],
   ...(a === 'chiyo' ? [] : [
@@ -84,7 +89,8 @@ export const split = (a: Exclude<Occupant, 'makabe'>): Beat[] => [
   ring('soichi', 'angry', L('馬鹿を言うな！　……入れるなら、私を入れろ', 'Don’t be a fool! ...If it has to be someone, put me in.'), { on: sfx.drum }),
   ring('chiyo', 'normal', L('家の主の名なんて、誰が書けるんだい', 'And who’s going to write down the head of the house?')),
   ring('soichi', 'normal', L('……なら、この子の名も書くな。書いた紙は、私が破る', '...Then don’t write her name, either. If anyone does, I’ll tear it up.')),
-  ring('chiyo', 'normal', L('三人目も、駄目だよ。帳を持つ者が入ったら、誰も出してやれない', 'And not the third child. If the one with the Ledger goes in, there’s no one left to let them out.')),
+  swap ? ring('chiyo', 'normal', L('三人目は、あとだよ。帳を持つ者が先に入ったら、誰も出してやれない', 'Not the third child. Not yet. If the one with the Ledger goes in first, there’s no one left to let them out.'))
+    : ring('chiyo', 'normal', L('三人目も、駄目だよ。帳を持つ者が入ったら、誰も出してやれない', 'And not the third child. If the one with the Ledger goes in, there’s no one left to let them out.')),
   cap(L('紙が、配られた。', 'Slips of paper were handed round.'), { place: 'black', on: sfx.page }),
   cap(L(`真壁が、三枚。${nm(a)}が、三枚。`, `Three for Makabe. Three for ${nm(a)}.`), { lead: 500 }),
   cap(L('もう一枚には、そろいすぎた字で、「うち」。', 'On the seventh, in letters that were too even, was one word. “Me.”'), { lead: 400 }),
@@ -272,11 +278,12 @@ const VISIT: By<[string, string]> = {
   chiyo: [L('……喋ってないとね。……寝ちまいそうでね', '...I’ve got to keep talking. ...Or I’ll nod off.'), L('……兄さん？　……なんだ、あんたか。……いま、そこに、いた気がしてね', '...Brother? ...Oh, it’s you. ...I could have sworn he was there just now.')],
 };
 /** 戸の前に立つ。証しを握っていれば、ここで開けられる */
-export const visit = (p: PersonId, n: number, can: boolean): Beat[] => [
+export const visit = (p: PersonId, n: number, can: boolean, swap = false): Beat[] => [
   { ...shut, cam: { z: 1.12, x: 50, y: 62 }, ...cap(L('庭を抜けて、蔵の戸の前に立った。', 'You crossed the garden and stood before the storehouse.'), { on: () => { sfx.steps(); setMusic('off'); ambience('rain', 0.45); } }) },
   voice(p, VISIT[p as Occupant][Math.min(1, n)]!, { cam: { z: 1.34, x: 50, y: 60, ms: 9000 } } as Partial<Beat>),
   ...(can ? [
     cap(L('証しは、懐にある。見せれば、戸は開く。……約束は、破ることになる。', 'The proof is inside your jacket. Show it, and the doors will open. ...And you will have broken your promise.'), { on: sfx.heart }),
+    ...(swap ? [cap(L('そして、帳を閉じたら、次にここへ入るのは、あなたになる。', 'And once the Ledger is closed, the next one in here will be you.'), { on: sfx.heart })] : []),
     { k: 'choose', id: 'reveal', q: L(`${nm(p)}の証しを`, `The proof for ${nm(p)}`), options: [{ label: L('見せて、戸を開ける', 'Show it. Open the doors'), value: 'open', then: [] }, { label: L('まだ、しまっておく', 'Keep it hidden for now'), value: 'keep', then: [] }] } satisfies Beat,
   ] : [cap(L('出してやるには、証しが要る。それは、まだ、あなたの手にない。', 'Getting them out takes proof. You do not have it yet.'), { on: sfx.heart })]),
 ];
@@ -321,13 +328,20 @@ const OPEN: By<Beat[]> = {
   ],
 };
 /** 証しが示されて、戸が開いてから、座敷へ戻るまで */
-export const opened = (p: PersonId): Beat[] => [
+export const opened = (p: PersonId, swap: false | 'later' | 'now' = false): Beat[] => [
   { place: 'black', ...cap(L(`香典帳に、${nm(p)}の証しを貼った。`, `You pasted the proof for ${nm(p)} into the Ledger.`), { on: () => { setMusic('off'); ambience('rain', 0.3); sfx.page(); } }) },
   { ...shut, cam: { z: 1.36, x: 50, y: 58 }, shock: 'pulse', ...cap(L('錠が、落ちた。', 'The lock dropped.'), { on: () => { sfx.clang(); sfx.heart(); } }) },
   { ...open, cam: { z: 1.08, x: 56, y: 60 }, ...cap(L(`${nm(p)}は、壁を伝って出てきた。唇に、色がなかった。`, `${nm(p)} came out, leaning on the wall. There was no colour in those lips.`), { on: () => { sfx.shut(0.5); setMusic('memory'); } }) },
   ...OPEN[p as Occupant],
-  cap(L('次に誰を入れるのかと、誰かが訊いた。', 'Someone asked who would go in next.'), { place: 'black', on: () => setMusic('off') }),
-  say('chiyo', 'normal', L('入れろとは、言われたよ。……入れ続けろとは、言われちゃいないね', 'He told us to put someone in. ...He never told us to keep someone in.')),
+  ...(swap ? yours(p, swap) : [cap(L('次に誰を入れるのかと、誰かが訊いた。', 'Someone asked who would go in next.'), { place: 'black', on: () => setMusic('off') }),
+  say('chiyo', 'normal', L('入れろとは、言われたよ。……入れ続けろとは、言われちゃいないね', 'He told us to put someone in. ...He never told us to keep someone in.'))]),
+];
+/** 試作の規則。次は誰かと、誰も訊かない */
+const yours = (p: PersonId, when: 'later' | 'now'): Beat[] => [
+  cap(L('次は誰かと、誰も訊かなかった。全員が、あなたを見た。', 'No one asked who would go in next. They all looked at you.'), { place: 'black', on: () => { setMusic('off'); sfx.heart(); } }),
+  p === 'renji' ? say('renji', 'shaken', L('……ばか。……次、あんたじゃねえか', '...You idiot. ...That means you’re next.')) : say('renji', 'shaken', L('……いいのかよ。次、あんたなんだぞ', '...You sure about this? You’re next, you know.')),
+  when === 'later' ? say('hina', 'normal', L('帳、閉じるまでは、いいんだよね。……ゆっくり、やろ？', 'Not until the Ledger’s closed, though, right? ...So let’s take our time.'))
+    : say('hina', 'normal', L('……帳、もう、閉じちゃうね', '...The Ledger’s about to close, huh.')),
 ];
 
 // ================================================================ 三幕の座
@@ -408,6 +422,7 @@ export const kuraTalk = (g: GameState, p: PersonId): string | undefined => {
 const broke = (g: GameState, p: PersonId): boolean => g.testimonies.at(-1)?.witness === p;
 export const resents = (g: GameState, p: PersonId): boolean => g.kura?.who === 'makabe' && broke(g, p) && p in RESENT;
 
+export const YOU_NEXT = L('次に蔵へ入るのは、あなた', 'You go into the storehouse next');
 /** 頼まれる側の、最後のひとこと。暴くか黙るかを選ぶときに見せる */
 export const PLEA: Partial<Record<PersonId, string>> = {
   makabe: L('開けないでください。私が人間だと知れれば、十一人の判決が、無効になります', 'Do not open it. If they learn what I am, eleven verdicts become void.'),
@@ -438,11 +453,12 @@ const LAST: By<string[]> = {
     L('……いいから。……あんたも、黙っておいで。……もうじき、会えるんだ', '...It’s all right. ...You just keep quiet, now. ...I’ll be seeing them soon.'),
   ],
 };
-export const lastCall = (p: PersonId): Beat[] => [
+export const lastCall = (p: PersonId, swap = false): Beat[] => [
   { place: 'black', k: 'hold', ms: 1300, on: () => { setMusic('off'); ambience('rain', 0.1); } },
   { ...phone, cam: { z: 1.02 }, ...cap(L('電話が、鳴った。', 'The telephone rang.'), { shock: 'pulse', on: sfx.ring }) },
   ...LAST[p as Occupant].map((t, i) => voice(p, t, { lead: 700, slow: L(104, 54), cam: { z: 1.14 + i * 0.14, x: 58, y: 48, ms: 14000 } } as Partial<Beat>)),
   cap(L('香典帳は、膝の上にある。証しは、懐にある。', 'The Ledger is on your lap. The proof is inside your jacket.'), { on: sfx.heart }),
+  ...(swap ? [cap(L('出してやれば、次に入るのは、あなただ。', 'Let them out, and the next one in is you.'), { lead: 400, on: sfx.heart })] : []),
 ];
 /** どちらも、取り返しがつかない。黙るほうだけは、もう一度訊く */
 export const lastAsk = (p: PersonId, sure: boolean): Beat[] => [
@@ -527,6 +543,7 @@ export const kuraEcho = (g: GameState, said: Said): Beat[] => {
       { label: L('約束したから', 'Because I promised'), value: 'vow', then: [h(L('……そっか。約束って、人が死んでも、守るものなんだ。……じいじに、訊いとけばよかった', '...Oh. So you keep a promise even if someone dies. ...I should’ve asked Gramps about that.'))] },
       { label: L('金をもらったから', 'Because they paid me'), value: 'money', then: [h(L('……うん。うちも、計算した。合ってた。……合ってるのに、なんで、こんなに、やなんだろ', '...Yeah. I did the math, too. It was right. ...So if it’s right, why does it feel so awful?'))] },
       { label: L('分からない', 'I don’t know'), value: 'lost', then: [h(L('……うちも。……うちら、おそろいだね', '...Me neither. ...I guess we match.'))] },
+      ...(g.swap ? [{ label: L('代わりに、入りたくなかったから', 'Because I didn’t want to go in instead'), value: 'fear', then: [h(L('……それ、怖い、ってやつ？　……いいな。うちは、怖くなかったのに、黙ってた', '...Is that what being scared is? ...Lucky. I wasn’t even scared, and I still kept quiet.'))] }] : []),
     ] },
     h(L('……それ、痛い？', '...Does it hurt?'), { lead: 900 }),
     cap(L('香典帳の、最後の一行が空いていた。罪の欄だった。あなたの名の、下だった。', 'The last line in the Ledger was blank. It was the space for a sin. It was beneath your name.'), { on: sfx.heart }),
@@ -588,4 +605,9 @@ export const opening3 = (p: PersonId): Line[] => [
 export const ending3 = (): Line[] => [
   { text: L('嘘はすべて剥がれた。', 'Every lie has been stripped away.') },
   { text: L('電話の向こうの息が、また少し、遠くなっていた。', 'On the other end of the line, the breathing had grown a little fainter.'), sound: sfx.heart },
+];
+/** 試作。次に入るのが、自分のとき */
+export const endingYou = (): Line[] => [
+  { text: L('嘘はすべて剥がれた。', 'Every lie has been stripped away.') },
+  { text: L('帳を、閉じるときが来た。', 'It was time to close the Ledger.'), sound: sfx.heart },
 ];

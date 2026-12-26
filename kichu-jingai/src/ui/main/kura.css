@@ -74,3 +74,19 @@ html[lang=ja] :is(.ballot header p,.breakit small){word-break:auto-phrase}
 .watch.open{color:#1a0f15;background:#f3e4c4;box-shadow:0 0 0 1.5px #b98a3a}.watch.open small{color:#8a5a14}
 .debate .watch .wick{height:38px}
 .led tr.kura.unreturned td{color:#c40d28}
+
+/* 代わりに、入れ（試作） */
+.set.inside{background:#010104}
+.inside .pic{position:absolute;inset:0;background-size:cover;background-position:50% 50%;filter:brightness(.13) saturate(.5) contrast(1.1)}
+.inside .gap{position:absolute;left:50%;top:14%;width:5px;height:66%;margin-left:-2px;border-radius:3px;background:linear-gradient(#ffcf8a00,#ffd9a0 18%,#ffbe6e 80%,#ffcf8a00);box-shadow:0 0 18px 3px rgba(255,180,95,.6),0 0 120px 26px rgba(255,150,70,.2);animation:gap 5.2s ease-in-out infinite}@keyframes gap{50%{opacity:.62}}
+.inside .puff{position:absolute;left:34%;bottom:16%;width:32%;height:34%;border-radius:50%;background:radial-gradient(closest-side,rgba(205,220,255,.2),transparent);filter:blur(12px);animation:puff 4.4s ease-out infinite}@keyframes puff{0%{opacity:0;transform:translateY(40px) scale(.5)}30%{opacity:1}100%{opacity:0;transform:translateY(-70px) scale(1.3)}}
+.calm :is(.inside .gap,.inside .puff){animation:none}.calm .inside .puff{opacity:.5}
+.hand7 .cands{gap:14px;height:500px}
+.hand7 .cand{width:206px}
+.hand7 .cand .portrait{height:640px;top:-70px}
+.hand7 .cand>b{left:0;right:0;bottom:104px;text-align:center;font-size:36px}
+.hand7 .cand .ties{position:absolute;z-index:2;left:6px;right:6px;bottom:12px;height:86px;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:center}
+.hand7 .cand .ties i{font-style:normal;font-weight:700;font-size:22px;line-height:1.25;color:#ffe3b0;text-wrap:balance}
+html[lang=en] .hand7 .cand .ties i{font-size:19px;line-height:1.15}
+.hand7 .mine{height:110px;bottom:44px}.hand7 .mine>.btn{width:460px}
+.next-you{color:#ffe49a}

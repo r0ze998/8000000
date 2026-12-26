@@ -23,7 +23,9 @@ export interface Said {
   /** 試作だけ。「誰だと思う？」への返事。hid と blame は、疑っていながら言わなかったとき。named は口にした名 */
   hina?: 'you' | 'hid' | 'unsure' | 'blame' | 'guess'; named?: PersonId;
   /** 蔵の一票で、いちどひなの名を書いた。黙っていた訳を訊かれたときの答え */
-  wrote?: 'hina'; why?: 'vow' | 'money' | 'lost';
+  wrote?: 'hina'; why?: 'vow' | 'money' | 'lost' | 'fear';
+  /** 代わりに蔵へ入ったとき、自分の罪を電話で言えたか（試作） */
+  own?: 'said' | 'silent';
 }
 
 /** 一幕のあと。闇の中で、AIのほうから話しかけてくる */

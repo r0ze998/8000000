@@ -20,7 +20,7 @@ import * as trial from './main/act1';
 import { MEMORY } from './main/nights';
 import { borrowed } from './main/script';
 import { ending2 } from './main/act2';
-import { byPhone, cardByPhone, ending3, opened, opening3, PLEA, sameThing } from './main/kura';
+import { byPhone, cardByPhone, ending3, opened, opening3, PLEA, sameThing, YOU_NEXT, endingYou } from './main/kura';
 import { Watch } from './main/Watch';
 import { Play } from './Prologue';
 
@@ -294,7 +294,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
   }, [hold]);
 
   const resume = () => {
-    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: talky ? trial.ending(g) : round.sift ? ending2 : isShut(g) && g.act === 2 ? ending3() : isMain(g) ? main.ENDING[g.act]! : [{ text: ENDING[g.act]! }] });
+    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: talky ? trial.ending(g) : round.sift ? ending2 : isShut(g) && g.act === 2 ? ending3() : g.turn?.state === 'due' && g.act === 2 ? endingYou() : isMain(g) ? main.ENDING[g.act]! : [{ text: ENDING[g.act]! }] });
     else setMode({ k: 'run' });
   };
   const decide = (who: PersonId, c: 'expose' | 'deal') => {
@@ -394,7 +394,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
         else if (freed.current) { const who = freed.current; freed.current = null; setMode({ k: 'freed', who }); }
         else resume();
       }} />}
-      {mode.k === 'freed' && <Play beats={opened(mode.who)} onDone={() => { setMusic('debate'); resume(); }} />}
+      {mode.k === 'freed' && <Play beats={opened(mode.who, g.swap && 'later')} onDone={() => { setMusic('debate'); resume(); }} />}
       {mode.k === 'choice' && <Choice g={g} who={mode.who} onPick={(c) => decide(mode.who, c)} />}
       {mode.k === 'tut' && (
         <div className="tut" onClick={() => { sfx.ok(); setMode({ k: 'run' }); }}>
@@ -426,7 +426,7 @@ function Choice({ g, who, onPick }: { g: GameState; who: PersonId; onPick: (c: '
       <div className="seam" />
       <button type="button" className="half ex" onClick={() => onPick('expose')}>
         <b>{L('暴く', 'EXPOSE')}</b>
-        <ul><li>{L('相手の取り分', 'Their share')}<strong>−{pct(exposeAmount(g, who))}</strong></li><li>{L('書斎の影について証言させる', 'Makes them testify about the shadow in the study')}</li><li>{inside ? L('蔵の戸が開く', 'The storehouse opens') : L('この者は敵対する', 'They turn hostile')}</li></ul>
+        <ul><li>{L('相手の取り分', 'Their share')}<strong>−{pct(exposeAmount(g, who))}</strong></li><li>{L('書斎の影について証言させる', 'Makes them testify about the shadow in the study')}</li><li>{inside ? L('蔵の戸が開く', 'The storehouse opens') : L('この者は敵対する', 'They turn hostile')}</li>{inside && g.swap && <li className="next-you">{YOU_NEXT}</li>}</ul>
       </button>
       <button type="button" className="half de" onClick={() => onPick('deal')}>
         <b>{L('黙る', 'KEEP QUIET')}</b>

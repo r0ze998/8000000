@@ -36,7 +36,7 @@ function Paper({ g, noHina, onDone }: { g: GameState; noHina: boolean; onDone: (
   return (
     <div className={`ballot ${sent ? 'sent' : ''}`}>
       <div className="pic" style={{ backgroundImage: `url("${stageUrl('kura-open')}")` }} /><Motes kind="rain" n={90} />
-      <header><h2>{L('最後の一枚に、名を書く', 'Write a name on the last slip')}</h2><p>{L('書かれた者は、火のない蔵へ入る。人間だと示せなければ、朝まで開かない。', 'They go into the storehouse, where there is no fire. No proof, no way out before morning.')}</p></header>
+      <header><h2>{L('最後の一枚に、名を書く', 'Write a name on the last slip')}</h2><p>{g.swap ? L('書かれた者は、火のない蔵へ入る。あなたが出してやれば、次は、あなたが入る。', 'They go into the storehouse, where there is no fire. If you let them out, you are the next one in.') : L('書かれた者は、火のない蔵へ入る。人間だと示せなければ、朝まで開かない。', 'They go into the storehouse, where there is no fire. No proof, no way out before morning.')}</p></header>
       <div className="cands">{list.map(({ p, n }, i) => (
         <button key={p} type="button" className={`cand c-${p} ${on === p ? 'on' : on ? 'off' : ''}`} aria-pressed={on === p} onClick={() => pick(p)}>
           <Portrait id={p} expr={p === 'hina' ? 'smirk' : 'shaken'} />
@@ -67,7 +67,7 @@ export function Ballot({ g, setG, again, onTell, onDone }: { g: GameState; setG:
   };
   if (mode.k === 'paper') return <Paper key={String(noHina)} g={g} noHina={noHina} onDone={chose} />;
   if (mode.k === 'scene') return <Play key="scene" beats={mode.beats} onDone={() => { setG(mode.to); onDone(); }} />;
-  return <Play key={mode.k} beats={mode.k === 'torn' ? torn : again ? [...rule, ...splitAgain(a)] : split(a as Parameters<typeof split>[0])} onDone={() => setMode({ k: 'paper' })} />;
+  return <Play key={mode.k} beats={mode.k === 'torn' ? torn : again ? [...rule(g.swap), ...splitAgain(a)] : split(a as Parameters<typeof split>[0], g.swap)} onDone={() => setMode({ k: 'paper' })} />;
 }
 
 /** 夜明け前の電話。開けるか、黙り通すか。蔵がもう開いていれば、何も起きない */
@@ -78,7 +78,7 @@ export function LastCall({ g, setG, onDone }: { g: GameState; setG: (g: GameStat
   const out = useRef(onDone); out.current = onDone;
   useEffect(() => { if (!p) out.current(); }, [p]);
   if (!p) return null;
-  const beats = step === 'ring' ? [...lastCall(p), ...lastAsk(p, false)] : step === 'sure' ? lastAsk(p, true) : step === 'open' ? opened(p) : stayed(p);
+  const beats = step === 'ring' ? [...lastCall(p, g.swap), ...lastAsk(p, false)] : step === 'sure' ? lastAsk(p, true) : step === 'open' ? opened(p, g.swap && 'now') : stayed(p);
   const next = () => {
     if (step === 'open' || step === 'stay') { onDone(); return; }
     if (said.current === 'open') { setG(reveal(g, p)); setStep('open'); }

@@ -11,7 +11,7 @@ import { L } from './lang';
  * - 七人の台詞に、昨夜の体験と、数字での言い間違いを入れない（本編の証拠になるため）
  * - 昨夜の事実（寒さ、玄蔵が声を潰していたこと、乾いた手巾）は本編の札と一致させる
  */
-export type Place = 'candle' | 'dawn' | 'dark' | 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv' | 'ring' | 'blue' | 'close' | 'book' | 'phone' | 'feet' | 'morning' | 'room' | 'keep';
+export type Place = 'candle' | 'dawn' | 'dark' | 'black' | 'desk' | 'gate' | 'genkan' | 'zashiki' | 'tv' | 'ring' | 'blue' | 'close' | 'book' | 'phone' | 'feet' | 'morning' | 'room' | 'keep' | 'inside';
 export type Who = PersonId | 'genzo' | 'guest';
 /** カメラ。x と y は注視点（百分率）、z は寄り、ms は次の構図へ移る時間 */
 export interface Cam { z: number; x?: number; y?: number; ms?: number }

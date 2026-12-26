@@ -78,6 +78,7 @@ export function MainSet({ place, view, dir, talking, away, picks }: { place: Pla
   if (place === 'room' && dir.room) return (
     <div className={`set room camd mood-${dir.mood ?? 'warm'} ${view === 'shoes' ? 'shoes' : ''}`}><div className="rig" style={camStyle(dir.cam)}><div className="pic" style={{ backgroundImage: dir.art ? `url("${stageUrl(dir.art)}")` : roomUrl(dir.room) }} /></div><i className="veil2" />{dir.motes && <Motes kind={dir.motes} n={{ rain: 150, snow: 90, sakura: 34, petal: 12, ember: 30, dust: 34 }[dir.motes]} />}</div>
   );
+  if (place === 'inside') return <div className="set inside camd"><div className="rig" style={camStyle(dir.cam)}><div className="pic" style={{ backgroundImage: roomUrl('kura') }} /><i className="gap" /></div><i className="puff" /><Motes kind="dust" n={18} /></div>;
   if (place === 'keep' && dir.keep) return <div className="set keep camd"><div className="rig" style={camStyle(dir.cam)}>{pic(`keep-${dir.keep}`)}</div><i className="veil2" /><Motes kind="dust" n={22} /></div>;
   if (place === 'phone') return <div className="set phoneset"><Phone post={view === 'post'} /></div>;
   if (place === 'book') return <div className="set bookset"><Book view={view} picks={picks} /></div>;

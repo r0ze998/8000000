@@ -241,11 +241,11 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
       {res && <Found result={res} onClose={() => setRes(null)} />}
       {note && <Note text={note} n={notes.length} onClose={() => setNote(null)} />}
       {talk && <Talk key={talk} g={g} p={talk} onClose={() => setTalk(null)} />}
-      {door === 'visit' && <Play key="visit" beats={visit(g.kura!.who, been.current, canReveal(g, g.kura!.who))} onChoose={(_, v) => { shown.current = v === 'open'; }} onDone={() => {
+      {door === 'visit' && <Play key="visit" beats={visit(g.kura!.who, been.current, canReveal(g, g.kura!.who), g.swap)} onChoose={(_, v) => { shown.current = v === 'open'; }} onDone={() => {
         been.current++;
         if (shown.current) { setG(reveal(g, g.kura!.who)); setDoor('open'); } else { setDoor(''); setMusic('quiet'); ambience('rain', room === 'garden' ? 0.75 : 0.16); }
       }} />}
-      {door === 'open' && <Play key="open" beats={opened(inside.current!)} onDone={() => { setDoor(''); setMusic('quiet'); ambience('rain', 0.16); }} />}
+      {door === 'open' && <Play key="open" beats={opened(inside.current!, g.swap && 'later')} onDone={() => { setDoor(''); setMusic('quiet'); ambience('rain', 0.16); }} />}
       {leave && (
         <div className="panel" role="dialog"><div className="sheet"><h3>{L('座敷へ戻りますか', 'Return to the parlour?')}</h3>
           <p style={{ fontSize: 21, lineHeight: 1.7, fontWeight: 700 }}>{missing ? L(`まだ見つけていない札が${missing}枚ある。灰谷が届けてくれるが、1枚につき取り分を${pct(TUNING.deliveryFee)}取られる。`, `Cards you haven’t found: ${missing}. Haitani will bring them to you, for ${pct(TUNING.deliveryFee)} of your share per card.`) : L(`重要な札はすべて揃った。手数があと${g.ap}残っている。`, `You have every key card. Moves left: ${g.ap}.`)}</p>

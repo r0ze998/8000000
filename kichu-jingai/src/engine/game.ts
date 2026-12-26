@@ -31,6 +31,9 @@ export interface Guess { who: PersonId | null; why: string; card: string | null 
 /** 蔵。shut 閉まったまま / open 証しを見せて出した / lost 朝まで開かなかった。sat は、戸の前に座ったか */
 export interface Kura { who: PersonId; state: 'shut' | 'open' | 'lost'; sat: boolean }
 
+/** あなたが代わりに蔵へ入る番。due 帳を閉じるのを待っている / in 蔵の中 / out 出してもらった。holder は帳を預けた者、by は戸を開けた者 */
+export interface Turn { state: 'due' | 'in' | 'out'; holder: PersonId | null; by: PersonId | null }
+
 export interface GameState {
   case: CaseFile;
   phase: Phase;
@@ -71,6 +74,9 @@ export interface GameState {
   paid: Partial<Record<PersonId, number>>;
   /** 蔵に入れられた者。本編だけ */
   kura: Kura | null;
+  /** 試作の規則「出した者が、代わりに入れ」で遊んでいるか */
+  swap: boolean;
+  turn: Turn | null;
   /** やり直し用。論戦または告発の開始時点 */
   checkpoint: GameState | null;
 }
@@ -85,7 +91,7 @@ export function newGame(seed: number, edit: (c: CaseFile) => CaseFile = (c) => c
     shares: Object.fromEntries(PERSON_IDS.map((p) => [p, c.people[p].share])) as Record<PersonId, number>,
     stance: Object.fromEntries(PERSON_IDS.map((p) => [p, 'neutral'])) as Record<PersonId, Stance>,
     deals: [], testimonies: [], rumors: [], pending: null, target: null, proofs: [],
-    darkHits: 0, misses: 0, bonds: {}, paid: {}, kura: null, checkpoint: null,
+    darkHits: 0, misses: 0, bonds: {}, paid: {}, kura: null, swap: false, turn: null, checkpoint: null,
   };
 }
 
@@ -284,6 +290,7 @@ export function reveal(g: GameState, p: PersonId): GameState {
       ...x, self: x.self - back, pool: x.pool + n, shares: { ...x.shares, [p]: had - n }, paid,
       deals: x.deals.filter((d) => d !== p), stance: { ...x.stance, [p]: isShut(x, p) ? 'neutral' : 'hostile' },
       testimonies: [...x.testimonies, x.case.people[p].testimony], kura: isShut(x, p) ? { ...x.kura!, state: 'open' } : x.kura,
+      turn: x.swap && isShut(x, p) ? { state: 'due', holder: null, by: null } : x.turn,
     };
   });
 }
@@ -295,6 +302,31 @@ export const keepSilent = (g: GameState): GameState => (!isShut(g) ? g : alsoBac
   const p = x.kura!.who;
   return { ...x, kura: { ...x.kura!, state: 'lost' }, pool: x.pool + x.shares[p], shares: { ...x.shares, [p]: 0 } };
 }));
+
+// ---------------------------------------------------------------- 代わりに、入れ
+
+/** 帳を預けた者が、来る訳。null なら、足が動かない */
+export type Reason = 'freed' | 'owed' | 'bond';
+export const reasonFor = (g: GameState, p: PersonId): Reason | null =>
+  p === g.case.ai ? null : g.kura?.who === p && g.kura.state === 'open' ? 'freed' : g.deals.includes(p) ? 'owed' : (g.bonds[p] ?? 0) > 0 ? 'bond' : null;
+/** 香典帳を預けて、蔵へ入る */
+export const entrust = (g: GameState, holder: PersonId): GameState =>
+  g.turn?.state !== 'due' ? g : alsoBack(g, (x) => ({ ...x, turn: { state: 'in', holder, by: null } }));
+/** 出してもらう。来る訳のない者に預けていたら、AIが帳を取ってくる。借りのある者は、伏せていた証しも貼らせて、味方のまま残る */
+export function release(g: GameState): GameState {
+  const h = g.turn?.holder;
+  if (g.turn?.state !== 'in' || !h) return g;
+  const why = reasonFor(g, h), by = why ? h : g.case.ai;
+  return alsoBack(g, (x) => {
+    const y: GameState = { ...x, turn: { state: 'out', holder: h, by } };
+    if (!why) return y;
+    const back = why === 'owed' ? Math.min(x.self, x.paid[h] ?? 0) : 0, { [h]: _h, ...paid } = x.paid;
+    return {
+      ...y, stance: { ...x.stance, [h]: 'ally' },
+      ...(why === 'owed' ? { self: x.self - back, shares: { ...x.shares, [h]: x.shares[h] + back }, paid, deals: x.deals.filter((d) => d !== h), testimonies: [...x.testimonies, x.case.people[h].testimony] } : {}),
+    };
+  });
+}
 
 export function endDebate(g: GameState): GameState {
   if (g.phase !== 'debate' || g.pending || liesLeft(g) > 0) return g;

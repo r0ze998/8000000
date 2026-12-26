@@ -3,7 +3,7 @@
  *   npm run play              本編を18区間（序章・続きから・幕間・寝ずの番を前後半・1幕・遊び比べの1幕を6つ・2幕・3幕の捜査・3幕の論戦・二つの結末・敗北とやり直し）、「別の夜」を4区間に分け、6本ずつ並列で検証
  *   npm run play -- --part rooms  全12部屋の全物証を一つずつ手に取る。3本並列（約1分半）
  *   npm run play -- --full    題字から結末まで切れ目なく1本で遊ぶ（約3分）
- *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--who renji|hisako|haitani|makabe|chiyo（kura3）] [--part kura1|kura2|kura3|kura4|kura5|story|keep|acts|vigila|vigilb|1|act1a|act1b|act1c|act1d|act1e|act1f|act2a|act2b|act2c|act2d|2|3|3d|end|let|lose]
+ *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--view 844x390] [--who renji|hisako|haitani|makabe|chiyo（kura3）] [--part kura1|kura2|kura3|kura4|kura5|story|keep|acts|vigila|vigilb|1|act1a|act1b|act1c|act1d|act1e|act1f|act2a|act2b|act2c|act2d|2|3|3d|end|let|lose]
  * 区間実行では、前の幕までをエンジンで進めた状態から始める。
  * どの札が正しいかの判定にだけ、開発時に window.__kichu へ公開される状態を使う。
  */
@@ -25,8 +25,8 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 mkdirSync(OUT, { recursive: true });
 const PART = arg('part', has('full') ? 'full' : null);
 if (!PART || PART === 'rooms') {
-  const main = ['story', 'keep', 'acts', 'vigila', 'vigilb', '1', 'act1a', 'act1b', 'act1c', 'act1d', 'act1e', 'act1f', 'act2a', 'act2b', 'act2c', 'act2d', 'kura1', 'kura2', 'kura3', 'kura4', 'kura5', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
-  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let' && p !== 'keep' && !/^(act[12]|kura)/.test(p) && !p.startsWith('vigil'));
+  const main = ['story', 'keep', 'acts', 'vigila', 'vigilb', '1', 'act1a', 'act1b', 'act1c', 'act1d', 'act1e', 'act1f', 'act2a', 'act2b', 'act2c', 'act2d', 'kura1', 'kura2', 'kura3', 'kura4', 'kura5', 'turn1', 'turn2', 'turn3', 'turn4', 'turn5', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
+  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let' && p !== 'keep' && !/^(act[12]|kura|turn)/.test(p) && !p.startsWith('vigil'));
   const codes = [];
   const lane = async () => { // 重くなりすぎないよう、同時に開くのは6本まで
     for (let job; (job = jobs.shift());) {
@@ -42,6 +42,7 @@ if (!PART || PART === 'rooms') {
   process.exit(codes.every((c) => c === 0) ? 0 : 1);
 }
 const KURA = /^kura[1-5]$/.test(PART); // 蔵の一票。1 ひなの名を書いて破られ、蓮司を入れ、戸の前に座り、三幕の途中で証しを見せる。2 真壁を入れ、三幕の論戦で暴いて出す。3 夜明け前の電話で黙り通し、結末まで（--who で入れる者を選ぶ）。4 約束を破って証しを見せ、代わりに入った真壁を、夜明け前の電話で出す。5 本編の幕と幕をつないで進め、票と寝ずの番と電話の途中で閉じても、同じ所から続けられる
+const SWAP = /^turn[1-5]$/.test(PART); // 試作「代わりに、入れ」。1 出した者が来る、2 暴いた者が来ず、ひなが来る（--who hina でひなに預ける）、3 借りのある者が来る、4 二幕の終わりから。戸の前と論戦の前、寝ずの番の縁で来る、5 黙り通して番が来ない
 const FIRST = { 1: 0, 2: 1, 3: 2, '3d': 2, end: 3, let: 3, lose: 0 }[PART] ?? 0;
 const TRIAL2 = /^act2[a-d]$/.test(PART); // 試作の二幕。d 論戦を通して頁が開くまで、a 三人とも疑ってひなに本当を言う、b 決めずにほかの名を言う、c 疑いながら言わず、告発から結末まで
 const TRIAL = /^act1[a-f]$/.test(PART) || TRIAL2; // a はいままでの一幕を終えて、続けて試作を選ぶ。 試作の一幕。b 捜査、c 前半の論戦で問い詰めと足りない札、f 前半の論戦を解く、d 真壁の整理と見立て、e 後半の論戦から一幕の終わりまで
@@ -152,7 +153,7 @@ const tell = async (stop, name, pick = 0) => {
         await shot(`${name}-${s.b}-${s.k}`);
       }
     } else if (++stuck > 90) { await shot('STUCK'); throw new Error(`物語が止まる: ${s.b} ${s.k}`); }
-    if (s.k === 'choose') { await key(String(Math.min(pick, await ev(`document.querySelectorAll('.choose button').length-1`)) + 1)); await until(`document.querySelector('.prologue')?.dataset.beat!=='${s.b}'`); } else await key('Enter');
+    if (s.k === 'sin') { await key('1'); await until(`!document.querySelector('.sins')`); } else if (s.k === 'choose') { await key(String(Math.min(pick, await ev(`document.querySelectorAll('.choose button').length-1`)) + 1)); await until(`document.querySelector('.prologue')?.dataset.beat!=='${s.b}'`); } else await key('Enter');
     await sleep(70);
   }
   perf[name] = `${n}場面`;
@@ -196,15 +197,52 @@ const t0 = Date.now();
 
 async function main() {
   for (const d of ['Page', 'Runtime', 'Network']) await cdp(`${d}.enable`);
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+  const [vw, vh] = arg('view', '1600x900').split('x').map(Number); // --view 844x390 で携帯の横向き
+  await cdp('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: vw < 1600 ? 2 : 1, mobile: false });
   const b0 = Date.now();
   if (has('calm')) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('kichu-jingai/settings', '{"calm":true}')` });
-await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' || PART === 'kura5' ? '' : `seed=${SEED}&`}lang=${LANG}${TRIAL ? '&trial' : ''}` });
+await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' || PART === 'kura5' ? '' : `seed=${SEED}&`}lang=${LANG}${TRIAL ? '&trial' : SWAP ? '&trial=turn' : ''}` });
   await until(`document.querySelector('.title')`, 20000, '題字');
   perf.boot = `${Date.now() - b0}ms`;
   await sleep(1400); await shot('title'); perf.title = await fps();
-  await click(TRIAL ? `.title .trial-${PART === 'act1a' ? 'a' : 'b'}` : '.title .btn.red');
+  await click(SWAP ? `.title .trial-${PART === 'turn4' ? 'dusk' : 'dawn'}` : TRIAL ? `.title .trial-${PART === 'act1a' ? 'a' : 'b'}` : '.title .btn.red');
   await until(`document.querySelector('.prologue')`);
+  if (SWAP) {
+    const turnIs = async (want) => { const t = await ev(`JSON.stringify(${G}.turn)`); if (t !== JSON.stringify(want)) throw new Error(`番が違う: ${t}`); };
+    const hand = async (who, reason) => {
+      await until(`document.querySelector('.hand7')`); await sleep(900); if (!(await ev(`document.querySelector('.mine>.btn').disabled`))) throw new Error('選ばずに預けられる');
+      const over = await ev(`[...document.querySelectorAll('.hand7 .ties')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>e.textContent)`); if (over.length) throw new Error(`札からはみ出す: ${over}`);
+      await shot('hand'); await click(`.hand7 .c-${who}`); await sleep(500); await shot('hand-on'); await click('.mine>.btn'); await until(`document.querySelector('.prologue')`); await turnIs({ state: 'in', holder: who, by: null });
+    };
+    const total = async () => { const n = await ev(`(()=>{const g=${G};return g.self+g.reserve+g.pool+Object.values(g.shares).reduce((a,b)=>a+b,0)})()`); if (n !== 1000) throw new Error(`取り分の合計 ${n}`); };
+    const finish = async () => { // 告発を解いて、最後の頁と一覧を見る
+      await ev(`import('/src/engine/index.ts').then(E=>{let g=E.accuse(${G},'hina').state;for(let i=0;i<3;i++)g=E.submitProof(g,g.found.find(id=>E.proofIsValid(g.case,i,id))).state;window.__kichu.setG(E.settle(g))})`);
+      for (let n = 0; n < 6 && !(await ev(`!!document.querySelector('.trialend')`)); n++) { await until(`document.querySelector('.prologue,.trialend')`); if (await ev(`!!document.querySelector('.prologue')`)) await tell('false', ''); await sleep(400); }
+      await sleep(500); await shot('trialend'); await click('.trialend .btn', 1); await until(`document.querySelector('.end')`); await sleep(500); await shot('ending');
+      if (await ev(`document.querySelectorAll('.led .kura').length`) !== (PART === 'turn5' ? 1 : 2)) throw new Error('番のことが、結末に載らない');
+    };
+    if (PART === 'turn4') {
+      await tell(`document.querySelector('.choose')`, 'digest', 0); // 蓮司も灰谷も黙る
+      await until(`document.querySelector('.ballot')`); await sleep(900); await shot('ballot');
+      await click('.cand.c-renji'); await sleep(700); await click('.mine>.btn'); await until(`document.querySelector('.prologue')`); await tell('false', '');
+      for (let n = 0; n < 6 && !(await ev(`!!document.querySelector('.vigil')`)); n++) { await until(`document.querySelector('.prologue,.vigil')`); if (await ev(`!!document.querySelector('.prologue')`)) await tell('false', ''); await sleep(500); }
+      await click('.sitter:has(.p-soichi)'); await until(`document.querySelector('.prologue')`); await tell('false', ''); await until(`document.querySelector('.gift')`); await click('.vigil .go');
+      await until(`document.querySelector('.inv .banner')`); await closeBanner(); await until(`!document.querySelector('.banner')`); await roomReady(); await sleep(500);
+      await click('.map .kura'); await until(`document.querySelector('.prologue')`); await tell('false', 'visit', 0); await until(`document.querySelector('.points.on')`); await sleep(500); await shot('you-next'); await turnIs({ state: 'due', holder: null, by: null });
+      if (!(await ev(`!!document.querySelector('.watch:not(.open)')`))) throw new Error('次は自分だと、出ていない');
+      await ev(`import('/src/ui/main/shortcut.ts').then(()=>import('/src/engine/index.ts')).then(E=>{let g=${G};for(const s of g.case.acts[2].spots.filter(s=>s.kind==='key'))g=E.search(g,s.id).state;g=E.startDebate(g).state;for(let n=0;n<60&&E.liesLeft(g);n++){const s=E.liveStatements(g).find(x=>x.lie),id=Object.keys(g.case.cards).find(k=>E.breaks(g.case.cards[k],s));g=E.strike(g.found.includes(id)?g:{...g,found:[...g.found,id]},s.id,id,false).state;if(g.pending)g=E.resolveSecret(g,'expose')}window.__kichu.setG(E.endDebate(g))})`);
+      await until(`document.querySelector('.vigil')`); await sleep(500); await click('.vigil .go'); await until(`document.querySelector('.prologue')`); await tell('false', 'before'); await hand('soichi');
+      await tell(`document.querySelector('.acc')`, 'in', 0); await until(`document.querySelector('.acc')`); await turnIs({ state: 'out', holder: 'soichi', by: 'soichi' }); await total(); return { turn: await ev(`${G}.turn`) };
+    }
+    await tell('false', 'digest', PART === 'turn3' ? 0 : 1);
+    if (PART === 'turn3') await ev(`import('/src/ui/main/shortcut.ts').then(S=>window.__kichu.setG(S.shortcut('dawn',['renji','haitani'])))`);
+    await until(`document.querySelector('.vigil')`); await sleep(900); await click('.vigil .go'); await until(`document.querySelector('.prologue')`);
+    if (PART === 'turn5') { await tell('false', 'call', 1); await until(`document.querySelector('.acc')`); await turnIs(null); await finish(); return { kura: await ev(`${G}.kura`) }; }
+    await tell('false', PART === 'turn1' ? 'call' : 'c', 0);
+    const who = PART === 'turn1' ? 'renji' : PART === 'turn3' ? 'haitani' : arg('who', 'hisako'), by = PART === 'turn2' ? 'hina' : who;
+    await hand(who); await tell(`document.querySelector('.acc')`, 'in', PART === 'turn2' ? 1 : 0); await until(`document.querySelector('.acc')`); await turnIs({ state: 'out', holder: who, by }); await total(); await finish();
+    return { turn: await ev(`${G}.turn`) };
+  }
   if (PART === 'keep') { // 閉じて開き直しても続きから遊べること、読み返しが下の場面を進めないこと
     const reopen = async (lang = LANG) => { await cdp('Page.navigate', { url: `${URL_}/?lang=${lang}&r=${Math.random()}` }); await until(`document.querySelector('.title .go')`, 9000, '続きから'); await sleep(700); };
     const now = () => ev(`(()=>{const g=${G};return JSON.stringify([g.phase,g.act,g.half,g.found,g.broken,g.beads,g.self,g.words])})()`);
@@ -266,7 +304,7 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' || PART === 'kura5
     else if(g.phase==='theory')g=E.roundOf(g)?.sift?E.closeSift(g,'hina'):E.writeGuess(g,{who:'renji',why:'money',card:'sight-renji'});
     else if(E.liesLeft(g)===0)g=E.endDebate(g);
     else{const h=E.liveStatements(g).filter(s=>s.lie).flatMap(s=>E.handOf(g).filter(c=>E.breaks(g.case.cards[c],s)).map(c=>[s.id,c]))[0];if(h)g=E.strike(g,h[0],h[1],false).state;else for(const s of E.liveStatements(g))g=E.question(g,s.id)?.state??g}}
-    if(!(g.act===${upto}&&g.phase==='${phase}')&&g.phase!=='${phase}')throw new Error('解けない '+g.phase+g.act);window.__kichu.setG(g);return g.phase+g.act})()`);
+    if(!(g.act===${upto}&&g.phase==='${phase}')&&g.phase!=='${phase}')throw new Error('解けない '+g.phase+g.act);window.__kichu.setG(${has('swap')}?{...g,swap:true}:g);return g.phase+g.act})()`); // --swap で、試作の規則のまま蔵の区間を通す
   const kuraIs = async (want) => { const k = await ev(`JSON.stringify(${G}.kura)`); if (!k.includes(want)) throw new Error(`蔵が ${want} でない: ${k}`); };
   // 前の配役（遊び比べの甲と、前の版の続き）を確かめる区間
   if (MAIN && ['1', '2', 'lose', 'acts', 'vigila', 'vigilb', 'full'].includes(PART)) { await until(`document.querySelector('.inv')`); await ev(`import('/src/engine/index.ts').then(E=>window.__kichu.setG(E.newGame(${SEED})))`); }
