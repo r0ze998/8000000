@@ -25,7 +25,7 @@ export function TopBar() {
 /** 次にすること。初日は一言だけ、金の印で示す */
 export function Guide() {
   const st = useStore(), g = st.game; if (st.mode === 'play' && g && g.day > 1 && g.phase === 'morning' && st.view === 'shop' && !st.modal) return <p className="guide koyomi"><i />{say(st.today.note)}</p>; if (st.mode !== 'play' || !g || g.day > 1 || st.modal || st.view === 'bench' || st.offer !== null) return null;
-  const own = g.items.find((i) => i.order === null && i.cost > 0), left = g.items.find((i) => i.order === null && !i.cost && !i.result), done = g.items.find((i) => i.result && !i.shelf && i.order === null), k: Key | null = g.phase === 'morning' ? (own ? 'g_open' : 'g_start') : g.phase !== 'noon' ? null : st.guest ? 'g_accept' : left ? 'g_left' : done ? 'g_shelve' : g.hands > 0 || workable(g).some((i) => i.step) ? (workable(g).length ? 'g_work' : null) : 'g_close';
+  const own = g.items.find((i) => i.order === null && i.cost > 0), left = g.items.find((i) => i.order === null && !i.cost && !i.result), done = g.items.find((i) => i.result && !i.shelf && i.order === null), k: Key | null = g.phase === 'morning' ? (own ? 'g_open' : 'g_start') : g.phase !== 'noon' ? null : st.guest ? 'g_accept' : left ? 'g_left' : done ? 'g_shelve' : workable(g).some((i) => i.dry === null && (g.hands > 0 || i.step > 0)) ? 'g_work' : 'g_close';
   return k && <p className="guide" key={k}><i />{t(k)}</p>;
 }
 /** 店を見渡しているときの、時を進める札 */
