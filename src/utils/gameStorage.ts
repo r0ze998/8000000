@@ -85,12 +85,13 @@ const isPrayer = (value: unknown): value is PrayerRecord =>
   isTime(value.timestamp);
 
 /** 書き足した欄だけが壊れていたら、祈りの記録は残してその欄を落とす */
-const cleanPrayer = ({ question, word, treeId, shrineName, ...prayer }: PrayerRecord): PrayerRecord => ({
+const cleanPrayer = ({ question, word, treeId, shrineName, isExtra, ...prayer }: PrayerRecord): PrayerRecord => ({
   ...prayer,
   ...(isText(question) && { question }),
   ...(isText(word) && word.length > 0 && { word: word.slice(0, WORD_LENGTH) }),
   ...(isText(treeId) && isTreeId(treeId) && { treeId }),
-  ...(isText(shrineName) && { shrineName })
+  ...(isText(shrineName) && { shrineName }),
+  ...(isExtra === true && { isExtra })
 });
 
 const isBookmark = (value: unknown): value is Bookmark =>

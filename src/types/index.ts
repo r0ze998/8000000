@@ -32,7 +32,18 @@ export type BasicPartId =
   | 'fox-1'
   | 'kagura-1'
   | 'senbon-1'
-  | 'goshinboku-1';
+  | 'goshinboku-1'
+  | 'gravel-1'
+  | 'moss-1'
+  | 'nanohana-1'
+  | 'kikyo-1'
+  | 'suisen-1'
+  | 'tsukubai-1'
+  | 'taiko-1'
+  | 'fuji-1'
+  | 'kagami-1'
+  | 'mikoshi-1'
+  | 'takara-1';
 
 /** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
 export type YashiroId = `yashiro-${string}`;
@@ -263,6 +274,8 @@ export interface PrayerRecord {
   treeId?: TreeId;
   /** 前の版の「遠くから祈る」で選んだ神社。いまは書き込まない */
   shrineName?: string;
+  /** その日に育つ木がもう決まっていて、木を育てなかった祈り */
+  isExtra?: true;
 }
 
 /** 静かな祈り。終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
@@ -476,6 +489,8 @@ export interface Reward {
   parts: PartId[];
   /** 境内が広がったとき、新しい段階 */
   grownTo: LandStage | null;
+  /** 手を合わせた日の通算と、節目で授かった特別な品 */
+  prayedDays?: { count: number; gifts: PartId[] };
   /** 祈りで植えたか、育てた木 */
   tree?: TreeReward;
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */

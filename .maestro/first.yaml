@@ -17,8 +17,30 @@ appId: app.yaoyorozu.shrine
           commands:
             - tapOn: "神社をひらく"
       - extendedWaitUntil:
-          visible: "参拝帳"
+          visible: "あなたの姿は.*|.*あなたの姿は"
           timeout: 40000
+# 分身の姿を選んでから、境内に入る
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 01-avatar
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "この姿で境内へ"
+          commands:
+            - tapOn: "狐"
+      - extendedWaitUntil:
+          visible: "この姿で境内へ"
+          timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 01-avatar-look
+- tapOn: "この姿で境内へ"
+- extendedWaitUntil:
+    visible: "参拝帳"
+    timeout: 40000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 02-home
@@ -35,7 +57,12 @@ appId: app.yaoyorozu.shrine
     timeout: 15000
 - takeScreenshot: 04-detail
 - tapOn: "着いたので参拝する"
+# 分身が社の前で手を合わせる場面。最後まで流れると、受け取る画面になる
+- extendedWaitUntil:
+    visible: "先へ進む"
+    timeout: 30000
+- takeScreenshot: 05-visit-scene
 - extendedWaitUntil:
     visible: "ようこそお参りくださいました"
-    timeout: 30000
+    timeout: 90000
 - takeScreenshot: 05-visit

@@ -37,12 +37,15 @@
 
 .avatar-turn {
   position: absolute;
-  bottom: 6px;
+  bottom: 10px;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   right: 6px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface-ink);
 }
 
 .avatar-turn:first-of-type {

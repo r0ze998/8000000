@@ -16,7 +16,8 @@ export type ChronicleEntry = { id: string; timestamp: number } & (
 
 /** 段階が進んだ日。いまの育ち具合から、祈った日を新しい順にさかのぼって求める */
 const listPromotions = (prayers: PrayerRecord[], treeId: TreeId): ChronicleEntry[] => {
-  const days = prayers.filter((prayer, i) => i === 0 || dayKey(prayer.timestamp) !== dayKey((prayers[i - 1] as PrayerRecord).timestamp));
+  const grown = prayers.filter(prayer => !prayer.isExtra);
+  const days = grown.filter((prayer, i) => i === 0 || dayKey(prayer.timestamp) !== dayKey((grown[i - 1] as PrayerRecord).timestamp));
   const growth = parseTree(treeId)?.growth ?? 0;
   return days.flatMap(({ id, timestamp }, i): ChronicleEntry[] => {
     const reached = growth - (days.length - 1 - i);

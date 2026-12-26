@@ -34,19 +34,30 @@ export interface WalkGround extends Ground {
 
 const middle = (t: number, from: number, to: number) => THREE.MathUtils.smoothstep(t, from, to);
 
-/** 所作を順に行うときの、いまの姿勢 */
-const gesturePose = (gestures: Gesture[], time: number): Pose => {
-  let start = 0.5;
-  for (const gesture of gestures) {
+/** 前に進み出てから、最初の所作までの間 */
+const GESTURE_PAUSE = 0.5;
+
+export const getGestureSeconds = (gestures: Gesture[]): number => gestures.reduce((sum, gesture) => sum + GESTURE_SECONDS[gesture], GESTURE_PAUSE);
+
+/** 所作を順に行うときの、いまの所作。t はその中での進み具合 (0〜1) */
+export const getGestureAt = (gestures: Gesture[], time: number): { gesture: Gesture; index: number; t: number } | null => {
+  let start = GESTURE_PAUSE;
+  for (const [index, gesture] of Array.from(gestures.entries())) {
     const t = (time - start) / GESTURE_SECONDS[gesture];
-    if (t < 0) return STAND;
-    if (t < 1) {
-      if (gesture === 'bow') return bowPose(middle(t, 0, 0.4) * (1 - middle(t, 0.62, 1)));
-      return gesture === 'palms' ? PALMS : clapPose(Math.abs(t - 0.5) * 2);
-    }
+    if (t < 0) return null;
+    if (t < 1) return { gesture, index, t };
     start += GESTURE_SECONDS[gesture];
   }
-  return STAND;
+  return null;
+};
+
+/** 所作を順に行うときの、いまの姿勢 */
+export const gesturePose = (gestures: Gesture[], time: number): Pose => {
+  const current = getGestureAt(gestures, time);
+  if (!current) return STAND;
+  const { gesture, t } = current;
+  if (gesture === 'bow') return bowPose(middle(t, 0, 0.4) * (1 - middle(t, 0.62, 1)));
+  return gesture === 'palms' ? PALMS : clapPose(Math.abs(t - 0.5) * 2);
 };
 
 /** 境内での分身。歩く、休む、来客を見る、手を合わせるを、ひとつずつ続ける */
@@ -295,7 +306,7 @@ export class AvatarWalk {
       const along = part.rotation % 2 === 0 ? y - part.y : x - part.x;
       return Math.cos(along * Math.PI) * 0.27 + 0.075;
     }
-    return part?.partId === 'path-1' ? 0.042 : 0;
+    return part?.partId === 'path-1' ? 0.042 : part?.partId === 'gravel-1' ? 0.026 : part?.partId === 'moss-1' ? 0.06 : 0;
   }
 
   /** 千本鳥居は低いので、中では少し縮む */

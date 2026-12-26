@@ -22,6 +22,27 @@
   font-size: 13px;
 }
 
+.completion-gift {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+  width: 100%;
+  border-radius: 16px;
+  background: var(--field);
+  text-align: left;
+}
+
+.completion-gift small {
+  display: block;
+  font-size: 13px;
+}
+
+.completion-gift b {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+}
+
 .completion-grown {
   padding: 8px 14px;
   border-radius: 10px;

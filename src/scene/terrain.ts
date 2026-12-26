@@ -130,11 +130,12 @@ export const buildLand = (radius: number, season: Season, ground: Ground, flower
         tint.lerp(tones[2], margin === 1 ? 0.25 : 0.6);
       } else {
         const around = partsAround(x, z);
+        const isPaved = (part?: string) => part === 'honden' || part === 'path-1' || part === 'gravel-1';
         if (around.every(part => part === 'water-1')) {
           y = -0.2;
           tint.copy(bed);
-        } else if (around.some(part => part === 'honden' || part === 'path-1')) {
-          tint.lerp(gravel, around.every(part => part === 'honden' || part === 'path-1') ? 0.92 : 0.5);
+        } else if (around.some(isPaved)) {
+          tint.lerp(gravel, around.every(isPaved) ? 0.92 : 0.5);
         } else if (around.some(part => part === 'water-1')) {
           tint.lerp(gravel, 0.35);
         }
@@ -223,7 +224,7 @@ export const buildLand = (radius: number, season: Season, ground: Ground, flower
   // 草花。置いた物の下には生やさない
   // ---------------------------------------------------------------------------
   const plants = createMesh();
-  const isTree = (part?: PartId) => part !== undefined && ['sakura-1', 'maple-1', 'pine-1', 'cedar-1', 'bamboo-1', 'goshinboku-1', 'rock-1', 'flower-1'].includes(part);
+  const isTree = (part?: PartId) => part !== undefined && ['sakura-1', 'maple-1', 'pine-1', 'cedar-1', 'bamboo-1', 'goshinboku-1', 'rock-1', 'flower-1', 'moss-1', 'nanohana-1', 'kikyo-1', 'suisen-1'].includes(part);
   for (let x = -radius; x <= radius; x += 1) {
     for (let y = -radius; y <= radius; y += 1) {
       const part = ground.get(cellKey(x, y));

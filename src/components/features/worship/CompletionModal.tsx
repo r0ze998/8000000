@@ -16,7 +16,7 @@ import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord,
 import { formatDate, toKanjiNumber } from '../../../utils/formatUtils';
 import { getBirthTurn, isBirthdayPrayer } from '../../../utils/birth';
 import { getPresentGuests } from '../../../utils/guests';
-import { canDrawOmikuji, findTreePrayers, getNextLandStage } from '../../../utils/shrineGame';
+import { canDrawOmikuji, findTreePrayers, getNextLandStage, getNextPrayerGift } from '../../../utils/shrineGame';
 import { getSeason } from '../../../utils/skyUtils';
 import { countVisitDays, getTale, getTie, listVisitWords } from '../../../utils/ujigami';
 import { toggleWear } from '../../../utils/wear';
@@ -70,7 +70,9 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   const firstPart: PartId | undefined = tree?.id ?? reward.parts[0];
   const yashiro = firstPart && getGreatShrine(firstPart);
   const goenPart = reward.goen?.isGrown ? toGoenPart(reward.goen.id, reward.goen.level) : undefined;
-  const placeable = [yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
+  const gifts = reward.prayedDays?.gifts ?? [];
+  const nextGift = reward.prayedDays && getNextPrayerGift(reward.prayedDays.count);
+  const placeable = [gifts[gifts.length - 1], yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
   const waited = visit?.wishedAt ? Math.round((visit.timestamp - visit.wishedAt) / 86400000) : 0;
   // 祈ると来客が増える。慰霊の参拝も含め、参拝のときは触れない
   const guests = visit ? [] : getPresentGuests(game.state, Date.now());
@@ -149,9 +151,18 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             <p className="completion-lead">
               {tree.isNew ? '祈った日ごとに、この木が育ちます' : `${rings.length}回目の祈りが、年輪になりました`}
               {!tree.isNew && nextStage && <small>あと{nextStage.growth - look.growth}日祈ると、{getStageLabel(nextStage, look.species)}に</small>}
-              {!tree.isGrown && <small>同じ木が育つのは、1日に1度です</small>}
+              {!tree.isGrown && <small>木が育つのは、1日に1本です</small>}
             </p>
           )}
+          {gifts.map(id => (
+            <div key={id} className="completion-gift">
+              <PartThumb id={id} size={150} />
+              <p>
+                <small>手を合わせて{reward.prayedDays?.count}日目の贈り物</small>
+                <b>{getPart(id).name}</b>
+              </p>
+            </div>
+          ))}
           {prayer?.word && <p className="completion-word">{prayer.word}</p>}
           {prayer?.word && isBirthdayPrayer(prayer) && <p className="completion-lead">次の誕生日に、あなたへ届きます</p>}
           {prayer && !prayer.word && !isWriting && (
@@ -189,7 +200,10 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             <p className="completion-lead">文化資本 +{reward.culturalCapital}</p>
           )}
           {reward.grownTo && <p className="completion-grown">境内が「{reward.grownTo.name}」に広がりました</p>}
-          <PartList parts={reward.parts.filter(id => !(yashiro && id === firstPart) && id !== goenPart && id !== tree?.id)} />
+          <PartList parts={reward.parts.filter(id => !(yashiro && id === firstPart) && id !== goenPart && id !== tree?.id && !gifts.includes(id))} />
+          {reward.prayedDays && nextGift && (
+            <p className="completion-lead">手を合わせて{reward.prayedDays.count}日目。あと{nextGift.days - reward.prayedDays.count}日で、{getPart(nextGift.part).name}が届きます</p>
+          )}
           {guests.length > 0 && <p className="completion-guests">境内に、{guests.map(({ id }) => getGuest(id).name).join('、')}が来ています</p>}
           {visit && <BackupPrompt state={game.state} shrineName={shrineName} />}
         </div>

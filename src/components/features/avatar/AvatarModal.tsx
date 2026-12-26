@@ -1,90 +1,43 @@
 import React, { useMemo, useState } from 'react';
-import { DEFAULT_AVATAR, HAIR_COLORS, HAIRS, KINDS, ROBES, SKINS, toAvatarPicture } from '../../../constants/avatar';
+import { DEFAULT_AVATAR } from '../../../constants/avatar';
 import { getGoen } from '../../../constants/goen';
 import { getWear, PACKS, SLOTS, WEAR, WearItem } from '../../../constants/wear';
-import { useAvatarPreview } from '../../../hooks/useAvatarPreview';
 import { useBilling } from '../../../hooks/useBilling';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { Avatar, WearId } from '../../../types';
+import { WearId } from '../../../types';
 import { tapLightly } from '../../../utils/native';
-import { getSeason, getSky } from '../../../utils/skyUtils';
+import { getSeason } from '../../../utils/skyUtils';
 import { keepOwned, listGrantedWear, listOwnedWear, toggleWear } from '../../../utils/wear';
-import Icon from '../../common/Icon';
 import Modal from '../../common/Modal';
 import { PartThumb } from '../../common/PartList';
+import AvatarPreview from './AvatarPreview';
+import LookChoices from './LookChoices';
 import PackList from './PackList';
-import './AvatarModal.css';
+import './Avatar.css';
 
 interface AvatarModalProps {
   game: ShrineGame;
-  /** はじめに開く側 */
-  initialView?: AvatarView;
   onExplore: () => void;
   onClose: () => void;
 }
 
-export type AvatarView = 'look' | 'wear';
-type LookKey = 'kind' | 'coat' | 'hair' | 'hairColor' | 'skin' | 'robe';
-
-interface ChoicesProps<K extends LookKey> {
-  title: string;
-  name: K;
-  items: Array<{ id: Avatar[K]; name: string; color?: string }>;
-  avatar: Avatar;
-  /** 絵で見せるときの切り取り方。無ければ色の丸 */
-  picture?: 'head' | 'body';
-  onChoose: (key: K, value: Avatar[K]) => void;
-}
-
-/** 選択肢の1組。装いに隠れないよう、絵は何も着けない姿で描く */
-const Choices = <K extends LookKey>({ title, name, items, avatar, picture, onChoose }: ChoicesProps<K>) => {
-  const chosen = items.find(({ id }) => id === avatar[name]);
-  return (
-    <fieldset className="avatar-choices">
-      <legend>
-        {title}
-        <span>{chosen?.name}</span>
-      </legend>
-      <div className={picture ? 'avatar-pictures' : 'avatar-colors'}>
-        {items.map(item => (
-          <label key={item.id}>
-            <input
-              type="radio"
-              name={name}
-              value={item.id}
-              aria-label={item.name}
-              checked={item.id === avatar[name]}
-              onChange={() => onChoose(name, item.id)}
-            />
-            {picture ? <PartThumb id={toAvatarPicture({ ...avatar, [name]: item.id, wear: {}, isMasked: false }, picture)} size={68} /> : <i style={{ background: item.color }} />}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-};
-
+type AvatarView = 'look' | 'wear';
 /** まだ手もとに無い装いを、どうすれば着られるか */
 const describeSource = ({ from }: WearItem): string =>
   'goen' in from ? `${getGoen(from.goen).name}の社へ参拝すると授かります` : `「${PACKS.find(({ id }) => id === from.pack)?.name}」の組に入っています`;
 
 /** 分身の姿と装い。どれも、いつでも選び直せる */
-const AvatarModal: React.FC<AvatarModalProps> = ({ game, initialView = 'look', onExplore, onClose }) => {
+const AvatarModal: React.FC<AvatarModalProps> = ({ game, onExplore, onClose }) => {
   const { avatar: saved, visits } = game.state;
   const [avatar, setAvatar] = useState(saved ?? DEFAULT_AVATAR);
-  const [view, setView] = useState(initialView);
+  const [view, setView] = useState<AvatarView>('wear');
   const [picked, setPicked] = useState<WearId | null>(null);
   const [opened] = useState(() => new Date());
   const billing = useBilling();
-  const { containerRef, isFailed, turn } = useAvatarPreview(avatar, getSky(game.state.settings.sky, opened), getSeason(opened));
   const granted = useMemo(() => listGrantedWear(visits), [visits]);
   const owned = useMemo(() => listOwnedWear(visits, billing.snapshot), [visits, billing.snapshot]);
   const tried = Object.values(avatar.wear).filter(id => !owned.has(id)).map(getWear);
 
-  const choose = <K extends LookKey>(key: K, value: Avatar[K]) => {
-    tapLightly();
-    setAvatar(current => ({ ...current, [key]: value }));
-  };
   const wear = (id: WearId) => {
     tapLightly();
     setPicked(avatar.wear[getWear(id).slot] === id ? null : id);
@@ -94,34 +47,15 @@ const AvatarModal: React.FC<AvatarModalProps> = ({ game, initialView = 'look', o
     game.setAvatar(keepOwned(avatar, owned));
     onClose();
   };
-  const close = () => {
-    // 選ばずに閉じたら、はじめの姿のままにする
-    if (!saved) game.setAvatar(DEFAULT_AVATAR);
-    onClose();
-  };
-  const common = { avatar, onChoose: choose };
-  const kind = KINDS.find(({ id }) => id === avatar.kind);
   const pickedItem = picked && getWear(picked);
   const pickedVisit = picked && granted.get(picked);
 
   return (
-    <Modal title="分身" onClose={close}>
+    <Modal title="分身" onClose={onClose}>
       <div className="avatar">
         <h2>分身</h2>
         <div className="avatar-top">
-          <div className="avatar-stage">
-            {isFailed ? <PartThumb id={toAvatarPicture(avatar, 'body')} size={200} /> : <div ref={containerRef} className="avatar-view" />}
-            {!isFailed && (
-              <>
-                <button type="button" className="avatar-turn" aria-label="左へ回す" onClick={() => turn(-1)}>
-                  <Icon name="chevron" size={22} />
-                </button>
-                <button type="button" className="avatar-turn" aria-label="右へ回す" onClick={() => turn(1)}>
-                  <Icon name="chevron" size={22} />
-                </button>
-              </>
-            )}
-          </div>
+          <AvatarPreview avatar={avatar} season={getSeason(opened)} />
           <div className="avatar-views" role="group" aria-label="選ぶもの">
             <button type="button" aria-pressed={view === 'look'} onClick={() => setView('look')}>姿</button>
             <button type="button" aria-pressed={view === 'wear'} onClick={() => setView('wear')}>
@@ -131,19 +65,7 @@ const AvatarModal: React.FC<AvatarModalProps> = ({ game, initialView = 'look', o
         </div>
 
         {view === 'look' ? (
-          <>
-            <Choices title="姿" name="kind" items={KINDS} picture="head" {...common} />
-            {avatar.kind === 'person' ? (
-              <>
-                <Choices title="髪型" name="hair" items={HAIRS} picture="head" {...common} />
-                <Choices title="髪の色" name="hairColor" items={HAIR_COLORS} {...common} />
-                <Choices title="肌" name="skin" items={SKINS} {...common} />
-              </>
-            ) : (
-              kind && <Choices title={avatar.kind === 'kodama' ? '葉' : '毛の色'} name="coat" items={kind.coats} {...common} />
-            )}
-            <Choices title="着物" name="robe" items={ROBES} picture="body" {...common} />
-          </>
+          <LookChoices avatar={avatar} onChange={setAvatar} />
         ) : (
           <>
             <p className="avatar-picked" role="status">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { DEFAULT_AVATAR, toAvatarPicture } from '../../../constants/avatar';
+import { toAvatarPicture } from '../../../constants/avatar';
 import { BIRTHDAY, STARS } from '../../../constants/birth';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getFind, toFindId } from '../../../constants/finds';
@@ -35,10 +35,12 @@ import {
   findYashiroVisit,
   getLandStage,
   getNextLandStage,
+  countPrayedDays,
   getNextMilestone,
+  getNextPrayerGift,
   getPlacedAt,
   getTreeLabel,
-  hasGrownOn,
+  hasPrayedOn,
   hasVisitedToday,
   listTrees
 } from '../../../utils/shrineGame';
@@ -426,7 +428,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     const tending = ownTrees[0];
     const look = tending && parseTree(tending);
     const next = look && getNextTreeStage(look.growth);
-    if (next && next.growth - look.growth <= 3 && !hasGrownOn(state, tending, time)) {
+    if (next && next.growth - look.growth <= 3 && !hasPrayedOn(state, time)) {
       return {
         picture: tending,
         lead: `あと${next.growth - look.growth}日祈ると、${getStageLabel(next, look.species)}に`,
@@ -438,12 +440,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
     if (!ujigami && prayers.length + state.visits.length > 0) {
       return { picture: 'kami-ubusuna', lead: '祈りに、神さまをお迎えする', title: '氏神さまを決める', onOpen: () => setIsUjigamiOpen(true) };
     }
+    // もうすぐ届く、手を合わせた日の贈り物
+    const days = countPrayedDays(state);
+    const gift = getNextPrayerGift(days);
+    if (gift && gift.days - days <= 3 && !hasPrayedOn(state, time)) {
+      return { picture: gift.part, lead: `あと${gift.days - days}日手を合わせると`, title: getPart(gift.part).name, onOpen: () => onPray() };
+    }
     const wish = state.bookmarks[state.bookmarks.length - 1];
     if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
-    // 分身の姿は、決めるまで勧める。選ばなくても、はじめの姿で歩く
-    if (avatar && !savedAvatar) {
-      return { picture: toAvatarPicture(DEFAULT_AVATAR, 'body'), lead: '境内を、あなたの分身が歩いています', title: '姿を選ぶ', onOpen: () => setIsAvatarOpen(true) };
-    }
     const milestone = getNextMilestone(state);
     if (milestone) {
       const part = milestone.parts[0] as PartId;
@@ -792,7 +796,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           onClose={() => setIsKoyomiOpen(false)}
         />
       )}
-      {isAvatarOpen && <AvatarModal game={game} initialView={savedAvatar ? 'wear' : 'look'} onExplore={onExplore} onClose={() => setIsAvatarOpen(false)} />}
+      {isAvatarOpen && <AvatarModal game={game} onExplore={onExplore} onClose={() => setIsAvatarOpen(false)} />}
       {isBirthOpen && <BirthModal game={game} now={now} onClose={() => setIsBirthOpen(false)} />}
       {book && (
         <GuestBook

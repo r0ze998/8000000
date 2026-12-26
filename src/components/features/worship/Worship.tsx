@@ -9,7 +9,7 @@ import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Season, Sky, TreeId, TreeSpecies } from '../../../types';
 import { getOwnFestival } from '../../../utils/birth';
 import { hash } from '../../../utils/hash';
-import { dayKey, getTreeLabel, hasGrownOn, listTrees } from '../../../utils/shrineGame';
+import { dayKey, getTreeLabel, hasPrayedOn, listTrees } from '../../../utils/shrineGame';
 import { getSky } from '../../../utils/skyUtils';
 import { playBell, unlockSound } from '../../../utils/soundUtils';
 import { getTodaysQuestion } from '../../../utils/todaysQuestion';
@@ -36,11 +36,9 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
   const [isQuiet, setIsQuiet] = useState(false);
   const [duration, setDuration] = useState(DEFAULT_PRAYER.duration);
   const [isPicking, setIsPicking] = useState(false);
-  // 何も選ばなければ、前に祈った木を続けて育てる。今日もう育った木は後に回す
-  const [treeId, setTreeId] = useState(() => {
-    const trees = listTrees(game.state);
-    return initialTree ?? trees.find(id => !hasGrownOn(game.state, id, now.getTime())) ?? trees[0] ?? null;
-  });
+  // 何も選ばなければ、前に祈った木を続けて育てる
+  const [treeId, setTreeId] = useState(() => initialTree ?? listTrees(game.state)[0] ?? null);
+  const isTended = hasPrayedOn(game.state, now.getTime());
   const { question, source } = getTodaysQuestion(game.state, prayer.id, season, now.getTime());
   const festival = getOwnFestival(game.state, now.getTime());
 
@@ -77,7 +75,7 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
   };
 
   const describeTree = (id: TreeId) => {
-    if (hasGrownOn(game.state, id, now.getTime())) return '今日はもう育ちました。祈りは年輪に残ります';
+    if (isTended) return '今日の1本はもう育ちました。祈りは年輪に残ります';
     const look = parseTree(id);
     const next = look && getNextTreeStage(look.growth);
     return next ? `あと${next.growth - look.growth}日祈ると、${getStageLabel(next, look.species)}に` : '祈った日ごとに、年輪が増えます';
@@ -168,7 +166,7 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
           state={game.state}
           now={now.getTime()}
           selected={treeId}
-          sample={sample}
+          sample={isTended ? null : sample}
           onSelect={id => {
             setTreeId(id);
             setIsPicking(false);

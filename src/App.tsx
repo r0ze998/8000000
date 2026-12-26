@@ -3,6 +3,7 @@ import './App.css';
 
 // Components
 import {
+  AvatarStart,
   Backdrop,
   CompletionModal,
   Icon,
@@ -11,6 +12,7 @@ import {
   PrayerSession,
   Profile,
   Ritual,
+  VisitScene,
   Welcome,
   Worship
 } from './components';
@@ -28,7 +30,7 @@ import { STORAGE_KEYS } from './constants';
 import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 
 // Types
-import { GameState, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward } from './types';
+import { GameState, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
 import { ArrivalReading } from './types/ledger';
 
 // Utils
@@ -40,8 +42,9 @@ import { notifyPrayerEnd, syncReminder } from './utils/reminders';
 import { getOwnFestival } from './utils/birth';
 import { getMoonPhase } from './utils/koyomi';
 import { getSeason, getSky } from './utils/skyUtils';
-import { playBell } from './utils/soundUtils';
+import { playBell, unlockSound } from './utils/soundUtils';
 import { dayKey, getQuietTree, getTreeLabel } from './utils/shrineGame';
+import { getShownAvatar } from './utils/wear';
 import { listenWidget, syncWidget } from './utils/widget';
 
 const Explore = React.lazy(() => import('./components/features/explore/Explore'));
@@ -85,6 +88,9 @@ const App: React.FC = () => {
   const [profileView, setProfileView] = useState<ProfileView>('chronicle');
   const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId; festival: Festival | null } | null>(null);
   const [completion, setCompletion] = useState<Completion | null>(null);
+  /** 参拝を記録したあと、分身が手を合わせている */
+  const [arrival, setArrival] = useState<VisitRecord | null>(null);
+  const endArrival = useCallback(() => setArrival(null), []);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isAlertClosed, setIsAlertClosed] = useState(false);
   const [isKeepNoticeClosed, setIsKeepNoticeClosed] = useState(() => loadFromLocalStorage(STORAGE_KEYS.KEEP_NOTICE_CLOSED, false));
@@ -195,6 +201,7 @@ const App: React.FC = () => {
     [canGoHome, openTab]
   );
 
+  const travelAvatar = arrival && getShownAvatar(state);
   const prayerEndsAt = state.activePrayer?.endsAt;
   const prayerTree = state.activePrayer && getQuietTree(state, state.activePrayer);
   const prayerTreeName = prayerTree && getTreeLabel(state, state.activePrayer?.treeId ?? prayerTree);
@@ -230,11 +237,12 @@ const App: React.FC = () => {
       if (!result) return;
       askToKeepRecords();
       tapForReward();
-      setCompletion({
-        title: 'ようこそお参りくださいました',
-        reward: result.reward,
-        visit: result.state.visits[result.state.visits.length - 1]
-      });
+      const visit = result.state.visits[result.state.visits.length - 1];
+      if (visit && getShownAvatar(result.state)) {
+        if (result.state.settings.sound) unlockSound();
+        setArrival(visit);
+      }
+      setCompletion({ title: 'ようこそお参りくださいました', reward: result.reward, visit });
     },
     [recordVisit]
   );
@@ -287,6 +295,16 @@ const App: React.FC = () => {
           onFinish={handlePrayerFinish}
           onCancel={game.cancelPrayer}
         />
+      </div>
+    );
+  }
+
+  // 分身の姿は、こちらで決めない。前の版から使っている人にも、一度だけ選んでもらう
+  if (!state.avatar && state.settings.showAvatar) {
+    return (
+      <div className="app" data-sky={sky}>
+        <Backdrop moon={moon} />
+        <AvatarStart season={season} onChoose={game.setAvatar} />
       </div>
     );
   }
@@ -403,7 +421,11 @@ const App: React.FC = () => {
         </div>
       )}
 
-      {completion && (
+      {arrival && travelAvatar && (
+        <VisitScene visit={arrival} avatar={travelAvatar} state={state} sky={sky} season={season} moon={moon} onEnd={endArrival} />
+      )}
+
+      {completion && !arrival && (
         <CompletionModal
           completion={completion}
           game={game}

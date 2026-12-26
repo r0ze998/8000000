@@ -62,7 +62,7 @@ describe('境内', () => {
   });
 
   test('文化資本で広がる', () => {
-    expect([0, 99, 100, 300, 700, 1500, 9999].map(n => getLandStage(n).radius)).toEqual([2, 2, 3, 4, 5, 6, 6]);
+    expect([0, 99, 100, 300, 700, 1500, 3999, 4000].map(n => getLandStage(n).radius)).toEqual([2, 2, 3, 4, 5, 6, 6, 7]);
   });
 });
 
@@ -75,8 +75,9 @@ describe('祈り', () => {
     const result = completePrayer(state, now + 600000);
     expect(result?.reward).toEqual({
       culturalCapital: 20,
-      parts: [expect.stringMatching(/^tree-sakura1-07-/), 'path-1'],
+      parts: [expect.stringMatching(/^tree-sakura1-07-/), 'gravel-1'],
       grownTo: null,
+      prayedDays: { count: 1, gifts: [] },
       tree: { id: result?.reward.parts[0], isNew: true, isGrown: true, isPromoted: false }
     });
     expect(completePrayer(result!.state, now + 600001)).toBeNull();

@@ -3,6 +3,9 @@ import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { parseTree, TREE_STAGES, TreeLook } from '../constants/trees';
 import { BasicPartId, PartId, Season, TreeSpecies } from '../types';
+import {
+  drawFuji, drawGravel, drawKagami, drawKikyo, drawMikoshi, drawMoss, drawNanohana, drawSuisen, drawTaiko, drawTakara, drawTsukubai
+} from './gifts';
 import { drawGoen } from './goen';
 import { ModelBuilder } from './modelBuilder';
 import { createRandom } from './noise';
@@ -621,6 +624,17 @@ const BUILDERS: Record<Exclude<BasicPartId, TreeKind>, (b: ModelBuilder) => void
       shide(b, Math.sin(a) * 0.232, 0.45, Math.cos(a) * 0.232, 1.15, a);
     }
   },
+  'gravel-1': drawGravel,
+  'moss-1': drawMoss,
+  'nanohana-1': drawNanohana,
+  'kikyo-1': drawKikyo,
+  'suisen-1': drawSuisen,
+  'tsukubai-1': drawTsukubai,
+  'taiko-1': drawTaiko,
+  'fuji-1': drawFuji,
+  'kagami-1': drawKagami,
+  'mikoshi-1': drawMikoshi,
+  'takara-1': drawTakara,
 };
 
 const getSample = (id: PartId): TreeLook | null => {

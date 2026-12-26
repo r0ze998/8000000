@@ -13,6 +13,7 @@ import TreeCard from '../provenance/TreeCard';
 import Chronicle from './Chronicle';
 import GoenBook from './GoenBook';
 import GreatShrineBook from './GreatShrineBook';
+import PrayerGifts from './PrayerGifts';
 import Settings from './Settings';
 import './Profile.css';
 
@@ -116,6 +117,7 @@ const Profile: React.FC<ProfileProps> = ({
             </span>
             <Icon name="chevron" size={20} />
           </button>
+          <PrayerGifts state={state} />
           <Chronicle
             game={game}
             shrineName={shrineName}

@@ -120,7 +120,11 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
   const isReached = step === 'offer' || count >= BREATHS.usual;
   const partId = treeId && !isReached ? treeId : grown;
   const { height = 0 } = (partId && parseTree(partId)) || {};
-  const stretch = treeId
+  // 今日の1本がもう育っていれば、祈っても姿は変わらない
+  const isResting = treeId !== undefined && grown === treeId;
+  const stretch = isResting
+    ? 1
+    : treeId
     ? getTall(Math.min(9, height + getBreathLift(count))) / getTall(height)
     : getTall(Math.max(count, BREATHS.least) - BREATHS.least) / getTall(BREATHS.usual - BREATHS.least);
   const isGrowing = breath.state === 'inhale' || breath.state === 'full';
@@ -177,7 +181,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
           {answer.word}
         </p>
       )}
-      {step === 'breathe' && <Breathe breath={breath} onDone={() => onStep('offer')} />}
+      {step === 'breathe' && <Breathe breath={breath} isResting={isResting} onDone={() => onStep('offer')} />}
       {step === 'offer' && answer && (
         <Offer
           sound={sound}
@@ -260,7 +264,7 @@ const BREATH_TEXT: Record<BreathState, [string, string]> = {
   exhale: ['吐いて', '吐ききったら、また押さえて']
 };
 
-const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; onDone: () => void }> = ({ breath, onDone }) => {
+const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; isResting: boolean; onDone: () => void }> = ({ breath, isResting, onDone }) => {
   const { count, state, press, release } = breath;
   const [title, note] = BREATH_TEXT[state];
   const canOffer = count >= BREATHS.least;
@@ -301,7 +305,7 @@ const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; onDone: () => vo
       />
       <div className="ritual-head ritual-through">
         <h1 key={title}>{title}</h1>
-        <p>{isGrown && state === 'ready' ? '木が育ちました。続けると、背が伸びます' : note}</p>
+        <p>{isGrown && state === 'ready' ? (isResting ? '祈りが、年輪に残ります' : '木が育ちました。続けると、背が伸びます') : note}</p>
       </div>
       <div className="ritual-foot ritual-through">
         <p className="ritual-breaths" role="status" aria-label={`息 ${count}回`}>
