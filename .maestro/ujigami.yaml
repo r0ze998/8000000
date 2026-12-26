@@ -1,0 +1,19 @@
+# 参拝した神社を氏神さまに決めると、神さまの話と小島の育ち方が読めることを確かめる
+appId: app.yaoyorozu.shrine
+---
+- tapOn: "社記"
+- tapOn: ".*まだ決めていません.*"
+- extendedWaitUntil:
+    visible: "お参りした社から"
+    timeout: 60000
+- tapOn: "明治神宮.*"
+- extendedWaitUntil:
+    visible: "境内にお迎えする"
+    timeout: 60000
+- takeScreenshot: 13-ujigami-welcome
+- tapOn: "境内にお迎えする"
+- extendedWaitUntil:
+    visible: "お参りした日"
+    timeout: 60000
+- takeScreenshot: 14-ujigami-book
+- tapOn: "閉じる"

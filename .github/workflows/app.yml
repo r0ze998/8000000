@@ -127,6 +127,7 @@ jobs:
           xcrun simctl terminate "$ID" "$APP" || true
           rm -rf "$(xcrun simctl get_app_container "$ID" "$APP" data)/Library/WebKit"
           maestro --device "$ID" test ../.maestro/restored.yaml
+          maestro --device "$ID" test ../.maestro/ujigami.yaml
           GROUP=$(xcrun simctl get_app_container "$ID" "$APP" groups | awk '/group.app.yaoyorozu.shrine/ {print $2}')
           ls -l "$GROUP/widget"
           for sky in dawn day dusk night; do test -s "$GROUP/widget/$sky.png"; done

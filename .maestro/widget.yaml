@@ -31,7 +31,10 @@ appId: com.apple.springboard
 - tapOn: ".*Add Widget|ウィジェットを追加"
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn: "Done|完了"
+# 重い機械では、押す前に編集がひとりでに終わっていることがある
+- tapOn:
+    text: "Done|完了"
+    optional: true
 - extendedWaitUntil:
     visible: ".*手を合わせ.*"
     timeout: 30000
