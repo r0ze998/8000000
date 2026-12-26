@@ -7,6 +7,7 @@ import { useShrineDirectory } from '../../../hooks/useShrineDirectory';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { useShrineMap } from '../../../hooks/useShrineMap';
 import { GoenId, Shrine } from '../../../types';
+import { ArrivalReading } from '../../../types/ledger';
 import { formatDistance } from '../../../utils/formatUtils';
 import { getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
 import { countGoen } from '../../../utils/shrineGame';
@@ -22,7 +23,7 @@ interface ExploreProps {
   game: ShrineGame;
   /** 開いたときに選んでおく神社の番号 */
   focusShrineId: string | null;
-  onVisited: (shrine: Shrine) => void;
+  onVisited: (shrine: Shrine, reading: ArrivalReading) => void;
 }
 
 type Filter = 'great' | 'goen' | 'marked';

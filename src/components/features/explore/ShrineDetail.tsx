@@ -6,9 +6,10 @@ import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Shrine } from '../../../types';
+import { ArrivalReading } from '../../../types/ledger';
 import { formatDate, formatDistance } from '../../../utils/formatUtils';
 import { isNative } from '../../../utils/native';
-import { checkArrival, getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
+import { checkArrival, getDistance, readArrival, requestLocation, UserLocation } from '../../../utils/geoUtils';
 import { countGoen, countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import { canBeUjigami, countVisitDays, listVisitWords } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
@@ -21,7 +22,7 @@ interface ShrineDetailProps {
   game: ShrineGame;
   userLocation: UserLocation | null;
   onClose: () => void;
-  onVisited: (shrine: Shrine) => void;
+  onVisited: (shrine: Shrine, reading: ArrivalReading) => void;
 }
 
 const ShrineDetail: React.FC<ShrineDetailProps> = ({
@@ -53,7 +54,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       const location = await requestLocation();
       const arrival = checkArrival(location, shrine.location);
       if (arrival === 'arrived') {
-        onVisited(shrine);
+        onVisited(shrine, readArrival(location, shrine.location));
         return;
       }
       setMessage(

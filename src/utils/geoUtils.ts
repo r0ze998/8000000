@@ -1,6 +1,7 @@
 // 位置と距離
 
 import { Geolocation } from '@capacitor/geolocation';
+import { ArrivalReading } from '../types/ledger';
 import { isNative } from './native';
 
 export interface UserLocation {
@@ -42,6 +43,12 @@ export const checkArrival = (
   const reach = PRECINCT_RADIUS + Math.min(location.accuracy, MAX_ALLOWANCE);
   return getDistance(location, shrine) <= reach ? 'arrived' : 'far';
 };
+
+/** 台帳に残す分だけを取り出す。今の位置は、ここで捨てる */
+export const readArrival = (location: UserLocation, shrine: { lat: number; lng: number }): ArrivalReading => ({
+  distanceM: Math.round(getDistance(location, shrine)),
+  accuracyM: Math.round(location.accuracy)
+});
 
 const OPTIONS = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
 const NOT_FOUND = '現在地を取得できませんでした。空の見える場所でもう一度お試しください';

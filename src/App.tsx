@@ -29,6 +29,7 @@ import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 
 // Types
 import { GameState, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward } from './types';
+import { ArrivalReading } from './types/ledger';
 
 // Utils
 import { loadFromLocalStorage, saveToLocalStorage } from './utils';
@@ -224,8 +225,8 @@ const App: React.FC = () => {
   );
 
   const handleVisited = useCallback(
-    (shrine: Shrine) => {
-      const result = recordVisit(shrine);
+    (shrine: Shrine, reading: ArrivalReading) => {
+      const result = recordVisit(shrine, reading);
       if (!result) return;
       askToKeepRecords();
       tapForReward();

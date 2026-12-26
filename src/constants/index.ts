@@ -23,6 +23,10 @@ export const STORAGE_KEYS = {
   /** 読めなくなった保存データの退避先 */
   GAME_BROKEN: 'shrineGame.broken',
   SHRINE_NAME: 'shrineName',
+  /** できごとの台帳。無くしても、GAME から作り直せる */
+  LEDGER: 'shrineLedger',
+  /** 買ったもののうち、いま使えるもの */
+  ENTITLEMENTS: 'entitlements',
   /** v2 までに受け取った部品 */
   LEGACY_DROPS: 'shrineNFTs',
   /** 最後に控えを書き出した時点 */

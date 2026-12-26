@@ -22,7 +22,7 @@
 - 境内は文化資本 0 / 100 / 300 / 700 / 1500 で広がる。広がりきったら、使い道のない数字なので画面に出さない。
 - くり返しもらえる部品は、持てる数に限りがある（敷石40、鳥居12、小物は種類ごとに6、結び所3。`STOCK_LIMITS`）。限りに達したら、もう増えない。前から多く持っている分は減らさない。
 - 部品は、本殿か置いた部品の隣にだけ置ける。
-- 参拝は、登録位置から300m（位置の誤差を最大200mまで加える）以内で認める。誤差が500mを超えるときは判断しない。位置は保存しない。
+- 参拝は、登録位置から300m（位置の誤差を最大200mまで加える）以内で認める。誤差が500mを超えるときは判断しない。位置は保存しない（神社までの距離と誤差だけを、台帳に残す）。
 
 ## 祈りと木
 
@@ -219,6 +219,30 @@
 - 節目（参拝した神社の数でもらえる建物）の数に入れない。間に参拝しても、節目を飛ばさない
 - 3.1 で授けた写しは、記録を読むときに取り除く
 
+## 台帳と来歴
+
+いつ何をしたかを、直さずに書き足していく台帳を、遊びの記録とは別に持つ。クラウドの控えや、来歴の証明をあとから足せるようにするための土台で、画面には出さない。いまはどこにも送らず、ブロックチェーンにもつながない。
+
+- **足し方**: 「記録にあって台帳に無いもの」を足す。何度呼んでも増えず、書きそびれてもあとで追いつき、台帳ができる前の記録も同じ関数で補える。
+- **書くもの**: 参拝、祈り、木の誕生と成長、写し、ご縁の段、氏神さま。それぞれに中身のハッシュを付ける。
+- **書かないもの**: 言葉、問い、緯度と経度、住所、生まれた日、木の名前、自分で地図に加えた神社の名前。
+- **木の番号も書かない**: 木の種は祈りの時刻と言葉から決まるので、番号を時刻と一緒に出すと、言葉を総当たりで当てられる。端末だけが対応を知る番号と、塩つきのハッシュに置きかえる。クラウド用の控えでも種を替えるので、戻した木は枝ぶりだけが変わる。元どおりに戻す控えは、本人が選んだときに端末で暗号にしたものに限る。
+- **参拝の証拠**: 着いたときの距離と誤差だけを残す。補った参拝と、自分で加えた神社は「自己申告」にする。加えた神社は、比べる場所も本人が決めたものだから。
+- **発行の対象にしないもの**: 慰霊の神社、自己申告の参拝と、それで育ったご縁の社、もとの祈りが残っていない木。来歴ははじめから人に渡せない（Soulbound）。
+- **信じすぎない**: 端末で測った距離は作り変えられる。証として発行する前には、サーバーの確認と署名が要る（`server_attestation_sig` を空けてある）。
+- **消せること**: 「記録を消す」で台帳も消える。クラウドの表も書き足すだけだが、退会（`erase_my_account`）のときだけは本人の記録をすべて消し、取引だけを帳簿として残す。
+- 端末の台帳は約120万字まで。毎日祈って約3年分で、超えると書き足しを止める。遊びの記録の置き場所を奪わないため。
+
+## 課金
+
+まだ何も売っていない。画面は「使えるか」（`hasEntitlement`）だけを尋ね、どの店で買ったかを知らずに済む形だけを用意した。
+
+- 売るのは、記録の自動の控えと、設え。祈り、参拝、木の育ち、おみくじは売らない。
+- 広告の配信網、くじ引きの品、珍しさの差、近道は置かない。
+- 圏外で期限が来ても、更新を確かめられるまで3日は使える。
+- 取引の表は書き足すだけにし、返金も新しい行にする。いま使える権利は、そこから組み立て直せる。
+- 将来の紹介枠（`partner_campaigns`）は、1件ずつ直に決めたものだけを載せ、広告だと分かる言葉を必ず添える。
+
 ## 使ったもの、使わなかったもの
 
 作る前に GitHub の公開プロジェクトを比べた。どれもコードは写していない。
@@ -244,6 +268,9 @@
 | 神さまの姿 | [starfolk](https://github.com/holokat/starfolk)、[stylized-character-studio](https://github.com/osorio-ctrl/stylized-character-studio)、[npc-village](https://github.com/fishtoyo/npc-village) | 自作。前の2つは骨組みのある人形で、動きは豊かだが部品もファイルも多い。丸や筒を組み合わせて1つの形にまとめる方法を選んだ |
 | 七十二候と月 | [astronomy](https://github.com/cosinekitty/astronomy)、[hoto17296/koyomi](https://github.com/hoto17296/koyomi)、[yukik/koyomi](https://github.com/yukik/koyomi)、[24sekki](https://github.com/shiroginne/24sekki) | 自作。候を扱う JavaScript のものは見つからず、astronomy は必要な精度に対して大きい。黄経が決まった角度になる時刻を探す方法だけ参考にした |
 | 見出しの折り返し | [BudouX](https://github.com/google/budoux) | 自作の短い規則（`phrase.ts`）。学習済みのデータを積まずに済む。問いの文が限られているので、BudouX の答えと照らして整えた |
+| 正規化した JSON | [canonicalize](https://github.com/erdtman/canonicalize)、[canonjson](https://github.com/danfry1/canonjson) | 自作。扱うのは自分で作った値だけで、数十行で済む。canonicalize は新しい命令（`isWellFormed`）を使い、古い端末で止まる。結果が同じことは確かめた |
+| UUIDv7 | [uuidv7](https://github.com/LiosK/uuidv7)、[uuid](https://github.com/uuidjs/uuid)、[postgres-uuidv7-sql](https://github.com/dverite/postgres-uuidv7-sql) | 自作。時刻のうしろを数えて、同じミリ秒でも並びを守る考え方を参考にした |
+| 課金 | [purchases-capacitor](https://github.com/RevenueCat/purchases-capacitor)、[capacitor-native-purchases](https://github.com/Cap-go/capacitor-native-purchases)、[capacitor-revenuecat-supabase-starter](https://github.com/ujockn/capacitor-revenuecat-supabase-starter) | purchases-capacitor を差し込める形だけを作った。鍵が決まるまで、部品は入れない |
 | 多数の印 | Leaflet.markercluster、PruneCluster、supercluster | supercluster |
 
 ## 絵のつくり
