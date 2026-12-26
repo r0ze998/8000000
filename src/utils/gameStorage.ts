@@ -2,21 +2,37 @@
 
 import { STORAGE_KEYS } from '../constants';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
+import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
-import { LAND_STAGES, OMIKUJI, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
+import { DEFAULT_OWN, MANNER_OPTIONS, OWN_LIMITS } from '../constants/manner';
+import { isKamiId } from '../constants/kami';
+import { isGuestId } from '../constants/guests';
+import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
+import { findSlip, OMIKUJI } from '../constants/omikuji';
+import { LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
+import { isTreeId } from '../constants/trees';
 import {
   ActivePrayer,
+  AwayPhoto,
+  Bookmark,
   GameState,
+  GuestRecord,
   PartId,
   PlacedPart,
   PrayerRecord,
   Shrine,
+  PhotoPose,
+  ShownMemory,
   SkySetting,
+  Trace,
+  Ujigami,
   VisitRecord
 } from '../types';
-import { createInitialState, grantMissingYashiro } from './shrineGame';
+import { canBeUjigami } from './ujigami';
+import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
 const SKIES: SkySetting[] = ['auto', 'dawn', 'day', 'dusk', 'night'];
+const POSES: PhotoPose[] = ['near', 'back', 'jump', 'family', 'meet'];
 const MAX_RADIUS = Math.max(...LAND_STAGES.map(stage => stage.radius));
 
 const isObject = (value: unknown): value is Record<string, any> =>
@@ -24,9 +40,9 @@ const isObject = (value: unknown): value is Record<string, any> =>
 const isTime = (value: unknown): value is number =>
   typeof value === 'number' && value > 0 && value < 8.64e15;
 const isText = (value: unknown): value is string => typeof value === 'string';
-const isOptionalText = (value: unknown) => value === undefined || isText(value);
-const isPartId = (value: unknown): value is PartId => 
-  PARTS.some(part => part.id === value) || (isText(value) && getGreatShrine(value) !== undefined);
+const isPartId = (value: unknown): value is PartId =>
+  isText(value) &&
+  (PARTS.some(part => part.id === value) || isTreeId(value) || getGreatShrine(value) !== undefined || parseGoenPart(value) !== null);
 const isPrayerType = (value: unknown) => PRAYER_TYPES.some(type => type.id === value);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
@@ -40,22 +56,78 @@ const isPlaced = (value: unknown): value is PlacedPart =>
 const isVisit = (value: unknown): value is VisitRecord =>
   isObject(value) &&
   [value.id, value.shrineId, value.shrineName, value.address].every(isText) &&
-  isTime(value.timestamp);
+  isTime(value.timestamp) &&
+  (value.wishedAt === undefined || isTime(value.wishedAt));
+
+const cleanCount = (value: unknown, key: keyof typeof OWN_LIMITS): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(OWN_LIMITS[key], Math.round(value))) : DEFAULT_OWN[key];
+
+const cleanVisit = ({ question, word, ...visit }: VisitRecord): VisitRecord => ({
+  ...visit,
+  ...(isText(word) && word.length > 0 && { ...(isText(question) && { question }), word: word.slice(0, WORD_LENGTH) })
+});
+
+const isUjigami = (value: unknown): value is Ujigami =>
+  isObject(value) &&
+  [value.shrineId, value.shrineName, value.kamiName].every(isText) &&
+  canBeUjigami(value.shrineName) &&
+  isKamiId(value.kamiId) &&
+  isTime(value.since);
 
 const isPrayer = (value: unknown): value is PrayerRecord =>
   isObject(value) &&
   isText(value.id) &&
   isPrayerType(value.prayerType) &&
   value.duration > 0 &&
-  isTime(value.timestamp) &&
-  isOptionalText(value.shrineName);
+  isTime(value.timestamp);
+
+/** 書き足した欄だけが壊れていたら、祈りの記録は残してその欄を落とす */
+const cleanPrayer = ({ question, word, treeId, shrineName, ...prayer }: PrayerRecord): PrayerRecord => ({
+  ...prayer,
+  ...(isText(question) && { question }),
+  ...(isText(word) && word.length > 0 && { word: word.slice(0, WORD_LENGTH) }),
+  ...(isText(treeId) && isTreeId(treeId) && { treeId }),
+  ...(isText(shrineName) && { shrineName })
+});
+
+const isBookmark = (value: unknown): value is Bookmark =>
+  isObject(value) && isText(value.shrineId) && isText(value.shrineName) && isTime(value.timestamp);
 
 const isActivePrayer = (value: unknown): value is ActivePrayer =>
   isObject(value) &&
   isPrayerType(value.prayerType) &&
   value.duration > 0 &&
-  isTime(value.endsAt) &&
-  isOptionalText(value.shrineName);
+  isTime(value.endsAt);
+
+const cleanActivePrayer = ({ treeId, ...prayer }: ActivePrayer): ActivePrayer => ({
+  ...prayer,
+  ...(isText(treeId) && isTreeId(treeId) && { treeId })
+});
+
+const isMemory = (value: unknown): value is ShownMemory =>
+  isObject(value) && isTime(value.at) && typeof value.isOpened === 'boolean';
+
+const isGuestRecord = (value: unknown): value is GuestRecord =>
+  isObject(value) && isTime(value.first) && isTime(value.last) && Number.isInteger(value.days) && value.days > 0;
+
+const isSpot = (value: Record<string, any>) => [value.x, value.y].every(n => Number.isInteger(n) && Math.abs(n) <= MAX_RADIUS);
+
+const isTrace = (value: unknown): value is Trace =>
+  isObject(value) && isText(value.guestId) && isGuestId(value.guestId) && isTime(value.at) && isSpot(value) && isPartId(value.partId);
+
+const isPhoto = (value: unknown): value is AwayPhoto =>
+  isObject(value) &&
+  isText(value.id) &&
+  isText(value.guestId) &&
+  isGuestId(value.guestId) &&
+  (value.mateId === undefined || (isText(value.mateId) && isGuestId(value.mateId))) &&
+  POSES.includes(value.pose) &&
+  isTime(value.at) &&
+  LAND_STAGES.some(stage => stage.radius === value.radius) &&
+  isSpot(value) &&
+  Array.isArray(value.parts) &&
+  value.parts.every(isPlaced) &&
+  typeof value.isOpened === 'boolean';
 
 const isShrine = (value: unknown): value is Shrine =>
   isObject(value) &&
@@ -73,7 +145,7 @@ export const parseGameState = (value: unknown): GameState | null => {
   if (!Number.isFinite(culturalCapital) || culturalCapital < 0 || !isObject(inventory)) return null;
 
   const taken = new Set<string>();
-  return grantMissingYashiro({
+  const state: GameState = {
     version: 1,
     culturalCapital,
     inventory: Object.fromEntries(
@@ -87,22 +159,65 @@ export const parseGameState = (value: unknown): GameState | null => {
         taken.add(key);
         return true;
       }),
-    visits: list(value.visits).filter(isVisit),
-    prayers: list(value.prayers).filter(isPrayer),
+    visits: list(value.visits).filter(isVisit).map(cleanVisit),
+    prayers: list(value.prayers).filter(isPrayer).map(cleanPrayer),
+    treeNames: Object.fromEntries(
+      Object.entries(isObject(value.treeNames) ? value.treeNames : {}).filter(
+        ([id, name]) => isTreeId(id) && isText(name) && name.length > 0 && name.length <= TREE_NAME_LENGTH
+      )
+    ),
+    bookmarks: list(value.bookmarks).filter(isBookmark),
+    guests: Object.fromEntries(
+      Object.entries(isObject(value.guests) ? value.guests : {}).filter(([id, record]) => isGuestId(id) && isGuestRecord(record))
+    ),
+    away: {
+      seenAt: isTime(value.away?.seenAt) ? value.away.seenAt : null,
+      traces: list(value.away?.traces)
+        .filter(isTrace)
+        .filter((trace, i, all) => all.findIndex(({ guestId }) => guestId === trace.guestId) === i)
+    },
+    finds: Object.fromEntries(
+      Object.entries(isObject(value.finds) ? value.finds : {}).filter(([id, at]) => isGuestId(id) && isTime(at))
+    ),
+    photos: list(value.photos).filter(isPhoto),
     omikuji:
       isObject(omikuji) &&
       OMIKUJI.some(item => item.rank === omikuji.rank) &&
       isText(omikuji.message) &&
       isTime(omikuji.timestamp)
-        ? { rank: omikuji.rank, message: omikuji.message, timestamp: omikuji.timestamp }
+        ? {
+            rank: omikuji.rank,
+            message: omikuji.message,
+            timestamp: omikuji.timestamp,
+            ...(findSlip(omikuji.number)?.rank === omikuji.rank && { number: omikuji.number })
+          }
         : null,
     customShrines: list(value.customShrines).filter(isShrine),
-    activePrayer: isActivePrayer(value.activePrayer) ? value.activePrayer : null,
+    memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
+    ujigami: isUjigami(value.ujigami)
+      ? {
+          shrineId: value.ujigami.shrineId,
+          shrineName: value.ujigami.shrineName,
+          kamiId: value.ujigami.kamiId,
+          kamiName: value.ujigami.kamiName,
+          since: value.ujigami.since
+        }
+      : null,
+    activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,
-      sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto'
+      sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto',
+      manner: MANNER_OPTIONS.find(option => option.value === settings?.manner)?.value ?? 'auto',
+      ownManner: {
+        bows: cleanCount(settings?.ownManner?.bows, 'bows'),
+        claps: cleanCount(settings?.ownManner?.claps, 'claps'),
+        lastBows: cleanCount(settings?.ownManner?.lastBows, 'lastBows'),
+        isHushed: settings?.ownManner?.isHushed === true
+      }
     }
-  });
+  };
+  // 前の版の記録に、あとから加わったものを補う
+  return syncGoen(grantMissingYashiro(separateTrees(state)));
 };
 
 /** v2 で受け取った「Fortune」の数だけ、小物を引き継ぐ */

@@ -1,6 +1,8 @@
 .modal {
   width: min(400px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  /* 時計や電池の表示、下の操作の線に重ねない */
+  inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   margin: auto;
   padding: 0;
   border: 0;

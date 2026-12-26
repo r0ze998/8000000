@@ -1,5 +1,8 @@
 // 位置と距離
 
+import { Geolocation } from '@capacitor/geolocation';
+import { isNative } from './native';
+
 export interface UserLocation {
   lat: number;
   lng: number;
@@ -40,9 +43,29 @@ export const checkArrival = (
   return getDistance(location, shrine) <= reach ? 'arrived' : 'far';
 };
 
+const OPTIONS = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
+const NOT_FOUND = '現在地を取得できませんでした。空の見える場所でもう一度お試しください';
+
+/** 端末の機能が返す、失敗の理由の番号 */
+const NATIVE_ERRORS: Record<string, string> = {
+  'OS-PLUG-GLOC-0003': '位置情報が許可されていません。端末の設定で、このアプリに許可すると使えます',
+  'OS-PLUG-GLOC-0007': '端末の位置情報がオフになっています。設定でオンにすると使えます',
+  'OS-PLUG-GLOC-0009': '端末の位置情報がオフになっています。設定でオンにすると使えます'
+};
+
+const requestNativeLocation = async (): Promise<UserLocation> => {
+  try {
+    const { coords } = await Geolocation.getCurrentPosition(OPTIONS);
+    return { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy };
+  } catch (error) {
+    throw new Error(NATIVE_ERRORS[(error as { code?: string }).code ?? ''] ?? NOT_FOUND);
+  }
+};
+
 /** 今の位置を1度だけ調べる。失敗の理由は、そのまま画面に出せる文で返す */
-export const requestLocation = (): Promise<UserLocation> =>
-  new Promise((resolve, reject) => {
+export const requestLocation = (): Promise<UserLocation> => {
+  if (isNative()) return requestNativeLocation();
+  return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error('この端末では現在地を使えません'));
       return;
@@ -55,9 +78,10 @@ export const requestLocation = (): Promise<UserLocation> =>
           new Error(
             error.code === error.PERMISSION_DENIED
               ? '位置情報が許可されていません。ブラウザの設定で許可すると使えます'
-              : '現在地を取得できませんでした。空の見える場所でもう一度お試しください'
+              : NOT_FOUND
           )
         ),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      OPTIONS
     );
   });
+};

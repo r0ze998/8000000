@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { KeepAwake } from '@capacitor-community/keep-awake';
+import { isNative, quietly } from '../utils/native';
 
 interface WakeLock {
   release: () => Promise<void>;
@@ -7,6 +9,11 @@ interface WakeLock {
 /** 祈っているあいだ、画面が暗くならないようにする。対応していない端末では何もしない */
 export function useWakeLock() {
   useEffect(() => {
+    if (isNative()) {
+      quietly(KeepAwake.keepAwake());
+      return () => quietly(KeepAwake.allowSleep());
+    }
+
     let lock: WakeLock | null = null;
     let ended = false;
 

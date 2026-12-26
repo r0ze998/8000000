@@ -13,6 +13,11 @@ export type BasicPartId =
   | 'pine-1'
   | 'cedar-1'
   | 'bamboo-1'
+  | 'sakura-2'
+  | 'maple-2'
+  | 'pine-2'
+  | 'cedar-2'
+  | 'bamboo-2'
   | 'lantern-stone'
   | 'lantern-1'
   | 'flag-1'
@@ -31,7 +36,118 @@ export type BasicPartId =
 
 /** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
 export type YashiroId = `yashiro-${string}`;
-export type PartId = BasicPartId | YashiroId;
+
+/** 祈りで育つ木の種類 */
+export type TreeSpecies = 'sakura' | 'maple' | 'pine' | 'cedar' | 'bamboo';
+/** 祈りから育った1本の木。姿はすべて番号の中にあり、同じものは2つとない。育つと番号が変わる。読み方は constants/trees.ts */
+export type TreeId = `tree-${string}`;
+
+/** 同じ神さまを祀る社どうしの縁 */
+export type GoenId =
+  | 'local'
+  | 'hachiman'
+  | 'inari'
+  | 'itsukushima'
+  | 'tenjin'
+  | 'shinmei'
+  | 'hakusan'
+  | 'kumano'
+  | 'suwa'
+  | 'hikawa'
+  | 'kasuga'
+  | 'kashima'
+  | 'gion'
+  | 'hie'
+  | 'sengen'
+  | 'sumiyoshi'
+  | 'konpira'
+  | 'ebisu'
+  | 'izumo'
+  | 'hibuse'
+  | 'mishima';
+export type GoenLevel = 1 | 2 | 3;
+/** ご縁の社。参拝した社の数で、祠、社、宮と育つ。読み方は constants/goen.ts */
+export type GoenPartId = `goen-${string}`;
+
+/** 祈りの場に現れる神さま。中身は constants/kami.ts */
+export type KamiId =
+  | 'amaterasu'
+  | 'tsukuyomi'
+  | 'susanoo'
+  | 'kushinada'
+  | 'izanagi'
+  | 'izanami'
+  | 'kagutsuchi'
+  | 'sumiyoshi'
+  | 'watatsumi'
+  | 'munakata'
+  | 'ukanomitama'
+  | 'toyouke'
+  | 'okuninushi'
+  | 'sukunabikona'
+  | 'kotoshironushi'
+  | 'ebisu'
+  | 'takeminakata'
+  | 'omononushi'
+  | 'takemikazuchi'
+  | 'futsunushi'
+  | 'kasuga'
+  | 'ninigi'
+  | 'sakuya'
+  | 'oyamatsumi'
+  | 'yamasachi'
+  | 'toyotama'
+  | 'tamayori'
+  | 'sarutahiko'
+  | 'uzume'
+  | 'tajikarao'
+  | 'omoikane'
+  | 'kukurihime'
+  | 'oyamakui'
+  | 'takaokami'
+  | 'mizuhanome'
+  | 'wakeikazuchi'
+  | 'itakeru'
+  | 'yamatotakeru'
+  | 'hachiman'
+  | 'jingu'
+  | 'kumano'
+  | 'michizane'
+  | 'kibitsuhiko'
+  | 'minakanushi'
+  | 'shiotsuchi'
+  | 'kanayamahiko'
+  | 'takeiwatatsu'
+  | 'ubusuna'
+  | 'hikari';
+
+export type PartId = BasicPartId | YashiroId | TreeId | GoenPartId;
+
+/** 境内を訪れる生きもの */
+export type GuestId =
+  | 'guest-sparrow'
+  | 'guest-cat'
+  | 'guest-tanuki'
+  | 'guest-owl'
+  | 'guest-mejiro'
+  | 'guest-butterfly'
+  | 'guest-frog'
+  | 'guest-firefly'
+  | 'guest-dragonfly'
+  | 'guest-squirrel'
+  | 'guest-duck'
+  | 'guest-turtle'
+  | 'guest-crane'
+  | 'guest-fox'
+  | 'guest-deer'
+  | 'guest-crow'
+  | 'guest-rabbit'
+  | 'guest-monkey'
+  | 'guest-cock'
+  | 'guest-dove'
+  | 'guest-boar'
+  | 'guest-snake'
+  | 'guest-horse';
 
 export type PartGroup = 'ground' | 'tree' | 'ornament' | 'building' | 'yashiro';
 
@@ -108,6 +224,29 @@ export interface VisitRecord {
   shrineName: string;
   address: string;
   timestamp: number;
+  /** 心に留めた時刻。留めていた社に参拝したときだけ */
+  wishedAt?: number;
+  /** 参拝したあとに尋ねた問いと、残した言葉 */
+  question?: string;
+  word?: string;
+}
+
+/** 氏神さまに決めた社と、そこからお迎えした神さま */
+export interface Ujigami {
+  shrineId: string;
+  shrineName: string;
+  kamiId: KamiId;
+  /** その社での呼び名 */
+  kamiName: string;
+  /** 決めた時刻 */
+  since: number;
+}
+
+/** 次に行く社として、心に留めた神社 */
+export interface Bookmark {
+  shrineId: string;
+  shrineName: string;
+  timestamp: number;
 }
 
 export interface PrayerRecord {
@@ -116,16 +255,44 @@ export interface PrayerRecord {
   /** 秒 */
   duration: number;
   timestamp: number;
-  /** 遥拝した神社の名前 */
+  /** そのときの問い */
+  question?: string;
+  /** 問いに答えて書いた、ひとこと */
+  word?: string;
+  /** この祈りで植えたか、育てた木。いつも、いまの姿の番号を持つ */
+  treeId?: TreeId;
+  /** 前の版の「遠くから祈る」で選んだ神社。いまは書き込まない */
   shrineName?: string;
 }
 
-/** 終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
+/** 静かな祈り。終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
 export interface ActivePrayer {
   prayerType: string;
   duration: number;
   endsAt: number;
-  shrineName?: string;
+  /** 育てる木。無ければ、新しく植える */
+  treeId?: TreeId;
+}
+
+/** 所作の祈りで決まったこと */
+export interface Ritual {
+  prayerType: string;
+  /** 育てる木。無ければ、新しく植える */
+  treeId?: TreeId;
+  /** 問いに答えた時刻。植える木の姿は、これと言葉で決まる */
+  startedAt: number;
+  /** 秒 */
+  duration: number;
+  breaths: number;
+  question: string;
+  word: string;
+}
+
+export interface GuestRecord {
+  first: number;
+  last: number;
+  /** 会った日の数 */
+  days: number;
 }
 
 export type OmikujiRank = '大吉' | '中吉' | '吉' | '小吉' | '末吉' | '凶';
@@ -133,16 +300,70 @@ export type OmikujiRank = '大吉' | '中吉' | '吉' | '小吉' | '末吉' | '�
 export interface OmikujiResult {
   rank: OmikujiRank;
   message: string;
+  /** 百番のうちの番号。3.8.0 より前に引いたものには無い */
+  number?: number;
   timestamp: number;
+}
+
+/** 留守の間に来た生きものが残したもの。読み方は constants/finds.ts */
+export type FindId = `find-${GuestId}`;
+
+export interface Trace {
+  guestId: GuestId;
+  /** 来ていた時間帯の始まり */
+  at: number;
+  /** そばにいた部品 */
+  x: number;
+  y: number;
+  partId: PartId;
+}
+
+/** 写り方。meet は、同じときに来ていた相手と一緒 */
+export type PhotoPose = 'near' | 'back' | 'jump' | 'family' | 'meet';
+
+/** 留守の間の写真。絵は持たず、その日の境内の姿から描き直す */
+export interface AwayPhoto {
+  id: string;
+  guestId: GuestId;
+  mateId?: GuestId;
+  pose: PhotoPose;
+  at: number;
+  radius: number;
+  x: number;
+  y: number;
+  /** その日、まわりに置いてあった部品 */
+  parts: PlacedPart[];
+  isOpened: boolean;
+}
+
+/** 残した言葉を見せた日。続けて何度も見せないために覚えておく */
+export interface ShownMemory {
+  at: number;
+  /** 開いて読んだ */
+  isOpened: boolean;
 }
 
 export type SkySetting = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
 export type Sky = Exclude<SkySetting, 'auto'>;
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
+/** 納めるときの作法の選び方 */
+export type MannerSetting = 'auto' | 'two' | 'four' | 'hush' | 'palms' | 'own';
+
+/** 自分で決めた作法。拍手が0なら合掌する */
+export interface OwnManner {
+  bows: number;
+  claps: number;
+  lastBows: number;
+  /** 拍手の音を立てない */
+  isHushed: boolean;
+}
+
 export interface GameSettings {
   sound: boolean;
   sky: SkySetting;
+  manner: MannerSetting;
+  ownManner: OwnManner;
 }
 
 export interface GameState {
@@ -152,7 +373,19 @@ export interface GameState {
   placed: PlacedPart[];
   visits: VisitRecord[];
   prayers: PrayerRecord[];
+  /** 木に付けた名前 */
+  treeNames: Record<TreeId, string>;
+  bookmarks: Bookmark[];
+  guests: Partial<Record<GuestId, GuestRecord>>;
+  /** 境内を最後に見た時刻と、まだ拾っていない跡 */
+  away: { seenAt: number | null; traces: Trace[] };
+  /** 跡をはじめて拾った時刻 */
+  finds: Partial<Record<GuestId, number>>;
+  /** 古い順 */
+  photos: AwayPhoto[];
   omikuji: OmikujiResult | null;
+  memory: ShownMemory | null;
+  ujigami: Ujigami | null;
   customShrines: Shrine[];
   activePrayer: ActivePrayer | null;
   settings: GameSettings;
@@ -164,6 +397,29 @@ export interface Reward {
   parts: PartId[];
   /** 境内が広がったとき、新しい段階 */
   grownTo: LandStage | null;
+  /** 祈りで植えたか、育てた木 */
+  tree?: TreeReward;
+  /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
+  goen?: GoenProgress;
+}
+
+export interface TreeReward {
+  id: TreeId;
+  /** 植えたばかりの木 */
+  isNew: boolean;
+  /** 同じ日の2度目からは、祈りは残るが木は育たない */
+  isGrown: boolean;
+  /** 若木から成木へ、成木から大木へなど、段階が進んだ */
+  isPromoted: boolean;
+}
+
+export interface GoenProgress {
+  id: GoenId;
+  /** この縁で参拝した社の数 */
+  shrines: number;
+  level: GoenLevel;
+  /** この参拝で、社ができたか育った */
+  isGrown: boolean;
 }
 
 export interface LandStage {

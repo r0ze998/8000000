@@ -24,7 +24,8 @@ const Modal: React.FC<ModalProps> = ({ title, onClose, children }) => {
       aria-label={title}
       onCancel={event => {
         event.preventDefault();
-        onClose();
+        // 上に重ねた小窓を閉じたときは、下の小窓を残す
+        if (event.target === event.currentTarget) onClose();
       }}
       onClick={event => {
         if (event.target === event.currentTarget) onClose();

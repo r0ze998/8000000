@@ -1,0 +1,14 @@
+.text-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  width: 100%;
+}
+
+.text-form .text-input {
+  min-width: 0;
+}
+
+.text-form .button {
+  min-height: 52px;
+}

@@ -1,32 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { getPart } from '../../constants/shrineParts';
-import { usePartThumbnail } from '../../hooks/usePartThumbnails';
+import { useNear } from '../../hooks/useNear';
+import { PictureId, usePartThumbnail } from '../../hooks/usePartThumbnails';
 import { PartId } from '../../types';
 import './PartList.css';
 
 /** 部品の絵。画面に近づいてから描き、描き終わるまでは場所だけ確保する */
-export const PartThumb: React.FC<{ id: PartId; size: number }> = ({ id, size }) => {
-  const holderRef = useRef<HTMLSpanElement>(null);
-  const [isNear, setIsNear] = useState(false);
+export const PartThumb: React.FC<{ id: PictureId; size: number }> = ({ id, size }) => {
+  const { ref, isNear } = useNear<HTMLSpanElement>();
   const source = usePartThumbnail(id, isNear);
-
-  useEffect(() => {
-    const holder = holderRef.current;
-    if (!holder || isNear) return undefined;
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries.some(entry => entry.isIntersecting)) setIsNear(true);
-      },
-      { rootMargin: '160px' }
-    );
-    observer.observe(holder);
-    return () => observer.disconnect();
-  }, [isNear, source]);
 
   return source ? (
     <img className="part-thumb" src={source} width={size} height={size} alt="" draggable={false} />
   ) : (
-    <span ref={holderRef} className="part-thumb" style={{ width: size, height: size }} />
+    <span ref={ref} className="part-thumb" style={{ width: size, height: size }} />
   );
 };
 

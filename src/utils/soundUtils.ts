@@ -1,6 +1,7 @@
-// 音声ファイルを使わず、その場で鳴らす短い音
+// 音声ファイルを使わず、その場で作って鳴らす音
 
 let context: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
 
 /** iPhone では、押した操作の中で呼ばないと後から鳴らせない */
 export const unlockSound = () => {
@@ -12,18 +13,20 @@ export const unlockSound = () => {
   }
 };
 
+const getContext = () => (context?.state === 'running' ? context : null);
+
 const ring = (partials: Array<[number, number, number]>) => {
-  if (!context || context.state !== 'running') return;
-  const start = context.currentTime + 0.02;
+  const audio = getContext();
+  if (!audio) return;
+  const start = audio.currentTime + 0.02;
   partials.forEach(([frequency, volume, seconds]) => {
-    if (!context) return;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
     oscillator.frequency.value = frequency;
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(volume, start + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
-    oscillator.connect(gain).connect(context.destination);
+    oscillator.connect(gain).connect(audio.destination);
     oscillator.start(start);
     oscillator.stop(start + seconds);
   });
@@ -44,3 +47,94 @@ export const playPlace = () =>
     [196, 0.2, 0.16],
     [392, 0.08, 0.1]
   ]);
+
+/** 息をひとつ終えるごとに、1段ずつ高くなる小さな鈴。雅楽の音階にならう */
+export const playBreath = (count: number) => {
+  const scale = [293.7, 329.6, 392, 440, 493.9];
+  const index = Math.max(0, count - 1);
+  const note = (scale[index % scale.length] as number) * 2 ** Math.floor(index / scale.length);
+  ring([[note, 0.09, 2.6], [note * 2.01, 0.03, 1.6], [note * 2.98, 0.012, 0.9]]);
+};
+
+const getNoise = (audio: AudioContext) => {
+  if (noise) return noise;
+  noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+  return noise;
+};
+
+interface Hiss {
+  /** 通す高さ。始めと終わり */
+  from: number;
+  to: number;
+  sharpness: number;
+  volume: number;
+  rise: number;
+  seconds: number;
+  delay?: number;
+}
+
+/** 雑音をこして作る、水や衣や手の音 */
+const hiss = ({ from, to, sharpness, volume, rise, seconds, delay = 0 }: Hiss) => {
+  const audio = getContext();
+  if (!audio) return;
+  const start = audio.currentTime + 0.005 + delay;
+  const source = audio.createBufferSource();
+  source.buffer = getNoise(audio);
+  source.loop = true;
+  const filter = audio.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = sharpness;
+  filter.frequency.setValueAtTime(from, start);
+  filter.frequency.exponentialRampToValueAtTime(to, start + seconds);
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(volume, start + rise);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+  source.connect(filter).connect(gain).connect(audio.destination);
+  source.start(start, Math.random());
+  source.stop(start + seconds + 0.02);
+};
+
+/** 水に触れた音。strength は 0〜1 */
+export const playWater = (strength: number) => {
+  const pitch = 500 + Math.random() * 500;
+  hiss({ from: pitch, to: pitch * 1.8, sharpness: 3.5, volume: 0.05 + strength * 0.12, rise: 0.05, seconds: 0.4 });
+  ring([[pitch * 0.9, 0.018 + strength * 0.03, 0.16]]);
+};
+
+/** 筧（かけい）から落ちるしずく */
+export const playDrop = () => {
+  const pitch = 900 + Math.random() * 300;
+  ring([[pitch, 0.035, 0.14], [pitch * 1.6, 0.012, 0.09]]);
+};
+
+/** 柏手。社殿に返る響きを、遅れて小さく重ねる */
+export const playClap = () => {
+  hiss({ from: 1500, to: 1100, sharpness: 0.9, volume: 0.9, rise: 0.002, seconds: 0.09 });
+  hiss({ from: 2600, to: 1800, sharpness: 1.4, volume: 0.35, rise: 0.001, seconds: 0.05 });
+  hiss({ from: 1000, to: 700, sharpness: 1, volume: 0.13, rise: 0.01, seconds: 0.5, delay: 0.06 });
+};
+
+/** おじぎの衣ずれ */
+export const playBow = () => hiss({ from: 1800, to: 700, sharpness: 0.6, volume: 0.06, rise: 0.25, seconds: 0.8 });
+
+/** 豆がぱらぱらと落ちる音 */
+export const playBeans = () => {
+  for (let i = 0; i < 7; i += 1) {
+    const pitch = 1700 + Math.random() * 1500;
+    hiss({ from: pitch, to: pitch * 0.8, sharpness: 6, volume: 0.12 + Math.random() * 0.12, rise: 0.001, seconds: 0.035, delay: 0.26 + Math.random() * 0.2 });
+  }
+};
+
+/** 雲を払う風 */
+export const playWind = (strength: number) =>
+  hiss({ from: 380, to: 620, sharpness: 1.1, volume: 0.04 + strength * 0.08, rise: 0.12, seconds: 0.6 });
+
+/** 薪をくべて、火のはぜる音 */
+export const playFire = () => {
+  ring([[130, 0.12, 0.12], [212, 0.05, 0.08]]);
+  hiss({ from: 260, to: 520, sharpness: 0.7, volume: 0.1, rise: 0.2, seconds: 1.4, delay: 0.1 });
+  for (let i = 0; i < 6; i += 1) hiss({ from: 2400, to: 1500, sharpness: 2, volume: 0.1 + Math.random() * 0.12, rise: 0.001, seconds: 0.03, delay: 0.15 + Math.random() * 1.1 });
+};

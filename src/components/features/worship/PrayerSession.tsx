@@ -1,31 +1,39 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
+import { getKami } from '../../../constants/kami';
 import { PRAYER_TYPES } from '../../../constants/prayerTypes';
-import { getPart } from '../../../constants/shrineParts';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BreathPhase, usePrayerClock } from '../../../hooks/usePrayerClock';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
-import { ActivePrayer, Season, Sky } from '../../../types';
+import { ActivePrayer, GameState, Season, Sky } from '../../../types';
 import { formatTime } from '../../../utils/formatUtils';
+import { getQuietTree, getTreeLabel } from '../../../utils/shrineGame';
+import { describeReading, getTale } from '../../../utils/ujigami';
 import './PrayerSession.css';
 
-const BREATH_TEXT: Record<BreathPhase, string> = {
-  inhale: '息を吸って',
-  hold: '息を止めて',
-  exhale: '息を吐いて'
-};
+const BREATH_TEXT: Record<BreathPhase, string> = { inhale: '息を吸って', exhale: '息を吐いて' };
 
 interface PrayerSessionProps {
   prayer: ActivePrayer;
+  state: GameState;
   sky: Sky;
   season: Season;
   onFinish: () => void;
   onCancel: () => void;
 }
 
-const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFinish, onCancel }) => {
+const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, season, onFinish, onCancel }) => {
   const type = PRAYER_TYPES.find(item => item.id === prayer.prayerType) as typeof PRAYER_TYPES[number];
   const { remaining, progress, phase, breath } = usePrayerClock(prayer);
+  // 祈りの間に境内は変わらないので、始めに一度だけ決める
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const treeId = useMemo(() => getQuietTree(state, prayer), [prayer]);
+  const known = prayer.treeId;
+  const { ujigami } = state;
+  const kami = ujigami && getKami(ujigami.kamiId);
+  const reading = ujigami && describeReading(ujigami.kamiName, ujigami.kamiId);
+  // 息が落ちついた、なかばを過ぎたころに現れる
+  const isKamiShown = kami !== null && progress >= 0.5;
   const isWide = useMediaQuery('(min-width: 900px)');
   useWakeLock();
 
@@ -34,9 +42,13 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFi
   }, [remaining, onFinish]);
 
   const { containerRef } = usePrayerScene({
-    partId: type.partId,
-    progress,
+    // 育てる木は、祈りの終わりが近づくと、いまの姿から次の姿へ伸びる
+    partId: known && progress < 0.9 ? known : treeId,
+    isStanding: known !== undefined,
+    progress: known && progress >= 0.9 ? 0 : progress,
     breath,
+    kamiId: ujigami?.kamiId,
+    isKamiShown,
     sky,
     season,
     inset: { top: isWide ? 150 : 190, bottom: isWide ? 190 : 210, left: 0, right: 0 }
@@ -46,8 +58,20 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFi
     <div className="prayer-session">
       <div ref={containerRef} className="prayer-session-scene" />
       <div className="prayer-session-head">
-        <h1>{prayer.shrineName ? `${prayer.shrineName}へ遥拝` : type.title}</h1>
-        <p>{type.message}</p>
+        {ujigami && kami && isKamiShown ? (
+          <div key="kami" className="prayer-session-kami" role="status">
+            <h1>
+              {ujigami.kamiName}
+              {reading && <small>{reading}</small>}
+            </h1>
+            <p>{getTale(kami, state.prayers.length)}</p>
+          </div>
+        ) : (
+          <>
+            <h1>{type.title}</h1>
+            <p>{type.message}</p>
+          </>
+        )}
       </div>
       <div className="prayer-session-foot">
         <p className="prayer-session-breath">{BREATH_TEXT[phase]}</p>
@@ -55,7 +79,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, sky, season, onFi
           {formatTime(remaining)}
         </p>
         <button type="button" className="button button-small" onClick={onCancel}>
-          {getPart(type.partId).name}を育てずにやめる
+          {known ? '祈りをやめる' : `${treeId ? getTreeLabel(state, treeId) : '木'}を植えずにやめる`}
         </button>
       </div>
     </div>

@@ -1,3 +1,26 @@
+.profile-views {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 16px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--surface-ink);
+}
+
+.profile-views button {
+  height: 44px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.profile-views button[aria-selected='true'] {
+  background: var(--surface-ink);
+  color: var(--surface);
+}
+
 .profile-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -20,52 +43,17 @@
   font-size: 16px;
 }
 
-.profile-visits {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 20px 12px;
-  margin-top: 28px;
-  list-style: none;
-}
-
-.profile-visits li {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  font-size: 13px;
-  text-align: center;
-}
-
-.profile-visits b {
-  margin-top: 8px;
-  line-height: 1.35;
-}
-
-.profile-empty {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-  margin-top: 28px;
-  padding: 20px;
-  border: 2px dashed currentColor;
-  border-radius: 20px;
-}
-
 .profile-note {
   margin-top: 16px;
   font-size: 13px;
 }
 
 .profile-settings {
-  margin-top: 32px;
-  padding: 20px 20px 8px;
+  margin-top: 24px;
+  padding: 8px 20px;
   border-radius: 20px;
   background: var(--surface);
   color: var(--surface-ink);
-}
-
-.profile-settings h2 {
-  font-size: 17px;
 }
 
 .profile-row {
@@ -74,6 +62,7 @@
   justify-content: space-between;
   gap: 16px;
   min-height: 64px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
   font-size: 15px;
 }
@@ -92,7 +81,7 @@
   gap: 8px;
 }
 
-.profile-backup small {
+.profile-row small {
   display: block;
   margin-top: 4px;
   color: var(--surface-sub);
@@ -173,4 +162,57 @@
 .profile-links a {
   padding: 10px 0;
   color: inherit;
+}
+
+.profile-ujigami {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 640px;
+  margin: 16px 0 4px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 13px;
+  text-align: left;
+}
+
+.profile-ujigami b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* 選ぶ言葉が長いので、説明の下に置く */
+.profile-row.profile-row-tall {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.profile-manner {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--field);
+}
+
+.profile-manner label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.profile-manner p {
+  font-family: var(--font-display);
+  font-size: 19px;
+  text-align: center;
 }

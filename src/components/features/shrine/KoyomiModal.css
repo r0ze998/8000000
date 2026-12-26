@@ -1,0 +1,182 @@
+.koyomi {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+
+.koyomi h2,
+.koyomi-name h3,
+.koyomi-festival h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.koyomi h2 {
+  font-size: 24px;
+}
+
+/* 一年の輪と、その候の景色 */
+.koyomi-wheel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 320px;
+  margin: -4px auto 0;
+  aspect-ratio: 1;
+}
+
+.koyomi-wheel .part-thumb {
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+  animation: koyomi-appear 0.4s ease both;
+}
+
+.koyomi-name {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+}
+
+.koyomi-name button {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  color: var(--surface-sub);
+}
+
+.koyomi-name button:first-child .icon {
+  transform: rotate(180deg);
+}
+
+.koyomi-name p {
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+.koyomi-name h3 {
+  font-size: 31px;
+  line-height: 1.35;
+}
+
+.koyomi-date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: -8px 0;
+  font-size: 14px;
+}
+
+.koyomi-date b {
+  padding: 0 9px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+}
+
+.koyomi-date button {
+  min-height: 44px;
+  color: var(--accent-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.koyomi-meaning {
+  font-size: 16px;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.koyomi-note {
+  color: var(--surface-sub);
+  font-size: 14px;
+  text-align: left;
+}
+
+.koyomi-words,
+.koyomi-coming {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.koyomi-words h3,
+.koyomi-coming h3 {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.koyomi ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+
+.koyomi-words li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.koyomi-words q {
+  font-family: var(--font-display);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.koyomi small {
+  flex: none;
+  color: var(--surface-sub);
+  font-size: 12px;
+}
+
+.koyomi-coming li {
+  display: grid;
+  grid-template-columns: 5.6em 1fr auto;
+  align-items: baseline;
+  font-size: 14px;
+}
+
+.koyomi-coming span {
+  color: var(--surface-sub);
+}
+
+.koyomi-festival {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--field);
+  text-align: left;
+}
+
+.koyomi-festival h3 {
+  font-size: 23px;
+}
+
+.koyomi-festival h3 small {
+  margin-left: 8px;
+  font-family: var(--font-body);
+}
+
+.koyomi-festival p {
+  font-size: 13px;
+}
+
+.koyomi-festival .button {
+  grid-column: 1 / -1;
+}
+
+@keyframes koyomi-appear {
+  from {
+    opacity: 0;
+  }
+}

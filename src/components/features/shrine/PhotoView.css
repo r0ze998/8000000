@@ -1,0 +1,65 @@
+.photo-view figure {
+  margin: 12px 0 0;
+  padding: 10px 10px 16px;
+  border-radius: 4px;
+  background: #fffdf7;
+  color: #2c2620;
+  box-shadow: 0 2px 10px rgba(24, 20, 40, 0.22);
+  font-size: 13px;
+}
+
+.photo-view img,
+.photo-blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 2px;
+}
+
+.photo-view img {
+  animation: photo-develop 0.9s ease-out;
+}
+
+.photo-blank {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #d8d2c4;
+  color: #4d463c;
+  text-align: center;
+}
+
+.photo-view figcaption {
+  padding: 12px 4px 0;
+}
+
+.photo-view figcaption b {
+  display: block;
+  font-size: 16px;
+}
+
+.photo-view-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.photo-view-actions .button {
+  flex: 1 1 auto;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+@keyframes photo-develop {
+  from {
+    filter: brightness(1.5) saturate(0.2);
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-view img {
+    animation: none;
+  }
+}

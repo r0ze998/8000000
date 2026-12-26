@@ -1,24 +1,49 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
+import { getFind, toFindId } from '../../../constants/finds';
+import { getGuest, GUESTS } from '../../../constants/guests';
+import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
+import type { FestivalId } from '../../../constants/festivals';
 import { getPart, PARTS } from '../../../constants/shrineParts';
+import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
+import { usePhotoImage } from '../../../hooks/usePhotoImage';
+import type { PictureId } from '../../../hooks/usePartThumbnails';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
-import { PartId, Season, Sky } from '../../../types';
-import { formatDate } from '../../../utils/formatUtils';
+import type { SignId } from '../../../scene/signs';
+import { AwayPhoto, GoenId, GuestId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
+import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
+import { getFestival, getKou } from '../../../utils/koyomi';
+import { getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
+import { tapLightly } from '../../../utils/native';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import {
   canPlaceAt,
+  countGoen,
   countInventory,
   countRewardedShrines,
+  findMemory,
+  findTreePrayers,
   findYashiroVisit,
   getLandStage,
   getNextLandStage,
   getNextMilestone,
-  getPlacedAt
+  getPlacedAt,
+  getTreeLabel,
+  hasGrownOn,
+  hasVisitedToday,
+  listTrees
 } from '../../../utils/shrineGame';
+import { countVisitDays, getTie } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import GoenCard from '../provenance/GoenCard';
+import TreeCard from '../provenance/TreeCard';
+import GuestBook, { GuestBookView } from './GuestBook';
+import UjigamiModal from '../ujigami/UjigamiModal';
+import KoyomiModal from './KoyomiModal';
+import PhotoView from './PhotoView';
 import './MyShrine.css';
 
 interface MyShrineProps {
@@ -26,12 +51,34 @@ interface MyShrineProps {
   shrineName: string;
   sky: Sky;
   season: Season;
+  now: Date;
   selectedPart: PartId | null;
+  /** 開いたときに寄る、置いてある部品 */
+  foundPart: PartId | null;
   onSelectPart: (id: PartId | null) => void;
   onRename: () => void;
-  onPray: () => void;
+  /** 木を選んでいれば、その木に祈る */
+  onPray: (id?: TreeId) => void;
   onExplore: () => void;
+  /** 地図でその神社を開く */
+  onOpenShrine: (id: string) => void;
+  /** 参拝帳の社記を開く */
+  onOpenChronicle: () => void;
 }
+
+type Tray = 'tree' | 'building' | 'other';
+
+const TRAYS: Array<{ id: Tray; label: string }> = [
+  { id: 'tree', label: '木' },
+  { id: 'building', label: '社' },
+  { id: 'other', label: '道と飾り' }
+];
+/** この数を超えたら、手もとの部品を種類で分ける */
+const SINGLE_TRAY = 8;
+/** 一度に並べる木。それより前の木は社記から置く */
+const TREES_SHOWN = 12;
+
+const getTray = (id: PartId): Tray => (isTreeId(id) ? 'tree' : parseGoenPart(id) || getGreatShrine(id) ? 'building' : 'other');
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -40,32 +87,107 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowRight: [1, 0]
 };
 
+/** 暦の小島に載せる景色。門松は七草まで、笹と茅の輪は当日の1週間前から飾る */
+const toSignId = (now: Date, kou: number, festival?: FestivalId): SignId => {
+  if (festival) return `sign-${festival}`;
+  const [month, date] = [now.getMonth() + 1, now.getDate()];
+  if (month === 1 && date <= 7) return 'sign-newyear';
+  if (month === 6 && date >= 24) return 'sign-nagoshi';
+  if (month === 7 && date <= 7) return 'sign-tanabata';
+  return `sign-${kou}`;
+};
+
 const MyShrine: React.FC<MyShrineProps> = ({
   game,
   shrineName,
   sky,
   season,
+  now,
   selectedPart,
+  foundPart,
   onSelectPart,
   onRename,
   onPray,
-  onExplore
+  onExplore,
+  onOpenShrine,
+  onOpenChronicle
 }) => {
   const { state } = game;
-  const [focusCell, setFocusCell] = useState<Cell | null>(null);
+  const findCell = (id: PartId | null): Cell | null => {
+    const item = id && state.placed.find(({ partId }) => partId === id);
+    return item ? { x: item.x, y: item.y } : null;
+  };
+  const [focusCell, setFocusCell] = useState(() => findCell(foundPart));
+  const [focusGuest, setFocusGuest] = useState<GuestId | null>(null);
+  /** 近づいて見ている跡と、拾ったばかりの跡 */
+  const [focusTrace, setFocusTrace] = useState<GuestId | null>(null);
+  const [picked, setPicked] = useState<GuestId | null>(null);
+  const [photoId, setPhotoId] = useState<string | null>(null);
+  const [book, setBook] = useState<GuestBookView | null>(null);
+  const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
+  const [isKoyomiOpen, setIsKoyomiOpen] = useState(false);
+  const [treeCard, setTreeCard] = useState<TreeId | null>(null);
+  const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const isWide = useMediaQuery('(min-width: 900px)');
+  const isShort = useMediaQuery('(max-height: 640px)');
 
   const stage = getLandStage(state.culturalCapital);
   const nextStage = getNextLandStage(state.culturalCapital);
-  const milestone = getNextMilestone(state);
-  const owned = [...GREAT_SHRINES.map(toYashiroId).filter(id => state.inventory[id]).map(getPart), ...PARTS].filter(part => (state.inventory[part.id] ?? 0) > 0);
+  // 木は、最後に祈った順。ほかは決まった順に並べる
+  const ownTrees = useMemo(() => listTrees(state), [state]);
+  const trees = ownTrees.filter(id => (state.inventory[id] ?? 0) > 0);
+  const others = [
+    ...GREAT_SHRINES.map(toYashiroId),
+    ...GOEN.flatMap(({ id }) => ([3, 2, 1] as const).map(level => toGoenPart(id, level))),
+    ...PARTS.map(part => part.id)
+  ].filter(id => (state.inventory[id] ?? 0) > 0);
   const focused = focusCell ? getPlacedAt(state, focusCell.x, focusCell.y) : undefined;
 
   // 使い切った部品は選択から外す
   const activePart = selectedPart && (state.inventory[selectedPart] ?? 0) > 0 ? selectedPart : null;
+  const isSplit = trees.length + others.length > SINGLE_TRAY;
+  const [trayChoice, setTrayChoice] = useState<Tray>(() => (selectedPart ? getTray(selectedPart) : 'tree'));
+  const countTray = (tray: Tray) =>
+    tray === 'tree' ? trees.length : others.filter(id => getTray(id) === tray).reduce((sum, id) => sum + (state.inventory[id] ?? 0), 0);
+  // 使い切った種類は開いたままにせず、残りのある種類へ移る
+  const tray = countTray(trayChoice) > 0 ? trayChoice : TRAYS.find(({ id }) => countTray(id) > 0)?.id;
+  const shownTrees = trees.filter((id, i) => i < TREES_SHOWN || id === activePart);
+  const hiddenTrees = trees.length - shownTrees.length;
+  const isTreesShown = !isSplit || tray === 'tree';
+  const shownParts: PartId[] = isSplit
+    ? tray === 'tree' ? shownTrees : others.filter(id => getTray(id) === tray)
+    : [...shownTrees, ...others];
+
   useEffect(() => {
     if (selectedPart && !activePart) onSelectPart(null);
   }, [selectedPart, activePart, onSelectPart]);
+
+  // 来客。境内を開いて姿を見たら、会ったことになる
+  const time = now.getTime();
+  const kou = getKou(time);
+  const festival = getFestival(time);
+  const { placed, prayers, ujigami } = state;
+  // 会った記録で state が変わっても、顔ぶれは数え直さない
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const guests = useMemo(() => getPresentGuests(state, time), [placed, prayers, time]);
+  const { meetGuests, returnHome } = game;
+  useEffect(() => {
+    if (!document.hidden) returnHome();
+  }, [time, returnHome]);
+  useEffect(() => {
+    if (!document.hidden) meetGuests(guests.map(guest => guest.id));
+  }, [guests, meetGuests]);
+  const isNew = (id: GuestId) => isFirstMeeting(state.guests[id], time);
+  const shownGuest = focusGuest && guests.some(guest => guest.id === focusGuest) ? getGuest(focusGuest) : null;
+  const { traces } = state.away;
+  const shownTrace = traces.find(({ guestId }) => guestId === focusTrace);
+  const unopened = state.photos.filter(photo => !photo.isOpened);
+  const openedPhoto = state.photos.find(({ id }) => id === photoId);
+  const clearVisitors = () => {
+    setFocusGuest(null);
+    setFocusTrace(null);
+    setPicked(null);
+  };
 
   const openCells = useMemo(() => {
     if (!activePart) return [];
@@ -85,13 +207,21 @@ const MyShrine: React.FC<MyShrineProps> = ({
         unlockSound();
         playPlace();
       }
+      tapLightly();
     },
     [activePart, game]
   );
 
-  const handleCellTap = (cell: Cell, partCell: Cell | null) => {
+  const handleCellTap = (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => {
     if (activePart) {
       placeAt(cell);
+      return;
+    }
+    clearVisitors();
+    setFocusGuest(guest);
+    if (!guest) setFocusTrace(trace);
+    if (guest || trace) {
+      setFocusCell(null);
       return;
     }
     const target = partCell ?? (getPlacedAt(state, cell.x, cell.y) ? cell : null);
@@ -103,16 +233,31 @@ const MyShrine: React.FC<MyShrineProps> = ({
     placed: state.placed,
     sky,
     season,
-    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: 262, left: 0, right: 0 },
+    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
     openCells,
     focusCell,
-    onCellTap: handleCellTap
+    kou: kou.index,
+    sign: toSignId(now, kou.index, festival?.id),
+    onSignTap: () => setIsKoyomiOpen(true),
+    ujigami: ujigami && {
+      shrineId: ujigami.shrineId,
+      shrineName: ujigami.shrineName,
+      stage: getTie(countVisitDays(state.visits, ujigami.shrineId)).index,
+      isLit: hasVisitedToday(state, ujigami.shrineId, time)
+    },
+    onUjigamiTap: () => setIsUjigamiOpen(true),
+    onCellTap: handleCellTap,
+    guests,
+    focusGuest: shownGuest?.id ?? null,
+    traces,
+    focusTrace: shownTrace?.guestId ?? null
   });
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const arrow = ARROWS[event.key];
     if (arrow) {
       event.preventDefault();
+      clearVisitors();
       const limit = (n: number) => Math.max(-stage.radius, Math.min(stage.radius, n));
       setFocusCell(cell => ({
         x: limit((cell?.x ?? 0) + arrow[0]),
@@ -124,32 +269,129 @@ const MyShrine: React.FC<MyShrineProps> = ({
     } else if (event.key === 'Escape') {
       onSelectPart(null);
       setFocusCell(null);
+      clearVisitors();
     }
   };
 
   const selectPart = (id: PartId) => {
     setFocusCell(null);
+    clearVisitors();
     onSelectPart(id === activePart ? null : id);
   };
 
   const describePart = (id: PartId) => {
-    const { description } = getPart(id);
+    const { name, description } = getPart(id);
+    if (isTreeId(id)) {
+      const grown = findTreePrayers(state, id);
+      const last = grown[grown.length - 1];
+      if (last) return last.word ? `「${last.word}」` : `${formatMoment(last.timestamp)}の祈りから`;
+      return state.treeNames[id] ? name : description;
+    }
     const shrine = getGreatShrine(id);
     const visit = shrine && findYashiroVisit(state, shrine);
     return visit ? `${description}。${formatDate(visit.timestamp)}に参拝` : description;
   };
 
+  const nameOf = (id: PartId) => (isTreeId(id) && state.treeNames[id]) || getPart(id).name;
+  /** 木の来歴か、ご縁を開く。どちらも無い部品では null */
+  const getCardOpener = (id: PartId) => {
+    if (isTreeId(id)) return () => setTreeCard(id);
+    const goen = parseGoenPart(id)?.goen;
+    return goen ? () => setGoenCard(goen.id) : null;
+  };
+  const placeFromCard = (id: PartId) => {
+    setTreeCard(null);
+    setGoenCard(null);
+    setFocusCell(null);
+    setTrayChoice(getTray(id));
+    onSelectPart(id);
+  };
+  const findFromCard = (id: PartId) => {
+    setTreeCard(null);
+    setGoenCard(null);
+    onSelectPart(null);
+    setFocusCell(findCell(id));
+  };
+
   const describeCell = () => {
     if (!focusCell) return '';
     if (focusCell.x === 0 && focusCell.y === 0) return '本殿';
-    if (focused) return getPart(focused.partId).name;
+    if (focused) return nameOf(focused.partId);
     if (activePart) return canPlaceAt(state, focusCell.x, focusCell.y) ? '置けます' : 'ここには置けません';
     return '空いています';
   };
 
-  const progress = nextStage
-    ? (state.culturalCapital - stage.requiredCapital) / (nextStage.requiredCapital - stage.requiredCapital)
-    : 1;
+  const activeTree = activePart && parseTree(activePart);
+
+  const activeOpener = activePart && getCardOpener(activePart);
+  const focusedOpener = focused && getCardOpener(focused.partId);
+
+  // 次にすること。ひとつだけ見せる
+  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
+    const memory = findMemory(state, time);
+    const treeId = memory?.prayer.treeId;
+    if (memory && treeId) {
+      return {
+        picture: treeId,
+        lead: `${memory.label}、残した言葉`,
+        title: memory.prayer.word ?? '',
+        // 背の低い画面でも、これだけは出す
+        isMemory: true,
+        onOpen: () => {
+          game.noteMemory(true);
+          setTreeCard(treeId);
+        }
+      };
+    }
+    // もうすぐ姿が変わる木
+    const tending = ownTrees[0];
+    const look = tending && parseTree(tending);
+    const next = look && getNextTreeStage(look.growth);
+    if (next && next.growth - look.growth <= 3 && !hasGrownOn(state, tending, time)) {
+      return {
+        picture: tending,
+        lead: `あと${next.growth - look.growth}日祈ると、${getStageLabel(next, look.species)}に`,
+        title: getTreeLabel(state, tending),
+        onOpen: () => onPray(tending)
+      };
+    }
+    // 祈りか参拝をはじめた人に、一度だけ決めてもらう
+    if (!ujigami && prayers.length + state.visits.length > 0) {
+      return { picture: 'kami-ubusuna', lead: '祈りに、神さまをお迎えする', title: '氏神さまを決める', onOpen: () => setIsUjigamiOpen(true) };
+    }
+    const wish = state.bookmarks[state.bookmarks.length - 1];
+    if (wish) return { picture: 'torii-1', lead: '次に行く社', title: wish.shrineName, onOpen: () => onOpenShrine(wish.shrineId) };
+    const milestone = getNextMilestone(state);
+    if (milestone) {
+      const part = milestone.parts[0] as PartId;
+      return { picture: part, lead: `あと${milestone.shrines - countRewardedShrines(state)}社の参拝で`, title: getPart(part).name, onOpen: onExplore };
+    }
+    const nearest = Array.from(countGoen(state.visits))
+      .flatMap(([id, shrines]) => {
+        const next = getNextGoenLevel(shrines);
+        return next ? [{ id, next, rest: next.shrines - shrines }] : [];
+      })
+      .sort((a, b) => a.rest - b.rest)[0];
+    return nearest
+      ? {
+          picture: toGoenPart(nearest.id, nearest.next.level),
+          lead: `あと${nearest.rest}社の参拝で「${nearest.next.suffix}」に`,
+          title: getGoen(nearest.id).name,
+          onOpen: () => setGoenCard(nearest.id)
+        }
+      : null;
+  };
+  const goal = findGoal();
+  const isAway = unopened.length > 0 || traces.length > 0;
+  const isGoalShown = !isAway && goal && (goal.isMemory || isWide || !isShort || !isSplit);
+
+  // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
+  const isMemoryShown = Boolean(isGoalShown && goal?.isMemory);
+  const { noteMemory } = game;
+  useEffect(() => {
+    if (isMemoryShown) noteMemory(false);
+  }, [isMemoryShown, noteMemory]);
+
 
   return (
     <div className="my-shrine">
@@ -179,40 +421,144 @@ const MyShrine: React.FC<MyShrineProps> = ({
 
       <div className="my-shrine-growth">
         <p className="my-shrine-stage">{stage.name}</p>
-        <div className="progress" aria-hidden="true">
-          <span style={{ transform: `scaleX(${progress})` }} />
-        </div>
-        <p>
-          {nextStage
-            ? `文化資本 あと${nextStage.requiredCapital - state.culturalCapital}で広がる`
-            : `文化資本 ${state.culturalCapital}`}
-        </p>
+        {nextStage && (
+          <>
+            <div className="progress" aria-hidden="true">
+              <span
+                style={{
+                  transform: `scaleX(${(state.culturalCapital - stage.requiredCapital) / (nextStage.requiredCapital - stage.requiredCapital)})`
+                }}
+              />
+            </div>
+            <p>文化資本 あと{nextStage.requiredCapital - state.culturalCapital}で広がる</p>
+          </>
+        )}
       </div>
+
+      <div className="my-shrine-guests" role="group" aria-label="来客">
+        {guests.map(({ id }) => (
+          <button
+            key={id}
+            type="button"
+            className={isNew(id) ? 'new' : ''}
+            aria-label={`${getGuest(id).name}に近づく`}
+            aria-pressed={shownGuest?.id === id}
+            onClick={() => {
+              onSelectPart(null);
+              setFocusCell(null);
+              clearVisitors();
+              setFocusGuest(shownGuest?.id === id ? null : id);
+            }}
+          >
+            <PartThumb id={id} size={38} />
+          </button>
+        ))}
+        <button type="button" className="my-shrine-book" onClick={() => setBook('guests')}>
+          来客帳
+          <small>{Object.keys(state.guests).length} / {GUESTS.length}</small>
+        </button>
+      </div>
+
+      <button type="button" className="my-shrine-koyomi" onClick={() => setIsKoyomiOpen(true)} aria-label={`暦。いまは${kou.name}、${kou.reading}`}>
+        <span>{festival?.name ?? kou.name}</span>
+        <small>{festival?.reading ?? kou.reading}</small>
+      </button>
 
       <section className="my-shrine-panel">
         {activePart ? (
           <div className="my-shrine-guide">
             <p>
-              <b>{getPart(activePart).name}</b>
-              光っているマスを押すと置けます
+              <b>{nameOf(activePart)}</b>
+              <span className="my-shrine-note">
+                光っているマスを押すと置けます
+              </span>
             </p>
+            {activeOpener && (
+              <button type="button" className="button button-small" onClick={activeOpener}>
+                {activeTree ? '来歴' : 'ご縁'}
+              </button>
+            )}
             <button type="button" className="button button-small" onClick={() => onSelectPart(null)}>
               やめる
             </button>
           </div>
+        ) : shownGuest ? (
+          <div className="my-shrine-guide">
+            <PartThumb id={shownGuest.id} size={52} />
+            <p>
+              <b>
+                {shownGuest.name}
+                {isNew(shownGuest.id) && <em>はじめて</em>}
+                {isFamiliar(state.guests[shownGuest.id]) && <em>なじみ</em>}
+              </b>
+              {shownGuest.note}
+            </p>
+            <button type="button" className="button button-small" onClick={() => setBook('guests')}>
+              来客帳
+            </button>
+          </div>
+        ) : shownTrace ? (
+          <div className="my-shrine-guide">
+            <PartThumb id={toFindId(shownTrace.guestId)} size={52} />
+            <p>
+              <b>{getFind(shownTrace.guestId).name}</b>
+              {formatTurn(shownTrace.at)}、{nameOf(shownTrace.partId)}のそばに残されていました
+            </p>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => {
+                game.pickTrace(shownTrace.guestId);
+                tapLightly();
+                setFocusTrace(null);
+                setPicked(shownTrace.guestId);
+              }}
+            >
+              拾う
+            </button>
+          </div>
+        ) : picked ? (
+          <div className="my-shrine-guide" role="status">
+            <PartThumb id={toFindId(picked)} size={52} />
+            <p>
+              <b>{state.guests[picked] ? `${getGuest(picked).name}が残したもの` : 'まだ会っていない誰かのもの'}</b>
+              {state.guests[picked] ? getFind(picked).note : getGuest(picked).hint}
+            </p>
+            {traces.length > 0 ? (
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => {
+                  setPicked(null);
+                  setFocusTrace(traces[0]?.guestId ?? null);
+                }}
+              >
+                次へ
+              </button>
+            ) : (
+              <button type="button" className="button button-small" onClick={() => setPicked(null)}>
+                閉じる
+              </button>
+            )}
+          </div>
         ) : focused && focusCell ? (
           <div className="my-shrine-guide">
             <p>
-              <b>{getPart(focused.partId).name}</b>
-              {describePart(focused.partId)}
+              <b>{nameOf(focused.partId)}</b>
+              <span className="my-shrine-note">{describePart(focused.partId)}</span>
             </p>
+            {focusedOpener && (
+              <button type="button" className="button button-small" onClick={focusedOpener}>
+                {isTreeId(focused.partId) ? '来歴' : 'ご縁'}
+              </button>
+            )}
             <button
               type="button"
               className="button button-small"
               onClick={() => game.rotatePart(focusCell.x, focusCell.y)}
             >
               <Icon name="rotate" size={18} />
-              回す
+              <span className={focusedOpener ? 'visually-hidden' : ''}>回す</span>
             </button>
             <button
               type="button"
@@ -223,12 +569,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
               }}
             >
               <Icon name="store" size={18} />
-              しまう
+              <span className={focusedOpener ? 'visually-hidden' : ''}>しまう</span>
             </button>
           </div>
         ) : (
           <div className="my-shrine-actions">
-            <button type="button" className="button button-primary" onClick={onPray}>
+            <button type="button" className="button button-primary" onClick={() => onPray()}>
               祈って木を育てる
             </button>
             <button type="button" className="button" onClick={onExplore}>
@@ -240,39 +586,125 @@ const MyShrine: React.FC<MyShrineProps> = ({
         <h2 className="my-shrine-tray-title">
           手もとの部品 <span>{countInventory(state)}</span>
         </h2>
-        {owned.length > 0 ? (
-          <div className="my-shrine-tray">
-            {owned.map(part => (
-              <button
-                key={part.id}
-                type="button"
-                className={`my-shrine-part ${activePart === part.id ? 'active' : ''}`}
-                aria-pressed={activePart === part.id}
-                onClick={() => selectPart(part.id)}
-              >
-                <PartThumb id={part.id} size={60} />
-                <span>{part.name}</span>
-                <b>{state.inventory[part.id]}</b>
+        {isSplit && (
+          <div className="my-shrine-trays" role="group" aria-label="手もとの部品の種類">
+            {TRAYS.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={tray === id} disabled={!countTray(id)} onClick={() => setTrayChoice(id)}>
+                {label} <small>{countTray(id)}</small>
               </button>
             ))}
+          </div>
+        )}
+        {shownParts.length > 0 ? (
+          <div key={isSplit ? tray : ''} className="my-shrine-tray">
+            {shownParts.map(id => (
+              <button
+                key={id}
+                type="button"
+                className={`my-shrine-part ${activePart === id ? 'active' : ''}`}
+                aria-pressed={activePart === id}
+                onClick={() => selectPart(id)}
+              >
+                <PartThumb id={id} size={60} />
+                <span>{isTreeId(id) ? state.treeNames[id] ?? getVariety(parseTree(id) as TreeLook).name : nameOf(id)}</span>
+                <GreatMark id={id} />
+                {!isTreeId(id) && !parseGoenPart(id) && !getGreatShrine(id) && <b>{state.inventory[id]}</b>}
+              </button>
+            ))}
+            {isTreesShown && hiddenTrees > 0 && (
+              <button type="button" className="my-shrine-part my-shrine-more" onClick={onOpenChronicle}>
+                <Icon name="scroll" size={26} />
+                <span>ほか{hiddenTrees}本</span>
+              </button>
+            )}
           </div>
         ) : (
           <p className="my-shrine-empty">すべて置きました。祈ると木が、参拝すると建物が増えます。</p>
         )}
 
-        {milestone && (
-          <button type="button" className="my-shrine-goal" onClick={onExplore}>
-            <PartThumb id={milestone.parts[0] as PartId} size={52} />
+        {isAway && !activePart && !shownTrace && !picked && (
+          <button
+            type="button"
+            className="my-shrine-goal away"
+            onClick={() => {
+              setFocusCell(null);
+              clearVisitors();
+              if (unopened.length) setPhotoId(unopened[unopened.length - 1]?.id ?? null);
+              else setFocusTrace(traces[0]?.guestId ?? null);
+            }}
+          >
+            {unopened.length > 0 ? <SmallPrint photo={unopened[unopened.length - 1] as AwayPhoto} /> : <PartThumb id={toFindId((traces[0] as Trace).guestId)} size={52} />}
             <span>
-              あと{milestone.shrines - countRewardedShrines(state)}社の参拝で
-              <b>{getPart(milestone.parts[0] as PartId).name}</b>
+              留守の間に
+              <b>{unopened.length > 0 ? '写真が残っていました' : traces.length > 1 ? `誰かの跡が${traces.length}つ` : '誰かが来たようです'}</b>
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
+        )}
+        {isGoalShown && (
+          <button type="button" className="my-shrine-goal" onClick={goal.onOpen}>
+            <PartThumb id={goal.picture} size={52} />
+            <span>
+              {goal.lead}
+              <b>{goal.title}</b>
             </span>
             <Icon name="chevron" size={20} />
           </button>
         )}
       </section>
+
+      {openedPhoto && (
+        <PhotoView
+          photo={openedPhoto}
+          game={game}
+          onOpenAlbum={() => {
+            setPhotoId(null);
+            setBook('photos');
+          }}
+          onClose={() => setPhotoId(null)}
+        />
+      )}
+      {isUjigamiOpen && (
+        <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
+      )}
+      {isKoyomiOpen && (
+        <KoyomiModal game={game} now={now} onPray={() => onPray()} onClose={() => setIsKoyomiOpen(false)} />
+      )}
+      {book && (
+        <GuestBook
+          game={game}
+          present={guests.map(({ id }) => id)}
+          onOpenShrine={onOpenShrine}
+          initialView={book}
+          onClose={() => setBook(null)}
+        />
+      )}
+      {treeCard && (
+        <TreeCard id={treeCard} game={game} onPray={onPray} onPlace={placeFromCard} onFind={findFromCard} onClose={() => setTreeCard(null)} />
+      )}
+      {goenCard && (
+        <GoenCard
+          id={goenCard}
+          game={game}
+          onPlace={placeFromCard}
+          onFind={findFromCard}
+          onOpenShrine={onOpenShrine}
+          onClose={() => setGoenCard(null)}
+        />
+      )}
     </div>
   );
+};
+
+const SmallPrint: React.FC<{ photo: AwayPhoto }> = ({ photo }) => {
+  const image = usePhotoImage(photo);
+  return <span className="my-shrine-print">{image ? <img src={image} alt="" /> : <i />}</span>;
+};
+
+/** 大木まで育った木に添える、段階の名 */
+const GreatMark: React.FC<{ id: PartId }> = ({ id }) => {
+  const look = parseTree(id);
+  return look && isGreatTree(look) ? <b className="great">{getStageLabel(getTreeStage(look.growth), look.species)}</b> : null;
 };
 
 export default MyShrine;

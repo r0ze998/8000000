@@ -1,10 +1,13 @@
 // 記録の控え。書き出し、読み込みと、最後に書き出した時点の覚え
 
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { STORAGE_KEYS } from '../constants';
 import { GameState } from '../types';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
 import { isIos, mayLoseRecords } from './deviceUtils';
 import { formatDate } from './formatUtils';
+import { isNative } from './native';
 
 export interface Backup {
   game: unknown;
@@ -15,6 +18,9 @@ interface BackupMark {
   timestamp: number;
   visits: number;
 }
+
+/** Android のアプリでは JSON と見なされず選べないことがあるので、種類で絞らない */
+export const BACKUP_ACCEPT = isNative() ? undefined : 'application/json,.json';
 
 export const READ_ERROR = 'このファイルは読めませんでした。書き出したファイルを選んでください';
 
@@ -35,11 +41,28 @@ export const needsBackup = (state: GameState): boolean => {
 
 /** 書き出せたら true。共有の画面を閉じただけなら false */
 export const exportBackup = async (state: GameState, shrineName: string): Promise<boolean> => {
-  const file = new File(
-    [JSON.stringify({ shrineName, game: state })],
-    `8000000-${formatDate(Date.now()).replace(/\//g, '-')}.json`,
-    { type: 'application/json' }
-  );
+  const data = JSON.stringify({ shrineName, game: state });
+  const name = `8000000-${formatDate(Date.now()).replace(/\//g, '-')}.json`;
+
+  // アプリの中ではダウンロードができないので、端末の共有の画面から保存や送信をしてもらう
+  if (isNative()) {
+    try {
+      const { uri } = await Filesystem.writeFile({
+        path: name,
+        data,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8
+      });
+      await Share.share({ files: [uri] });
+      markBackedUp(state);
+      return true;
+    } catch (error) {
+      console.warn('控えを書き出しませんでした:', error);
+      return false;
+    }
+  }
+
+  const file = new File([data], name, { type: 'application/json' });
 
   // ホーム画面から開いた iPhone ではダウンロードが働かないことがあるので、共有の画面から保存する
   if (isIos() && navigator.canShare?.({ files: [file] })) {

@@ -1,0 +1,32 @@
+# 参拝した神社を氏神さまに決めると、神さまの話と小島の育ち方が読めることを確かめる
+appId: app.yaoyorozu.shrine
+---
+# 道具が立ち上がった直後の1回は、アプリに届かないことがある。変わらなければ、もう一度押す
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "社記"
+      - extendedWaitUntil:
+          visible: ".*まだ決めていません.*"
+          timeout: 15000
+- tapOn: ".*まだ決めていません.*"
+- extendedWaitUntil:
+    visible: "お参りした社から"
+    timeout: 60000
+- tapOn: "明治神宮.*"
+- extendedWaitUntil:
+    visible: "境内にお迎えする"
+    timeout: 60000
+- takeScreenshot: 13-ujigami-welcome
+# 明治神宮の神さまは光で表されるので、姿のある神さまに選び直す
+- tapOn: "ほかの神さまから選ぶ"
+- tapOn: ".*天照大御神.*"
+- extendedWaitUntil:
+    visible: "あまてらすおおみかみ"
+    timeout: 60000
+- tapOn: "境内にお迎えする"
+- extendedWaitUntil:
+    visible: "お参りした日"
+    timeout: 60000
+- takeScreenshot: 14-ujigami-book
+- tapOn: "閉じる"

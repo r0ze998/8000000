@@ -1,3 +1,4 @@
+import { ORNAMENT_POOL } from '../constants/shrineParts';
 import { GameState, Shrine } from '../types';
 import { parseGameState } from './gameStorage';
 import {
@@ -74,8 +75,9 @@ describe('祈り', () => {
     const result = completePrayer(state, now + 600000);
     expect(result?.reward).toEqual({
       culturalCapital: 20,
-      parts: ['sakura-1', 'path-1', 'path-1', 'path-1'],
-      grownTo: null
+      parts: [expect.stringMatching(/^tree-sakura1-07-/), 'path-1'],
+      grownTo: null,
+      tree: { id: result?.reward.parts[0], isNew: true, isGrown: true, isPromoted: false }
     });
     expect(completePrayer(result!.state, now + 600001)).toBeNull();
   });
@@ -98,7 +100,7 @@ describe('祈り', () => {
 describe('参拝', () => {
   test('同じ神社は1日1度。別の日の再訪は節目に数えない', () => {
     const first = visit(createInitialState(), 'a', at(6, 10));
-    expect(first.reward).toMatchObject({ culturalCapital: 100, parts: ['temizu-1', 'lantern-stone'] });
+    expect(first.reward).toMatchObject({ culturalCapital: 100, parts: ['goen-local-1', 'temizu-1', 'lantern-stone'] });
     expect(first.reward.grownTo?.name).toBe('村の社');
     expect(recordVisit(first.state, shrine('a'), at(6, 10, 20))).toBeNull();
 
@@ -135,9 +137,17 @@ describe('おみくじ', () => {
     const { state } = visit(createInitialState(), 'a', now);
     const drawn = drawOmikuji(state, now, () => 0)!;
     expect(drawn.result.rank).toBe('大吉');
-    expect(drawn.parts).toHaveLength(2);
+    expect(drawn.parts).toHaveLength(1);
     expect(canDrawOmikuji(drawn.state, now)).toBe(false);
     expect(canDrawOmikuji(drawn.state, at(6, 11))).toBe(false);
+  });
+
+  test('小物が添えられるのは大吉と中吉だけ。持ちすぎると、もう増えない', () => {
+    const { state } = visit(createInitialState(), 'a', at(6, 10));
+    const all = Array.from({ length: 200 }, (_, i) => drawOmikuji(state, at(6, 10), () => i / 200)!);
+    all.forEach(({ result, parts }) => expect(parts).toHaveLength(['大吉', '中吉', '凶'].includes(result.rank) ? 1 : 0));
+    const inventory = Object.fromEntries(ORNAMENT_POOL.map(id => [id, 6]));
+    expect(drawOmikuji({ ...state, inventory }, at(6, 10), () => 0)?.parts).toEqual([]);
   });
 
   test('凶の日は結び所を授かる', () => {

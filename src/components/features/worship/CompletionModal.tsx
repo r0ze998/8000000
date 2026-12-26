@@ -1,12 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getGreatShrine } from '../../../constants/greatShrines';
+import { getGoen, getGoenPartName, getNextGoenLevel, toGoenPart } from '../../../constants/goen';
+import { getKami } from '../../../constants/kami';
+import { getGuest } from '../../../constants/guests';
+import { WORD_LENGTH } from '../../../constants/questions';
+import { findSlip } from '../../../constants/omikuji';
+import { getVisitQuestion } from '../../../constants/ujigami';
 import { getPart } from '../../../constants/shrineParts';
+import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { OmikujiResult, PartId, Reward, VisitRecord } from '../../../types';
-import { canDrawOmikuji } from '../../../utils/shrineGame';
+import { GoenProgress, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord } from '../../../types';
+import { formatDate, toKanjiNumber } from '../../../utils/formatUtils';
+import { getPresentGuests } from '../../../utils/guests';
+import { canDrawOmikuji, findTreePrayers, getNextLandStage } from '../../../utils/shrineGame';
+import { getSeason } from '../../../utils/skyUtils';
+import { countVisitDays, getTale, getTie, listVisitWords } from '../../../utils/ujigami';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
+import Phrase from '../../common/Phrase';
+import TextForm from '../../common/TextForm';
 import BackupPrompt from '../../common/BackupPrompt';
+import { RingDisc } from '../provenance/TreeRings';
 import VisitSeal from '../profile/VisitSeal';
 import './CompletionModal.css';
 
@@ -15,6 +29,7 @@ export interface Completion {
   reward: Reward;
   /** 参拝したとき、帳面に押す印 */
   visit?: VisitRecord;
+  prayer?: PrayerRecord;
 }
 
 interface CompletionModalProps {
@@ -22,16 +37,37 @@ interface CompletionModalProps {
   game: ShrineGame;
   shrineName: string;
   onPlace: (id: PartId) => void;
+  /** 境内に置いてある木を見にいく */
+  onFind: (id: PartId) => void;
   onClose: () => void;
 }
 
-const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onClose }) => {
-  const { title, reward, visit } = completion;
+const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shrineName, onPlace, onFind, onClose }) => {
+  const { title, reward } = completion;
+  // 言葉を書き足せるので、いまの記録を読む
+  const prayer = completion.prayer && game.state.prayers.find(item => item.id === completion.prayer?.id);
+  const visit = completion.visit && game.state.visits.find(item => item.id === completion.visit?.id);
+  const { ujigami } = game.state;
+  const [isWriting, setIsWriting] = useState(false);
   const [omikuji, setOmikuji] = useState<{ result: OmikujiResult; parts: PartId[] } | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const paperRef = useRef<HTMLDivElement>(null);
+  // 下のボタンを押して開くので、背の低い画面でもくじの頭から見せる
+  useEffect(() => {
+    paperRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [omikuji]);
   // 慰霊の神社では何も授からない
-  const firstPart: PartId | undefined = reward.parts[0];
+  const { tree } = reward;
+  const look = tree && parseTree(tree.id);
+  const rings = tree ? findTreePrayers(game.state, tree.id) : [];
+  const nextStage = look && getNextTreeStage(look.growth);
+  const firstPart: PartId | undefined = tree?.id ?? reward.parts[0];
   const yashiro = firstPart && getGreatShrine(firstPart);
+  const goenPart = reward.goen?.isGrown ? toGoenPart(reward.goen.id, reward.goen.level) : undefined;
+  const placeable = [yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
+  const waited = visit?.wishedAt ? Math.round((visit.timestamp - visit.wishedAt) / 86400000) : 0;
+  // 祈ると来客が増える。慰霊の参拝も含め、参拝のときは触れない
+  const guests = visit ? [] : getPresentGuests(game.state, Date.now());
   const canDraw = canDrawOmikuji(game.state, Date.now());
 
   // 振っている間に閉じたら引かなかったことにして、あとで引けるようにする
@@ -49,28 +85,46 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
     <Modal title={omikuji ? 'おみくじ' : title} onClose={onClose}>
       {omikuji ? (
         <div className="completion">
-          <div className="omikuji-paper">
+          <div ref={paperRef} className="omikuji-paper">
             <svg className="omikuji-frame" viewBox="0 0 260 300" preserveAspectRatio="none" aria-hidden="true">
               <rect x="8" y="8" width="244" height="284" />
               <rect x="13" y="13" width="234" height="274" />
             </svg>
-            <p className="omikuji-title">御神籤</p>
+            <p className="omikuji-title">
+              御神籤
+              {omikuji.result.number && <span>第{toKanjiNumber(omikuji.result.number)}番</span>}
+            </p>
             <p className="omikuji-rank">{omikuji.result.rank}</p>
-            <p className="omikuji-message">{omikuji.result.message}</p>
+            <p className="omikuji-message"><Phrase>{omikuji.result.message}</Phrase></p>
+            <dl className="omikuji-omens">
+              {findSlip(omikuji.result.number)?.omens.map(({ label, text }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <p className="completion-lead">おみくじと一緒に授かりました</p>
-          <PartList parts={omikuji.parts} />
+          {omikuji.parts.length > 0 && (
+            <>
+              <p className="completion-lead">おみくじと一緒に授かりました</p>
+              <PartList parts={omikuji.parts} />
+            </>
+          )}
         </div>
       ) : (
         <div className="completion">
           <div className={`completion-picture ${firstPart ? '' : 'quiet'}`}>
             {firstPart && yashiro ? (
               <PartThumb id={firstPart} size={250} />
+            ) : goenPart ? (
+              <PartThumb id={goenPart} size={220} />
             ) : visit ? (
               <VisitSeal visit={visit} size={164} />
             ) : (
               firstPart && <PartThumb id={firstPart} size={190} />
             )}
+            {tree && !tree.isNew && <RingDisc id={tree.id} prayers={rings} selected={rings.length - 1} />}
           </div>
           <h2>{title}</h2>
           {firstPart && yashiro && (
@@ -79,11 +133,50 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
               <small>{getPart(firstPart).description}</small>
             </p>
           )}
-          <p className="completion-lead">
-            {firstPart ? `文化資本 +${reward.culturalCapital}` : '参拝帳に記録しました'}
-          </p>
+          {tree && look && (
+            <p className="completion-lead">
+              {tree.isNew ? '祈った日ごとに、この木が育ちます' : `${rings.length}回目の祈りが、年輪になりました`}
+              {!tree.isNew && nextStage && <small>あと{nextStage.growth - look.growth}日祈ると、{getStageLabel(nextStage, look.species)}に</small>}
+              {!tree.isGrown && <small>同じ木が育つのは、1日に1度です</small>}
+            </p>
+          )}
+          {prayer?.word && <p className="completion-word">{prayer.word}</p>}
+          {prayer && !prayer.word && !isWriting && (
+            <button type="button" className="completion-write" onClick={() => setIsWriting(true)}>
+              この木に、ひとこと残す
+            </button>
+          )}
+          {prayer && isWriting && (
+            <TextForm
+              label="ひとこと"
+              initial=""
+              maxLength={WORD_LENGTH}
+              onSave={word => {
+                game.writeWord(prayer.id, word);
+                setIsWriting(false);
+              }}
+            />
+          )}
+          {prayer && ujigami && (
+            <div className="completion-kami">
+              <PartThumb id={`kami-${ujigami.kamiId}`} size={64} />
+              <p>
+                <b>{ujigami.kamiName}</b>
+                {getTale(getKami(ujigami.kamiId), game.state.prayers.length - 1)}
+              </p>
+            </div>
+          )}
+          {visit && ujigami?.shrineId === visit.shrineId && <TieNote days={countVisitDays(game.state.visits, visit.shrineId)} />}
+          {visit && <VisitWord key={visit.id} visit={visit} game={game} />}
+          {waited > 0 && <p className="completion-lead">心に留めてから{waited}日目の参拝です</p>}
+          {reward.goen && <GoenNote goen={reward.goen} />}
+          {!firstPart && <p className="completion-lead">参拝帳に記録しました</p>}
+          {firstPart && getNextLandStage(game.state.culturalCapital) && (
+            <p className="completion-lead">文化資本 +{reward.culturalCapital}</p>
+          )}
           {reward.grownTo && <p className="completion-grown">境内が「{reward.grownTo.name}」に広がりました</p>}
-          <PartList parts={yashiro ? reward.parts.slice(1) : reward.parts} />
+          <PartList parts={reward.parts.filter(id => !(yashiro && id === firstPart) && id !== goenPart && id !== tree?.id)} />
+          {guests.length > 0 && <p className="completion-guests">境内に、{guests.map(({ id }) => getGuest(id).name).join('、')}が来ています</p>}
           {visit && <BackupPrompt state={game.state} shrineName={shrineName} />}
         </div>
       )}
@@ -96,10 +189,16 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             </span>
           </button>
         ) : (
-          firstPart && (
-            <button type="button" className="button button-primary" onClick={() => onPlace(firstPart)}>
-              {yashiro ? 'この社' : getPart(firstPart).name}を境内に置く
+          placeable ? (
+            <button type="button" className="button button-primary" onClick={() => onPlace(placeable)}>
+              {placeable === firstPart && yashiro ? 'この社' : getPart(placeable).name}を境内に置く
             </button>
+          ) : (
+            tree && (
+              <button type="button" className="button button-primary" onClick={() => onFind(tree.id)}>
+                境内で見る
+              </button>
+            )
           )
         )}
         <button type="button" className="button button-plain" onClick={onClose}>
@@ -107,6 +206,76 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
         </button>
       </div>
     </Modal>
+  );
+};
+
+/** 氏神さまへ通った日の数と、小島に起きたこと */
+const TieNote: React.FC<{ days: number }> = ({ days }) => {
+  const { stage, next } = getTie(days);
+  const isReached = stage.days === days;
+  return (
+    <p className="completion-yashiro">
+      <b>氏神さまへ、{days}日目の参拝</b>
+      {isReached && <span className="completion-tie">{stage.gain}</span>}
+      {next && <small>あと{next.days - days}日で、{next.gain}</small>}
+    </p>
+  );
+};
+
+/** 参拝して気づいたことを、ひとこと残す。前に来たときの言葉も見せる */
+const VisitWord: React.FC<{ visit: VisitRecord; game: ShrineGame }> = ({ visit, game }) => {
+  const [isOwn, setIsOwn] = useState(false);
+  const { visits } = game.state;
+  const before = listVisitWords(visits, visit.shrineId).find(item => item.id !== visit.id);
+  const question = getVisitQuestion(countVisitDays(visits, visit.shrineId), getSeason(new Date(visit.timestamp)));
+  const save = (word: string) => {
+    game.writeVisitWord(visit.id, word, question.text);
+    setIsOwn(false);
+  };
+  return (
+    <div className="completion-visit">
+      {visit.word ? (
+        <>
+          <p>{visit.question}</p>
+          <p className="completion-word">{visit.word}</p>
+        </>
+      ) : (
+        <>
+          <p><Phrase>{question.text}</Phrase></p>
+          {isOwn ? (
+            <TextForm label="ひとこと" initial="" maxLength={WORD_LENGTH} onSave={save} />
+          ) : (
+            <div className="completion-words">
+              {question.words.map(word => (
+                <button key={word} type="button" onClick={() => save(word)}>{word}</button>
+              ))}
+              <button type="button" onClick={() => setIsOwn(true)}>自分の言葉で</button>
+            </div>
+          )}
+        </>
+      )}
+      {before && <small>前は「{before.word}」（{formatDate(before.timestamp)}）</small>}
+    </div>
+  );
+};
+
+/** 参拝した社のご縁が、どこまで育ったか */
+const GoenNote: React.FC<{ goen: GoenProgress }> = ({ goen: { id, shrines, level, isGrown } }) => {
+  const goen = getGoen(id);
+  const next = getNextGoenLevel(shrines);
+  return (
+    <p className="completion-yashiro">
+      {isGrown ? (
+        <>
+          <b>{getGoenPartName(goen, level)}</b>が{level === 1 ? '建ちました' : '育ちました'}
+        </>
+      ) : (
+        <>
+          <b>{goen.name}</b>とのご縁、{shrines}社目
+        </>
+      )}
+      {next && <small>あと{next.shrines - shrines}社で「{next.suffix}」に育ちます</small>}
+    </p>
   );
 };
 

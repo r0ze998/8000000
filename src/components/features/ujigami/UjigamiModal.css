@@ -1,0 +1,217 @@
+.ujigami {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.ujigami h2 {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.ujigami h3 {
+  margin-bottom: 8px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.ujigami section {
+  width: 100%;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ujigami ul,
+.ujigami ol {
+  list-style: none;
+}
+
+.ujigami > .button,
+.ujigami-links {
+  width: 100%;
+}
+
+.ujigami-shrine {
+  padding: 0 40px;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.ujigami-reading {
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+.ujigami-title {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ujigami-lead {
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+.ujigami-note {
+  color: var(--surface-sub);
+  font-size: 12px;
+  text-align: left;
+}
+
+.ujigami-tales {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+}
+
+.ujigami-tales li {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--field);
+}
+
+/* 選べる神さま */
+.ujigami-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ujigami-choices button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid transparent;
+  border-radius: 22px;
+  background: var(--field);
+  font-weight: 700;
+}
+
+.ujigami-choices button[aria-pressed='true'],
+.ujigami-kami button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.ujigami-kami {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+}
+
+.ujigami-kami button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 2px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--field);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ujigami-places {
+  display: grid;
+  gap: 4px;
+}
+
+.ujigami-places button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--field);
+  text-align: left;
+}
+
+.ujigami-places span {
+  flex: none;
+  color: var(--surface-sub);
+}
+
+/* 通った日 */
+.ujigami-year {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(240px, 100%);
+  margin: 0 auto;
+  aspect-ratio: 1;
+}
+
+.ujigami-year b {
+  margin-right: 2px;
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.ujigami-year small {
+  display: block;
+  color: var(--surface-sub);
+  font-size: 12px;
+}
+
+.ujigami-stages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.ujigami-stages li {
+  padding: 7px 0;
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--surface-sub);
+  font-size: 12px;
+}
+
+.ujigami-stages b {
+  display: block;
+  font-size: 14px;
+}
+
+.ujigami-stages .done {
+  background: var(--gold);
+  color: #2b1d08;
+}
+
+.ujigami-words {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+
+.ujigami-words small {
+  display: block;
+  color: var(--surface-sub);
+  font-size: 12px;
+}
+
+.ujigami-words q {
+  font-family: var(--font-display);
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.ujigami-links {
+  display: grid;
+  gap: 6px;
+}

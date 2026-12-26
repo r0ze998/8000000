@@ -1,12 +1,13 @@
 # 8000000 の構成
 
-サーバーを持たない、1つの React アプリ。静的なファイルとして配備し、記録は端末の `localStorage` に置く。遊びの規則と設計の理由は [DESIGN.md](DESIGN.md) に分けた。
+サーバーを持たない、1つの React アプリ。静的なファイルとして配備し、記録は端末の `localStorage` に置く。同じものを Capacitor で包み、Android と iPhone のアプリにもする。遊びの規則と設計の理由は [DESIGN.md](DESIGN.md) に分けた。
 
 ## 使っている技術
 
 - React 18、TypeScript、Create React App（`react-scripts` 5）
 - three.js … 境内と祈りの画面の立体
 - Leaflet と supercluster … 地図と、まとめた印
+- Capacitor 9 … スマホアプリの外側と、端末の機能
 - CSS … 部品ごとに1ファイル。クラス名は部品の名前で始め、ほかとぶつからないようにする
 
 ## フォルダ
@@ -14,12 +15,14 @@
 ```
 public/data/shrines.json   全国の神社（作り方は scripts/build-shrines.mjs）
 public/*.html              利用規約、プライバシーポリシー、お問い合わせ。アプリとは別の静的なページ
-scripts/                   データを作るスクリプト
+scripts/                   データを作るスクリプトと、Android の動作確認
+android/、ios/             スマホアプリの外側。画面は `npm run app:sync` で `build/` から入れる
+.maestro/                  iPhone の動作確認
 src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
 ├── components/
 │   ├── common/            どの画面でも使う部品
-│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）
+│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、provenance（木の来歴とご縁）
 ├── constants/             部品、報酬、祈りの種類などの数値と文
 ├── contracts/             Cairo の試作。アプリからは使っていない
 ├── data/                  大きな神社の様式と特徴
@@ -44,13 +47,24 @@ src/
 - 地図の画面（Leaflet を含む）は、開いたときに `React.lazy` で読み込む
 - 文字の CSS は、最初の画面を出してから読み込む
 - 部品の一覧の絵は、境内と同じ形から、画面に近づいたときに1枚ずつ描き、使い回す
+- 行事の所作の舞台は、その日の祈りを始めたときにだけ作り、終わると捨てる
 - 画面が裏にあるあいだは、立体の描画を止める
+- 手水鉢の波は、短い辺を96マスに区切って手もとで計算する。GPU の追加機能に頼らないので、端末を選ばない
 
-Service Worker は使わない。過去に登録されたものは `index.tsx` で解除する。オフラインでは動かない。
+Service Worker は使わない。過去に登録されたものは `index.tsx` で解除する。ウェブ版はオフラインでは動かない。
+
+## スマホアプリ
+
+- 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`widget.ts`（ホーム画面のウィジェット）、`geoUtils.ts`（位置）、`backup.ts` と `sharePicture.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分け、ウェブ版の動きは変えない
+- Android の `targetSdkVersion` は 36 に留めている。37 にすると、Google の位置ボタンへの置き換えか、使わない理由の申告が要る（[Google の説明](https://support.google.com/googleplay/android-developer/answer/17033915)）
+- ウィジェットに出す絵と言葉は、`widget.ts` と `scene/widgetArt.ts` が決めて端末に置く。端末側（Android は `ShrineWidget.java`、iPhone は `ios/App/ShrineWidget/`）は、時刻に合うものを選んで並べるだけ。絵は、境内か季節か空の設定が変わったときだけ描き直す
+- アプリの識別名を変えるときは、`capacitor.config.json` と `android/app/` のほか、iPhone の `PRODUCT_BUNDLE_IDENTIFIER`（アプリとウィジェット）と、共有の置き場所 `group.…`（`WidgetStore.swift` と2つの `.entitlements`）も直す
+- 版の番号は、Android は `package.json` から取る。画面の `APP_VERSION` と、iOS の `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION`（アプリとウィジェットの両方）は手で合わせる
+- 画面のファイルはアプリの中に入っているので、直したらストアへ出し直す
 
 ## 開発
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、保存、位置の判定、控え（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が配備する

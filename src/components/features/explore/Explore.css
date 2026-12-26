@@ -10,6 +10,20 @@
   font-family: inherit;
 }
 
+/* 地図の文字が、画面上部の時計と重ならないようにする */
+.explore::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: env(safe-area-inset-top);
+  background: var(--sky) top / 100% 100vh no-repeat;
+}
+
+.explore-map .leaflet-top {
+  top: env(safe-area-inset-top);
+}
+
 .app[data-sky='night'] .leaflet-tile-pane {
   filter: invert(0.92) hue-rotate(185deg) saturate(0.75) brightness(0.95);
 }
@@ -28,6 +42,20 @@
   color: var(--surface-ink);
   box-shadow: 0 -8px 30px rgba(18, 28, 60, 0.16);
   overflow: hidden;
+}
+
+@media (max-width: 899px) and (pointer: coarse) {
+  .explore-panel.searching {
+    top: calc(72px + env(safe-area-inset-top));
+    max-height: none;
+  }
+}
+
+/* 一覧が届いたときに、検索欄が指の下で動かないよう、先に高さを取っておく */
+@media (max-width: 899px) {
+  .explore-panel.loading:not(.searching) {
+    height: min(46dvh, 400px);
+  }
 }
 
 .explore-search {
@@ -141,10 +169,18 @@
   font-size: 14px;
 }
 
-.explore-great-only {
-  align-self: flex-start;
+.explore-filters {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 0 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.explore-filters button {
+  flex: none;
   min-height: 36px;
-  margin: 0 16px 8px;
   padding: 0 14px;
   border: 2px solid var(--gold);
   border-radius: 18px;
@@ -152,7 +188,7 @@
   font-weight: 700;
 }
 
-.explore-great-only[aria-pressed='true'] {
+.explore-filters button[aria-pressed='true'] {
   background: var(--gold);
   color: #2b1d08;
 }

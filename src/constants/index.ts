@@ -2,7 +2,7 @@
 // Application Constants
 // =============================================================================
 
-export const APP_VERSION = '3.2.0';
+export const APP_VERSION = '3.9.3';
 
 // Prayer durations (in seconds)
 export const PRAYER_DURATIONS = [
@@ -14,8 +14,8 @@ export const PRAYER_DURATIONS = [
   { label: '30分', value: 1800 }
 ];
 
-// 呼吸ガイドの1区切り (in seconds)
-export const BREATH_SECONDS = 4;
+// 静かな祈りの呼吸の目安 (in seconds)。1分に6回で、息は止めない
+export const BREATH_SECONDS = { inhale: 4, exhale: 6 } as const;
 
 // Local storage keys
 export const STORAGE_KEYS = {
@@ -29,5 +29,7 @@ export const STORAGE_KEYS = {
   BACKUP: 'shrineBackup',
   /** iPhone で記録を残す案内を閉じた */
   KEEP_NOTICE_CLOSED: 'keepNoticeClosed',
+  /** 毎日のお知らせの時刻（スマホアプリだけ） */
+  REMINDER: 'reminderHour',
   ONBOARDING_COMPLETED: 'hasCompletedOnboarding'
 } as const;

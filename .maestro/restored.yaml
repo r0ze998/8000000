@@ -1,0 +1,20 @@
+# 画面側の保存を消したあとで開き、記録が端末から戻ることを確かめる
+appId: app.yaoyorozu.shrine
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "参拝帳"
+    timeout: 180000
+- assertNotVisible: "神社をひらく"
+- tapOn: "参拝帳"
+- extendedWaitUntil:
+    visible: ".*明治神宮.*"
+    timeout: 15000
+- takeScreenshot: 06-restored
+- tapOn: "設定"
+- scrollUntilVisible:
+    element: "毎日のお知らせ.*"
+    direction: DOWN
+    timeout: 120000
+- takeScreenshot: 07-settings

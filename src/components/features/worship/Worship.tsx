@@ -1,42 +1,68 @@
 import React, { useState } from 'react';
 import { PRAYER_DURATIONS } from '../../../constants';
-import { PRAYER_TYPES } from '../../../constants/prayerTypes';
+import { PRAYER_TYPES, PrayerType } from '../../../constants/prayerTypes';
+import { Question } from '../../../constants/questions';
 import { getPart } from '../../../constants/shrineParts';
+import { getNextTreeStage, getStageLabel, getVarietyFor, parseTree, toTreeId, VARIETY_HOURS } from '../../../constants/trees';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { Season, Sky } from '../../../types';
+import { Season, Sky, TreeId, TreeSpecies } from '../../../types';
+import { hash } from '../../../utils/hash';
+import { getFestival } from '../../../utils/koyomi';
+import { dayKey, getTreeLabel, hasGrownOn, listTrees } from '../../../utils/shrineGame';
+import { getSky } from '../../../utils/skyUtils';
 import { playBell, unlockSound } from '../../../utils/soundUtils';
-import Icon from '../../common/Icon';
+import { getTodaysQuestion } from '../../../utils/todaysQuestion';
 import { PartThumb } from '../../common/PartList';
+import Phrase from '../../common/Phrase';
+import TreePicker from './TreePicker';
 import './Worship.css';
 
 interface WorshipProps {
   game: ShrineGame;
   sky: Sky;
   season: Season;
-  /** 遥拝する神社の名前 */
-  distantShrine: string | null;
-  onClearDistantShrine: () => void;
+  now: Date;
+  /** 来歴などで選んできた木 */
+  initialTree: TreeId | null;
+  onRitual: (prayerType: string, question: Question, treeId?: TreeId) => void;
 }
 
-const DEFAULT_PRAYER = PRAYER_TYPES[0] as typeof PRAYER_TYPES[number];
+const DEFAULT_PRAYER = PRAYER_TYPES[0] as PrayerType;
 const NO_INSET = { top: 0, bottom: 0, left: 0, right: 0 };
 
-const Worship: React.FC<WorshipProps> = ({ game, sky, season, distantShrine, onClearDistantShrine }) => {
+const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, onRitual }) => {
   const [prayer, setPrayer] = useState(DEFAULT_PRAYER);
+  const [isQuiet, setIsQuiet] = useState(false);
   const [duration, setDuration] = useState(DEFAULT_PRAYER.duration);
+  const [isPicking, setIsPicking] = useState(false);
+  // 何も選ばなければ、前に祈った木を続けて育てる。今日もう育った木は後に回す
+  const [treeId, setTreeId] = useState(() => {
+    const trees = listTrees(game.state);
+    return initialTree ?? trees.find(id => !hasGrownOn(game.state, id, now.getTime())) ?? trees[0] ?? null;
+  });
+  const { question, source } = getTodaysQuestion(game.state, prayer.id, season, now.getTime());
+  const festival = getFestival(now.getTime());
 
-  // 祈ると育つ木を、育ちきった姿で見せる
+  // いま植えると育つ品種を、若木の姿で見せる。枝ぶりは日ごとの見本で、授かる木とは違う
+  const getSample = (type: PrayerType) =>
+    toTreeId({
+      species: type.partId.split('-')[0] as TreeSpecies,
+      variety: getVarietyFor(getSky('auto', now)),
+      height: 3,
+      seed: hash(`${type.id}/${dayKey(now.getTime())}`),
+      growth: 1
+    });
+  const sample = getSample(prayer);
   const { containerRef, status } = usePrayerScene({
-    partId: prayer.partId,
-    progress: 1,
-    breath: 0.6,
-    sky,
-    season,
+    partId: treeId ?? sample,
+    isStanding: treeId !== null,
+    progress: treeId ? 0 : 1,
+    breath: 0.6, sky, season,
     inset: NO_INSET
   });
 
-  const handleSelect = (next: typeof DEFAULT_PRAYER) => {
+  const handleSelect = (next: PrayerType) => {
     setPrayer(next);
     setDuration(next.duration);
   };
@@ -46,34 +72,40 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, distantShrine, onC
       unlockSound();
       playBell();
     }
-    game.startPrayer(prayer.id, duration, distantShrine ?? undefined);
-    onClearDistantShrine();
+    if (isQuiet) game.startPrayer(prayer.id, duration, treeId ?? undefined);
+    else onRitual(prayer.id, question, treeId ?? undefined);
+  };
+
+  const describeTree = (id: TreeId) => {
+    if (hasGrownOn(game.state, id, now.getTime())) return '今日はもう育ちました。祈りは年輪に残ります';
+    const look = parseTree(id);
+    const next = look && getNextTreeStage(look.growth);
+    return next ? `あと${next.growth - look.growth}日祈ると、${getStageLabel(next, look.species)}に` : '祈った日ごとに、年輪が増えます';
   };
 
   return (
     <div className="worship page">
-      <h1 className="page-title">祈る</h1>
-      <p className="page-lead">祈りの長さだけ、選んだ木が育ちます。</p>
-
-      {distantShrine && (
-        <p className="worship-distant">
-          <span>
-            <b>{distantShrine}</b>
-            へ遥拝します
-          </span>
-          <button type="button" aria-label="遥拝をやめる" onClick={onClearDistantShrine}>
-            <Icon name="close" size={20} />
-          </button>
-        </p>
-      )}
+      <header className="worship-question">
+        <p>{!isQuiet && source ? `${source}の問い` : prayer.title}</p>
+        <h1><Phrase>{isQuiet ? prayer.message : question.text}</Phrase></h1>
+      </header>
 
       <div className="worship-tree">
         <div ref={containerRef} className="worship-tree-scene">
-          {status === 'error' && <PartThumb id={prayer.partId} size={220} />}
+          {status === 'error' && <PartThumb id={treeId ?? sample} size={220} />}
         </div>
-        <div>
-          <h2>{prayer.title}</h2>
-          <p>{prayer.description}</p>
+        <div className="worship-tree-name">
+          <p>
+            <b>{treeId ? getTreeLabel(game.state, treeId) : `${getPart(sample).name}を植える`}</b>
+            <small>
+              {treeId ? describeTree(treeId) : `${VARIETY_HOURS[getVarietyFor(getSky('auto', now))]}に植えると、この品種に`}
+            </small>
+          </p>
+          {listTrees(game.state).length > 0 && (
+            <button type="button" className="button button-small" onClick={() => setIsPicking(true)}>
+              木を選ぶ
+            </button>
+          )}
         </div>
       </div>
 
@@ -87,31 +119,63 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, distantShrine, onC
               checked={type.id === prayer.id}
               onChange={() => handleSelect(type)}
             />
-            <PartThumb id={type.partId} size={52} />
-            <span aria-label={`${type.title}。${getPart(type.partId).name}が育つ`}>{getPart(type.partId).name}</span>
+            {!treeId && <PartThumb id={getSample(type)} size={52} />}
+            <span aria-label={treeId ? type.title : `${type.title}。${getPart(type.partId).name}を植える`}>{type.label}</span>
           </label>
         ))}
       </div>
 
       <div className="worship-start">
-        <div className="worship-durations" role="radiogroup" aria-label="祈りの長さ">
-          {PRAYER_DURATIONS.map(option => (
-            <label key={option.value}>
+        <div className="worship-choices" role="radiogroup" aria-label="祈り方">
+          {[false, true].map(value => (
+            <label key={String(value)}>
               <input
                 type="radio"
-                name="duration"
+                name="style"
                 className="visually-hidden"
-                checked={option.value === duration}
-                onChange={() => setDuration(option.value)}
+                checked={value === isQuiet}
+                onChange={() => setIsQuiet(value)}
               />
-              <span>{option.label}</span>
+              <span>{value ? '静かに祈る' : '所作で祈る'}</span>
             </label>
           ))}
         </div>
+        {isQuiet ? (
+          <div className="worship-choices worship-durations" role="radiogroup" aria-label="祈りの長さ">
+            {PRAYER_DURATIONS.map(option => (
+              <label key={option.value}>
+                <input
+                  type="radio"
+                  name="duration"
+                  className="visually-hidden"
+                  checked={option.value === duration}
+                  onChange={() => setDuration(option.value)}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p className="worship-about">{festival ? `${festival.lead}。1〜2分` : '水で清め、息を木に届けて納めます。1〜2分'}</p>
+        )}
         <button type="button" className="button button-primary" onClick={handleStart}>
           祈りを捧げる
         </button>
       </div>
+
+      {isPicking && (
+        <TreePicker
+          state={game.state}
+          now={now.getTime()}
+          selected={treeId}
+          sample={sample}
+          onSelect={id => {
+            setTreeId(id);
+            setIsPicking(false);
+          }}
+          onClose={() => setIsPicking(false)}
+        />
+      )}
     </div>
   );
 };

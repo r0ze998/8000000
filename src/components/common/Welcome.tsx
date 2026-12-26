@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useShrineScene } from '../../hooks/useShrineScene';
 import { PartId, PlacedPart, Season, Sky } from '../../types';
-import { Backup, READ_ERROR, readBackup } from '../../utils/backup';
+import { Backup, BACKUP_ACCEPT, READ_ERROR, readBackup } from '../../utils/backup';
 import { mayLoseRecords } from '../../utils/deviceUtils';
 import KeepGuide from './KeepGuide';
 import Modal from './Modal';
@@ -120,7 +120,7 @@ const Welcome: React.FC<WelcomeProps> = ({ sky, season, onStart, onRestore }) =>
         <button type="button" className="welcome-restore" onClick={() => fileRef.current?.click()}>
           記録の控えから続ける
         </button>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={handleFile} />
+        <input ref={fileRef} type="file" accept={BACKUP_ACCEPT} hidden onChange={handleFile} />
         {message && <p className="welcome-note" role="alert">{message}</p>}
         <p className="welcome-note">
           登録は不要で、記録はこの端末の中だけに残ります。

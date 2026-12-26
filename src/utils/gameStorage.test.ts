@@ -5,7 +5,7 @@ import { countInventory, createInitialState, placePart, startPrayer } from './sh
 beforeEach(() => localStorage.clear());
 
 test('保存した状態をそのまま読み戻す', () => {
-  const state = startPrayer(placePart(createInitialState(), 'torii-1', 0, 1), 'wishes', 60, Date.now(), '出雲大社');
+  const state = startPrayer(placePart(createInitialState(), 'torii-1', 0, 1), 'wishes', 60, Date.now());
   const restored = parseGameState(JSON.parse(JSON.stringify(state)));
   expect(restored).toEqual({ ...state, inventory: { 'path-1': 3 } });
 });
@@ -27,7 +27,7 @@ test('壊れた項目だけを落とす', () => {
   expect(restored?.inventory).toEqual({ 'path-1': 2 });
   expect(restored?.placed).toHaveLength(1);
   expect(restored?.visits).toEqual([]);
-  expect(restored?.settings).toEqual({ sound: true, sky: 'auto' });
+  expect(restored?.settings).toEqual(createInitialState().settings);
 });
 
 test.each([null, 1, [], {}, { version: 2 }, { version: 1, culturalCapital: -1, inventory: {} }])(

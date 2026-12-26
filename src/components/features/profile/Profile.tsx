@@ -1,206 +1,132 @@
-import React, { useRef, useState } from 'react';
-import { APP_VERSION } from '../../../constants';
+import React, { useState } from 'react';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { SkySetting } from '../../../types';
-import { exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
-import { mayLoseRecords } from '../../../utils/deviceUtils';
-import { formatDate } from '../../../utils/formatUtils';
-import { calculateStreak, countVisitedShrines } from '../../../utils/shrineGame';
-import KeepGuide from '../../common/KeepGuide';
-import Modal from '../../common/Modal';
+import { GoenId, PartId, TreeId } from '../../../types';
+import { calculateStreak, countGoen, countVisitedShrines } from '../../../utils/shrineGame';
+import { countVisitDays } from '../../../utils/ujigami';
+import Icon from '../../common/Icon';
+import { PartThumb } from '../../common/PartList';
+import UjigamiModal from '../ujigami/UjigamiModal';
+import GoenCard from '../provenance/GoenCard';
+import TreeCard from '../provenance/TreeCard';
+import Chronicle from './Chronicle';
+import GoenBook from './GoenBook';
 import GreatShrineBook from './GreatShrineBook';
-import VisitSeal from './VisitSeal';
+import Settings from './Settings';
 import './Profile.css';
+
+export type ProfileView = 'chronicle' | 'goen' | 'great' | 'settings';
 
 interface ProfileProps {
   game: ShrineGame;
   shrineName: string;
+  view: ProfileView;
+  onChangeView: (view: ProfileView) => void;
   onRename: () => void;
   onRestoreName: (name: string) => void;
-  onExplore: () => void;
   /** 地図でその神社を開く */
   onOpenShrine: (id: string) => void;
+  onExplore: () => void;
+  /** 境内で、その部品を置き始める */
+  /** その木に祈りにいく */
+  onPray: (id: TreeId) => void;
+  onPlace: (id: PartId) => void;
+  /** 境内で、置いてある部品に寄る */
+  onFind: (id: PartId) => void;
 }
 
-const SKY_OPTIONS: Array<{ value: SkySetting; label: string }> = [
-  { value: 'auto', label: '今の時刻' },
-  { value: 'dawn', label: '朝' },
-  { value: 'day', label: '昼' },
-  { value: 'dusk', label: '夕' },
-  { value: 'night', label: '夜' }
+const VIEWS: Array<{ id: ProfileView; label: string }> = [
+  { id: 'chronicle', label: '社記' },
+  { id: 'goen', label: 'ご縁' },
+  { id: 'great', label: '大社' },
+  { id: 'settings', label: '設定' }
 ];
 
-const Profile: React.FC<ProfileProps> = ({ game, shrineName, onRename, onRestoreName, onExplore, onOpenShrine }) => {
+const Profile: React.FC<ProfileProps> = ({
+  game,
+  shrineName,
+  view,
+  onChangeView,
+  onRename,
+  onRestoreName,
+  onOpenShrine,
+  onExplore,
+  onPray,
+  onPlace,
+  onFind
+}) => {
   const { state } = game;
-  const [backupMessage, setBackupMessage] = useState<string | null>(null);
-  const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
-  const [isResetting, setIsResetting] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [tree, setTree] = useState<{ id: TreeId; prayerId?: string } | null>(null);
+  const [goen, setGoen] = useState<GoenId | null>(null);
 
-  const mark = loadBackupMark();
-  const visits = [...state.visits].reverse();
-  const prayedMinutes = Math.round(state.prayers.reduce((sum, prayer) => sum + prayer.duration, 0) / 60);
+  const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
+  const { ujigami } = state;
+
   const stats = [
+    { label: '祈り', value: state.prayers.length, unit: '回' },
     { label: '参拝した神社', value: countVisitedShrines(state), unit: '社' },
-    { label: '祈った時間', value: prayedMinutes, unit: '分' },
-    { label: '続いている日', value: calculateStreak(state, Date.now()), unit: '日' },
-    { label: '文化資本', value: state.culturalCapital, unit: '' }
+    { label: '結んだご縁', value: countGoen(state.visits).size, unit: '' },
+    { label: '続いている日', value: calculateStreak(state, Date.now()), unit: '日' }
   ];
-
-  const handleExport = async () => {
-    if (await exportBackup(state, shrineName)) setBackupMessage('記録の控えを書き出しました');
-  };
-
-  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-      setPendingBackup(await readBackup(file));
-      setBackupMessage(null);
-    } catch {
-      setBackupMessage(READ_ERROR);
-    }
-  };
-
-  const handleRestore = () => {
-    const restored = game.restore(pendingBackup?.game);
-    if (restored) markBackedUp(restored);
-    if (restored && typeof pendingBackup?.shrineName === 'string') onRestoreName(pendingBackup.shrineName.slice(0, 10));
-    setBackupMessage(restored ? '記録を読み込みました' : READ_ERROR);
-    setPendingBackup(null);
-  };
 
   return (
     <div className="profile page">
       <h1 className="page-title">参拝帳</h1>
-
-      <dl className="profile-stats">
-        {stats.map(stat => (
-          <div key={stat.label}>
-            <dt>{stat.label}</dt>
-            <dd>
-              {stat.value}
-              <small>{stat.unit}</small>
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {visits.length > 0 ? (
-        <ul className="profile-visits">
-          {visits.map(visit => (
-            <li key={visit.id}>
-              <VisitSeal visit={visit} size={100} />
-              <b>{visit.shrineName}</b>
-              <span>{formatDate(visit.timestamp)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="profile-empty">
-          <p>神社に着いて参拝すると、ここに印が並びます。</p>
-          <button type="button" className="button button-small" onClick={onExplore}>
-            神社をさがす
+      <div className="profile-views" role="tablist" aria-label="参拝帳の項目">
+        {VIEWS.map(({ id, label }) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => onChangeView(id)}>
+            {label}
           </button>
-        </div>
-      )}
-      <p className="profile-note">印はこのアプリの記録です。神社で授かる御朱印ではありません。</p>
+        ))}
+      </div>
 
-      <GreatShrineBook visits={state.visits} onOpenShrine={onOpenShrine} />
-
-      <section className="profile-settings">
-        <h2>設定</h2>
-        <div className="profile-row">
-          <span>神社の名前</span>
-          <button type="button" className="button button-small" onClick={onRename}>{shrineName}</button>
-        </div>
-        <label className="profile-row">
-          <span>鈴の音</span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="profile-switch"
-            checked={state.settings.sound}
-            onChange={event => game.updateSettings({ sound: event.target.checked })}
-          />
-        </label>
-        <label className="profile-row">
-          <span>空の色</span>
-          <select
-            className="profile-select"
-            value={state.settings.sky}
-            onChange={event => game.updateSettings({ sky: event.target.value as SkySetting })}
-          >
-            {SKY_OPTIONS.map(option => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+      {view === 'chronicle' && (
+        <>
+          <dl className="profile-stats">
+            {stats.map(stat => (
+              <div key={stat.label}>
+                <dt>{stat.label}</dt>
+                <dd>
+                  {stat.value}
+                  <small>{stat.unit}</small>
+                </dd>
+              </div>
             ))}
-          </select>
-        </label>
-        <div className="profile-row profile-backup">
-          <span>
-            記録の控え
-            <small>記録はこの端末のブラウザにだけあります。ブラウザのデータを消すか、端末を替えると失われます。ときどき書き出し、新しい端末で読み込んでください。</small>
-            <small>{mark ? `前回の控え: ${formatDate(mark.timestamp)}` : 'まだ控えを書き出していません'}</small>
-          </span>
-          <div>
-            <button type="button" className="button button-small" onClick={handleExport}>書き出す</button>
-            <button type="button" className="button button-small" onClick={() => fileRef.current?.click()}>読み込む</button>
-          </div>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={handleFile} />
-        </div>
-        {backupMessage && <p className="profile-message" role="status">{backupMessage}</p>}
-        {mayLoseRecords() && (
-          <div className="profile-keep">
-            <b>iPhoneとiPadでは、ホーム画面から開いてください</b>
-            <p>ブラウザのままだと、7日ほど開かないうちに記録が消えることがあります。</p>
-            <KeepGuide />
-            <p>ホーム画面のアプリには、今の記録が引き継がれません。先に控えを書き出し、ホーム画面から開いたあとに読み込んでください。</p>
-          </div>
-        )}
-        <div className="profile-row">
-          <span>最初からやり直す</span>
-          <button type="button" className="button button-small" onClick={() => setIsResetting(true)}>記録を消す</button>
-        </div>
-      </section>
-
-      <p className="profile-note">
-        8000000 バージョン{APP_VERSION}。非公式のアプリで、各神社との提携はありません。ブロックチェーンにはまだつながっておらず、記録は外に送りません。
-        神社の名前と位置は Wikidata（CC0）、大社の様式と祭神はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
-      </p>
-
-      <nav className="profile-links" aria-label="このアプリについて">
-        <a href="terms.html">利用規約</a>
-        <a href="privacy.html">プライバシーポリシー</a>
-        <a href="contact.html">お問い合わせ</a>
-      </nav>
-
-      {pendingBackup && (
-        <Modal title="記録を読み込む" onClose={() => setPendingBackup(null)}>
-          <div className="modal-form">
-            <h2>記録を読み込む</h2>
-            <p>今の境内と参拝帳は、ファイルの内容に置き換わります。</p>
-            <button type="button" className="button button-primary" onClick={handleRestore}>置き換える</button>
-          </div>
-        </Modal>
+          </dl>
+          <button type="button" className="profile-ujigami" onClick={() => setIsUjigamiOpen(true)}>
+            <PartThumb id={`kami-${ujigami?.kamiId ?? 'ubusuna'}`} size={72} />
+            <span>
+              氏神さま
+              <b>{ujigami ? ujigami.shrineName : 'まだ決めていません'}</b>
+              {ujigami
+                ? `${ujigami.kamiName}。${countVisitDays(state.visits, ujigami.shrineId)}日お参りしました`
+                : '近くの1社を決めると、祈りに神さまが現れます'}
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
+          <Chronicle
+            game={game}
+            shrineName={shrineName}
+            onOpenTree={(id, prayerId) => setTree({ id, prayerId })}
+            onOpenGoen={setGoen}
+            onOpenShrine={onOpenShrine}
+          />
+          <p className="profile-note">印はこのアプリの記録です。神社で授かる御朱印ではありません。</p>
+        </>
       )}
-      {isResetting && (
-        <Modal title="記録を消す" onClose={() => setIsResetting(false)}>
-          <div className="modal-form">
-            <h2>記録を消す</h2>
-            <p>境内、部品、参拝帳がすべて消えます。元には戻せません。</p>
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => {
-                game.reset();
-                setIsResetting(false);
-              }}
-            >
-              すべて消す
-            </button>
-          </div>
-        </Modal>
+      {view === 'goen' && <GoenBook visits={state.visits} onOpenGoen={setGoen} />}
+      {view === 'great' && <GreatShrineBook visits={state.visits} onOpenShrine={onOpenShrine} />}
+      {view === 'settings' && (
+        <Settings game={game} shrineName={shrineName} onRename={onRename} onRestoreName={onRestoreName} />
+      )}
+
+      {isUjigamiOpen && (
+        <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
+      )}
+      {tree && (
+        <TreeCard {...tree} game={game} onPray={onPray} onPlace={onPlace} onFind={onFind} onClose={() => setTree(null)} />
+      )}
+      {goen && (
+        <GoenCard id={goen} game={game} onPlace={onPlace} onFind={onFind} onOpenShrine={onOpenShrine} onClose={() => setGoen(null)} />
       )}
     </div>
   );

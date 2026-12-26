@@ -1,0 +1,285 @@
+// Android の模擬端末で、アプリの中の画面を実際に動かして確かめる。CI から使う
+// 使い方: node scripts/android-smoke.js <apk> <画像の置き場所>
+
+const { _android } = require('playwright-core');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const PKG = 'app.yaoyorozu.shrine';
+const [apk, out] = process.argv.slice(2);
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' });
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+let failures = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failures += 1;
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
+};
+const shot = name => {
+  fs.writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+};
+
+// 模擬端末のホーム画面などが固まると、その警告が操作を奪う。ほかのアプリの警告だけを閉じる
+const clearOtherAnr = async () => {
+  for (let i = 0; i < 5; i += 1) {
+    const stuck = [...adb('shell', 'dumpsys', 'window', 'windows').matchAll(/Application Not Responding: ([\w.]+)/g)]
+      .map(match => match[1])
+      .filter(name => name !== PKG);
+    if (!stuck.length) return;
+    [...new Set(stuck)].forEach(name => {
+      console.log(`     ${name} の警告を閉じる`);
+      adb('shell', 'am', 'force-stop', name);
+    });
+    await sleep(2000);
+  }
+};
+
+const step = async (name, run) => {
+  try {
+    await clearOtherAnr();
+    await run();
+  } catch (error) {
+    check(name, false, String(error.message).split('\n')[0]);
+    shot(`fail-${name}`);
+  }
+};
+
+/** アプリの外の画面から、条件に合う部品を探す。attributes は uiautomator の書き出す名前と値 */
+const findOnScreen = async attributes => {
+  const pattern = new RegExp(Object.entries(attributes).map(([name, value]) => `(?=[^>]*\\b${name}="${value}")`).join('') + '[^>]*');
+  for (let i = 0; i < 8; i += 1) {
+    let screen = '';
+    try {
+      screen = adb('exec-out', 'uiautomator', 'dump', '/dev/tty');
+    } catch {
+      // 画面が動いている間は書き出せない
+    }
+    const node = screen.split('<node').find(text => pattern.test(text));
+    if (node) {
+      const [left, top, right, bottom] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
+      return { text: /\btext="([^"]*)"/.exec(node)[1], left, top, right, bottom, x: (left + right) / 2, y: (top + bottom) / 2 };
+    }
+    await sleep(2000);
+  }
+  throw new Error(`画面に見つからない: ${JSON.stringify(attributes)}`);
+};
+const swipe = (...points) => adb('shell', 'input', 'swipe', ...points.map(value => String(Math.round(value))));
+const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y)));
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  adb('install', '-r', '-g', apk);
+  adb('shell', 'pm', 'revoke', PKG, 'android.permission.POST_NOTIFICATIONS');
+
+  const [device] = await _android.devices();
+  device.setDefaultTimeout(60000);
+  const open = async (...intent) => {
+    adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`, ...intent);
+    const view = await device.webView({ pkg: PKG });
+    const page = await view.page();
+    page.setDefaultTimeout(30000);
+    return page;
+  };
+
+  let page = await open();
+  await step('はじめる', async () => {
+    await page.getByRole('button', { name: '神社をひらく' }).waitFor();
+    await sleep(3000);
+    shot('01-welcome');
+    await page.getByLabel('あなたの神社の名前').fill('試しの杜');
+    await page.getByRole('button', { name: '神社をひらく' }).click();
+    await page.locator('.my-shrine-scene canvas').waitFor();
+    await sleep(3000);
+    shot('02-home');
+    check('はじめる', true);
+  });
+
+  await step('上下の余白', async () => {
+    const nav = await page.locator('.tab-navigation').boundingBox();
+    const height = await page.evaluate(() => window.innerHeight);
+    check('上下の余白', nav.y + nav.height <= height + 1, `下端 ${Math.round(nav.y + nav.height)} / ${height}`);
+  });
+
+  await step('参拝を記録する', async () => {
+    adb('emu', 'geo', 'fix', '139.6993', '35.6764');
+    await page.getByRole('button', { name: '参拝', exact: true }).click();
+    await page.locator('.explore-search-input').first().fill('明治神宮');
+    await page.locator('button', { hasText: '明治神宮' }).first().click();
+    const visit = page.getByRole('button', { name: '着いたので参拝する' });
+    await visit.waitFor();
+    // 模擬端末は最初の位置が届くまで時間がかかる
+    for (let i = 0; i < 6 && !(await page.getByText('ようこそお参りくださいました').isVisible()); i += 1) {
+      adb('emu', 'geo', 'fix', '139.6993', '35.6764');
+      if (await visit.isVisible()) await visit.click({ timeout: 20000 }).catch(() => undefined);
+      await sleep(6000);
+    }
+    await page.getByText('ようこそお参りくださいました').waitFor({ timeout: 30000 });
+    await sleep(1500);
+    shot('03-visit');
+    check('参拝を記録する', true);
+  });
+
+  await step('戻る操作', async () => {
+    adb('shell', 'input', 'keyevent', 'BACK');
+    // 絵を描いている間の重い模擬端末では、閉じるまでに5秒を超えることがある
+    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 20000 });
+    for (let i = 0; i < 2 && !(await page.locator('.my-shrine-scene').isVisible()); i += 1) {
+      adb('shell', 'input', 'keyevent', 'BACK');
+      await sleep(1000);
+    }
+    check('戻る操作で小窓、詳細、境内の順に戻る', await page.locator('.my-shrine-scene').isVisible());
+  });
+
+  await step('毎日のお知らせ', async () => {
+    await page.getByRole('button', { name: '参拝帳', exact: true }).click();
+    await page.getByRole('tab', { name: '設定' }).click();
+    const select = page.locator('.profile-row', { hasText: '毎日のお知らせ' }).locator('select');
+    await select.waitFor();
+    check('通知の許可は、使うまで求めない', !adb('shell', 'dumpsys', 'activity', 'top').includes('GrantPermissionsActivity'));
+    adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
+    await select.selectOption('7');
+    await sleep(1500);
+    check('毎日のお知らせを予約する', adb('shell', 'dumpsys', 'alarm').includes(PKG) && (await select.inputValue()) === '7');
+    await select.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    shot('04-settings');
+    await page.locator('.profile-row', { hasText: '空の色' }).locator('select').selectOption('night');
+    await sleep(1000);
+    shot('04-settings-night');
+    await page.locator('.profile-row', { hasText: '空の色' }).locator('select').selectOption('auto');
+  });
+
+  await step('控えを書き出す', async () => {
+    await page.getByRole('button', { name: '書き出す' }).click();
+    await sleep(4000);
+    shot('05-share');
+    check('控えの共有画面が開く', /ChooserActivity|ResolverActivity|intentresolver/.test(adb('shell', 'dumpsys', 'activity', 'activities')));
+    adb('shell', 'input', 'keyevent', 'BACK');
+    await sleep(1500);
+  });
+
+  await step('ホーム画面の境内', async () => {
+    const files = adb('shell', 'run-as', PKG, 'ls', 'files/widget');
+    check('朝昼夕夜の絵を端末に置く', ['dawn', 'day', 'dusk', 'night'].every(sky => files.includes(`${sky}.png`)), files.trim().split(/\s+/).join(' '));
+    await page.locator('.profile-row', { hasText: 'ホーム画面の境内' }).getByRole('button').click();
+    await sleep(3000);
+    shot('10-widget-add');
+    tap(await findOnScreen({ text: 'Add to home screen' }));
+    await sleep(2000);
+    adb('shell', 'input', 'keyevent', 'HOME');
+    const title = { 'resource-id': `${PKG}:id/widget_title` };
+    const { text } = await findOnScreen(title);
+    shot('11-widget');
+    check('ウィジェットに今日の言葉が出る', text === '手を合わせました', text);
+
+    // 長く押すと出る枠の右端を引いて、横長にする
+    const { x, y, right, left } = await findOnScreen({ 'resource-id': 'android:id/background', package: PKG });
+    swipe(x, y, x, y, 1200);
+    await sleep(1500);
+    shot('12-widget-resizing');
+    swipe(right, y, 1060, y, 1500);
+    await sleep(2000);
+    adb('shell', 'input', 'keyevent', 'HOME');
+    await sleep(1500);
+    shot('13-widget-wide');
+    const wide = await findOnScreen({ 'resource-id': 'android:id/background', package: PKG });
+    check('横に広げられる', wide.right - wide.left > (right - left) * 1.5, `${right - left} → ${wide.right - wide.left}`);
+
+    tap(await findOnScreen(title));
+    await page.getByRole('button', { name: '祈りを捧げる' }).waitFor({ timeout: 15000 });
+    check('ウィジェットを押すと、祈るが開く', true);
+  });
+
+  await step('ウィジェットからの起動', async () => {
+    adb('shell', 'am', 'force-stop', PKG);
+    await sleep(1500);
+    page = await open('-a', 'android.intent.action.VIEW', '-d', 'yaoyorozu://pray');
+    await page.getByRole('button', { name: '祈りを捧げる' }).waitFor({ timeout: 30000 });
+    check('閉じているときも、祈るが開く', true);
+  });
+
+  await step('記録の復元', async () => {
+    // 端末が画面側の保存を消した状態を作る
+    await page.evaluate(() => localStorage.clear());
+    adb('shell', 'am', 'force-stop', PKG);
+    // 電波の届かない境内でも開けることを、同時に確かめる
+    adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable');
+    await sleep(1500);
+    page = await open();
+    await page.locator('.my-shrine-scene canvas').waitFor();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('shrineGame')).visits.length);
+    check('圏外で開け、消えた記録が端末から戻る', saved === 1, `参拝 ${saved}件`);
+    await sleep(3000);
+    shot('06-offline-restored');
+    await page.getByRole('button', { name: '参拝', exact: true }).click();
+    await sleep(6000);
+    shot('07-offline-map');
+    adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable');
+  });
+
+  await step('祈りの終わりのお知らせ', async () => {
+    await page.getByRole('button', { name: '祈る', exact: true }).click();
+    await sleep(2500);
+    shot('08-pray');
+    await page.getByText('静かに祈る').click();
+    await page.getByRole('button', { name: '祈りを捧げる' }).click();
+    await page.locator('.prayer-session').waitFor();
+    await sleep(4000);
+    shot('09-praying');
+    check('祈りの終わりを予約する', /TimedNotificationPublisher/.test(adb('shell', 'dumpsys', 'alarm')));
+    adb('shell', 'input', 'keyevent', 'BACK');
+    await sleep(1500);
+    check('祈りの途中で戻ると、アプリを離れる', !adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0].includes(PKG));
+  });
+
+  await step('所作の祈り', async () => {
+    page = await open();
+    if (await page.locator('.prayer-session').isVisible().catch(() => false)) await page.locator('.prayer-session button').click();
+    await page.getByRole('button', { name: '祈る', exact: true }).click();
+    await page.getByRole('button', { name: '祈りを捧げる' }).click();
+    await sleep(3000);
+    shot('14-wash');
+    // 指でなでる代わりのボタンを、花びらが寄りきるまで押す
+    const bless = page.getByRole('button', { name: 'ひとすくいで清める' });
+    const words = page.locator('.ritual-words button').first();
+    for (let i = 0; i < 12 && !(await words.isVisible()); i += 1) {
+      // 確かめている間に次へ進むとボタンは消えるので、待たずに見直す
+      if (await bless.isEnabled({ timeout: 1000 }).catch(() => false)) await bless.click({ timeout: 5000 }).catch(() => undefined);
+      await sleep(2000);
+    }
+    await words.click();
+    shot('15-ask');
+    await page.getByRole('button', { name: /種に込める|木に託す/ }).click();
+    await page.getByText('押さえて、息を吸う').waitFor();
+    const { width, height } = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    const scale = Number(/(\d+)x\d+/.exec(adb('shell', 'wm', 'size'))[1]) / width;
+    const at = [(width / 2) * scale, height * 0.6 * scale];
+    for (let i = 0; i < 4; i += 1) {
+      swipe(...at, ...at, 2500);
+      await sleep(800);
+    }
+    shot('16-breath');
+    await page.getByRole('button', { name: /納める/ }).click();
+    await sleep(1500);
+    for (let i = 0; i < 5; i += 1) {
+      tap({ x: at[0], y: at[1] });
+      await sleep(2200);
+    }
+    await page.locator('.completion').waitFor();
+    await sleep(2500);
+    shot('17-tree');
+    check('所作の祈りで木を植えるか育てる', /(を植え|が育ち|になり)ました$/.test(await page.locator('.completion h2').innerText()));
+  });
+
+  const crashes = adb('logcat', '-d', '-b', 'crash');
+  check('落ちた記録がない', !crashes.includes(PKG), crashes.split('\n').find(line => line.includes(PKG)) || '');
+  const anr = [...adb('logcat', '-d', '-b', 'system', '-s', 'ActivityManager:E').matchAll(/ANR in ([\w.]+)/g)].map(match => match[1]);
+  check('固まった記録がない', !anr.includes(PKG), anr.length ? `ほかのアプリ: ${[...new Set(anr)].filter(name => name !== PKG).join('、')}` : '');
+  await device.close();
+  console.log(failures ? `${failures}件の失敗` : 'すべて通りました');
+  process.exit(failures ? 1 : 0);
+})().catch(error => {
+  console.error(error);
+  shot('fail');
+  process.exit(1);
+});
