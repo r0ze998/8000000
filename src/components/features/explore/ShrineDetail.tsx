@@ -118,16 +118,18 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         </p>
       )}
 
-      {message && <p className="shrine-detail-message" role="status">{message}</p>}
-
-      <button
-        type="button"
-        className="button button-primary"
-        disabled={isDoneToday || isChecking}
-        onClick={handleVisit}
-      >
-        {isDoneToday ? '今日は参拝しました' : isChecking ? '位置を確かめています…' : '着いたので参拝する'}
-      </button>
+      {/* 説明が長くても、いつも見える所に置く */}
+      <div className="shrine-detail-action">
+        {message && <p className="shrine-detail-message" role="status">{message}</p>}
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={isDoneToday || isChecking}
+          onClick={handleVisit}
+        >
+          {isDoneToday ? '今日は参拝しました' : isChecking ? '位置を確かめています…' : '着いたので参拝する'}
+        </button>
+      </div>
       <div className="shrine-detail-sub">
         <button type="button" className="button" aria-pressed={isMarked} onClick={() => game.toggleBookmark(shrine)}>
           <Icon name={isMarked ? 'check' : 'mark'} size={20} />
