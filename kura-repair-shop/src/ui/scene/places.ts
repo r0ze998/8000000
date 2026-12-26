@@ -20,6 +20,8 @@ export const SALE: P3 = [0, -440, 0];
 export const SHOW: readonly P3[] = [[2.6, -6.4], [6.4, -11.4]].flatMap(([y, z]) => [-3.4, -9, 2.2].map((x) => [x, y!, z!] as const));
 export const PATRON: P3 = [11.2, -440, -9.5];
 export const STAGE: P3 = [0, 80, 0];
+/** 金継ぎの話の舞台。語りの間だけ組む */
+export const TALE: P3 = [0, 300, 0];
 /** 蔵。売らずに残した品を並べる、土壁の部屋 */
 export const VAULT: P3 = [0, -620, 0];
 export const VAULT_WALL = -10;

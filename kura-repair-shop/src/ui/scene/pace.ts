@@ -5,7 +5,7 @@
  */
 /** 滑らかに描く間の枚数の目安と、静かな間の枚数の目安。画面の刻みを割り切れる数に合わせるため、少し低く取る */
 const FULL = 55, CALM = 28;
-export type Mode = /** 滑らかに */ 'full' | /** 静か */ 'calm' | /** 絵が隠れている */ 'rest';
+export type Mode = /** 滑らかに */ 'full' | /** 静か */ 'calm';
 
 export class Pace {
   private gaps: number[] = []; private seen = -1; private drawn = -1; private until = 0;
@@ -13,11 +13,11 @@ export class Pace {
   rate = 60;
   /** この先しばらく、滑らかに描く */
   stir(now: number, ms: number) { this.until = Math.max(this.until, now + ms); }
-  mode(now: number, rest: boolean): Mode { return rest ? 'rest' : now < this.until ? 'full' : 'calm'; }
+  mode(now: number): Mode { return now < this.until ? 'full' : 'calm'; }
   /** 画面の刻みが来るたびに呼ぶ。描く番なら true */
   due(now: number, mode: Mode): boolean {
     if (this.seen >= 0) { const g = now - this.seen; if (g > 2 && g < 100) this.gaps.push(g); if (this.gaps.length >= 45) { const mid = this.gaps.sort((a, b) => a - b)[this.gaps.length >> 2]!; this.rate = Math.max(60, 1000 / mid); this.gaps.length = 0; } } this.seen = now;
-    const tick = 1000 / this.rate, wait = mode === 'rest' ? 400 : tick * Math.max(1, Math.floor(this.rate / (mode === 'full' ? FULL : CALM)));
+    const tick = 1000 / this.rate, wait = tick * Math.max(1, Math.floor(this.rate / (mode === 'full' ? FULL : CALM)));
     // 刻みは少し揺れる。半刻みの早さまでは、来たものとみなす
     if (this.drawn >= 0 && now - this.drawn < wait - tick / 2) return false;
     this.drawn = now; return true;
@@ -34,7 +34,7 @@ export class Governor {
   /** 一枚描くたびに呼ぶ。加減が変わったら true */
   drew(now: number, mode: Mode): boolean {
     if (mode !== this.was) { this.was = mode; this.times.length = 0; this.last = -1; }
-    if (mode === 'rest' || now < this.quiet) { this.last = -1; return false; }
+    if (now < this.quiet) { this.last = -1; return false; }
     const gap = this.last < 0 ? 0 : now - this.last; this.last = now; if (gap > 0 && gap < 2000) this.times.push(gap);
     // 三十枚か、一秒半ぶん溜まったら見る。ひとつふたつの引っかかりに惑わされないよう、まん中の値を採る
     if (this.times.length < 6 || (this.times.length < 30 && this.times.reduce((a, b) => a + b, 0) < 1500)) return false;

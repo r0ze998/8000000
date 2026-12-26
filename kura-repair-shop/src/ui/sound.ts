@@ -92,6 +92,14 @@ export const sfx = {
   lift: () => { ring('shard', { gain: 0.13, pitch: 1.3 * vary() }); puff(0.05, { gain: 0.05, freq: 4200 }); },
   /** 器が落ちて割れる */
   shatter: () => { tone(120, 0.14, { gain: 0.4, to: 50 }); puff(0.16, { gain: 0.24, freq: 3200, to: 1200, q: 0.5 }); [0, 0.02, 0.05, 0.11, 0.2, 0.31, 0.46].forEach((at, i) => ring('shard', { gain: 0.6 / (1 + i * 0.5), pitch: vary(0.35), at })); },
+  /** 器が宙にある。風を切る息と、低い張り */
+  hang: () => { puff(2.7, { gain: 0.05, freq: 240, to: 1100, q: 0.9, attack: 2.3 }); tone(58, 2.8, { gain: 0.09, to: 74, attack: 2.2 }); },
+  /** 引き延ばされた一瞬に割れる。重い当たりの後、破片の声が長く尾を引く */
+  burst: () => { sfx.shatter(); tone(64, 0.9, { gain: 0.42, to: 34 }); ring('bowl', { gain: 0.4, pitch: 0.62 }); for (let i = 0; i < 16; i++) ring('shard', { gain: 0.16 / (1 + i * 0.12), pitch: 0.7 + Math.random() * 1.5, at: 0.12 + i * 0.075 * vary(0.5), pan: Math.random() * 1.2 - 0.6 }); puff(1.6, { gain: 0.05, freq: 2600, to: 500, q: 0.5 }); },
+  /** 破片がひとつ、床に触れる */
+  clink: (k = 1) => ring('shard', { gain: 0.05 + 0.2 * Math.min(1, k), pitch: 0.8 + Math.random() * 0.7, pan: Math.random() - 0.5 }),
+  /** 粉筒を指で弾く */
+  flick: () => { ring('bamboo', { gain: 0.26, pitch: 1.9 * vary(0.05) }); for (let i = 0; i < 9; i++) ring('furin', { gain: 0.012 + Math.random() * 0.014, pitch: 2.2 + Math.random() * 2.6, at: 0.12 + i * 0.08 * vary(0.4), pan: Math.random() - 0.5 }); },
   /** 割れ口どうしが擦れる */
   graze: () => { puff(0.035, { gain: 0.05, freq: 4600 * vary(0.2), q: 1.2 }); ring('shard', { gain: 0.05, pitch: 1.7 * vary(0.15) }); },
   /** 工程の仕事が、すべて行き届いた */
@@ -193,7 +201,12 @@ function koto(i: number, at = 0, gain = 0.05) { const c = ac(), s = c.createBuff
 /** 句。雨の日は低く、間も長い。毎回同じ順には並ばない */
 const PHRASES: readonly (readonly (readonly [number, number])[])[] = [[[5, 0], [4, 0.6], [3, 1.2], [1, 2.4], [0, 3.6]], [[0, 0], [2, 0.6], [3, 1.2], [4, 1.8], [3, 3]], [[3, 0], [5, 0.9], [6, 1.2], [5, 1.8], [3, 3], [2, 3.6]], [[7, 0], [6, 0.45], [5, 0.9], [3, 2.1], [4, 2.7], [3, 3.6]], [[0, 0], [5, 0.12], [4, 1.8], [2, 3]]];
 let phrase = 0;
-function song() { const next = (phrase + 1 + Math.floor(Math.random() * (PHRASES.length - 1))) % PHRASES.length, slow = scene.rain ? 1.3 : 1.05; phrase = next; for (const [n, t] of PHRASES[next]!) koto(scene.rain ? Math.max(0, n - 1) : n, t * slow * vary(0.02), 0.055 * vary(0.2)); }
+/** 話の間は、店の琴を休ませる */
+let mute = false;
+export const hushKoto = (on: boolean) => { mute = on; };
+/** 話に合わせて、琴を一つ弾く。低い方から 0〜7 */
+export const pluck = (i: number, gain = 0.07) => koto(i, 0, gain);
+function song() { if (mute) return; const next = (phrase + 1 + Math.floor(Math.random() * (PHRASES.length - 1))) % PHRASES.length, slow = scene.rain ? 1.3 : 1.05; phrase = next; for (const [n, t] of PHRASES[next]!) koto(scene.rain ? Math.max(0, n - 1) : n, t * slow * vary(0.02), 0.055 * vary(0.2)); }
 /** 祇園囃子の気配。鉦・笛・太鼓で組んだ創作で、実在の曲の写しではない */
 let hayBus: { g: GainNode; f: BiquadFilterNode } | null = null, bar = 0, hayAt = 0;
 const FUE = [[1174, 1174, 1318, 1174], [987, 1174, 987, 880], [1318, 1568, 1318, 1174], [1174, 987, 880, 987]] as const;

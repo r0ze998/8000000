@@ -19,7 +19,8 @@ function cloth(k: Kit, p: P3, seed: number) {
   const m = sheet('furo/nuno', 64, 128, (g) => { const s = g.createLinearGradient(0, 0, 0, 128); s.addColorStop(0, '#d8d1bd'); s.addColorStop(0.45, '#bdb7a2'); s.addColorStop(1, '#7f7c6c'); g.fillStyle = s; g.fillRect(0, 0, 64, 128); const r = roll(3); for (let i = 0; i < 128; i += 2) { g.fillStyle = `rgba(255,255,255,${r() * 0.09})`; g.fillRect(0, i, 64, 1); g.fillStyle = `rgba(40,36,26,${r() * 0.09})`; g.fillRect(i / 2, 0, 1, 128); } }, 0.5);
   for (const [z, h] of [[0.06, 1.02], [-0.05, 0.8]] as const) { const g = new THREE.PlaneGeometry(1.9, h, 26, 8), a = g.attributes.position!; for (let i = 0; i < a.count; i++) { const x = a.getX(i), t = 0.5 - a.getY(i) / h; a.setZ(i, (0.05 * Math.sin(x * 9 + seed) + 0.03 * Math.sin(x * 17 + seed * 2)) * t + z); a.setY(i, a.getY(i) - 0.035 * t * Math.sin(x * 4 + seed)); } g.computeVertexNormals(); k.add(g, m, [p[0], p[1] - h / 2 + 0.03, p[2]]); }
 }
-function box(k: Kit, tiers: number) {
+/** 語りの場面でも同じ箱を使う */
+export function box(k: Kit, tiers: number) {
   const w = mat('kiri', { tint: 0x7a4a2e, env: 0.45 }), pale = mat('kiri', { tint: 0xb98458 }), end = mat('kiri', { tint: 0x9c653e }), wet = stuff(0x5a3a26, 0.3), iron = stuff(0x1b1a1c, 0.5, { metal: 0.7 }), brass = stuff(0xb8923e, 0.35, { metal: 0.8 }), bead = stuff(0xc6d2d2, 0.04, { coat: 1 }), h = tiers * H, r = roll(17), top = h + 0.38;
   // 側板は三枚を矧ぎ、外から二本の桟で留める。角は組み手
   for (const x of [-1, 1]) {

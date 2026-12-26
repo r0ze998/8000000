@@ -4,6 +4,7 @@ import { readTrace, type FormId, type Kind } from '../../engine';
 import type { Maps, TileId } from '../../craft/paint';
 import { Session, type Raw } from '../../craft/session';
 import { SHEET } from '../../craft/surface';
+import type { TaleKit } from '../../craft/tale';
 import type { Job, Reply } from '../../craft/worker';
 import { clueSheet, gionScreen, screenTrim } from './art';
 import { drawSansui, drawSho } from './scrollArt';
@@ -30,6 +31,9 @@ function pump() {
 }
 const ask = (job: Job, urgent = false) => new Promise<Reply>((ok) => { queue.push({ job, ok, urgent }); pump(); });
 export const prepare = async (form: FormId, seed: number, step: number, mask: string | null, trace: string | null = null, urgent = false): Promise<Raw> => ((await ask({ t: 'item', form, seed, step, mask, trace }, urgent)) as { raw: Raw }).raw;
+/** 金継ぎの話の茶碗。一度だけ用意して、覚えておく */
+let bowl: Promise<TaleKit> | null = null;
+export const taleKit = () => (bowl ??= ask({ t: 'tale' }, true).then((r) => (r as { tale: TaleKit }).tale));
 export const openSession = async (form: FormId, seed: number, step: number, mask: string | null, trace: string | null) => new Session(form, seed, step, null, await prepare(form, seed, step, mask, trace, true), trace ? readTrace(trace) : null);
 
 /* ---- Canvas へ ---- */

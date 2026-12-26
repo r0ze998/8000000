@@ -34,7 +34,8 @@ import './shade';
 import { Room } from './Room';
 import { Daylight, Era, Garden, GardenSun, Glow, Kitchen, Rain, Street } from './Town';
 import { Letter } from './Letter';
-import { paperTag, setAniso, softDot } from './textures';
+import { TaleSet } from './TaleSet';
+import { paperTag, setAniso, softDot, taleKit } from './textures';
 import { Tool, restOf } from './Tools';
 import { BenchTop } from './Bench';
 
@@ -155,27 +156,25 @@ function Studio() {
     </group>
   );
 }
-function Boot() { const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { gl.localClippingEnabled = true; nearFirst(gl, camera); setAniso(Math.min(gl.capabilities.getMaxAnisotropy(), settings().quality === 'high' ? 8 : 4)); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
+/** 初めての人には、表紙を見ている間に、話の茶碗を割っておく */
+const foresee = () => { const id = store.untold('intro') ? setTimeout(() => void taleKit(), 1500) : 0; return () => clearTimeout(id); };
+function Boot() { useEffect(foresee, []); const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera); useEffect(() => { gl.localClippingEnabled = true; nearFirst(gl, camera); setAniso(Math.min(gl.capabilities.getMaxAnisotropy(), settings().quality === 'high' ? 8 : 4)); if (import.meta.env.DEV) Object.assign(window, { __stage: { gl, scene, camera } }); }, [gl, scene, camera]); return null; }
 
 /** 店の奥の物。通りへ出て小物の層が消えている間は、これも描かない */
 function Inside({ children }: { children: React.ReactNode }) { const g = useRef<THREE.Group>(null); useFrame(({ camera }) => { g.current!.visible = camera.layers.isEnabled(INDOOR); }); return <group ref={g}>{children}</group>; }
-/** 語りの画面が全体を覆っている間は、裏の店を休ませる。初めの組み立てが済むよう、ときどき一枚だけ描く（間合いは Beat が取る） */
-function useRest(): boolean {
-  const on = useSel((s) => s.tale !== null), [rest, set] = useState(false);
-  useEffect(() => { if (!on) { set(false); return; } const t = setTimeout(() => set(true), 1500); return () => clearTimeout(t); }, [on]);
-  return rest && on;
-}
 /** 窓の大きさ。画素の上限を決めるのに使う */
 function useWide() { const [v, set] = useState([window.innerWidth, window.innerHeight] as const); useEffect(() => { const f = () => set([window.innerWidth, window.innerHeight]); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []); return v; }
 export function Stage() {
-  const rest = useRest(), photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), vault = useSel((s) => s.view === 'vault'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), [w, h] = useWide(), [ease, setEase] = useState({ k: 1, trim: 0 as 0 | 1 | 2 });
+  const tale = useSel((s) => s.tale), lit = useSel((s) => s.tale !== null && s.lit), photo = useSel((s) => s.view === 'photo'), away = useSel((s) => s.view === 'market'), sale = useSel((s) => s.view === 'shelf'), vault = useSel((s) => s.view === 'vault'), evening = useSel((s) => s.phase === 'evening'), letter = useSel((s) => s.view === 'letter'), { quality } = useSettings(), [w, h] = useWide(), [ease, setEase] = useState({ k: 1, trim: 0 as 0 | 1 | 2 });
   return (
     <Canvas className="stage" frameloop="never" shadows={{ type: THREE.PCFShadowMap }} dpr={dprOf(quality, window.devicePixelRatio || 1, w, h, ease.k)} camera={{ fov: 54, near: 0.25, far: 420, position: [3.5, 12, 22] }} gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: false }}>
       <color attach="background" args={[0x0b0908]} />
       {/* 描く間合いを取る。追いつかないときは、画素と仕上げを少しずつ減らして滑らかさを守る */}
-      <Beat key={quality} rest={rest} onEase={setEase} />
+      <Beat key={quality} onEase={setEase} />
       <Boot /><Rig /><Lights />
-      <group visible={!photo && !away && !sale && !vault}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /><Furo /><Offered /></Inside>{!sale && <People />}<Spots /></>}</group>
+      <group visible={!photo && !away && !sale && !vault && !lit}><Room /><Street /><Garden /><Kitchen /><Era /><Rain /><Daylight /><Glow /><GardenSun />{letter && <Letter />}{!photo && <><Inside><Bench /><Shelf /><Furo /><Offered /></Inside>{!sale && <People />}<Spots /></>}</group>
+      {/* 金継ぎの話。舞台が立つまでは、暗幕の裏で店を一度描いておく */}
+      {tale && <TaleSet key={tale} id={tale} />}
       {away && <><Fair /><Market /></>}{sale && <><Mise /><ForSale />{evening && <People at={PATRON} />}</>}{vault && <Kura />}{photo && <Studio />}
       <Motes /><Lens /><Effects trim={ease.trim} />
     </Canvas>

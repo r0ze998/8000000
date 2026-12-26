@@ -92,13 +92,13 @@ export class Session {
   private stroke = 0;
   private feel = { soil: 1, stuck: 0, tone: 0, off: 0, ink: 1, speed: 0 };
 
-  constructor(readonly form: FormId, readonly seed: number, step = 0, mask: string | null = null, raw?: Raw, trace: Trace | null = null) {
+  constructor(readonly form: FormId, readonly seed: number, step = 0, mask: string | null = null, raw?: Raw, trace: Trace | null = null, /** 破片の数。ふつうは種から決まる */ shards?: number) {
     this.step = step; this.trace = trace;
     if (raw) {
       const shape = shapeOf(form);
       this.broken = { ...raw.broken, shape }; this.atlas = raw.atlas; this.mask = raw.mask; this.map = raw.map; this.near = raw.near; this.samples = raw.samples; this.r0 = raw.r0; this.hairAt = raw.hairAt; this.zone = raw.zone; this.chip = raw.chip; this.r1 = raw.r1;
     } else {
-      this.broken = breakUp(form, seed); this.atlas = atlasOf(this.broken.shape);
+      this.broken = breakUp(form, seed, shards); this.atlas = atlasOf(this.broken.shape);
       this.mask = new Uint8Array(N * N * 4); this.map = new Uint8Array(N * N * 4); this.near = new Float32Array(N * N).fill(1);
       this.layMap(); this.layDirt(); this.r0 = this.sum(0); if (trace) this.layZone();
       if (mask) this.mask.set(unpack(mask)); else if (step >= STEPS[this.kind].length) this.perfect(); else if (step > 0) this.laid();

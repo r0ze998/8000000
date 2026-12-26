@@ -33,7 +33,7 @@ class Store {
   view: View = 'shop';
   modal: Modal = null;
   /** 流している金継ぎの話 */
-  tale: TaleId | null = null; private then: (() => void) | null = null;
+  tale: TaleId | null = null; /** 語りの舞台が立っている。店は描かない */ lit = false; private then: (() => void) | null = null;
   /** 作業台の品 */
   item: Item | null = null;
   session: Session | null = null;
@@ -266,9 +266,11 @@ class Store {
   /** 乾かしに移すまでの間。手元の札を隠す */
   resting = false;
   /** 初めての節目なら話を挟み、終えてから続ける。聞いた話は、店を替えても繰り返さない */
+  private told(): string[] { try { return JSON.parse(localStorage.getItem(TOLD) ?? '[]') as string[]; } catch { return []; /* 初めてとみなす */ } }
+  /** まだ聞いていない話か */
+  untold(id: TaleId) { return !this.told().includes(id); }
   private tell(id: TaleId, then: () => void) {
-    let told: string[] = []; try { told = JSON.parse(localStorage.getItem(TOLD) ?? '[]') as string[]; } catch { /* 初めてとみなす */ }
-    if (told.includes(id)) { then(); return; } try { localStorage.setItem(TOLD, JSON.stringify([...told, id])); } catch { /* 覚えられなくても遊べる */ }
+    const told = this.told(); if (told.includes(id)) { then(); return; } try { localStorage.setItem(TOLD, JSON.stringify([...told, id])); } catch { /* 覚えられなくても遊べる */ }
     this.tale = id; this.then = then; this.poke();
   }
   /** 表紙から、もう一度見る */

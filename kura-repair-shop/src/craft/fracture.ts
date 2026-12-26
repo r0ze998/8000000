@@ -23,10 +23,10 @@ function whole(sh: Shape): Mesh {
   return b.done();
 }
 
-function shatter(sh: Shape, r: HasRng): Broken {
+function shatter(sh: Shape, r: HasRng, many?: number): Broken {
   const [outer, inner] = sh.patches as [Patch, Patch];
-  const [lo, hi] = LOW[sh.form]!;
-  const loose = int(r, 2, 3), k = rnd(r) * 90;
+  const [lo, hi] = many ? ([0.5, 0.7] as const) : LOW[sh.form]!;
+  const loose = many ?? int(r, 2, 3), k = rnd(r) * 90;
   // 手前から見える所に、隣り合う破片を並べる。残りは割れていない胴
   const wide = Array.from({ length: loose }, () => 0.13 + rnd(r) * 0.08);
   const from = 0.62 + rnd(r) * 0.12, edges = [from];
@@ -72,6 +72,12 @@ function shatter(sh: Shape, r: HasRng): Broken {
   const c = 1 + int(r, 0, loose - 2 < 0 ? 0 : loose - 2), [s0, t0] = [seam(c, depth[c]!), depth[c]!];
   const hair = (from: number, to: number): Line => Array.from({ length: 24 }, (_, j) => { const y = from + ((to - from) * j) / 23; return [s0 + fbm(y * 4, k, 21, 3) * 0.06 * y, t0 - y * 0.17] as const; });
   paths.push({ patch: 0, line: hair(0, 1) });
+  // 大きく割れた時は、残った破片の中へも、細い入が枝分かれする
+  if (many) {
+    const m = many >> 1, bend = (u: number, q: number, z: number) => fbm(u * 3.2 + z, k, q, 3) * 0.1 * Math.sin(Math.PI * Math.min(1, u * 0.9)), pen = (i: number, a: readonly [number, number], b: readonly [number, number], q: number) => (u: number) => [i, lerp(a[0], b[0], u) + bend(u, q, 0), lerp(a[1], b[1], u) + bend(u, q, 9)] as const, line = (f: (u: number) => readonly [number, number, number]): Line => Array.from({ length: 26 }, (_, j) => at(...f(j / 25)));
+    // 二本めは、一本めの途中から分かれる
+    const up = pen(m, [0.52, 0], [0.7, 0.66], 31), [, fx, fy] = up(0.42); for (const l of [up, pen(m, [fx, fy], [0.24, 0.7], 32), pen(m + 1, [0, 0.52], [0.5, 0.3], 33), pen(m - 1, [1, 0.6], [0.5, 0.44], 34)]) paths.push({ patch: 0, line: line(l) });
+  }
   return { shape: sh, kind: 'ceramic', body: body.done(), pieces, paths, run: hair(1, 1.9) };
 }
 
@@ -109,9 +115,10 @@ function motif(sh: Shape, r: HasRng): Broken {
   return { shape: sh, kind: 'lacquer', body: whole(sh), pieces: [], paths };
 }
 
-export function breakUp(form: FormId, seed: number): Broken {
+/** many は破片の数。語りの場面のように、大きく割れた姿が要る時だけ決めて渡す */
+export function breakUp(form: FormId, seed: number, many?: number): Broken {
   const sh = shapeOf(form), r: HasRng = { rng: (seed ^ 0x51ab) | 0 }, kind = kindOf(form);
-  if (kind === 'ceramic') return shatter(sh, r);
+  if (kind === 'ceramic') return shatter(sh, r, many);
   if (kind === 'scroll') return tears(sh, r);
   if (kind === 'screen') return rips(sh, r);
   if (kind === 'lacquer') return motif(sh, r);

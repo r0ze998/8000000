@@ -38,6 +38,7 @@ export function Rig() {
   }, [gl, near, look]);
 
   useFrame(({ clock }, dt0) => {
+    if (store.tale && store.lit) { k.current = 1; return; } // 語りの間は、舞台の側が目を運ぶ。幕が開いた時には、もう店の中に着いている
     const dt = Math.min(0.05, dt0), t = clock.elapsedTime, c = camera as THREE.PerspectiveCamera, moving = settings().motion, tall = size.width / size.height;
     if (view === 'photo') {
       reel.t += dt; const g = reel.t, r = hand.reach * (tall < 1 ? 1 / Math.max(0.55, tall) : 1); lower.current += ((store.hud && !store.recording ? (tall < 1 ? 0.42 : 0.24) : 0.04) - lower.current) * Math.min(1, dt * 4);

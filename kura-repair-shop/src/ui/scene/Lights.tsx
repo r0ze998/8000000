@@ -9,7 +9,7 @@ import { relight } from './Room';
 import { BENCH, FAIR, GUEST, HOURS, MARKET, ROOM, SALE, air, mixHour, sky } from './places';
 
 type Panel = [w: number, h: number, x: number, y: number, z: number, color: number, power: number];
-function bake(gl: THREE.WebGLRenderer, wall: number, floor: number, panels: Panel[]): THREE.Texture {
+export function bake(gl: THREE.WebGLRenderer, wall: number, floor: number, panels: Panel[]): THREE.Texture {
   const s = new THREE.Scene(), gen = new THREE.PMREMGenerator(gl), trash: { dispose: () => void }[] = [];
   const box = (w: number, h: number, d: number, p: [number, number, number], m: THREE.Material) => { const g = new THREE.BoxGeometry(w, h, d), o = new THREE.Mesh(g, m); o.position.set(...p); s.add(o); trash.push(g, m); };
   box(20, 14, 20, [0, 3, 0], new THREE.MeshBasicMaterial({ color: wall, side: THREE.BackSide })); box(20, 0.2, 20, [0, -3.4, 0], new THREE.MeshBasicMaterial({ color: floor }));
@@ -42,6 +42,7 @@ export function Lights() {
   const tick = useRef({ sun: 9, hand: 9, n: 0, sunAt: -9, handAt: -9, key: '', still: 0 });
   useFrame((_, dt) => {
     if (sky.k < 1) sky.k = Math.min(1, sky.k + dt / 2.4);
+    if (store.tale && store.lit) { sun.current!.intensity = hemi.current!.intensity = 0; sun.current!.shadow.autoUpdate = hand.current!.shadow.autoUpdate = false; return; } // 語りの舞台は、自分の灯りを持つ
     const w = store.today.weather, goal = { rain: w === 'rain' ? 1 : 0, sun: w === 'rain' ? 0.1 : w === 'cloud' ? 0.5 : 1 }, ease = Math.min(1, dt * 1.6); air.rain += (goal.rain - air.rain) * ease; air.sun += (goal.sun - air.sun) * ease; air.glow = Math.min(1, Math.max(0, mixHour((h) => h.lamp) * 0.9 - 0.2) + air.rain * 0.22);
     const now = sky.k > 0.5 ? sky.to : sky.from;
     // 雨の夕方は、西日の代わりに青い暮れ方の空を映す

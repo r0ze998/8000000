@@ -73,7 +73,7 @@ export function App() {
   }, []);
   if (!hasGl) return <NoGl />;
   return (
-    <div className={`app is-${st.view}${st.mode === 'title' ? ' is-title' : ''}`}>
+    <div className={`app is-${st.view}${st.mode === 'title' ? ' is-title' : ''}${st.tale ? ' is-tale' : ''}`}>
       {st.ready ? <Guard><Stage /></Guard> : null}
       {!st.ready && <div className="load"><h1 lang="ja">蔵の修理屋</h1><p>{t('loading')}</p><div role="progressbar" aria-valuenow={Math.round(st.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('loading')}><i style={{ width: `${st.progress * 100}%` }} /></div></div>}
       {st.ready && (st.hud ? <div className="ui"><Hud /></div> : <button type="button" className="unhide" aria-label={t('hudBack')} onClick={() => st.toggleHud()} />)}

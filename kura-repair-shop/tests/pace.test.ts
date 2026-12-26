@@ -12,8 +12,7 @@ describe('描く間合い', () => {
     expect(run(60, 'full')).toBeCloseTo(60, 0); expect(run(120, 'full')).toBeCloseTo(60, 0); expect(run(60, 'calm')).toBeCloseTo(30, 0);
   });
   it('刻みが少し揺れても、枚数は変わらない', () => { expect(run(60, 'full', 4, 2)).toBeGreaterThan(58); expect(Math.abs(run(60, 'calm', 4, 2) - 30)).toBeLessThan(2); expect(Math.abs(run(120, 'full', 4, 1.2) - 60)).toBeLessThan(3); });
-  it('絵が隠れている間は、一秒に二三枚', () => { expect(run(60, 'rest')).toBeLessThanOrEqual(3); expect(run(60, 'rest')).toBeGreaterThan(1.5); });
-  it('触れれば滑らかに、離れてしばらくすれば静かに戻る', () => { const p = new Pace(); expect(p.mode(0, false)).toBe('calm'); p.stir(100, 500); p.stir(200, 100); expect(p.mode(550, false)).toBe('full'); expect(p.mode(601, false)).toBe('calm'); expect(p.mode(300, true)).toBe('rest'); });
+  it('触れれば滑らかに、離れてしばらくすれば静かに戻る', () => { const p = new Pace(); expect(p.mode(0)).toBe('calm'); p.stir(100, 500); p.stir(200, 100); expect(p.mode(550)).toBe('full'); expect(p.mode(601)).toBe('calm'); });
 });
 describe('遅い機械での加減', () => {
   it('間に合っていれば、何も減らさない', () => { const g = play(new Governor(), 20, 'full', 8, 4); expect([g.k, g.trim]).toEqual([1, 0]); expect(play(new Governor(), 20, 'calm', 20, 10).k).toBe(1); });

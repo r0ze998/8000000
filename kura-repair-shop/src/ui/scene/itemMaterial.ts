@@ -17,12 +17,24 @@ uniform vec4 uMarkUv;
 uniform sampler2D uClues; uniform vec4 uClueUv[3]; uniform vec2 uClueCell[3]; uniform vec3 uClueOn, uClueSeen; uniform float uClueGlow;
 varying vec3 vObj; varying vec3 vObjN; varying float vWall;
 float kLine, kDirt, kGloss, kCoatR; vec3 kGlow;
+#ifdef TALE
+/* 語りの場面：漆の進み・金の進み・割れ目の見え方・金を渡る照り。順は uZone に入っている（R 漆・G 金） */
+uniform vec4 uFront;
+#endif
+vec4 kMask(vec2 uv){ vec4 m=texture2D(uMask,uv);
+  #ifdef TALE
+  vec2 q=texture2D(uZone,uv).rg; m.g=(1.-smoothstep(.25,1.65,(1.-m.g)*4.))*smoothstep(q.r-.004,q.r+.008,uFront.x); m.b=smoothstep(q.g-.02,q.g+.06,uFront.y);
+  #endif
+  return m; }
 vec3 kDet(float s){ vec3 w=pow(abs(vObjN)+.001,vec3(4.)); w/=w.x+w.y+w.z; vec3 p=vObj*s; return texture2D(uDetail,p.zy).rgb*w.x+texture2D(uDetail,p.xz).rgb*w.y+texture2D(uDetail,p.xy).rgb*w.z; }
 float kEdge(float g,float n){ return smoothstep(.33,.47,g+(n-.5)*.05); }
 /* 汚れの縁を、細かな粒で崩す。粗いマスクでも、際がぼけない */
 float kGrime(float d,float n){ return smoothstep(n*.5,n*.5+.28,d*1.12-.04); }
 float kH(vec2 uv,float n){
-  vec4 m=texture2D(uMask,uv); vec4 s=texture2D(uMap2,uv);
+  vec4 m=kMask(uv); vec4 s=texture2D(uMap2,uv);
+  #ifdef TALE
+  s.r*=uFront.z;
+  #endif
   #if KIND==0
     float pit=uCauseK>.5&&uCauseK<1.5?texture2D(uZone,uv).g*(1.-smoothstep(.2,.6,m.g))*(1.-vWall)*(.85+.3*n):0.;
     return -.016*pit+ kGrime(m.r,n)*(.006+.006*n)+.011*smoothstep(.12,1.,m.g)*(1.-vWall)-.004*smoothstep(.86,.97,s.r)*(1.-m.g);
@@ -38,7 +50,10 @@ vec3 kBump(vec3 n,float hx,float hy,float face){ vec3 dx=dFdx(-vViewPosition),dy
 `;
 /** 色と、後で使う値を決める */
 const COLOR = /* glsl */ `
-vec4 mk=texture2D(uMask,vMapUv); vec4 st=texture2D(uMap2,vMapUv);
+vec4 mk=kMask(vMapUv); vec4 st=texture2D(uMap2,vMapUv);
+#ifdef TALE
+st.r*=uFront.z;
+#endif
 vec3 det=kDet(1.7), det2=kDet(6.); float grain=det.r*.6+det2.r*.4;
 kLine=0.; kDirt=0.; kGloss=0.; kCoatR=.04; kGlow=vec3(0.);
 float seam=smoothstep(.9,.97,st.r);
@@ -120,6 +135,10 @@ float kMetal=0., kRough=-1.;
   #if KIND==0
     float gilt=step(3.5,uStep)*smoothstep(.25,.75,mk.b+(grain-.5)*.35);
     kRough=uStep<2.5?.07:mix(.55,.2,uStep>3.5?1.:sand);
+    #ifdef TALE
+    /* 金の下に引く、弁柄を混ぜた赤い漆。蒔くまでは濡れて光る。粉の着いたばかりの際は明るい */
+    ur=vec3(.115,.011,.006); kRough=mix(.06,.2,gilt); { vec2 q=texture2D(uZone,vMapUv).rg; float e=(uFront.y-q.g)/.05, w=fract(q.r-uFront.w+.5)-.5; kGlow+=vec3(1.,.6,.2)*L*gilt*(step(uFront.y,1.1)*.7*exp(-e*e)+step(.001,uFront.w)*.42*exp(-w*w*(w>0.?2600.:120.))*(.6+.8*det2.b)); }
+    #endif
   #else
     float gilt=1.; kRough=.3;
   #endif
@@ -179,7 +198,7 @@ const NORMAL = /* glsl */ `
   float sp=kLine*kMetal; if(sp>0.){ vec3 j=vec3(det2.b-.5,kDet(9.).b-.5,det2.r-.5); normal=normalize(normal+j*.62*sp); } }
 `;
 
-export type ItemUniforms = Record<'uZone' | 'uCauseK' | 'uPastK' | 'uFirm' | 'uStage' | 'uWorn' | 'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandTone' | 'uLeft' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uMicro' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow', THREE.IUniform>;
+export type ItemUniforms = Record<'uZone' | 'uCauseK' | 'uPastK' | 'uFirm' | 'uStage' | 'uWorn' | 'uMask' | 'uMap2' | 'uDetail' | 'uMark' | 'uStep' | 'uTime' | 'uGuide' | 'uHandTone' | 'uLeft' | 'uHandR' | 'uMarkOn' | 'uCoat' | 'uMicro' | 'uRich' | 'uDone' | 'uLine' | 'uHand' | 'uClay' | 'uMarkUv' | 'uClues' | 'uClueUv' | 'uClueCell' | 'uClueOn' | 'uClueSeen' | 'uClueGlow' | 'uFront', THREE.IUniform>;
 const COAT: Record<FormId, [number, number]> = { raku: [0.35, 0.3], shino: [0.45, 0.22], seiji: [0.85, 0.05], imari: [1, 0.03], bizen: [0, 0.5], sansui: [0, 1], sho: [0, 1], natsume: [1, 0.03], kinrinji: [1, 0.04], wan: [1, 0.05], tetsubin: [0, 1], kodo: [0, 1], ninsei: [0.7, 0.1], kenzan: [0.4, 0.22], byobu: [0, 1] };
 const CLAY: Partial<Record<FormId, number>> = { raku: 0x6b4a36, shino: 0xb59a78, seiji: 0x9b958a, imari: 0xe4e0d6, bizen: 0x6e4230, ninsei: 0xc9b79a, kenzan: 0xa98d6a };
 /** 近づいたときだけ見える、肌の粒の深さ */
@@ -202,7 +221,7 @@ export class ItemMaterial extends THREE.MeshPhysicalMaterial {
       uZone: { value: BLANK }, uCauseK: { value: 0 }, uPastK: { value: 0 }, uFirm: { value: 0 }, uStage: { value: 0 }, uWorn: { value: 0 },
       uMask: { value: mask }, uMap2: { value: map2 }, uDetail: { value: tile('detail').map }, uMark: { value: markTex(form) }, uStep: { value: 0 }, uTime: { value: 0 }, uGuide: { value: 0 }, uHandR: { value: 0 }, uHandTone: { value: 0 }, uLeft: { value: 0 }, uMarkOn: { value: 0 },
       uCoat: { value: cc }, uMicro: { value: MICRO[form] ?? 0 }, uRich: { value: 0 }, uDone: { value: 0 }, uLine: { value: new THREE.Color(LINE_COLOR.gold) }, uHand: { value: new THREE.Vector3() }, uClay: { value: new THREE.Color(CLAY[form] ?? 0x888888) }, uMarkUv: { value: new THREE.Vector4(...mark) },
-      uClues: { value: clueTex(kindOf(form)) }, uClueUv: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uClueCell: { value: [0, 1, 2].map(() => new THREE.Vector2()) }, uClueOn: { value: new THREE.Vector3() }, uClueSeen: { value: new THREE.Vector3() }, uClueGlow: { value: 0 },
+      uClues: { value: clueTex(kindOf(form)) }, uClueUv: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uClueCell: { value: [0, 1, 2].map(() => new THREE.Vector2()) }, uClueOn: { value: new THREE.Vector3() }, uClueSeen: { value: new THREE.Vector3() }, uClueGlow: { value: 0 }, uFront: { value: new THREE.Vector4(1.1, 1.2, 1, 0) },
     };
     if (share) this.u = { ...share, uClay: this.u.uClay, uMicro: this.u.uMicro, uClueOn: { value: new THREE.Vector3() }, uMarkOn: { value: 0 } };
     this.defines = { ...this.defines, KIND: kind, ...(form === 'kodo' ? { BRONZE: '' } : {}), ...(screen ? { SCREEN: '' } : {}) };
