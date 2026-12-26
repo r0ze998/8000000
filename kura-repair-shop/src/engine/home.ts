@@ -72,7 +72,7 @@ export const UNMENDED: L = l('……そうですか。ほな、しもときま�
 /* ---- 蔵 ---- */
 /** 蔵に残した数で開く、店の格 */
 export const VAULT_STEPS: readonly { at: number; name: L; note: L }[] = [
-  { at: 1, name: l('店の一枚目', 'The First Piece'), note: l('ここから、店の歴史が始まる', 'The history of the shop starts here') },
+  { at: 1, name: l('店の一点目', 'The First Piece'), note: l('ここから、店の歴史が始まる', 'The history of the shop starts here') },
   { at: 3, name: l('見せてもらえる店', 'A Shop Worth a Visit'), note: l('蔵の品を見に来る人がいて、夕方の客が1人増える', 'People come to see the storehouse: one more evening visitor') },
   { at: 6, name: l('任せられる店', 'A Shop to Trust'), note: l('仕事が並んでいるので、修理代が1割上がる', 'Your work speaks for itself: repair fees rise by a tenth') },
   { at: 9, name: l('名品の集まる店', 'Where Fine Things Gather'), note: l('名のある品の話が、よう舞い込む', 'Word of celebrated pieces reaches you more often') },

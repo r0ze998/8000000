@@ -4,7 +4,7 @@ import { ROWS } from './clues';
 import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINISH_STEP, FORMS, GOODS, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
 import { BACK_AFTER, HOME, UNMENDED, vaultRank, wantsBright, wornOf } from './home';
 import { chance, int, pick, shuffle, weighted } from './rng';
-import { DRY_GAIN, DRY_NEED, EXTRAS, LIFTS, needOf, nowOf, restAfter, restKind, traceOf, vain } from './route';
+import { DRY_GAIN, DRY_NEED, EXTRAS, needOf, nowOf, restAfter, restKind, traceOf, vain } from './route';
 import { RARE_RATE, appraise, gradeOf } from './score';
 import { CASES, CASE_IDS, endOf } from './story';
 import type { CaseId, ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Tier, Truth, Way } from './types';
@@ -90,10 +90,12 @@ function callClient(s: GameState) {
   const forms = GOODS.filter((f) => CLIENTS[client].ask[kindOf(f)]), form = pick(s, forms);
   place(s, freshItem(s, form, { mark: false, truth: truthOf(s, 0.06) }), { story: null, client, want: wantOf(client, form), fee: round(FORMS[form].value * (0.18 + int(s, 0, 7) / 100) * CLIENTS[client].purse), due: s.day + 2 });
 }
-/** 納めた品が、使われた姿で帰ってくる。一日に一つ。物語の品は、継ぎが浮いたときだけ */
+/** 納めた品が、使われた姿で帰ってくる。一日に一つ。浮いた継ぎと燻んだ銀は必ず来て、ただ見せに来るのは一人一度だけ */
 function callBack(s: GameState) {
   const busy = new Set(s.orders.filter((o) => o.state === 'open' || o.state === 'waiting').map((o) => o.client));
-  const c = s.sent.find((k) => !k.back && s.day >= k.day + BACK_AFTER && !busy.has(k.client) && (!k.story || k.flaws.some((f) => LIFTS.has(f)))); if (!c) return;
+  // もう顔を見せた人の、変わりのない品は、控えを閉じる
+  for (const k of s.sent) if (!k.back && wornOf(k) === 'use' && s.orders.some((o) => o.client === k.client && o.back !== null)) { k.back = true; k.mask = null; }
+  const c = s.sent.find((k) => !k.back && s.day >= k.day + BACK_AFTER && !busy.has(k.client)); if (!c) return;
   const worn = wornOf(c); c.back = true;
   place(s, freshItem(s, c.form, { seed: c.seed, name: c.name, mark: false, truth: { ...c.truth }, read: { ...c.truth }, seen: [...ROWS], tried: [...ROWS], did: [...c.did], old: c.old, step: c.step, mask: c.mask, finish: c.finish, home: true, worn }), { back: c.id, story: null, client: c.client, want: c.finish, fee: worn === 'tarnish' ? 300 : 0, due: s.day + 2 });
   // 控えの絵は、品に渡したら要らない

@@ -97,12 +97,12 @@ export function ShelfPanel() {
   return (
     <aside className="panel shelf-panel">
       <h2>{t('shelfHead')}<small>{shown.length} / {shelfSize(g)}</small></h2>
+      <button type="button" className="plain to-vault" data-vault onClick={() => st.go('vault')}>{t('vaultGo')}<b>{g.vault.length}/{GOODS.length}</b></button>
       {!shown.length && !stock.length && <p>{t('shelfNone')}</p>}
       <ul className="goods">{shown.map((i) => <Good key={i.id} i={i} on={sel === i} />)}</ul>
       {stock.length > 0 && <><h3>{t('stock')}</h3><ul className="goods">{stock.map((i) => <Good key={i.id} i={i} on={sel === i} />)}</ul></>}
       {sel && <div className="tiers">{(Object.keys(TIERS) as Tier[]).map((k) => <button type="button" key={k} data-tier={k} className={sel.shelf?.tier === k ? 'on' : ''} disabled={!sel.shelf && full} onClick={() => { if (st.send({ c: 'shelve', item: sel.id, tier: k })) sfx.peg(); }}><b>{say(TIERS[k].label)}</b><span>{yen(priceOf(sel, k))}</span><small>{t('odds')} {Math.round(saleOdds(g, sel, k) * 100)}%</small></button>)}
-        {sel.shelf && <button type="button" className="plain" onClick={() => st.send({ c: 'unshelve', item: sel.id })}>{t('take')}</button>}{!sel.shelf && full && <p>{t('full')}</p>}<button type="button" className="plain keep" data-store title={t('vaultPutNote')} onClick={() => st.keepIn(sel.id)}>{t(g.vault.some((v) => v.form === sel.form) ? 'vaultSwap' : 'vaultPut')}</button><small className="block">{t('vaultPutNote')}</small></div>}
-      <button type="button" className="plain to-vault" data-vault onClick={() => st.go('vault')}>{t('vaultGo')}<b>{g.vault.length}/{GOODS.length}</b></button>
+        {sel.shelf && <button type="button" className="plain" onClick={() => st.send({ c: 'unshelve', item: sel.id })}>{t('take')}</button>}{!sel.shelf && full && <p>{t('full')}</p>}<button type="button" className="plain keep" data-store onClick={() => st.keepIn(sel.id)}>{t(g.vault.some((v) => v.form === sel.form) ? 'vaultSwap' : 'vaultPut')}</button><small className="block">{t('vaultPutNote')}</small></div>}
     </aside>
   );
 }

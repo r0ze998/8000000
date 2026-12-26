@@ -3,7 +3,7 @@ import { N, texelAt } from '../src/craft/atlas';
 import { workStep } from '../src/craft/robot';
 import { CARRY, Session, TOOLS } from '../src/craft/session';
 import { normalAt, uvOf, type V3 } from '../src/craft/surface';
-import type { FormId, StepId, ToolId } from '../src/engine';
+import { STEPS, kindOf, readTrace, type FormId, type StepId, type ToolId } from '../src/engine';
 
 const gear = { brush: false, fude: false };
 /** その工程まで進めた、手をつける前の品 */
@@ -56,4 +56,9 @@ describe('破片と、やり残し', () => {
   it.each([['seiji', 'urushi', 'fude'], ['tetsubin', 'tea', 'cloth']] as const)('%s の %s：手をつけない所は、次へ進んでも仕上がらない', (f, step, tool) => {
     const s = at(f, step); expect(TOOLS[step]).toContain(tool); const c = step === 'urushi' ? 1 : 2, was = sum(s, c); s.close(); const full = at(f, step); workStep(full, 'careful'); full.close(); expect(sum(s, c) - was).toBeLessThan((sum(full, c) - was) * 0.1);
   });
+});
+describe('帰ってきた品の手入れ', () => {
+  it('浮いた継ぎも、燻んだ銀も、手を入れるまでは進まず、直せば戻る', () => {
+    for (const [form, worn] of [['raku', 'open'], ['ninsei', 'tarnish'], ['tetsubin', 'open']] as const) { const s = new Session(form, 42, STEPS[kindOf(form)].length, null, undefined, readTrace(`blow/none///care/${worn}`)); const far = new Session(form, 42, s.step, null, s.raw(), s.trace); expect(far.progress(), form).toBeLessThan(0.05); expect(s.now).toBe('care'); expect(s.progress(), form).toBeLessThan(0.05); workStep(s, 'careful'); expect(s.progress()).toBeGreaterThan(0.9); const j = s.judge(); expect((j.clean + j.precise + j.patina) / 3).toBeGreaterThan(85); }
+  }, 30000);
 });

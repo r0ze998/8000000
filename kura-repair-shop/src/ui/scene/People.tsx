@@ -34,7 +34,7 @@ function Person({ id, mood, leaving, gone, at }: { at: P3; id: ClientId; mood: M
 /** 話のはじめは案じ顔の人もいる。納めたあとは、縁の動きがそのまま顔に出る */
 const moodOf = (bond: number): Mood => (bond > 0 ? 'glad' : bond < 0 ? 'sad' : 'calm');
 export function People({ at = GUEST }: { at?: P3 }) {
-  const who = useSel((s): ClientId | null => (s.phase === 'evening' ? s.game?.visits[s.visit]?.client ?? null : s.view === 'photo' ? null : s.thanks ? s.thanks.client : s.guest?.client ?? null)), mood = useSel((s): Mood => { if (s.phase === 'evening') { const v = s.game?.visits[s.visit]; return v?.bought ? 'glad' : 'calm'; } return s.thanks ? moodOf(s.thanks.bond) : s.guest?.story ? 'worry' : 'calm'; });
+  const who = useSel((s): ClientId | null => (s.phase === 'evening' ? s.game?.visits[s.visit]?.client ?? null : s.view === 'photo' ? null : s.thanks ? s.thanks.client : s.guest?.client ?? null)), mood = useSel((s): Mood => { if (s.phase === 'evening') { const v = s.game?.visits[s.visit]; return v?.bought ? 'glad' : 'calm'; } return s.thanks ? moodOf(s.thanks.bond) : s.guest?.story || (s.guest && s.guest.back !== null && s.game?.items.find((i) => i.id === s.guest!.item)?.worn === 'open') ? 'worry' : 'calm'; });
   const [line, setLine] = useState<{ id: ClientId; key: number; leaving: boolean }[]>([]), n = useRef(0);
   useEffect(() => { setLine((q) => { const rest = q.map((p) => ({ ...p, leaving: true })).slice(-1); return who ? [...rest, { id: who, key: ++n.current, leaving: false }] : rest; }); }, [who]);
   return <>{line.map((p) => <Person key={p.key} at={at} id={p.id} mood={p.leaving ? 'calm' : mood} leaving={p.leaving} gone={() => setLine((q) => q.filter((x) => x.key !== p.key))} />)}</>;

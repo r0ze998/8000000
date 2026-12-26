@@ -34,9 +34,11 @@ function room(k: Kit) {
   // 窓の鉄格子
   for (let i = 0; i < 5; i++) k.bar(iron, [12.9, 10.2, -5.2 + i * 0.8], [12.9, 13.2, -5.2 + i * 0.8], 0.08); for (const y of [10, 13.4]) k.box(wood, [0.5, 0.35, 4.4], [13, y, -3.6]); for (const z of [-5.7, -1.5]) k.box(wood, [0.5, 3.6, 0.35], [13, 11.7, z]);
 }
+/** 長い名は、真ん中あたりの切れ目で二行に */
+function lines(t: string): string[] { if (t.length <= 14) return [t]; const cut = [...t.matchAll(/ |・|(?=「)/g)].map((m) => m.index).filter((i) => i > 0).sort((a, b) => Math.abs(a - t.length / 2) - Math.abs(b - t.length / 2))[0]; return cut ? [t.slice(0, cut).trim(), t.slice(cut).trim()] : [t]; }
 /** 名札。空いた枠では、薄い字で待つ */
 function Name({ text, p, on }: { text: string; p: P3; on: boolean }) {
-  const m = useMemo(() => new THREE.MeshStandardMaterial({ map: paperTag([text], { w: 384, h: 92, size: text.length > 16 ? 26 : text.length > 9 ? 34 : 46, ink: on ? '#1d1713' : '#9a8a70' }), roughness: 0.95 }), [text, on]); useEffect(() => () => { m.map!.dispose(); m.dispose(); }, [m]);
+  const m = useMemo(() => new THREE.MeshStandardMaterial({ map: paperTag(lines(text), { w: 384, h: 92, size: text.length > 14 ? 34 : text.length > 9 ? 36 : 46, ink: on ? '#1d1713' : '#9a8a70' }), roughness: 0.95 }), [text, on]); useEffect(() => () => { m.map!.dispose(); m.dispose(); }, [m]);
   return <mesh material={m} position={p as [number, number, number]} rotation-x={-0.16}><boxGeometry args={[2.5, 0.6, 0.03]} /></mesh>;
 }
 export function Kura() {
@@ -53,7 +55,7 @@ export function Kura() {
       {[...PLACE].map(([f, p]) => { const v = g.vault.find((q) => q.form === f), on = !!v && st.chosen === v.id, hang = flat(f);
         return <group key={f}>{v && <group position={[p[0], p[1] + (hang ? 0 : 0.1), p[2]]}><ItemView item={v} scale={hang ? 1.85 : SIZE[f] ?? 2.05} richGold={st.has('gold')} onClick={() => { st.chosen = on ? null : v.id; sfx.pick(); st.poke(); }} />{on && !hang && <mesh rotation-x={-Math.PI / 2} position-y={0.05}><ringGeometry args={[1.42, 1.5, 56]} /><meshBasicMaterial color={0xffc873} transparent opacity={0.85} /></mesh>}</group>}<Name text={say(FORMS[f].label)} on={!!v} p={hang ? [p[0], 2.6, WALL + 0.5] : [p[0], p[1] - 0.2, WALL + 3.5]} /></group>; })}
       <Lamp p={[-10.8, 0.1, 7]} power={0.9} light={false} /><Lamp p={[11.8, 0.1, -3]} power={0.9} light={false} />
-      <pointLight position={[-5, 11.5, 3]} color={0xffd9a6} intensity={420} distance={40} decay={2} /><pointLight position={[7, 10, 5]} color={0xffe8cc} intensity={300} distance={40} decay={2} />
+      <pointLight position={[-5, 11, 7]} color={0xffd9a6} intensity={250} distance={40} decay={2} /><pointLight position={[7, 10, 5]} color={0xffe8cc} intensity={300} distance={40} decay={2} />
     </group>
   );
 }

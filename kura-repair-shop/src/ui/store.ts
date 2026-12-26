@@ -1,7 +1,7 @@
 /** 画面の状態。engine に操作を送り、結果をどこにどう見せるかを決める。ルールは持たない */
 import { useSyncExternalStore } from 'react';
 import {
-  CASES, FINISHES, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS,
+  CASES, FINISHES, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, furoSize, inFuro, restAfter,
   type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId,
 } from '../engine';
 import { pack } from '../craft/codec';
@@ -94,7 +94,12 @@ class Store {
 
   /* ---- 保存 ---- */
   saved(): GameState | null { try { const s = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as GameState | null; return s && s.version === STATE_VERSION ? s : null; } catch { return null; } }
-  private save() { if (this.mode !== 'play' || !this.game) return; try { localStorage.setItem(SAVE, JSON.stringify(this.game)); } catch { /* 保存できなくても遊べる */ } }
+  private save() {
+    const g = this.game; if (this.mode !== 'play' || !g) return;
+    // 入りきらないときは、もう見せ終えた品の手跡から手放す
+    const thin = (): GameState => ({ ...g, sent: g.sent.map((k) => ({ ...k, mask: null })), keeps: g.keeps.map((k) => (k.told && k.story !== 'byobu' ? { ...k, mask: null } : k)) });
+    for (const make of [() => g, thin]) try { localStorage.setItem(SAVE, JSON.stringify(make())); return; } catch { /* 保存できなくても遊べる */ }
+  }
 
   /* ---- 出入り ---- */
   private clear() { this.trip = null; this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.offer = null; this.loupe = false; this.photo = null; this.hud = true; this.finish = null; this.toasts = []; this.thanks = null; this.early = null; this.letter = null; this.pages = []; this.page = 0; rubStop(); }
@@ -215,7 +220,10 @@ class Store {
   /** 乾きを待たずに進める */
   hurry() { const i = this.early; if (i) void this.work(i); }
   try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], tried: [], rare: false, read: {}, did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
-  private enter() { const s = this.session!; this.tool = this.kit[0] ?? 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1 }; }
+  private enter() { const s = this.session!; this.tool = this.kit[0] ?? 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1 };
+    // 漆を引いてから断らない。始める前に、漆風呂の空きを伝える
+    if (this.mode === 'play' && this.game && this.item && s.now && restAfter(s.now) === 'urushi' && inFuro(this.game).filter((q) => q.id !== this.item!.id).length >= furoSize(this.game)) this.toast(t('furoFull'), 'bad');
+  }
   /** いまの工程で使う道具 */
   get kit(): readonly ToolId[] { const s = this.session; return s?.now ? toolsOf(s.now, s.kind, s.trace) : []; }
   hold(tool: ToolId) {
@@ -232,7 +240,7 @@ class Store {
   /** 画面を離れるときの控え。作業は続けられる */
   hide() { this.stash(); }
   advance() {
-    const s = this.session, i = this.item; if (!s || !i || !s.now || this.meter.p < 0.5) return;
+    const s = this.session, i = this.item; if (!s || !i || !s.now || this.resting || this.meter.p < 0.5) return;
     const step = s.now, marks = s.judge(), finish = this.finish ?? undefined;
     // 進められないときは、品に手を付ける前に断る。漆風呂がいっぱい、など
     if (this.mode === 'play') { const no = apply(this.game!, { c: 'work', item: i.id, step, marks, finish, mask: '' }).error; if (no) { sfx.no(); this.toast(say(no), 'bad'); return; } }

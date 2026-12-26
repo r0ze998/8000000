@@ -107,7 +107,7 @@ export class Session {
     }
     const fitAt = STEPS[this.kind].findIndex((s) => s === 'fit' || s === 'jiku');
     this.shards = this.broken.pieces.map((p) => ({ home: p.home, placed: fitAt >= 0 && step > fitAt, off: 0, lean: [0, 0, 0] }));
-    if (trace && !this.r1) this.r1 = this.left();
+    if (trace && !this.r1) this.r1 = this.left(); if (trace?.worn === 'open' && this.now === 'care') this.held = this.along((k) => this.mask[k + 1]! > 90);
   }
   /** 別のスレッドから渡せる、式を含まない中身 */
   raw(): Raw { const { shape: _s, ...broken } = this.broken; return { broken, atlas: this.atlas, mask: this.mask, map: this.map, near: this.near, samples: this.samples, r0: this.r0, hairAt: this.hairAt, zone: this.zone, chip: this.chip, r1: this.r1 }; }
@@ -206,9 +206,11 @@ export class Session {
   /** 使われて変わった姿にする。継ぎが口を開け、銀が燻み、鉄は錆を呼ぶ */
   private use() {
     const m = this.mask, { px, py, pz } = this.atlas, w = this.trace!.worn, k = (this.seed % 71) * 1.3;
-    for (let i = 0; i < N * N; i++) { const q = i * 4, n = noise(px[i]! * 3.4 + k, py[i]! * 3.4, pz[i]! * 3.4); if (w === 'tarnish') { if (m[q + 1]! > 70) m[q] = 255 * clamp01(0.75 + 0.3 * n); } else if (w === 'use') { /* 手の当たる所から金が減り、下の漆の赤が覗く */ if (m[q + 1]! > 70) m[q + 2] = Math.min(m[q + 2]!, 255 * (1 - 0.8 * smooth(0.12, 0.42, n + 0.25 * noise(px[i]! * 30, py[i]! * 30, pz[i]! * 30)))); } else if (w === 'open') { if (this.kind === 'metal') m[q] = Math.max(m[q]!, 255 * smooth(0.18, 0.42, n)); else if (m[q + 1]! > 40 && n > 0.02) m[q + 1] = m[q + 2] = 0; } }
+    for (let i = 0; i < N * N; i++) { const q = i * 4, n = noise(px[i]! * 3.4 + k, py[i]! * 3.4, pz[i]! * 3.4); if (w === 'tarnish') { if (m[q + 1]! > 70) m[q] = 255 * clamp01(0.75 + 0.3 * n); } else if (w === 'use') { /* 手の当たる所から金が減り、下の漆の赤が覗く */ if (m[q + 1]! > 70) m[q + 2] = Math.min(m[q + 2]!, 255 * (1 - 0.8 * smooth(0.12, 0.42, n + 0.25 * noise(px[i]! * 30, py[i]! * 30, pz[i]! * 30)))); } else if (w === 'open') { if (this.kind === 'metal') m[q] = Math.max(m[q]!, 255 * smooth(0.18, 0.42, n)); else if (m[q + 1]! > 40 && n > -0.1) m[q + 1] = m[q + 2] = 0; } }
     this.r1 = this.sum(0);
   }
+  /** 帰ってきたとき、まだ持ちこたえていた継ぎの割合 */
+  private held = 0;
   private layDirt() {
     const { px, py, pz, ny, patch } = this.atlas, k = (this.seed % 89) * 2.3, m = this.mask, kind = this.kind;
     for (let i = 0; i < N * N; i++) {
@@ -376,7 +378,7 @@ export class Session {
       case 'katame': { let on = 0, all = 0; for (let i = 0; i < N * N; i++) if (z![i * 2 + 1]! > 90) { all += a.area[i]!; if (m[i * 4 + this.soak]! > 110) on += a.area[i]!; } return clamp01(on / (all || 1) / 0.93); }
       case 'tome': { let on = 0, all = 0; for (let j = this.hairAt; j < this.samples.length; j++) { all++; if (m[this.samples[j]! * 4 + 1]! > 90) on++; } return clamp01(on / (all || 1) / 0.97); }
       case 'koku': { let on = 0; for (const i of this.chip) if (m[i * 4 + 1]! > 90) on++; return clamp01(on / (this.chip.length || 1) / 0.95); }
-      case 'care': return this.trace?.worn === 'open' && this.kind !== 'metal' ? clamp01(this.along((k) => m[k + 1]! > 90) / 0.985) : clamp01((1 - this.sum(0) / (this.r1 || 1)) / 0.96);
+      case 'care': return this.trace?.worn === 'open' && this.kind !== 'metal' ? clamp01((this.along((k) => m[k + 1]! > 90) - this.held) / Math.max(0.01, 0.985 - this.held)) : clamp01((1 - this.sum(0) / (this.r1 || 1)) / 0.96);
       case 'dust': case 'stain': case 'polish': case 'rust': return clamp01((1 - this.sum(0) / this.r0) / 0.985);
       case 'fit': case 'jiku': return this.shards.filter((s) => s.placed).length / this.shards.length;
       case 'urushi': case 'lining': case 'makie': return clamp01(this.along((k) => m[k + 1]! > 90) / 0.985);
@@ -412,7 +414,7 @@ export class Session {
       case 'toku': case 'hagi': return { clean: this.vain ? 100 : clean, precise: this.vain ? 100 : clean, patina: pct(1 - this.worn() * 9) };
       case 'katame': return { clean: 100, precise: this.vain ? 100 : clean, patina: pct(1 - this.worn() * 6) };
       case 'tome': case 'koku': return { clean: pct(1 - this.spill() * 0.3), precise: this.vain ? 100 : pct(p ** 1.4 * (1 - Math.min(0.5, this.spill() * 0.35))), patina: 100 };
-      case 'care': return { clean, precise: pct(p ** 1.4 * (1 - Math.min(0.6, this.trace?.worn === 'open' && this.kind !== 'metal' ? this.spill() * 0.6 : 0))), patina: 100 };
+      case 'care': return { clean, precise: pct(p ** 1.4 * (1 - Math.min(0.6, this.trace?.worn === 'open' && (this.kind === 'ceramic' || this.kind === 'lacquer') ? this.spill() * 0.6 : 0))), patina: 100 };
       case 'urushi': case 'makie': case 'lining': return { clean: 100, precise: pct(p ** 1.6 * (1 - Math.min(0.7, this.spill() * (step === 'lining' ? 0.8 : 0.7)))), patina: pct(1 - this.spill() * 0.4) };
       case 'haku': return { clean, precise: pct(p ** 1.4 * (1 - Math.min(0.7, this.spill() * 0.42))), patina: pct(1 - this.spill() * 0.35) };
       case 'togi': return { clean: pct(1 - this.spill() * 1.1), precise: clean, patina: pct(1 - this.worn() * 9) };
