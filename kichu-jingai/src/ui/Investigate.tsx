@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  missingKeys, PEOPLE, ROOMS, search, startDebate, TUNING, type GameState, type PersonId, type Card, type RoomId, type SearchResult, type Spot,
+  canReveal, isShut, missingKeys, reveal, PEOPLE, ROOMS, search, startDebate, TUNING, type GameState, type PersonId, type Card, type RoomId, type SearchResult, type Spot,
 } from '../engine';
 import { ambience, setMusic, sfx } from './audio';
 import { Banner, Beads, Dialogue, pct, Portrait, useAdvance, yen } from './bits';
@@ -11,6 +11,9 @@ import { itemLayers, itemUrl, roomLayers } from './rooms';
 import { isMain } from './main';
 import { NOTES as MAIN_NOTES, TALK } from './main/banter';
 import { grudge } from './main/act2';
+import { kuraTalk, opened, resents, visit } from './main/kura';
+import { Watch } from './main/Watch';
+import { Play } from './Prologue';
 import { ITEMS, ON_FATHER, SCENES } from './scene';
 import { L } from './lang';
 
@@ -53,14 +56,17 @@ function Note({ text, n, onClose }: { text: string; n: number; onClose: () => vo
 
 /** 話しかける。訊くことは二つ */
 function Talk({ g, p, onClose }: { g: GameState; p: PersonId; onClose: () => void }) {
-  const [line, setLine] = useState<{ text: string; k: number } | null>(null);
+  const [line, setLine] = useState<{ text: string[]; k: number } | null>(null);
   const [asked, setAsked] = useState<number[]>([]);
   const d = PEOPLE[p];
+  // 蔵の話のあとに、疑われたことの話が続く。約束を破られた者は、礼も軽口も言わない
+  const store = kuraTalk(g, p), doubted = grudge(g, p);
+  const first = [store, resents(g, p) ? undefined : doubted].filter((x) => x !== undefined);
   const ask = (k: number) => {
     sfx.ok(); setAsked((a) => [...a, k]);
-    setLine({ k, text: k === 0 ? grudge(g, p) || (isMain(g) && TALK[p]?.[g.act as 0 | 1 | 2]) || (g.case.people[p].isAI ? d.talkAI : d.talk)[g.act]! : ON_FATHER[p][g.act]! });
+    setLine({ k, text: k !== 0 ? [ON_FATHER[p][g.act]!] : first.length ? first : [(isMain(g) && TALK[p]?.[g.act as 0 | 1 | 2]) || (g.case.people[p].isAI ? d.talkAI : d.talk)[g.act]!] });
   };
-  if (line) return <Dialogue key={line.k} lines={[{ who: p, expr: 'normal', text: line.text }]} onDone={() => setLine(null)} />;
+  if (line) return <Dialogue key={line.k} lines={line.text.map((text) => ({ who: p, expr: 'normal' as const, text }))} onDone={() => setLine(null)} />;
   return (
     <div className="asking">
       <Portrait id={p} className="talker" />
@@ -86,6 +92,9 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
   const [note, setNote] = useState<string | null>(null);
   const [talk, setTalk] = useState<PersonId | null>(null);
   const [leave, setLeave] = useState(false);
+  /** 蔵の戸の前。行くたびに、声が弱くなる */
+  const [door, setDoor] = useState<'' | 'visit' | 'open'>('');
+  const been = useRef(0), shown = useRef(false), inside = useRef(g.kura?.who);
   const aim = useRef(newAim());
   const view = useRef<Frame | null>(null);
   const el = useRef<HTMLDivElement>(null);
@@ -108,8 +117,8 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
     return out.sort((a, b) => a.at[0] - b.at[0]);
   }, [act, room, scene, g.act, g.case.cards]);
   const isDone = (p: Point) => (p.spot ? g.opened.includes(p.id) : notes.includes(room));
-  const people = act.present[room] ?? [];
-  const busy = !!(intro || walking || card || res || note || talk || leave);
+  const people = (act.present[room] ?? []).filter((p) => !isShut(g, p));
+  const busy = !!(intro || walking || card || res || note || talk || leave || door);
   const busyRef = useRef(busy); busyRef.current = busy;
 
   // 次の部屋と物証を、手前で読み込んでおく
@@ -190,7 +199,7 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
   const left = (r: RoomId, key: boolean) => act.spots.filter((s) => s.room === r && !g.opened.includes(s.id) && (s.kind === 'key') === key);
 
   return (
-    <div className={`inv ${talk ? 'talking' : ''} ${busy ? 'busy' : ''}`} ref={el} onPointerMove={look}>
+    <div className={`inv ${talk ? 'talking' : ''} ${busy ? 'busy' : ''} ${door ? 'atdoor' : ''}`} ref={el} onPointerMove={look}>
       <Relit key={room} layers={layers} optics={ROOM_OPTICS} width={1600} height={900} aim={aim.current} onFrame={frame} onReady={arrive} className="view" />
       <Motes key={`m${room}`} kind={room === 'garden' ? 'rain' : 'dust'} n={room === 'garden' ? 150 : 46} />
       <div className={`people ${ready && !walking ? 'on' : ''}`}>
@@ -218,18 +227,25 @@ export function Investigate({ g, setG, onBook, notes, onNote }: {
         <button type="button" className="btn sub" onClick={onBook}>{L('香典帳', 'Ledger')}</button>
       </div>
       {ready && !intro && <p key={`e${room}`} className="enterline">{scene.enter}</p>}
+      <Watch g={g} />
       <div className="map">
         {act.rooms.map((r) => (
           <button key={r} type="button" className={`tab ${r === room ? 'on' : ''}`} onClick={() => enter(r as Place)}>
             {ROOMS[r].name}<span className="dots">{left(r, true).map((s) => <i key={s.id} className="k" />)}{left(r, false).map((s) => <i key={s.id} />)}{!notes.includes(r) && <i className="w" />}</span>
           </button>
         ))}
+        {isShut(g) && <button type="button" className="tab kura" onClick={() => { if (busyRef.current) return; sfx.steps(); setDoor('visit'); }}>{L('蔵の戸の前', 'The Storehouse')}</button>}
         <button type="button" className={`btn ${missing ? 'sub' : 'red'}`} onClick={() => (missing || g.ap > 0 ? setLeave(true) : go())}>{L('論戦へ', 'To the Debate')}</button>
       </div>
       {card && <Inspect card={card} onClose={() => setCard(null)} />}
       {res && <Found result={res} onClose={() => setRes(null)} />}
       {note && <Note text={note} n={notes.length} onClose={() => setNote(null)} />}
       {talk && <Talk key={talk} g={g} p={talk} onClose={() => setTalk(null)} />}
+      {door === 'visit' && <Play key="visit" beats={visit(g.kura!.who, been.current, canReveal(g, g.kura!.who))} onChoose={(_, v) => { shown.current = v === 'open'; }} onDone={() => {
+        been.current++;
+        if (shown.current) { setG(reveal(g, g.kura!.who)); setDoor('open'); } else { setDoor(''); setMusic('quiet'); ambience('rain', room === 'garden' ? 0.75 : 0.16); }
+      }} />}
+      {door === 'open' && <Play key="open" beats={opened(inside.current!)} onDone={() => { setDoor(''); setMusic('quiet'); ambience('rain', 0.16); }} />}
       {leave && (
         <div className="panel" role="dialog"><div className="sheet"><h3>{L('座敷へ戻りますか', 'Return to the parlour?')}</h3>
           <p style={{ fontSize: 21, lineHeight: 1.7, fontWeight: 700 }}>{missing ? L(`まだ見つけていない札が${missing}枚ある。灰谷が届けてくれるが、1枚につき取り分を${pct(TUNING.deliveryFee)}取られる。`, `Cards you haven’t found: ${missing}. Haitani will bring them to you, for ${pct(TUNING.deliveryFee)} of your share per card.`) : L(`重要な札はすべて揃った。手数があと${g.ap}残っている。`, `You have every key card. Moves left: ${g.ap}.`)}</p>

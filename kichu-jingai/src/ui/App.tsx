@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { newGame, retry, roundOf, type GameState, type PersonId, type RoomId } from '../engine';
+import { lost, newGame, retry, roundOf, type GameState, type PersonId, type RoomId } from '../engine';
 import { Accuse } from './Accuse';
 import { setMusic, sfx } from './audio';
-import { Stage } from './bits';
+import { Away, Stage } from './bits';
 import { Debate } from './Debate';
 import { Lost, Won } from './Ending';
 import { Title } from './Intro';
@@ -16,6 +16,8 @@ import { Theory } from './main/Theory';
 import { Sift } from './main/Sift';
 import { TRIAL, TrialEnd, type Trial } from './main/TrialEnd';
 import { Vigil } from './main/Vigil';
+import { Ballot, LastCall } from './main/Ballot';
+import * as kura from './main/kura';
 import { forget, place, restore, store, type Resumed } from './keep';
 import { clearLog, LogPanel } from './Log';
 import { Play, Prologue } from './Prologue';
@@ -121,13 +123,14 @@ export function App() {
   }, [screen, book, opt, log, openLog]);
 
   const tell = (id: string, value: string) => setSaid((s) => ({ ...s, [id]: value }));
-  /** 幕間の場面。'vigil' は寝ずの番 */
-  const parts = (): (Beat[] | 'vigil')[] => {
+  /** 幕間の場面。'vigil' は寝ずの番、'ballot' は蔵の一票、'call' は夜明け前の電話 */
+  const parts = (): (Beat[] | 'vigil' | 'ballot' | 'call')[] => {
     if (!g) return [];
     if (!isMain(g)) return [chapter === 1 ? blackout(said) : chapter === 2 ? secondWill() : chapter === 3 ? beforeDawn() : epilogue(g, said, notes.length)];
-    if (chapter === 4) return [main.epilogue(said, notes.length), fortyNinth(said, g.bonds)];
-    if (replay) return ['vigil'];
-    return chapter === 1 ? [main.blackout(said), riceBall, 'vigil'] : chapter === 2 ? [main.secondWill(), seasons, 'vigil'] : ['vigil', main.beforeDawn()];
+    if (chapter === 4) return [main.epilogue(said, notes.length, lost(g)), fortyNinth(said, g.bonds, g.kura)];
+    const vote = !!g.case.recast;
+    if (replay) return vote && chapter === 2 ? ['ballot', 'vigil'] : vote && chapter === 3 ? ['vigil', 'call'] : ['vigil'];
+    return chapter === 1 ? [main.blackout(said), riceBall, 'vigil'] : chapter === 2 ? [main.secondWill(vote), ...(vote ? ['ballot' as const] : []), seasons, 'vigil'] : ['vigil', ...(vote ? ['call' as const] : []), main.beforeDawn(lost(g))];
   };
   const onward = () => { if (part + 1 < parts().length) setPart(part + 1); else { setTold(chapter); setPart(0); } };
   const act = telling ? parts()[part] : undefined;
@@ -137,16 +140,18 @@ export function App() {
   if (probe) {
     const t = { ...said, sin: SINS[0], pain: 'ache' as const, fate: 'let' as const, rice: 'good' as const, promise: 'yes' as const, name: '灯' };
     const all6 = { soichi: 2, hisako: 2, renji: 2, chiyo: 2, makabe: 2, haitani: 2 };
-    const all: Record<string, Beat[]> = { prologue: main.prologue, blackout: main.blackout(t), borrowed: main.borrowed, will: main.secondWill(), dawn: main.beforeDawn(), lie: main.fathersLie, own: main.herOwnSin(true, t), last: main.lastQuestion({}), ...Object.fromEntries((['you', 'hid', 'unsure', 'blame', 'guess'] as const).map((x) => [`last-${x}`, main.lastQuestion({ hina: x, named: 'soichi' })])), let: main.epilogue(t, 6), sent: main.epilogue({ ...t, fate: 'sent' }, 6), rice: riceBall, seasons, feast: fortyNinth(t, all6), feast2: fortyNinth({ ...t, fate: 'sent' }, all6),
+    const all: Record<string, Beat[]> = { prologue: main.prologue, blackout: main.blackout(t), borrowed: main.borrowed, will: main.secondWill(), dawn: main.beforeDawn(), lie: main.fathersLie(), ...probes(t, all6), own: main.herOwnSin(true, t), last: main.lastQuestion({}), ...Object.fromEntries((['you', 'hid', 'unsure', 'blame', 'guess'] as const).map((x) => [`last-${x}`, main.lastQuestion({ hina: x, named: 'soichi' })])), let: main.epilogue(t, 6), sent: main.epilogue({ ...t, fate: 'sent' }, 6), rice: riceBall, seasons, feast: fortyNinth(t, all6), feast2: fortyNinth({ ...t, fate: 'sent' }, all6),
       ...Object.fromEntries(Object.entries(MEMORY).map(([p, b]) => [`m-${p}`, b])), ...Object.fromEntries(Object.entries(EPISODES).flatMap(([p, e]) => e.map((x, i) => [`${p}${i + 1}`, x.beats]))) };
     return <Stage><Play beats={(all[probe] ?? []).slice(0)} at={Number(new URLSearchParams(location.search).get('at') ?? 0)} time="" sin={SINS[0]} known={{ name: '灯' }} onDone={() => undefined} /></Stage>;
   }
   return (
-    <Stage>
-      {screen === 'title' && <Title saved={saved ? place(saved) : undefined} onResume={saved ? () => resume(saved) : undefined} onTrial={TRIAL ? startTrial : undefined} seed={fixedSeed()} onStart={() => { setSaid({}); begin(fixedSeed() ?? MAIN_SEED); }} onOther={cleared() ? () => { setSaid({}); begin(randomSeed()); } : undefined} />}
+    <Stage><Away.Provider value={g?.kura ?? null}>
+      {screen === 'title' && <Title saved={saved ? place(saved) : undefined} onResume={saved ? () => resume(saved) : undefined} onTrial={TRIAL ? startTrial : undefined} seed={fixedSeed()} onStart={() => { setSaid({}); const n = fixedSeed() ?? MAIN_SEED; begin(n, false, n === MAIN_SEED ? recast : undefined); }} onOther={cleared() ? () => { setSaid({}); begin(randomSeed()); } : undefined} />}
       {screen === 'story' && g && <Prologue beats={isMain(g) ? main.prologue : undefined} onChoose={tell} time={g.case.slots[g.case.deathSlot]!} sin={said.sin} onSin={(sin) => setSaid((s) => ({ ...s, sin }))} onDone={() => { setScreen('game'); setTrial((t) => t && { ...t, from: performance.now() }); }} />}
       {resting && trial.end !== null && <TrialEnd key={chapter} g={g!} said={said} act={chapter as 1 | 2} which={trial.which} ms={trial.end} misses={g!.misses - trial.base} onNext={() => setTrial({ ...trial, seen: chapter, end: null, from: performance.now(), base: g!.misses })} onTitle={title} />}
       {screen === 'game' && g && act && !resting && (act === 'vigil' ? <Vigil key={`v${run}-${chapter}`} g={g} setG={setG} night={chapter as 1 | 2 | 3} onTell={tell} onDone={onward} />
+        : act === 'ballot' ? <Ballot key={`b${run}`} g={g} setG={setG} again={replay} onTell={tell} onDone={onward} />
+        : act === 'call' ? <LastCall key={`c${run}`} g={g} setG={setG} onDone={onward} />
         : <Play key={`t${run}-${chapter}-${part}`} beats={act} known={said.name ? { name: said.name } : undefined} onChoose={tell} onDone={onward} />)}
       {screen === 'game' && g && common && !telling && <>
         {g.phase === 'investigate' && <Investigate key={`i${run}-${g.act}`} {...common} onNote={(r) => setNotes((n) => (n.includes(r) ? n : [...n, r]))} />}
@@ -156,11 +161,23 @@ export function App() {
         {(g.phase === 'accuse' || g.phase === 'proof' || g.phase === 'verdict') && <Accuse key={`a${run}`} {...common} marks={marks} said={said} onTell={tell} />}
         {g.phase === 'won' && <Won g={g} sin={said.sin ? joined(said.sin.label) : undefined} kin={said.kin} fate={said.fate} fourth={said.name} onNext={() => begin(randomSeed(), true)} onAgain={() => begin(g.case.seed, true, g.case.recast ? recast : undefined)} onTitle={title} />}
         {g.phase === 'lost' && <Lost g={g} onTitle={title} onRetry={() => { setRun((r) => r + 1); setG(retry(g)); }} />}
-        {book && <Notebook g={g} notes={notes} marks={marks} onMark={mark} onClose={closeBook} />}
+        {book && <Away.Provider value={null}><Notebook g={g} notes={notes} marks={marks} onMark={mark} onClose={closeBook} /></Away.Provider>}
       </>}
       {(screen === 'story' || telling) && <button type="button" className="btn sub relog" onClick={openLog}>{L('読み返す（L）', 'Log (L)')}</button>}
       {log && <LogPanel onClose={closeLog} />}
       {opt && <SettingsPanel onClose={closeOpt} onTitle={title} />}
-    </Stage>
+    </Away.Provider></Stage>
   );
+}
+
+/** 開発中だけ。蔵の場面を、入った者ごとに開く */
+function probes(t: Said, bonds: Partial<Record<PersonId, number>>): Record<string, Beat[]> {
+  const f = newGame(MAIN_SEED, recast), out: Record<string, Beat[]> = { rule: kura.rule, torn: kura.torn };
+  for (const p of ['makabe', 'chiyo', 'renji', 'hisako', 'haitani'] as const) {
+    const at = (state: 'open' | 'lost') => ({ ...f, kura: { who: p, state, sat: false } });
+    Object.assign(out, { [`enter-${p}`]: kura.enter(p), [`door-${p}`]: kura.DOOR[p].beats, [`visit-${p}`]: kura.visit(p, 1, true), [`opened-${p}`]: kura.opened(p), [`call-${p}`]: [...kura.lastCall(p), ...kura.lastAsk(p, false)], [`sure-${p}`]: kura.lastAsk(p, true), [`stayed-${p}`]: kura.stayed(p), [`dawn-${p}`]: main.beforeDawn(p), [`lie-${p}`]: main.fathersLie(p), [`lastlost-${p}`]: main.lastQuestion({ wrote: 'hina' }, at('lost')), [`lastopen-${p}`]: main.lastQuestion({ wrote: 'hina' }, at('open')), [`end-${p}`]: main.epilogue(t, 6, p), [`endsent-${p}`]: main.epilogue({ ...t, fate: 'sent' }, 6, p), [`feast-${p}`]: fortyNinth(t, bonds, at('lost').kura), [`feastsent-${p}`]: fortyNinth({ ...t, fate: 'sent' }, bonds, at('lost').kura) });
+    if (p !== 'makabe') out[`split-${p}`] = kura.split(p);
+    if (p === 'renji' || p === 'hisako' || p === 'haitani') out[`break-${p}`] = kura.breakPromise(f, p);
+  }
+  return out;
 }

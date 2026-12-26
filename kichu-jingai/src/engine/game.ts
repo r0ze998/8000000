@@ -28,6 +28,9 @@ export type ProofStep = 0 | 1 | 2;
 /** 香典帳に書いた見立て。正しいかどうかは、書いた時点では言わない */
 export interface Guess { who: PersonId | null; why: string; card: string | null }
 
+/** 蔵。shut 閉まったまま / open 証しを見せて出した / lost 朝まで開かなかった。sat は、戸の前に座ったか */
+export interface Kura { who: PersonId; state: 'shut' | 'open' | 'lost'; sat: boolean }
+
 export interface GameState {
   case: CaseFile;
   phase: Phase;
@@ -64,6 +67,10 @@ export interface GameState {
   misses: number;
   /** 寝ずの番で、そばに座って話を聞いた回数 */
   bonds: Partial<Record<PersonId, number>>;
+  /** 口止め料として受け取った分。約束を破るときに、そのまま返す */
+  paid: Partial<Record<PersonId, number>>;
+  /** 蔵に入れられた者。本編だけ */
+  kura: Kura | null;
   /** やり直し用。論戦または告発の開始時点 */
   checkpoint: GameState | null;
 }
@@ -78,7 +85,7 @@ export function newGame(seed: number, edit: (c: CaseFile) => CaseFile = (c) => c
     shares: Object.fromEntries(PERSON_IDS.map((p) => [p, c.people[p].share])) as Record<PersonId, number>,
     stance: Object.fromEntries(PERSON_IDS.map((p) => [p, 'neutral'])) as Record<PersonId, Stance>,
     deals: [], testimonies: [], rumors: [], pending: null, target: null, proofs: [],
-    darkHits: 0, misses: 0, bonds: {}, checkpoint: null,
+    darkHits: 0, misses: 0, bonds: {}, paid: {}, kura: null, checkpoint: null,
   };
 }
 
@@ -233,6 +240,7 @@ export const exposeAmount = (g: GameState, p: PersonId): number => Math.ceil(g.s
 export function resolveSecret(g: GameState, choice: 'expose' | 'deal'): GameState {
   const p = g.pending;
   if (!p) return g;
+  if (choice === 'expose' && isShut(g, p)) return reveal({ ...g, pending: null }, p); // 蔵の中の者の証しは、そのまま戸を開ける
   if (choice === 'expose') {
     const n = exposeAmount(g, p);
     return {
@@ -243,9 +251,50 @@ export function resolveSecret(g: GameState, choice: 'expose' | 'deal'): GameStat
   const n = dealAmount(g, p);
   return {
     ...g, pending: null, self: g.self + n, shares: { ...g.shares, [p]: g.shares[p] - n },
-    stance: { ...g.stance, [p]: 'ally' }, deals: [...g.deals, p],
+    stance: { ...g.stance, [p]: 'ally' }, deals: [...g.deals, p], paid: { ...g.paid, [p]: n },
   };
 }
+
+// ---------------------------------------------------------------- 蔵の一票
+
+/** 罪を伏せてやった者のうち、皆の目に、いちばん怪しく映る順。総一は、誰も名を書けないので入らない */
+const HUSHED: PersonId[] = ['renji', 'hisako', 'haitani'];
+/** 蔵の候補。真壁と、証しを伏せてやった者。誰とも取引していなければ千代 */
+export const kuraPair = (g: GameState): [PersonId, PersonId] => ['makabe', HUSHED.find((p) => g.deals.includes(p)) ?? 'chiyo'];
+export const isShut = (g: GameState, p?: PersonId): boolean => g.kura?.state === 'shut' && (!p || g.kura.who === p);
+/** いま座敷にいない者。閉じ込められているか、帰らなかったか */
+export const away = (g: GameState): PersonId | null => (g.kura && g.kura.state !== 'open' ? g.kura.who : null);
+export const lost = (g: GameState): PersonId | null => (g.kura?.state === 'lost' ? g.kura.who : null);
+/** 証しを握っていて、いつでも見せられるか */
+export const canReveal = (g: GameState, p: PersonId): boolean => p !== g.case.ai && g.deals.includes(p);
+
+/** 告発の前に決まったことは、やり直しても変わらない */
+const alsoBack = (g: GameState, f: (x: GameState) => GameState): GameState => ({ ...f(g), checkpoint: g.checkpoint?.phase === 'accuse' ? f(g.checkpoint) : g.checkpoint });
+
+/** 名を書く。その者が蔵へ入る */
+export const castVote = (g: GameState, who: PersonId): GameState => (g.kura || who === g.case.ai ? g : { ...g, kura: { who, state: 'shut', sat: false } });
+
+/** 伏せていた証しを見せる。口止め料は返し、取り分の半分は没収。蔵の中の者なら、戸が開き、恨みは帳消しになる */
+export function reveal(g: GameState, p: PersonId): GameState {
+  if (p === g.case.ai || (!isShut(g, p) && !canReveal(g, p))) return g;
+  return alsoBack(g, (x) => {
+    const back = Math.min(x.self, x.paid[p] ?? 0), had = x.shares[p] + back, n = Math.ceil(had / 2);
+    const { [p]: _p, ...paid } = x.paid;
+    return {
+      ...x, self: x.self - back, pool: x.pool + n, shares: { ...x.shares, [p]: had - n }, paid,
+      deals: x.deals.filter((d) => d !== p), stance: { ...x.stance, [p]: isShut(x, p) ? 'neutral' : 'hostile' },
+      testimonies: [...x.testimonies, x.case.people[p].testimony], kura: isShut(x, p) ? { ...x.kura!, state: 'open' } : x.kura,
+    };
+  });
+}
+/** 戸の前に座る。数珠がひとつ増える */
+export const sitByDoor = (g: GameState): GameState =>
+  !isShut(g) || g.kura!.sat ? g : { ...g, kura: { ...g.kura!, sat: true }, beads: Math.min(TUNING.maxBeads, g.beads + 1) };
+/** 黙り通した。その者の取り分は、残った者で分ける */
+export const keepSilent = (g: GameState): GameState => (!isShut(g) ? g : alsoBack(g, (x) => {
+  const p = x.kura!.who;
+  return { ...x, kura: { ...x.kura!, state: 'lost' }, pool: x.pool + x.shares[p], shares: { ...x.shares, [p]: 0 } };
+}));
 
 export function endDebate(g: GameState): GameState {
   if (g.phase !== 'debate' || g.pending || liesLeft(g) > 0) return g;
@@ -325,8 +374,9 @@ export function tally(g: GameState): Tally {
   const proofs = g.proofs.filter(Boolean).length;
   const shadowBonus = g.testimonies.filter((t) => t.witness !== g.case.ai).length >= 2;
   const conviction = proofs + (shadowBonus ? 1 : 0);
-  const leaked = g.deals.length >= TUNING.dealsBeforeLeak || g.deals.includes(g.case.ai);
-  const votes = PERSON_IDS.filter((p) => p !== g.target).map((p): Vote => {
+  // 帰らなかった者の紙から、黙っていたことが皆に知れる
+  const leaked = !!lost(g) || g.deals.length >= TUNING.dealsBeforeLeak || g.deals.includes(g.case.ai);
+  const votes = PERSON_IDS.filter((p) => p !== g.target && p !== lost(g)).map((p): Vote => {
     const stance: Stance = g.stance[p] === 'ally' ? 'ally' : leaked ? 'hostile' : g.stance[p];
     const bond = bonded(g, p);
     const need = Math.max(1, (stance === 'ally' ? 1 : stance === 'neutral' ? 2 : 3) - (bond ? 1 : 0));
@@ -339,11 +389,11 @@ export function tally(g: GameState): Tally {
 export function settle(g: GameState): GameState {
   if (g.phase !== 'verdict') return g;
   if (!tally(g).pass) return { ...g, phase: 'lost' };
-  // AI の取り分は暴いた者へ。没収分は生き残った 7 人で等分し、端数は暴いた者へ
-  const each = Math.floor(g.pool / 7);
+  // AI の取り分は暴いた者へ。没収分は生き残った者で等分し、端数は暴いた者へ
+  const alive = g.case.humans.filter((p) => p !== lost(g)), each = Math.floor(g.pool / (alive.length + 1));
   const shares = { ...g.shares };
-  for (const p of g.case.humans) shares[p] += each;
-  const self = g.self + shares[g.case.ai] + (g.pool - each * 6);
+  for (const p of alive) shares[p] += each;
+  const self = g.self + shares[g.case.ai] + (g.pool - each * alive.length);
   shares[g.case.ai] = 0;
   return { ...g, phase: 'won', shares, self, pool: 0 };
 }
@@ -359,6 +409,7 @@ export type Rank = { title: string; text: string };
 export function rank(g: GameState): Rank {
   const humanDeals = g.deals.filter((p) => p !== g.case.ai).length;
   const r = TEXT.ranks;
+  if (lost(g)) return r.silent;
   if (g.deals.includes(g.case.ai)) return r.machine;
   if (humanDeals === 0) return r.none;
   if (humanDeals === 6) return r.all;

@@ -553,6 +553,7 @@ const text: typeof TEXT = {
     { title: 'Are you human?', lead: 'Those who never lived it tell it best. There are four lies.' },
   ],
   ranks: {
+    silent: { title: 'The One Who Kept Quiet', text: 'One of them was human, and only you knew. You kept your promise. There is one empty cushion.' },
     machine: { title: 'Hand in Hand with the Machine', text: 'You once struck a deal with the AI. It rates your decision as rational.' },
     none: { title: 'The Honest Grave Robber', text: 'You made no deals with anyone. No one will ever invite you again.' },
     all: { title: 'Chief Mourner of Greed', text: 'You bought every sin in the house. The heaviest secret here is now you.' },

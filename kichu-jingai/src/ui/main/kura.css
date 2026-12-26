@@ -1,0 +1,76 @@
+/* 蔵の夜と、開かなかった朝 */
+.mood-night .pic{filter:brightness(1.12) saturate(.86) contrast(1.04)}
+.mood-night .veil2{background:radial-gradient(ellipse 70% 70% at 50% 46%,transparent 34%,rgba(3,4,14,.78)),linear-gradient(transparent 56%,rgba(3,3,12,.88))}
+.mood-dawn .pic{filter:brightness(1.05) saturate(.8)}
+.mood-dawn .veil2{background:linear-gradient(transparent 58%,rgba(14,14,26,.8))}
+.set.mood-dawn{animation:memin 2.6s ease-out both}
+.prologue[data-mood=night] .talker{filter:brightness(.86) saturate(.8) drop-shadow(-10px 0 24px rgba(90,110,190,.35))}
+
+/* 座敷にいない者の席。黒電話か、空の座布団 */
+.portrait.wire{aspect-ratio:auto}
+.portrait.wire img{width:auto;object-fit:contain;filter:none}
+.seat .portrait.wire{position:absolute!important;left:-90px;bottom:120px;width:780px;height:439px;mask:none;-webkit-mask:none;animation:none}
+.seat .portrait.wire img{position:absolute;inset:0;width:100%;height:100%}
+.talker.wire{height:495px!important;width:880px;bottom:150px!important;right:10px}
+.talker.wire.l{left:10px;right:auto}
+.talker.wire img{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 60%}.talker.wire.back{width:620px;height:349px!important;bottom:250px!important}
+.wire.shut.live img{animation:buzz .16s linear infinite}@keyframes buzz{0%{transform:translate(0,0)}25%{transform:translate(1.5px,-1px) rotate(.12deg)}75%{transform:translate(-1.5px,1px) rotate(-.12deg)}}
+.portrait.mind img{filter:saturate(.45) brightness(.92) contrast(1.06) hue-rotate(-14deg)}
+.calm .wire.shut.live img,.calm .set.mood-dawn{animation:none}
+
+/* 最後の一枚 */
+.ballot{position:absolute;inset:0;overflow:hidden;background:#05050c}
+.ballot>.pic{position:absolute;inset:-20px;background-size:cover;background-position:50% 50%;filter:brightness(.42) saturate(.7) blur(4px)}
+.ballot>*{z-index:1}
+.ballot header{position:absolute;left:0;right:0;top:34px;text-align:center;color:#fff1d6;text-shadow:0 2px 8px #000}
+.ballot h2{font-family:var(--brush);font-weight:400;font-size:66px;line-height:1.15}
+.ballot header p{font-family:var(--mincho);font-weight:800;font-size:24px;margin-top:8px}
+.ballot .cands{position:absolute;left:0;right:0;top:192px;height:452px;display:flex;justify-content:center;gap:34px}
+.ballot .cand{position:relative;width:390px;padding:0;overflow:hidden;color:#fff6e4;cursor:pointer;background:radial-gradient(ellipse at 50% 24%,#3a3350,#0c0915 76%);box-shadow:0 0 0 2px #7a4b16,0 0 0 4px #160a11,0 0 0 5.5px #d9a94a,0 20px 40px rgba(0,0,0,.6);animation:sitin .6s var(--out) both;transition:translate .25s var(--out),filter .3s}
+.ballot .cand:nth-child(2){animation-delay:.1s}
+.ballot .cand:nth-child(3){animation-delay:.2s}
+.ballot .cand .portrait{position:absolute!important;left:50%;top:-150px;height:720px;translate:-50% 0;animation:none}
+.ballot .cand:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 46%,rgba(6,3,10,.95) 82%);pointer-events:none}
+.ballot .cand>b{position:absolute;z-index:2;left:22px;bottom:16px;font-family:var(--mincho);font-weight:800;font-size:42px;line-height:1.1}
+.ballot .cand>b small{margin-left:14px;font-size:22px;color:#e7c78c}
+.ballot .cand kbd{position:absolute;z-index:2;left:12px;top:12px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-family:var(--dela);font-size:16px;background:#160b0e;color:#ffe9bd;box-shadow:0 0 0 2px var(--g)}
+.ballot .cand .slips{position:absolute;z-index:2;right:16px;bottom:74px;display:flex}
+.ballot .cand .slips i{width:58px;height:128px;margin-left:-14px;display:grid;place-items:center;writing-mode:vertical-rl;font-style:normal;font-family:var(--brush);font-size:30px;color:#1a0f15;background:linear-gradient(100deg,#fffaf0,#e8d9bd);box-shadow:0 5px 12px rgba(0,0,0,.6)}
+.ballot .cand .slips i.even{font-family:var(--mincho);font-weight:800;font-size:27px}
+html[lang=en] .ballot .cand .slips i{font-family:var(--mincho);font-weight:800;font-size:21px}
+.ballot .cand:hover,.ballot .cand:focus-visible{translate:0 -8px;outline:0}
+.ballot .cand.on{translate:0 -12px;box-shadow:0 0 0 3px #2a0a10,0 0 0 7px #ffe49a,0 26px 50px rgba(0,0,0,.7)}
+.ballot .cand.off{filter:brightness(.55) saturate(.6)}
+.ballot .mine{position:absolute;left:80px;right:80px;bottom:40px;height:180px;display:flex;align-items:center;justify-content:center;gap:36px}
+.ballot .blank{width:112px;height:180px;flex:none;display:grid;place-items:center;writing-mode:vertical-rl;background:linear-gradient(100deg,#fffaf0,#e8d9bd);box-shadow:0 12px 26px rgba(0,0,0,.7);transition:transform .9s cubic-bezier(.5,0,.8,.4),opacity .9s}
+.ballot .blank em{font-style:normal;font-weight:700;font-size:19px;color:#8d7a63}
+.ballot .blank span{font-family:var(--brush);font-size:58px;line-height:1;color:#120a0e;animation:brushin .7s ease-out both}@keyframes brushin{from{clip-path:inset(0 0 100% 0);filter:blur(2px)}to{clip-path:inset(0 0 0 0);filter:none}}
+html[lang=en] .ballot .blank span{font-family:var(--mincho);font-weight:800;font-size:38px}
+.ballot.sent .blank.inked{transform:translateY(-190px) scale(.8) rotate(-5deg);opacity:0}
+.ballot.sent :is(.cand,.breakit,.btn){pointer-events:none}
+.ballot .breakit{position:relative;width:760px;padding:20px 26px 20px 66px;text-align:left;text-wrap:pretty;cursor:pointer;color:#1a0f15;background:var(--washi) center/480px;box-shadow:0 0 0 2px #7a4b16,0 0 0 5px #160a11,0 0 0 6.5px #d9a94a,0 14px 30px rgba(0,0,0,.6);transition:translate .2s var(--out)}
+.ballot .breakit b{display:block;font-family:var(--mincho);font-weight:800;font-size:29px;line-height:1.3}
+.ballot .breakit small{display:block;margin-top:6px;font-size:19px;line-height:1.45;font-weight:700;color:#54303a}
+html[lang=en] .ballot .breakit b{font-size:26px}
+html[lang=en] .ballot .breakit small{font-size:18px}
+.ballot .breakit kbd{position:absolute;left:16px;top:22px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-family:var(--dela);font-size:16px;background:#160b0e;color:#ffe9bd;box-shadow:0 0 0 2px var(--g)}
+.ballot .breakit:hover{translate:0 -4px}
+.ballot .breakit.on{box-shadow:0 0 0 3px #2a0a10,0 0 0 7px #ffe49a,0 14px 30px rgba(0,0,0,.6)}
+.ballot .mine>.btn{flex:none;width:290px;padding:26px 0;text-align:center;font-size:30px}
+.ballot .mine>.btn:disabled{filter:grayscale(1) opacity(.5)}
+html[lang=en] .ballot .mine>.btn{font-size:24px}
+html[lang=ja] :is(.ballot header p,.breakit small){word-break:auto-phrase}
+.calm .ballot :is(.cand,.blank span){animation:none}
+
+/* 戸の前と、蔵のようす。戸の前にいるあいだ、部屋の表示は引っ込める */
+.inv.atdoor>:is(.hud,.map,.watch,.enterline,.people,.points){display:none}
+.debate.m-freed>:is(.hud,.hand,.cmds){display:none}
+.sitter.door .bg{background-size:auto 116%;background-position:69% 46%;filter:brightness(1.25)}
+.map .tab.kura{flex:0 0 200px;color:#dfe6ff;background:linear-gradient(rgba(150,170,255,.2),transparent 50%),#11132a;box-shadow:inset 0 0 0 1px #3a4272,0 0 0 2px #39406e,0 0 0 3px #aab6ea,0 12px 24px rgba(0,0,0,.6)}
+.watch{display:flex;align-items:center;gap:12px;padding:6px 16px 7px 12px;color:#e6ebff;background:rgba(14,16,40,.86);box-shadow:0 0 0 1.5px #6674b8;border-radius:3px;white-space:nowrap}
+.inv>.watch{position:absolute;z-index:21;left:34px;top:112px}
+.watch small{display:block;font-size:15px;font-weight:700;color:#aab6ea}.watch b{display:block;font-family:var(--mincho);font-weight:800;font-size:21px;line-height:1.25}html[lang=en] .watch b{font-size:18px}
+.watch .wick{position:relative;width:12px;height:46px;background:rgba(255,255,255,.12);border-radius:2px}.watch .wick b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#fff6e0,#cdbb95);border-radius:2px}.watch .wick b:before{content:'';position:absolute;left:50%;top:-13px;width:8px;height:13px;margin-left:-4px;border-radius:50% 50% 50% 50%/70% 70% 30% 30%;background:#ffb54a;box-shadow:0 0 12px 3px rgba(255,150,50,.7);animation:flick 2.1s infinite alternate}
+.watch.open{color:#1a0f15;background:#f3e4c4;box-shadow:0 0 0 1.5px #b98a3a}.watch.open small{color:#8a5a14}
+.debate .watch .wick{height:38px}
+.led tr.kura.unreturned td{color:#c40d28}

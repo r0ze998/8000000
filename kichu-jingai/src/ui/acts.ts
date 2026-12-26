@@ -22,6 +22,8 @@ export interface Said {
   rice?: 'good' | 'sweet' | 'mother'; promise?: 'yes' | 'if'; welcome?: 'home' | 'sorry' | 'meal';
   /** 試作だけ。「誰だと思う？」への返事。hid と blame は、疑っていながら言わなかったとき。named は口にした名 */
   hina?: 'you' | 'hid' | 'unsure' | 'blame' | 'guess'; named?: PersonId;
+  /** 蔵の一票で、いちどひなの名を書いた。黙っていた訳を訊かれたときの答え */
+  wrote?: 'hina'; why?: 'vow' | 'money' | 'lost';
 }
 
 /** 一幕のあと。闇の中で、AIのほうから話しかけてくる */

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  accuse, PEOPLE, PERSON_IDS, settle, SLIP_BY_KEY, submitProof, tally, TUNING, type GameState, type PersonId,
+  accuse, lost, PEOPLE, PERSON_IDS, settle, SLIP_BY_KEY, submitProof, tally, TUNING, type GameState, type PersonId,
 } from '../engine';
 import { setMusic, sfx } from './audio';
-import { Banner, Beads, CardView, Dialogue, pct, Portrait, type Line } from './bits';
+import { Away, Banner, Beads, CardView, Dialogue, pct, Portrait, type Line } from './bits';
 import { BeadBurst, Shock } from './Burst';
 import { Court, SHOTS, WIDE } from './Court';
 import { CutIn, type CutData } from './CutIn';
@@ -35,7 +35,7 @@ const LIE = { no: L('証明 三', 'Proof 3'), h: L('その自白は、嘘だ', '
 export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState; setG: (g: GameState) => void; onBook: () => void; marks: Marks; said: Said; onTell: (id: string, value: string) => void }) {
   const main = isMain(g);
   const [mode, setMode] = useState<Mode>({ k: 'banner' });
-  const [cur, setCur] = useState<PersonId>(PERSON_IDS.find((p) => marks[p] === 1) ?? 'soichi');
+  const [cur, setCur] = useState<PersonId>(PERSON_IDS.find((p) => marks[p] === 1 && p !== lost(g)) ?? 'soichi');
   const [used, setUsed] = useState<string[]>([]);
   const [shake, setShake] = useState('');
   const ai = g.case.ai;
@@ -69,7 +69,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
     const r = submitProof(g, id);
     setG(r.state);
     setUsed((u) => [...u, id]);
-    const next: Mode = !main ? (step === 2 ? { k: 'vote' } : { k: 'ask' }) : step === 0 ? { k: 'ask' } : step === 1 ? { k: 'scene', id: 'lie', beats: fathersLie, then: { k: 'ask' } } : { k: 'scene', id: 'own', beats: herOwnSin(r.ok, said), then: { k: 'vote' } };
+    const next: Mode = !main ? (step === 2 ? { k: 'vote' } : { k: 'ask' }) : step === 0 ? { k: 'ask' } : step === 1 ? { k: 'scene', id: 'lie', beats: fathersLie(lost(g)), then: { k: 'ask' } } : { k: 'scene', id: 'own', beats: herOwnSin(r.ok, said), then: { k: 'vote' } };
     const f = g.case.cards[id]!.fact;
     const tail: Line[] = step === 1 ? [counter] : [];
     if (main && step === 2) {
@@ -110,7 +110,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
         <div className="head">{L(<>人の皮を<br />被っているのは、誰だ</>, <>Who is wearing<br />a human face?</>)}<small>{L(`剥がしても罪の証が出なかった者。誤れば数珠を${TUNING.wrongAccuseBeads}つ失う。`, `The one whose confessed sin left no trace. Be wrong and you lose ${TUNING.wrongAccuseBeads} beads.`)}</small></div>
         <button type="button" className="btn red" style={{ position: 'absolute', right: 60, top: 300, width: 400, padding: '24px 0', fontSize: 34, textAlign: 'center', zIndex: 9 }} onClick={point}>{L(`${PEOPLE[cur].short}を告発する`, `Accuse ${PEOPLE[cur].short}`)}</button>
         <div className="line7">
-          {PERSON_IDS.map((p) => (
+          {PERSON_IDS.filter((p) => p !== lost(g)).map((p) => (
             <button key={p} type="button" className={p === cur ? 'on' : ''} onClick={() => { sfx.pick(); setCur(p); }}>
               <Portrait id={p} /><span className="mk">{MARK[marks[p] ?? 0]}</span><span className="nm">{PEOPLE[p].short}</span>
             </button>
@@ -129,7 +129,7 @@ export function Accuse({ g, setG, onBook, marks, said, onTell }: { g: GameState;
       {burst && mode.k === 'talk' && (burst.k === 'beads' ? <BeadBurst key={burst.n} /> : <Shock key={burst.n} kind="point" />)}
       {mode.k === 'talk' && <Dialogue key={mode.lines[0]!.text} lines={mode.lines} onDone={() => setMode(mode.then)} />}
       {mode.k === 'vote' && <Votes g={g} onDone={(pass) => (pass ? setMode({ k: 'etoki' }) : setG(settle(g)))} />}
-      {mode.k === 'etoki' && <Etoki g={g} used={used} onDone={() => setMode(main ? { k: 'scene', id: 'last', beats: lastQuestion(said), then: { k: 'indo' } } : { k: 'indo' })} />}
+      {mode.k === 'etoki' && <Away.Provider value={null}><Etoki g={g} used={used} onDone={() => setMode(main ? { k: 'scene', id: 'last', beats: lastQuestion(said, g), then: { k: 'indo' } } : { k: 'indo' })} /></Away.Provider>}
       {mode.k === 'indo' && <Indo onLet={main ? () => { setMusic('off'); onTell('fate', 'let'); setG(settle(g)); } : undefined} onDone={() => { onTell('fate', 'sent'); sfx.bigBell(); setMusic('off'); setMode({ k: 'white' }); setTimeout(() => setMode({ k: 'bye' }), 1700); }} />}
       {mode.k === 'white' && <div className="white">送{EN && <small>Farewell</small>}</div>}
       {mode.k === 'bye' && <Dialogue lines={[{ who: ai, expr: 'blank', glitch: 1, text: PEOPLE[ai].farewell }, { text: L('線香の煙が、まっすぐ立ちのぼった。', 'The incense smoke rose, perfectly straight.') }]} onDone={() => setG(settle(g))} />}

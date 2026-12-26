@@ -29,7 +29,7 @@ export function CutIn({ data, onDone, onImpact }: { data: Omit<CutData, 'who'> &
       <div className="freeze" /><div className="bg" /><div className="rays" /><Motes kind="ember" n={70} />
       <div className="hagu" aria-label={data.flaw ? L('覆した', 'Overturned') : L('剥がした', 'Unmasked')}>{data.flaw ? '覆' : '剥'}{EN && <b>{data.flaw ? 'OVERTURNED' : 'UNMASKED'}</b>}</div>
       <div className="rip" />
-      <Portrait id={data.who} expr={data.ai > 2 ? 'glitch' : 'panic'} glitch={data.ai} className="face" />
+      <Portrait mind id={data.who} expr={data.ai > 2 ? 'glitch' : 'panic'} glitch={data.ai} className="face" />
       <div className="by">{data.who === 'genzo' ? L('黒椿 玄蔵', 'Genzo Kurotsubaki') : PEOPLE[data.who].name}</div>
       <div className="q" style={{ fontSize: Math.max(L(62, 54), Math.min(L(128, 104), 1500 / (data.phrase.length * L(1, 0.52)))) }}><span>{data.phrase}</span></div>
       {data.gained > 0 && <div className="gain">{L('濃墨を斬った　取り分 ＋', 'Dark-ink cut! Share +')}{pct(data.gained)}</div>}

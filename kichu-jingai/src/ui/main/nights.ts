@@ -1,8 +1,9 @@
-import type { PersonId } from '../../engine';
+import type { GameState, PersonId } from '../../engine';
 import type { Said } from '../acts';
 import { ambience, setMusic, sfx } from '../audio';
 import type { Beat } from '../story';
 import { L } from '../lang';
+import { emptySeat } from './kura';
 
 /**
  * 本編の「何でもない時間」。夜食、四季、寝ずの番、罪の裏側、四十九日。
@@ -382,8 +383,8 @@ export const lastNote: Beat[] = [
 ];
 
 /** 引導を渡したあと、朝になって届く包み */
-export const parcel: Beat[] = [
-  { place: 'genkan', cam: { z: 1.1, x: 50, y: 44 }, k: 'say', who: 'haitani', text: L('お客様。……夜半に、ひな様が台所に立っておられました。これを、あなた様にと', 'If I may. ...In the small hours, Miss Hina was in the kitchen. She left this for you.'), on: () => setMusic('off') },
+export const parcel = (gone: PersonId | null): Beat[] => [
+  { place: 'genkan', cam: { z: 1.1, x: 50, y: 44 }, k: 'say', on: () => setMusic('off'), ...(gone === 'haitani' ? { who: 'hisako', text: L('……夜中に、ひなさんが、台所に立っていらしたの。これを、あなたにって', '...In the middle of the night, Hina was in the kitchen. She said this was for you.') } as const : { who: 'haitani', text: L('お客様。……夜半に、ひな様が台所に立っておられました。これを、あなた様にと', 'If I may. ...In the small hours, Miss Hina was in the kitchen. She left this for you.') } as const) },
   { place: 'keep', keep: 'bundle', cam: { z: 1.02 }, k: 'cap', lead: 600, text: L('手巾の包みだった。折り目が、きれいなまま残っている。', 'It was wrapped in a handkerchief. The creases were still perfectly crisp.'), on: sfx.page },
   { k: 'cap', cam: { z: 1.22, x: 74, y: 62, ms: 7000 }, text: L('添えた紙に、そろいすぎた字で。「ちゃんとしたやつ」', 'With it was a note, in letters that were too even. “A proper one.”') },
   { place: 'keep', keep: 'onigiri', cam: { z: 1.04 }, k: 'cap', lead: 500, text: L('角は、三つずつあった。', 'They each had three corners.') },
@@ -406,33 +407,41 @@ const AT_TABLE: Partial<Record<PersonId, Beat[]>> = {
 };
 
 /** 四十九日。全員で、飯を食う */
-export const fortyNinth = (said: Said, bonds: Partial<Record<PersonId, number>>): Beat[] => {
-  const let_ = said.fate === 'let';
+export const fortyNinth = (said: Said, bonds: Partial<Record<PersonId, number>>, kura: GameState['kura'] = null): Beat[] => {
+  const let_ = said.fate === 'let', gone = kura?.state === 'lost' ? kura.who : null;
   return [
     { place: 'black', k: 'hold', ms: 1500, on: () => { ambience('off'); setMusic('off'); } },
     { place: 'room', room: 'butsuma', art: 'genkan-day', mood: 'day', motes: 'dust', cam: { z: 1.04, y: 70 }, k: 'when', text: L('四十九日', 'The Forty-Ninth Day'), sub: L('黒椿邸　玄関', 'Kurotsubaki estate. The entrance') },
     { k: 'cap', view: 'shoes', cam: { z: 1.24, x: 54, y: 78, ms: 9000 }, text: L('靴が並んでいた。どれも、つま先が外を向いている。', 'Shoes stood in a row. Every pair pointed toward the door.'), on: () => setMusic('warm') },
+    ...(gone === 'haitani' ? [
+      { k: 'cap', view: 'shoes', text: L('灰谷なら、こうする。そう言って、総一が、揃えたのだという。左右が、一足だけ、逆だった。', '“This is how Haitani would do it,” Soichi had said, and lined them up himself. One pair was the wrong way round.') },
+      { k: 'say', who: 'renji', role: JOB.renji, cam: { z: 1.06, x: 42, y: 40, ms: 1500 }, text: L('……お帰りなさいませ。……って言うんだろ、こういうとき', '...Welcome home. ...That’s what you’re supposed to say, right?') },
+    ] satisfies Beat[] : [
     { k: 'cap', view: 'shoes', text: L('灰谷が、揃えたのだ。逃げるためではない。また、履いて来られるように。', 'Haitani had turned them. Not so they could run. So they would be easy to put on, and wear back here again.') },
     { k: 'say', who: 'haitani', cam: { z: 1.06, x: 42, y: 40, ms: 1500 }, expr: 'smirk', text: L('お帰りなさいませ', 'Welcome home.') },
     { k: 'cap', lead: 300, text: L('お客様、とは、もう言わなかった。', 'He no longer called you “our guest.”') },
+    ] satisfies Beat[]),
+    ...(kura?.state === 'open' ? [{ k: 'cap', view: 'shoes', lead: 300, text: L('靴を、数えた。ひと組も、欠けていなかった。', 'You counted the shoes. Not one pair was missing.') }] satisfies Beat[] : []),
 
     { place: 'room', room: 'butsuma', art: 'hoyo', mood: 'day', motes: 'petal', cam: { z: 1.16, y: 100 }, k: 'cap', view: 'shoes', text: L('座布団は、円に並んでいた。いちばん遠い席は、どこにもなかった。', 'The cushions had been set in a circle. There was no farthest seat.') },
-    { k: 'say', who: 'renji', role: JOB.renji, cam: { z: 1.06, y: 56, ms: 1600 }, enter: 'slouch', expr: 'laugh', text: L('遅えよ、座れ座れ！　俺さ、働いてんの。整備工場。借金、あと七千九百九十四万！', 'You’re late! Sit, sit! Guess what, I’ve got a job. At a garage. Only seventy-nine point nine four million to go!') },
-    { k: 'say', who: 'makabe', role: JOB.makabe, expr: 'smirk', text: L('私は、試験を受け直します。……今度は、札のあるほうで', 'I am retaking the bar exam. ...With a licence, this time.') },
-    { k: 'say', who: 'chiyo', text: L('水は、替えといたよ。あの子のと、兄さんのと。……毎朝、早い者勝ちさ', 'I’ve changed the water. That child’s, and my brother’s. ...First one up in the morning gets to do it.') },
-    { k: 'say', who: 'hisako', expr: 'smirk', text: L('みなさん、お話はあとになさって。お味噌汁が冷めますわ', 'You can all talk later. The miso soup is getting cold.') },
-    ...(Object.keys(AT_TABLE) as PersonId[]).flatMap((p) => ((bonds[p] ?? 0) >= 2 ? AT_TABLE[p]! : [])),
+    ...(gone === 'renji' ? [] : [{ k: 'say', who: 'renji', role: JOB.renji, cam: { z: 1.06, y: 56, ms: 1600 }, enter: 'slouch', expr: 'laugh', text: L('遅えよ、座れ座れ！　俺さ、働いてんの。整備工場。借金、あと七千九百九十四万！', 'You’re late! Sit, sit! Guess what, I’ve got a job. At a garage. Only seventy-nine point nine four million to go!') }] satisfies Beat[]),
+    ...(gone === 'makabe' ? [] : [{ k: 'say', who: 'makabe', role: JOB.makabe, expr: 'smirk', text: L('私は、試験を受け直します。……今度は、札のあるほうで', 'I am retaking the bar exam. ...With a licence, this time.') }] satisfies Beat[]),
+    ...(gone === 'chiyo' ? [] : [{ k: 'say', who: 'chiyo', text: gone ? L('水は、替えといたよ。あの子のと、兄さんのと。……今日からは、もうひとつ', 'I’ve changed the water. That child’s, and my brother’s. ...And, from today, one more.') : L('水は、替えといたよ。あの子のと、兄さんのと。……毎朝、早い者勝ちさ', 'I’ve changed the water. That child’s, and my brother’s. ...First one up in the morning gets to do it.') }] satisfies Beat[]),
+    gone === 'hisako' ? { k: 'say', who: 'makabe', role: JOB.makabe, text: L('……お味噌汁が、冷めます。奥様なら、そうおっしゃるところです', '...The miso soup is getting cold. That is what madam would say.') } : { k: 'say', who: 'hisako', expr: 'smirk', text: L('みなさん、お話はあとになさって。お味噌汁が冷めますわ', 'You can all talk later. The miso soup is getting cold.') },
+    ...(Object.keys(AT_TABLE) as PersonId[]).flatMap((p) => ((bonds[p] ?? 0) >= 2 && p !== gone ? AT_TABLE[p]! : [])),
 
-    { place: 'keep', keep: 'table', cam: { z: 1.03 }, k: 'cap', lead: 400, text: L('茶碗は、九つ。卵焼きが、ところどころ、焦げている。', 'There were nine rice bowls. The rolled omelette was burnt in places.') },
+    ...(gone ? emptySeat(gone) : []),
+
+    { place: 'keep', keep: 'table', cam: { z: 1.03 }, k: 'cap', lead: 400, text: gone ? L('茶碗は、九つ。ひとつには、誰も、手をつけない。', 'There were nine rice bowls. One of them, no one would touch.') : L('茶碗は、九つ。卵焼きが、ところどころ、焦げている。', 'There were nine rice bowls. The rolled omelette was burnt in places.') },
     { k: 'say', who: 'soichi', cam: { z: 1.2, x: 66, y: 46, ms: 8000 }, expr: 'shaken', text: L('……私が焼いた。何か、言いたまえ', '...I made that. Well, say something.') },
     { k: 'say', who: 'guest', text: L('……これ、好きなやつ', '...This is my favourite.') },
     { k: 'say', who: 'soichi', expr: 'shaken', lead: 500, text: L('……そうか。……そうか', '...Is it. ...Is it really.') },
     { k: 'cap', lead: 300, text: L('総一が十九年目に知った、ひとつめの、娘のことだった。', 'In nineteen years, it was the first thing Soichi had learned about his daughter.'), on: sfx.bell },
 
     ...(let_ ? [
-      { place: 'room', room: 'butsuma', art: 'hoyo', mood: 'day', motes: 'petal', cam: { z: 1.14, y: 54 }, k: 'say', who: 'makabe', role: JOB.makabe, text: L('警察は、受け取りませんでした。機械に罪は問えない、と。……証拠品の札を、つけられまして', 'The police would not take her. A machine cannot be charged with a crime, they said. ...They tied an evidence tag on her.') },
+      { place: 'room', room: 'butsuma', art: 'hoyo', mood: 'day', motes: 'petal', cam: { z: 1.14, y: 54 }, k: 'say', ...(gone === 'makabe' ? { who: 'haitani', text: L('警察は、お受け取りになりませんでした。機械に罪は問えない、と。……証拠品の札を、つけられまして', 'The police would not take her. A machine cannot be charged with a crime, they said. ...They tied an evidence tag on her.') } as const : { who: 'makabe', role: JOB.makabe, text: L('警察は、受け取りませんでした。機械に罪は問えない、と。……証拠品の札を、つけられまして', 'The police would not take her. A machine cannot be charged with a crime, they said. ...They tied an evidence tag on her.') } as const) },
       { k: 'say', who: 'soichi', text: L('だから、引き取ってきた。書類に、続柄を書く欄があってな', 'So we brought her home. There was a line on the form for “relationship.”') },
-      { k: 'cap', lead: 300, text: L('そこには「家族」と、六つの筆跡で、書いてあったという。', 'On it, they say, was the word “family,” in six different hands.'), on: sfx.bell },
+      { k: 'cap', lead: 300, text: gone ? L('そこには「家族」と、五つの筆跡で、書いてあったという。', 'On it, they say, was the word “family,” in five different hands.') : L('そこには「家族」と、六つの筆跡で、書いてあったという。', 'On it, they say, was the word “family,” in six different hands.'), on: sfx.bell },
       { k: 'say', who: 'hina', name: '{name}', enter: 'beside', expr: 'blank', text: L('罪にならないって、言われちゃった。……でも、うち、知ってるから。なったって', 'They told me it doesn’t count as a crime. ...But I know. It counts.') },
       { k: 'say', who: 'hina', name: '{name}', expr: 'blank', text: L('毎朝、じいじに手ぇ合わせてる。呼んでる。録音は、聴いてない。……消してもない。ずっと、持ってる', 'Every morning, I put my hands together for Gramps. I call him. I don’t play the recordings. ...I haven’t deleted them, either. I’ll keep them forever.') },
       { k: 'say', who: 'hina', name: '{name}', expr: 'normal', lead: 500, text: said.promise ? L('……はい、これ。約束のやつ', '...Here. Like I promised.') : L('……はい、これ。うちが作ったやつ', '...Here. I made it.') },

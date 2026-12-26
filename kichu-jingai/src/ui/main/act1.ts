@@ -150,7 +150,7 @@ export function aftermath(g: GameState, st: Statement): Line[] | null {
   return [
     say('renji', 'shaken', L('……親父から、かかってきてた。……出なかったんだよ。三回とも', '...Dad kept calling. ...I didn’t pick up. Not once.')),
     say('renji', 'normal', L('車庫にいた。取り立て屋の前で、土下座してた。八千万、待ってくれって。……額が、割れるまで', 'I was in the garage. On my knees in front of the debt collectors, begging for more time on eighty million. ...Until my forehead split open.')),
-    nar(L(`蓮司が、袖で借用書の血をぬぐった。下から、${T}の日付印が出てきた。`, `Renji wiped the blood from the IOU with a sleeve. Underneath was the date stamp: ${T}.`), sfx.card),
+    nar(L(`蓮司が、あなたの手の借用書を、袖でそっとぬぐった。血の下に、${T}の日付印。……見えたのは、あなただけだった。`, `With a sleeve, Renji gently wiped the IOU in your hand. Beneath the blood was the date stamp: ${T}. ...No one saw it but you.`), sfx.card),
     say('soichi', 'shaken', L('……なぜ、言わなかった。殺したと、思われてまで', '...Why didn’t you say so? You let us think you’d killed him.')),
     say('renji', 'normal', L('言えるかよ。……「親父が死んだら返せます」って、言っちまったんだ。その、最中に', 'How could I? ...I told them, “When my dad dies, I’ll pay you back.” Right then. While it was happening.')),
   ];

@@ -40,7 +40,7 @@
 .sitter.shut{cursor:default;filter:brightness(.5) saturate(.6)}.sitter.shut.bond{filter:none;box-shadow:0 0 0 2px #7a4b16,0 0 0 5px #ffcf7a,0 0 36px rgba(255,180,90,.45)}
 .vigil .aside{position:absolute;left:64px;bottom:62px;max-width:940px;font-family:var(--mincho);font-weight:800;font-size:25px;line-height:1.5;color:#e9ddcd;text-shadow:0 2px 6px #000}
 .vigil .go{position:absolute;right:64px;bottom:52px}
-.vigil .gift{position:absolute;right:64px;top:62px;padding:16px 34px 18px;text-align:right;font-family:var(--mincho);font-weight:800;font-size:29px;color:#1a0f15;background:linear-gradient(100deg,rgba(255,250,238,.55),transparent 50%),var(--washi) center/480px;box-shadow:0 0 0 2px #7a4b16,0 0 0 5px #160a11,0 0 0 6.5px #d9a94a,0 16px 34px rgba(0,0,0,.6);animation:giftin .7s var(--out) both}.vigil .gift b{color:#a80d1e}.vigil .gift small{display:block;margin-top:2px;font-family:inherit;font-size:19px;color:#5a3a34}
+.vigil .gift{position:absolute;right:340px;top:16px;padding:16px 34px 18px;text-align:right;font-family:var(--mincho);font-weight:800;font-size:29px;color:#1a0f15;background:linear-gradient(100deg,rgba(255,250,238,.55),transparent 50%),var(--washi) center/480px;box-shadow:0 0 0 2px #7a4b16,0 0 0 5px #160a11,0 0 0 6.5px #d9a94a,0 16px 34px rgba(0,0,0,.6);animation:giftin .7s var(--out) both}.vigil .gift b{color:#a80d1e}.vigil .gift small{display:block;margin-top:2px;font-family:inherit;font-size:19px;color:#5a3a34}
 @keyframes giftin{from{opacity:0;transform:translateX(90px)}}
 
 /* 評決での縁 */

@@ -8,6 +8,7 @@ import '@fontsource/anton/400.css';
 import './ui/style.css';
 import './ui/debate.css';
 import './ui/main/theory.css';
+import './ui/main/kura.css';
 import { createRoot } from 'react-dom/client';
 import { L } from './ui/lang';
 import { App } from './ui/App';

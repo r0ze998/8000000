@@ -3,7 +3,7 @@ import sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rooms
 from kit import *
-from items import ground, sheet, flat, sumi, paper, silver, cloth
+from items import ground, sheet, flat, sumi, shu, paper, silver, cloth
 from mathutils import noise as mn
 
 PI = math.pi
@@ -171,7 +171,62 @@ def table():
     for i in range(5): box((.38 + i * .12, .52, .10), (.10, .26, .12), burnt if i in (1, 3) else egg, (0, .1, r.uniform(-.1, .1)), .03)
 
 
-SCENES = {'onigiri': lambda: onigiri(), 'onigiri2': lambda: onigiri(True), 'bundle': bundle, 'spoon': spoon, 'pillar': pillar_marks, 'table': table}
+def phone(cut=False, bare=False):
+    """座布団の上の黒電話。座った者のいない席と、蔵をつなぐ。cut は円座に置く切り抜き、bare は座布団だけ"""
+    if not cut: tatamifloor(4, 4, -1.8, 1.8, .9)
+    zab = mat('kzab', (.13, .012, .030), .85, bump=.35, scale=70, kind='weave', sheen=.6)
+    v, f = [], []; N = 40
+    for j in range(N + 1):
+        for i in range(N + 1):
+            u, w = i / N * 2 - 1, j / N * 2 - 1; e = (1 - abs(u) ** 7) * (1 - abs(w) ** 7); dent = .10 * math.exp(-(u * u + w * w) * 3.2)
+            pin = 1 - .05 * (1 - (abs(u) * abs(w)) ** 2); v.append((u * .98 * pin, w * .98 * pin, .02 + .20 * max(0, e) ** .45 - dent))
+    for j in range(N):
+        for i in range(N): k = j * (N + 1) + i; f.append((k, k + 1, k + N + 2, k + N + 1))
+    me = bpy.data.meshes.new('zab'); me.from_pydata(v, [], f); me.materials.append(zab)
+    for p in me.polygons: p.use_smooth = True
+    o = bpy.data.objects.new('zab', me); bpy.context.scene.collection.objects.link(o); o.rotation_euler = (0, 0, .12)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for k in range(5): a = .12; X, Y = sx * .94, sy * .94; bx, by = X * math.cos(a) - Y * math.sin(a), X * math.sin(a) + Y * math.cos(a); tube([(bx, by, .06), (bx + sx * (.06 + k * .012), by + sy * (.10 - k * .014), .03), (bx + sx * (.10 + k * .02), by + sy * (.18 - k * .02), .015)], .010, zab)
+    if bare: return
+    b = mat('kbake', (.006, .006, .008), .10, coat=1.0); z0 = .15
+    # 胴。裾の広がった台
+    secs = [(.50, .40, 0), (.50, .40, .05), (.44, .35, .12), (.34, .27, .24), (.27, .20, .33), (.24, .17, .36)]; v, f = [], []; M = 64
+    for w, d, z in secs:
+        for i in range(M):
+            a = 2 * PI * i / M; k = 1 / (abs(math.cos(a)) ** 4 + abs(math.sin(a)) ** 4) ** .25; v.append((w * k * math.cos(a), d * k * math.sin(a), z))
+    for j in range(len(secs) - 1):
+        for i in range(M): n = (i + 1) % M; f.append((j * M + i, j * M + n, (j + 1) * M + n, (j + 1) * M + i))
+    f.append(tuple((len(secs) - 1) * M + i for i in range(M)))
+    me = bpy.data.meshes.new('body'); me.from_pydata(v, [], f); me.materials.append(b)
+    for p in me.polygons: p.use_smooth = True
+    RZ = -.22
+    o = bpy.data.objects.new('body', me); bpy.context.scene.collection.objects.link(o); o.location = (0, 0, z0); o.rotation_euler = (0, 0, RZ)
+    def pl(x, y, z): return (x * math.cos(RZ) - y * math.sin(RZ), x * math.sin(RZ) + y * math.cos(RZ), z + z0)
+    # 回転盤。正面の斜面に寝かせる
+    tilt = .92; cx, cy, cz = 0, -.285, .20
+    def on(u, w, h):  # 盤の面の上の点
+        return pl(cx + u, cy + w * math.cos(tilt) - h * math.sin(tilt), cz + w * math.sin(tilt) + h * math.cos(tilt))
+    lathe([(0, 0), (.200, 0), (.205, .015), (.19, .030), (0, .030)], mat('kdialw', (.82, .80, .74), .35, coat=.6), on(0, 0, .0), 56, (tilt, 0, RZ))
+    me_r = [on(.185 * math.cos(a), .185 * math.sin(a), .040) for a in [2 * PI * i / 40 for i in range(41)]]; tube(me_r, .014, silver()); tube([on(.092 * math.cos(a), .092 * math.sin(a), .040) for a in [2 * PI * i / 30 for i in range(31)]], .010, silver())
+    for i in range(10):
+        a = 1.05 + i * .50; x, y = .138 * math.cos(a), .138 * math.sin(a); tube([on(x + .032 * math.cos(q), y + .032 * math.sin(q), .042) for q in [2 * PI * k / 14 for k in range(15)]], .0065, silver())
+        text('1234567890'[i], on(x, y, .034), .040, sumi(), (tilt, 0, RZ))
+    lathe([(0, 0), (.080, 0), (.078, .012), (0, .016)], mat('kdialp', (.86, .82, .72), .5), on(0, 0, .032), 40, (tilt, 0, RZ)); text('蔵', on(0, 0, .052), .085, shu(), (tilt, 0, RZ))
+    # 受話器
+    for s in (-1, 1):
+        box(pl(s * .15, .02, .40), (.05, .16, .10), b, (0, 0, RZ), .02)
+        lathe([(0, 0), (.085, 0), (.105, .03), (.10, .085), (.05, .12), (0, .13)], b, pl(s * .40, .02, .345), 40, (0, 0, 0))
+    tube([pl(-.40, .02, .455), pl(-.28, .02, .515), pl(-.12, .02, .535), pl(.12, .02, .535), pl(.28, .02, .515), pl(.40, .02, .455)], .046, b)
+    if cut: return
+    # 巻いた線が、畳の外へ延びる
+    pts = []
+    for i in range(300):
+        t = i / 299; bx, by = .46 + 1.75 * t, .10 + .85 * t * t - .5 * t; a = t * 2 * PI * 34; amp = .030 * min(1, t * 8); zz = max(.035, .30 * (1 - t * 2.6)); pts.append((bx + amp * math.cos(a) * .3, by + amp * math.cos(a), zz + amp * math.sin(a)))
+    tube(pts, .010, b)
+
+
+SCENES = {'phone': phone, 'seat-phone': lambda: phone(True), 'seat-empty': lambda: phone(True, True), 'onigiri': lambda: onigiri(), 'onigiri2': lambda: onigiri(True), 'bundle': bundle, 'spoon': spoon, 'pillar': pillar_marks, 'table': table}
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
@@ -181,6 +236,11 @@ if __name__ == '__main__':
         camera((.55, -3.4, .10), (.02, 0, -.12), 46); area((-2.4, -2.0, 1.6), (0, 0, 0), 80, (1, .62, .32), (.6, .6)); area((2.6, -1.6, .6), (0, 0, 0), 26, (.28, .38, 1), (1, 1)); rooms._world((.40, .30, .34), .10)
     elif nm == 'table':
         camera((.25, -3.1, 3.3), (0, .46, 0), 33, 4.3, 6.5); area((-3.6, 3.4, 3.2), (0, .4, 0), 260, (1, .80, .55), (2.6, 1.2)); area((3, -2, 2.4), (0, .4, 0), 60, (.55, .66, 1), (2, 2)); rooms._world((.75, .62, .52), .34)
+    elif nm.startswith('seat-'):
+        bpy.context.scene.render.film_transparent = True; bpy.context.scene.render.image_settings.color_mode = 'RGBA'
+        camera((0, -4.2, 1.15), (0, 0, .22), 58, 4.2, 11); area((-2.6, -.6, 2.6), (0, 0, .2), 120, (1, .60, .30), (.8, .8)); area((2.4, 1.6, 2.2), (0, 0, .3), 130, (.34, .42, 1), (1.4, 1.4)); area((0, -3.4, 1.4), (0, 0, .3), 26, (1, .72, .5), (1.4, 1)); rooms._world((.16, .12, .20), .3)
+    elif nm == 'phone':
+        camera((-.55, -3.0, 1.75), (.06, -.02, .26), 44, 3.4, 5); area((-2.6, .6, 2.4), (0, 0, .2), 60, (1, .60, .30), (.6, .6)); area((2.4, 2.4, 2.0), (0, 0, .3), 120, (.30, .42, 1), (1.4, 1.4)); area((1.2, -2.6, 1.2), (0, 0, .3), 14, (.5, .6, 1), (1, 1)); rooms._world((.10, .12, .24), .25)
     else:
         camera((0, -2.75, 2.05), (.04, .0, .10) if nm != 'bundle' else (.16, .05, .24), {'spoon': 54, 'bundle': 38}.get(nm, 50), 3.3, 7); area((-2.2, 1.0, 2.6), (0, 0, .1), 70, (1, .68, .38), (.7, .7)); area((2.4, 2.2, 1.5), (0, 0, .2), 52, (.28, .38, 1), (1.6, .6)); area((2.4, -1.8, 1.4), (0, 0, .2), 16, (1, .30, .24), (1, 1)); rooms._world((.45, .34, .34), .18)
     for o in bpy.data.objects:

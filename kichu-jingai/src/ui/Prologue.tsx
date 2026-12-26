@@ -162,8 +162,8 @@ function Choose({ b, onPick }: { b: Extract<Beat, { k: 'choose' }>; onPick: (i: 
 }
 
 /** 脚本を再生する。序章・幕間・結末で共通 */
-export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, onDone }: {
-  beats: Beat[]; at?: number; time?: string; sin?: Sin; /** 前の場面で決まった答え。{name} を埋める */ known?: Record<string, string>; onSin?: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void;
+export function Play({ beats, at = 0, time = '', sin, known, must, onSin, onChoose, onDone }: {
+  beats: Beat[]; /** 答えずに飛ばせない場面。飛ばすと、次の問いまで進む */ must?: boolean; at?: number; time?: string; sin?: Sin; /** 前の場面で決まった答え。{name} を埋める */ known?: Record<string, string>; onSin?: (s: Sin) => void; onChoose?: (id: string, value: string) => void; onDone: () => void;
 }) {
   const [run, setRun] = useState(beats);
   const [i, setI] = useState(at);
@@ -184,6 +184,7 @@ export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, on
   // 筆の字は初出で遅れて出ないよう、使う文字を先に読み込む
   useEffect(() => { void document.fonts.load('400 60px "Yuji Boku"', JSON.stringify([beats, SINS, PAPERS]) + PERSON_IDS.map((p) => PEOPLE[p].name).join('')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const ahead = must ? run.findIndex((x, k) => k > i && x.k === 'choose') : -1;
   const drift = () => { if (i + 1 < run.length) setI(i + 1); else onDone(); }; // 自動で進むときは音を鳴らさない
   const next = () => { sfx.ok(); drift(); };
   const choose = (n: number) => {
@@ -191,6 +192,7 @@ export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, on
     const o = b.options[n]!;
     hear({ text: o.label.replaceAll('/', L('', ' ')), mine: true });
     onChoose?.(b.id, o.value); setPicks((p) => ({ ...p, [b.id]: o.value }));
+    if (!o.then.length && i + 1 >= run.length) { onDone(); return; } // 答えで終わる場面
     setRun([...run.slice(0, i + 1), ...o.then, ...run.slice(i + 1)]); setI(i + 1);
   };
   /** 品を大写しにしている間は、立ち絵で隠さない */
@@ -226,7 +228,7 @@ export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, on
       {b.k === 'hold' && <Hold key={i} ms={b.ms} next={drift} />}
       {b.k === 'breaths' && <Breaths key={i} next={drift} />}
       {b.k === 'tear' && <Tear key={i} text={b.text} next={drift} />}
-      {b.k === 'papers' && <Papers key={i} next={next} />}
+      {b.k === 'papers' && <Papers key={i} gone={b.gone} next={next} />}
       {b.k === 'when' && <Still key={i} next={next} onAuto={drift} auto={3000}><div className="when"><b>{b.text.replace('{T}', time)}</b><small>{b.sub}</small></div></Still>}
       {b.k === 'ink' && <Still key={i} next={next} onAuto={drift} min={700} auto={2600} />}
       {b.k === 'out' && <Still key={i} next={next} onAuto={drift} min={1200} auto={2600} />}
@@ -235,7 +237,7 @@ export function Play({ beats, at = 0, time = '', sin, known, onSin, onChoose, on
       {b.k === 'choose' && <Choose key={i} b={b} onPick={choose} />}
       {b.k === 'peel' && <Peel next={next} />}
       {b.k === 'uproar' && <Still key={i} next={next} min={900}><div className="uproar">{UPROAR.map(([p, t], n) => <div key={p} style={{ animationDelay: `${n * 0.07}s` }}><Portrait id={p} expr="shaken" /><b>{t}</b></div>)}</div></Still>}
-      {b.k !== 'uproar' && <button type="button" className="btn sub skip" onClick={() => { ambience('off'); onDone(); }}>{L('物語を飛ばす', 'Skip Story')}</button>}
+      {b.k !== 'uproar' && (!must || ahead > 0) && <button type="button" className="btn sub skip" onClick={() => { if (ahead > 0) { setI(ahead); return; } ambience('off'); onDone(); }}>{L('物語を飛ばす', 'Skip Story')}</button>}
     </div>
   );
 }

@@ -157,8 +157,9 @@ export function Tear({ text, next }: { text: string; next: () => void }) {
   return <div className={`rent ${cut ? 'cut2' : ''}`}><div><p>{text}</p></div><div aria-hidden><p>{text}</p></div></div>;
 }
 
+const WROTE: (PersonId | undefined)[] = ['renji', 'hisako', 'chiyo', 'makabe', 'haitani', 'soichi'];
 /** 七通の紙。めくるたびに、書いた者が少しだけ動く */
-export function Papers({ next }: { next: () => void }) {
+export function Papers({ gone, next }: { gone?: PersonId | null; next: () => void }) {
   const [i, setI] = useState(0);
   const [tell, setTell] = useState(false);
   const p = PAPERS[i]!, last = i === PAPERS.length - 1;
@@ -167,7 +168,7 @@ export function Papers({ next }: { next: () => void }) {
   return (
     <div className="papers"><div className="pile" aria-hidden>{PAPERS.slice(0, i).map((x, n) => <i key={x.hand} style={{ rotate: `${(n * 37) % 23 - 11}deg`, translate: `${(n * 13) % 20}px ${-n * 5}px` }} />)}</div>
       <div key={i} className={`slip h${p.hand}`}><p aria-live="polite">{p.text}</p></div>
-      <div className="tell">{tell && <span key={i}>{p.tell}</span>}</div><small className="count">{i + 1} / {PAPERS.length}</small><i className={`more ${tell || last ? 'on' : ''}`}>▼</i>
+      <div className="tell">{tell && <span key={i}>{gone && WROTE[i] === gone ? L(`${PEOPLE[gone].short}の座布団は、空いている。`, `${PEOPLE[gone].short}’s cushion was empty.`) : p.tell}</span>}</div><small className="count">{i + 1} / {PAPERS.length}</small><i className={`more ${tell || last ? 'on' : ''}`}>▼</i>
     </div>
   );
 }

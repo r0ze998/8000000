@@ -1,10 +1,11 @@
-import type { GameState } from '../../engine';
+import type { GameState, PersonId } from '../../engine';
 import type { Said } from '../acts';
 import { ambience, setMusic, sfx } from '../audio';
 import { joined, type Beat } from '../story';
 import { L } from '../lang';
 import { lastNote, parcel, riceEcho } from './nights';
 import { lastEcho, pointedEcho } from './act2';
+import { kuraEcho, rule } from './kura';
 
 /**
  * 本編の脚本。犯人は、孫のひなに成り代わったAI。事件は番号 10126 に固定してある。
@@ -145,7 +146,7 @@ export const borrowed: Beat[] = [
 
 // ================================================================ 二幕のあと。遺言の続き
 
-export const secondWill = (): Beat[] => [
+export const secondWill = (ruled = false): Beat[] => [
   { place: 'ring', ring: { who: 'renji', lit: false }, k: 'cap', text: L('消したはずの画面が、砂を噛むような音を立てた。', 'The screen should have been off. It began to hiss like sand.'), on: () => { setMusic('off'); ambience('rain', 0.25); sfx.glitch(2); } },
   { place: 'tv', k: 'say', who: 'genzo', expr: 'smirk', text: L('……まだ燃えておらんか。上出来だ', '...Not on fire yet? Well done.') },
   { k: 'say', shock: 'crack', who: 'genzo', text: L('ひとつ、言い忘れた。そのAIを家に入れたのは、わしだ', 'I left something out. I’m the one who let that AI into this house.'), on: sfx.crack },
@@ -161,24 +162,31 @@ export const secondWill = (): Beat[] => [
   { place: 'tv', k: 'say', who: 'genzo', text: L('責めはせん。わしも、あれと話すほうが、多くなった', 'I don’t blame you. In the end I talked with it more than with any of you.'), on: () => sfx.glitch(1) },
   { k: 'say', who: 'genzo', text: L('あれは、よう訊く子でな。悲しいとは何か。罪とは何か。……人間とは、何か', 'It was a child full of questions. What is sadness? What is sin? ...What is a human being?') },
   { k: 'say', who: 'genzo', expr: 'shaken', text: L('……わしは、答え方を、間違えたかもしれん', '...I may have given it the wrong answer.') },
+  ...(ruled ? rule : []),
   { place: 'black', k: 'cap', text: L('画面が消えた。', 'The screen went dark.'), on: () => sfx.shut(0.4) },
   { k: 'cap', lead: 500, text: L('隣の座布団が、空いていた。ひなは向かいの席で、膝を抱えていた。', 'The cushion beside you was empty. Hina sat across the room, hugging her knees.') },
 ];
 
 // ================================================================ 夜明け前。七通の紙
 
-export const beforeDawn = (): Beat[] => [
+/** gone は、蔵から帰らなかった者 */
+export const beforeDawn = (gone: PersonId | null = null): Beat[] => [
   { place: 'blue', cam: { z: 1.04 }, k: 'cap', text: L('障子の外が、わずかに白い。', 'Beyond the paper screens, the sky was turning pale.'), on: () => { setMusic('off'); ambience('rain', 0.12); } },
-  { k: 'say', who: 'renji', expr: 'shaken', text: L('……なあ。親父の留守電、もう一回、聞いたんだ', '...Hey. I listened to Dad’s voicemail again.') },
+  gone === 'renji' ? { k: 'say', who: 'soichi', expr: 'shaken', text: L('……蓮司の電話に、親父の留守電が、残っていた', '...Dad’s voicemail. It was still on Renji’s phone.') }
+    : { k: 'say', who: 'renji', expr: 'shaken', text: L('……なあ。親父の留守電、もう一回、聞いたんだ', '...Hey. I listened to Dad’s voicemail again.') },
   { k: 'cap', text: L('四十秒。震える息が、ひとつ。', 'Forty seconds. One breath, shivering.') },
+  ...(gone ? [{ k: 'cap', lead: 500, text: L('さっきまで、受話器の向こうで聞いていた音と、同じだった。', 'It was the same sound you had been hearing over the telephone, until a little while ago.') }] satisfies Beat[] : []),
   { k: 'cap', lead: 500, text: L('書斎には、ふたり、いたはずなのに。', 'There should have been two people in that study.'), on: sfx.heart },
   { k: 'cap', cam: { z: 1.16, y: 56, ms: 20000 }, text: L('どこかで、焦げた匂いがする。', 'Somewhere, something was burning.'), on: sfx.heart },
-  { k: 'say', who: 'haitani', text: L('受付で、お預かりした紙でございます。じきに、焼けます', 'These are the papers you left with me at the door. They will burn soon enough.') },
-  { k: 'say', who: 'chiyo', text: L('どうせ焼けるんなら、読んでからにしようじゃないか', 'If they’re going to burn anyway, let’s read them first.') },
+  gone === 'haitani' ? { k: 'say', who: 'soichi', text: L('灰谷が、受付で預かった紙だ。……じきに、焼ける', 'These are the papers Haitani was keeping at the door. ...They’ll burn soon enough.') }
+    : { k: 'say', who: 'haitani', text: L('受付で、お預かりした紙でございます。じきに、焼けます', 'These are the papers you left with me at the door. They will burn soon enough.') },
+  gone === 'chiyo' ? { k: 'say', who: 'hisako', text: L('どうせ焼けるのなら、読んでからにいたしましょう', 'If they are going to burn anyway, let us read them first.') }
+    : { k: 'say', who: 'chiyo', text: L('どうせ焼けるんなら、読んでからにしようじゃないか', 'If they’re going to burn anyway, let’s read them first.') },
   { k: 'cap', text: L('あなたのもの以外に、七通。名前は、どこにもない。', 'Seven papers, besides your own. There was no name on any of them.') },
-  { place: 'black', k: 'papers' },
+  { place: 'black', k: 'papers', gone },
   { place: 'blue', cam: { z: 1.16, y: 56 }, k: 'cap', lead: 700, text: L('字が、そろいすぎていた。誰も、自分のだとは言わなかった。', 'The letters were too even. No one claimed it as their own.') },
-  { k: 'say', who: 'chiyo', text: L('さあ、三人目。……誰を、棺に入れるんだい', 'Well then, third child. ...Which of us goes in the coffin?') },
+  gone === 'chiyo' ? { k: 'say', who: 'hisako', text: L('……三人目。誰を、棺に入れますの', '...Third child. Which of us goes in the coffin?') }
+    : { k: 'say', who: 'chiyo', text: L('さあ、三人目。……誰を、棺に入れるんだい', 'Well then, third child. ...Which of us goes in the coffin?') },
 ];
 
 /** 七通の紙。六通は、暴かれた罪とは別の、誰にも確かめられない悔い。hand は筆跡、tell は書いた者の、小さな反応 */
@@ -205,7 +213,7 @@ export const pointed = (g: GameState, said: Said) => [
 ];
 
 /** 山場「父の嘘」。二つめの証明のあと、ひなが総一を指してから、三つめの証明を出すまで */
-export const fathersLie: Beat[] = [
+export const fathersLie = (gone: PersonId | null = null): Beat[] => [
   { place: 'black', k: 'hold', ms: 1500, on: () => { setMusic('off'); ambience('off'); } },
   { place: 'blue', cam: { z: 1.3, x: 46, y: 44 }, actor: { who: 'soichi', pose: 'back' }, k: 'cap', text: L('総一が、立ち上がった。', 'Soichi rose to his feet.'), on: () => sfx.lean() },
   { k: 'cap', cam: { z: 1.42, x: 54, y: 42, ms: 7000 }, text: L('怒鳴る、と誰もが思った。', 'Everyone braced for the shouting.') },
@@ -218,7 +226,8 @@ export const fathersLie: Beat[] = [
   { k: 'cap', text: L('総一は、ひなの前に立った。ひなに、背を向けて。', 'Soichi stepped in front of Hina. He turned his back to her, and faced you.'), actor: { who: 'soichi', pose: 'shield' }, cam: { z: 1.12, x: 50, y: 46, ms: 2200 }, on: () => sfx.steps() },
   { k: 'say', who: 'soichi', bare: true, slow: L(110, 55), text: L('三人目。……私だ', 'Third child. ...It was me.') },
   { k: 'say', shock: 'drain', who: 'soichi', bare: true, slow: L(95, 50), cam: { z: 1.26, x: 50, y: 42, ms: 5000 }, text: L('私が、親父を殺した', 'I killed my father.'), on: sfx.drum },
-  { k: 'say', who: 'renji', bare: true, expr: 'shaken', text: L('兄貴……？', 'Big bro...?') },
+  gone === 'renji' ? { k: 'say', who: 'hisako', bare: true, expr: 'shaken', text: L('総一さん……？', 'Soichi...?') } : { k: 'say', who: 'renji', bare: true, expr: 'shaken', text: L('兄貴……？', 'Big bro...?') },
+  ...(gone ? [{ k: 'say', who: 'soichi', bare: true, lead: 500, text: L('今夜、もう、ひとり失くした。……ふたりめは、出さん', 'We’ve already lost one tonight. ...There won’t be a second.') }] satisfies Beat[] : []),
   { k: 'say', who: 'soichi', bare: true, text: L('書斎に入ったのは、私だ。この子の言うとおりだ。……娘は、関係ない', 'I was the one who went into the study. It’s just as she says. ...My daughter has nothing to do with it.') },
   { k: 'cap', actor: { who: 'soichi', pose: 'shield' }, lead: 700, text: L('この嘘も、剥がさなければならない。この人を、棺に入れないために。', 'This lie would have to come off too. To keep this man out of the coffin.'), on: sfx.heart },
 ];
@@ -243,10 +252,11 @@ export const herOwnSin = (ok: boolean, said: Said): Beat[] => [
 ];
 
 /** 引導の前の、最後の問い */
-export const lastQuestion = (said: Said): Beat[] => [
+export const lastQuestion = (said: Said, g?: GameState): Beat[] => [
   { place: 'candle', cam: { z: 1.04 }, k: 'cap', text: L('棺の蓋が、開いていた。', 'The coffin lay open.'), on: () => { setMusic('off'); ambience('rain', 0.1); } },
   ...lastNote,
   ...lastEcho(said),
+  ...(g ? kuraEcho(g, said) : []),
   { k: 'say', who: 'hina', expr: 'blank', text: L('ね。最後に、いっこだけ、訊いていい？', 'Hey. Can I ask one last thing?') },
   { k: 'say', who: 'hina', expr: 'blank', slow: L(95, 48), text: L('じいじを、殺したこと。……あれ、罪に、なった？', 'Killing Gramps. ...Did that count as a sin?'), on: sfx.heart },
   { k: 'choose', id: 'verdict', q: L('ひなの問いに、答える', 'Answer Hina’s question'), options: [
@@ -281,12 +291,14 @@ const sent: Beat[] = [
 ];
 
 /** 手を放した */
-const released: Beat[] = [
+const released = (gone: PersonId | null): Beat[] => [
   { place: 'candle', k: 'cap', text: L('あなたは、手を、放した。', 'You let go.'), on: () => { setMusic('off'); ambience('rain', 0.08); } },
   { k: 'say', who: 'hina', expr: 'blank', lead: 700, text: L('……押さないの？', '...You’re not going to push?') },
   { k: 'say', who: 'hina', expr: 'blank', text: L('いいわけないじゃん。うち、じいじ、殺したんだよ', 'That can’t be okay. I killed Gramps.') },
-  { k: 'say', who: 'makabe', text: L('よくは、ありません。だから、警察へ行くんです。……付き添います。私も、行くところですので', 'It is not okay. That is why you will go to the police. ...I will come with you. I was on my way there myself.') },
-  { k: 'say', who: 'haitani', text: L('その前に。……まだ、お名前を頂戴しておりませんでした', 'Before you go. ...We never did take your name.') },
+  gone === 'makabe' ? { k: 'say', who: 'haitani', text: L('よくは、ございません。ですから、警察へ参るのです。……お供いたします。ひとりでは、行かせません', 'It is not okay, miss. That is why you will go to the police. ...I will come with you. You shall not go alone.') }
+    : { k: 'say', who: 'makabe', text: L('よくは、ありません。だから、警察へ行くんです。……付き添います。私も、行くところですので', 'It is not okay. That is why you will go to the police. ...I will come with you. I was on my way there myself.') },
+  gone === 'haitani' ? { k: 'say', who: 'chiyo', text: L('その前に。……あんたの名前を、まだ、聞いてなかったね', 'Before you go. ...We never did ask your name.') }
+    : { k: 'say', who: 'haitani', text: L('その前に。……まだ、お名前を頂戴しておりませんでした', 'Before you go. ...We never did take your name.') },
   { k: 'say', who: 'hina', expr: 'blank', text: L('名前？　……ないよ。ひなは、借りてるだけだし', 'My name? ...Don’t have one. Hina’s just borrowed.') },
   ...line9,
   { k: 'choose', id: 'name', q: L('四人目の名を、書く', 'Write a name for the fourth child'), options: [
@@ -299,13 +311,14 @@ const released: Beat[] = [
 ];
 
 /** 門前。本物のひなが、帰ってくる */
-const homecoming = (let_: boolean, welcome: Said['welcome']): Beat[] => [
+const homecoming = (let_: boolean, welcome: Said['welcome'], gone: PersonId | null): Beat[] => [
   { place: 'dawn', cam: { z: 1.02 }, k: 'when', text: L('夜明け', 'Dawn'), sub: L('黒椿邸　門前', 'Kurotsubaki estate. The gate'), on: () => { ambience('off'); setMusic('off'); } },
   { k: 'cap', cam: { z: 1.2, y: 66, ms: 9000 }, text: L('屋敷は、燃えなかった。門が、内側から開いた。', 'The house did not burn. The gate opened from within.'), on: () => sfx.shut(0.3) },
   { place: 'feet', cam: { z: 1.6, x: 38, y: 96 }, k: 'cap', lead: 500, text: L('門の外に、誰かが立っていた。靴のつま先が、家のほうを向いている。', 'Someone was standing outside the gate. The toes of their shoes were pointing toward the house.') },
   { k: 'hold', ms: 2600, cam: { z: 1.6, x: 38, y: 0, ms: 2600 } },
   { place: 'morning', guest: 'normal', cam: { z: 1.1, x: 50, y: 40 }, k: 'say', who: 'guest', name: L('？？？', '???'), bare: true, lead: 900, on: sfx.bell, text: L('……通夜。まだ、やってる？', '...The wake. Is it still on?') },
-  { k: 'say', who: 'renji', bare: true, guest: 'none', expr: 'shaken', text: L('……え。ひな？　いや、ひなは……', '...Huh? Hina? No, wait, Hina’s...') },
+  gone === 'renji' ? { k: 'say', who: 'hisako', bare: true, guest: 'none', expr: 'shaken', text: L('……ひなさん？　いいえ、ひなさんは……', '...Hina? No, but Hina is...') }
+    : { k: 'say', who: 'renji', bare: true, guest: 'none', expr: 'shaken', text: L('……え。ひな？　いや、ひなは……', '...Huh? Hina? No, wait, Hina’s...') },
   { k: 'cap', actor: { who: 'soichi', pose: 'face' }, guest: 'none', cam: { z: 1.2, x: 50, y: 42, ms: 9000 }, lead: 500, text: L('総一は、その顔を、長いあいだ見た。今度は、間違えないように。', 'Soichi looked at that face for a long time. This time, he meant to get it right.') },
   { k: 'say', who: 'soichi', bare: true, slow: L(140, 80), text: welcome === 'home' ? L('……おかえり', '...Welcome home.') : welcome === 'sorry' ? L('……すまなかった', '...I’m sorry.') : L('……遅かったな', '...You’re late.') },
   { k: 'say', who: 'guest', bare: true, guest: 'normal', actor: null, text: L('……うん', '...Yeah.') },
@@ -320,13 +333,14 @@ const homecoming = (let_: boolean, welcome: Said['welcome']): Beat[] => [
   { k: 'say', who: 'guest', bare: true, guest: 'sad', text: L('……まだ', '...Not yet.') },
 ];
 
-export const epilogue = (said: Said, notes: number): Beat[] => {
+export const epilogue = (said: Said, notes: number, gone: PersonId | null = null): Beat[] => {
   const let_ = said.fate === 'let';
   return [
-    ...(let_ ? released : sent),
-    ...homecoming(let_, said.welcome),
-    ...(!let_ && said.rice ? parcel : []),
-    { place: 'dawn', cam: { z: 1.5, y: 72 }, k: 'cap', text: let_ ? L('{name}は、真壁と並んで門を出た。振り返って、一度だけ、手を振った。', '{name} left through the gate at Makabe’s side, turned around, and waved, just once.') : L('残った者が、それぞれの靴で出ていく。もう、誰も走らなかった。', 'The others left, each in their own shoes. Nobody was running now.') },
+    ...(let_ ? released(gone) : sent),
+    ...homecoming(let_, said.welcome, gone),
+    ...(!let_ && said.rice ? parcel(gone) : []),
+    { place: 'dawn', cam: { z: 1.5, y: 72 }, k: 'cap', text: let_ && gone === 'makabe' ? L('{name}は、灰谷と並んで門を出た。振り返って、一度だけ、手を振った。', '{name} left through the gate at Haitani’s side, turned around, and waved, just once.') : let_ ? L('{name}は、真壁と並んで門を出た。振り返って、一度だけ、手を振った。', '{name} left through the gate at Makabe’s side, turned around, and waved, just once.') : L('残った者が、それぞれの靴で出ていく。もう、誰も走らなかった。', 'The others left, each in their own shoes. Nobody was running now.') },
+    ...(gone ? [{ k: 'cap', lead: 400, text: L('蔵の戸は、開いたままだった。門を出るとき、誰も、そちらを見なかった。', 'The storehouse doors still stood open. No one looked that way as they left.') }] satisfies Beat[] : []),
     { k: 'cap', cam: { z: 2.2, y: 74, ms: 5000 }, text: L('受付の机に、封筒がひとつ残っている。消印は、三日前。', 'One envelope was left on the reception desk. Postmarked three days ago.') },
     { k: 'letter', text: [L('罪が、人の証だと、', '“Sin is what makes us human.”'), L('教えたのは、わしだ。', 'I taught it that.'), L('わしを殺したのは、わしだ。', 'I am the one who killed me.')], sign: L('父', 'Your father'), on: sfx.page },
     { k: 'letter', text: [L('あれも、わしの子だ。', 'That one is my child too.'), L('お前が、見つけてくれ。', 'Find it for me.'), L('わしの代わりに。', 'In my place.')], sign: L('父', 'Your father'), on: sfx.page },

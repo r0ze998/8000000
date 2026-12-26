@@ -153,6 +153,10 @@ export const sfx = {
   near: () => { tone({ f: 660, to: 880, d: 0.35, v: 0.09, wet: 0.6 }); },
   /** 決め手を見つけた */
   find: () => { if (!ctx) return; const t = ctx.currentTime; taiko(0.9, t); orin(0.3, 792, t + 0.04); noise({ f: 1200, to: 5200, d: 0.22, v: 0.35, at: t }); },
+  /** 黒電話のベル。二度 */
+  ring: () => { if (!ctx) return; const t = ctx.currentTime; for (const at of [0, 0.42, 1.9, 2.32]) for (let i = 0; i < 9; i++) { tone({ f: i % 2 ? 1310 : 1046, d: 0.07, v: 0.16, type: 'triangle', at: t + at + i * 0.034, wet: 0.35 }); tone({ f: i % 2 ? 2630 : 2092, d: 0.05, v: 0.05, at: t + at + i * 0.034 }); } },
+  /** 受話器の向こうがつながる */
+  dial: () => { if (!ctx) return; const t = ctx.currentTime; noise({ f: 2400, d: 0.05, v: 0.3, at: t }); noise({ f: 1700, to: 1500, d: 1.1, v: 0.05, q: 2, at: t + 0.06 }); tone({ f: 118, d: 0.9, v: 0.05, at: t + 0.05 }); },
   bell: () => orin(0.42),
   bigBell: () => { orin(0.6, 264); orin(0.25, 396); taiko(0.7); },
   drum: () => taiko(0.9),

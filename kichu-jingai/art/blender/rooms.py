@@ -789,6 +789,78 @@ def geometry():
     s.cycles.use_denoising = False; s.cycles.samples = 12; s.cycles.max_bounces = 0; s.cycles.pixel_filter_type = 'BOX'
 
 
+def _kura(state):
+    """蔵の戸前。shut 雨の夜、閉まった戸 / open 開いた片側 / dawn 錠の外れた朝"""
+    dawn_ = state == 'dawn'; r = random.Random(12)
+    kawara = mat('kawara', (.03, .035, .05), .25, coat=.5, bump=.2); shiro = mat('shikkui', (.50, .49, .52), .8, bump=.25, scale=9, vary=.22); kuro = mat('kuroshikkui', (.020, .020, .026), .32, bump=.18, scale=7, vary=.35, coat=.45)
+    box((0, 0, -.06), (24, 16, .1), wet(), bevel=0)
+    for j in range(8):
+        for k in range(-5, 6): box((k * .98 + (j % 2) * .49 + r.uniform(-.03, .03), -4.6 + j * .72, .0), (.92, .66, .07 + r.uniform(0, .025)), wet(), (0, 0, r.uniform(-.03, .03)), .035)
+    for k in range(3): box((0, 1.0 + k * .36, .08 + k * .15), (3.7 - k * .3, .44, .17), stone(), bevel=.03)
+    # 壁。腰から下は、黒い平瓦に白い目地の海鼠壁
+    for s in (-1, 1): box((s * 5.1, 2.3, 2.6), (7.2, .5, 5.2), shiro, bevel=.01)
+    box((0, 2.3, 4.45), (4, .5, 1.6), shiro, bevel=.01)
+    for s in (-1, 1):
+        box((s * 5.1, 2.02, .95), (7.2, .06, 1.9), kuro, bevel=0); box((s * 5.1, 1.97, 1.92), (7.2, .14, .10), shiro, bevel=.02)
+        for i in range(-3, 18):  # 斜めの目地を、壁の高さで切って渡す
+            for q in (1, -1):
+                x0 = 1.5 + i * .62; a, b = (x0, x0 + 1.9)
+                z0, z1 = 0.0, 1.9
+                if a < 1.5: z0 = 1.5 - a; a = 1.5
+                if a >= 8.6: continue
+                za, zb = (z0, z1) if q > 0 else (1.9 - z0, 0.0)
+                tube([(s * a, 1.985, za), (s * b, 1.985, zb)], .034, shiro)
+    # 段になった、厚い戸枠
+    for n, (w, h, y, t) in enumerate(((1.62, 3.42, 1.96, .20), (1.46, 3.26, 1.88, .14), (1.32, 3.12, 1.80, .10))):
+        m = shiro if n % 2 == 0 else kuro
+        for s in (-1, 1): box((s * (w + .06), y, .5 + (h - .5) / 2), (.20, t, h - .5), m, bevel=.025)
+        box((0, y, h), (w * 2 + .30, t, .20), m, bevel=.025)
+    box((0, 2.35, 1.8), (2.7, .06, 3.0), mat('dark', (.001, .001, .002), 1), bevel=0)
+    # 戸。黒漆喰に鉄の帯。真ん中に、錠
+    def leaf(s, ang):
+        c, d = math.cos(ang), math.sin(ang); hx, hy = s * 1.24, 1.86
+        def at(u, v, z): return (hx - s * (u * c) + 0 * v, hy - u * d - v * c, z)
+        rz = s * ang
+        box(at(.62, 0, 1.78), (1.22, .20, 2.56), kuro, (0, 0, rz), .03)
+        for k, (w, h) in enumerate(((1.02, 2.32), (.86, 2.14))): box(at(.62, .11 + k * .03, 1.78), (w, .05, h), kuro, (0, 0, rz), .03)
+        for z in (.86, 1.78, 2.70):
+            box(at(.62, .175, z), (1.16, .035, .15), iron(), (0, 0, rz), .01)
+            for i in range(6): ball(at(.12 + i * .20, .20, z), .034, brass())
+        lathe([(0, 0), (.10, 0), (.11, .02), (.08, .035), (0, .035)], brass(), at(1.02, .18, 1.32), 32, (math.pi / 2, 0, rz)); tube([at(1.02 + .085 * math.cos(a), .22, 1.24 + .085 * math.sin(a)) for a in [2 * math.pi * i / 16 for i in range(17)]], .014, iron())
+    if state == 'open': leaf(-1, .10); leaf(1, 1.22)
+    else:
+        leaf(-1, 0); leaf(1, 0)
+        if dawn_:  # 外れた閂が、石段に落ちている
+            box((.55, .78, .22), (2.1, .13, .14), iron(), (0, .0, .16), .02)
+        else:
+            box((0, 1.60, 1.60), (2.0, .13, .16), iron(), bevel=.02)
+            for s in (-1, 1): box((s * .72, 1.62, 1.60), (.14, .22, .34), iron(), bevel=.02)
+            box((0, 1.52, 1.50), (.34, .16, .30), brass(), bevel=.05); tube([(-.10, 1.52, 1.64), (-.10, 1.52, 1.78), (0, 1.52, 1.84), (.10, 1.52, 1.78), (.10, 1.52, 1.64)], .026, iron())
+            cyl((0, 1.43, 1.50), .030, .02, mat('dark', (.001, .001, .002), 1), (math.pi / 2, 0, 0)); box((0, 1.43, 1.46), (.018, .02, .07), mat('dark', (.001, .001, .002), 1), bevel=0)
+    _roof(-3.1, 3.1, 1.6, 4.35, 1.15, .62, kawara)
+    for i in range(16): box((-2.85 + i * .38, 1.1, 3.92), (.09, 1.3, .10), wood(), (math.radians(28), 0, 0))
+    _roof(-9, 9, 2.6, 6.5, 1.5, 1.1, kawara)
+    # 提灯と、彼岸花。戸前に置かれた、小さな火鉢はない
+    x = 2.05; tube([(x, 1.15, 3.7), (x, 1.15, 3.02)], .018, iron()); chochin((x, 1.15, 2.50), .27, .72, 4 if dawn_ else 46, cord=.3); text('忌', (x, .868, 2.50), .32, mat('sumi', (.004, .003, .005), .8), ext=.002)
+    if not dawn_: point((x - .1, .5, 2.3), 34, WARM, .3)
+    for i in range(46):
+        s = 1 if i % 2 else -1; higan((s * r.uniform(2.35, 5.4), r.uniform(-1.6, 1.4), 0), r.uniform(.40, .80), r.uniform(.09, .13), seed=i + 60, lean=.13)
+    if dawn_:
+        _world((.30, .36, .52), .62); area((-8, -4, 7), (0, 2, 1.5), 900, (.62, .74, 1), (7, 5)); area((7, -7, 3), (0, 2, 1), 150, (1, .62, .46), (4, 2)); haze((0, 0, 1.6), (22, 9, 4), .030, (.85, .90, 1))
+    else:
+        rain = mat('rain', (.7, .8, 1), .2, emit=(.6, .75, 1), strength=.5)
+        for i in range(330): cyl((r.uniform(-6, 6), r.uniform(-3.6, 1.0), r.uniform(0, 5)), .0022, r.uniform(.2, .5), rain, (.05, .12, 0), 4)
+        area((-6, -5, 7), (0, 2, 1.8), 420, (.34, .48, 1), (5, 5)); area((5, -6, 3), (0, 2, 1.6), 46, (.8, .08, .16), (4, 3)); haze((0, 0, 2.4), (18, 9, 5), .020, (.7, .8, 1))
+        if state == 'open': spot((.75, -2.2, 1.7), (.75, 3.2, 1.2), 210, WARM, 34, .7, .15)
+    camera((-.35, -5.5, 1.35), (0, 2.0, 1.95), 28, 7.4, 3.2)
+
+
+ROOMS['kura-shut'] = lambda: _kura('shut')
+ROOMS['kura-open'] = lambda: _kura('open')
+ROOMS['kura-dawn'] = lambda: _kura('dawn')
+for _n, _e in (('kura-shut', .55), ('kura-open', .55), ('kura-dawn', .10)): EXPOSE[_n] = _e
+
+
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
     names = list(ROOMS) if a[0] == 'all' else a[0].split(',')

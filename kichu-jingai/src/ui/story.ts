@@ -30,11 +30,11 @@ export interface Staging {
   /** place が room のとき。どの部屋を、どんな光で見せるか */
   room?: RoomId;
   /** 同じ部屋の、別の季節の絵 */
-  art?: 'garden-spring' | 'gate-summer' | 'butsudan' | 'hoyo' | 'genkan-day';
-  mood?: 'warm' | 'memory' | 'day';
+  art?: 'garden-spring' | 'gate-summer' | 'butsudan' | 'hoyo' | 'genkan-day' | 'kura-shut' | 'kura-open' | 'kura-dawn';
+  mood?: 'warm' | 'memory' | 'day' | 'night' | 'dawn';
   motes?: 'ember' | 'petal' | 'sakura' | 'dust' | 'rain' | 'snow';
   /** place が keep のとき。大写しにする思い出の品 */
-  keep?: 'onigiri' | 'onigiri2' | 'bundle' | 'spoon' | 'pillar' | 'table';
+  keep?: 'onigiri' | 'onigiri2' | 'bundle' | 'spoon' | 'pillar' | 'table' | 'phone';
 }
 /** lead は話し出すまでの間、slow は一文字あたりのミリ秒 */
 interface Common extends Staging { on?: () => void; shock?: Shock; place?: Place; lead?: number; slow?: number }
@@ -59,7 +59,7 @@ export type Beat = Common & (
   | { k: 'stroke' }
   | { k: 'breaths' }
   | { k: 'tear'; text: string }
-  | { k: 'papers' }
+  | { k: 'papers'; /** もういない者 */ gone?: PersonId | null }
   | { k: 'sin' }
   | { k: 'answer' }
   | { k: 'peel' }

@@ -74,7 +74,7 @@ export function Mondo({ who, onDone, words = VOICE[who].excuse }: { who: PersonI
   const ring = next < 0 ? 0 : Math.max(0, Math.min(1, (due[next]! - t) / (FLY * beat)));
   return (
     <div className={`mondo ${end ? `ended r-${end}` : ''}`} onPointerDown={() => cb.current()} data-due={next < 0 ? '' : t0.current + due[next]!}>
-      <div className="lines" /><div className="cam" key={jolt}><Portrait id={who} expr={end && end !== 'fail' ? 'panic' : hits >= 5 ? 'shaken' : 'angry'} talking={!end && next >= 0} /></div>
+      <div className="lines" /><div className="cam" key={jolt}><Portrait mind id={who} expr={end && end !== 'fail' ? 'panic' : hits >= 5 ? 'shaken' : 'angry'} talking={!end && next >= 0} /></div>
       <h3>{L('木魚問答', 'LAST EXCUSES')}<small>{L('輪が重なる拍で、打ち返せ', 'Strike when the ring closes')}</small></h3>
       <div className="gate"><i className="rim" /><i className="ring" style={{ scale: 1 + ring * 2.6, opacity: next < 0 || end ? 0 : 1 - ring * 0.7 }} /></div>
       {due.map((d, i) => {

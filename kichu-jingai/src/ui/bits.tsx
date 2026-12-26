@@ -1,10 +1,10 @@
 import { hear } from './Log';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { PEOPLE, type Card, type PersonId } from '../engine';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { PEOPLE, type Card, type Kura, type PersonId } from '../engine';
 import { Shatter } from './Burst';
 import { bark, sfx, unlockAudio } from './audio';
 import { cel, portraitUrl, type Cel, type Expr, type Who } from './portraits';
-import { itemUrl } from './rooms';
+import { itemUrl, stageUrl } from './rooms';
 import { useSettings } from './settings';
 import { EN, L } from './lang';
 
@@ -50,10 +50,19 @@ const Patch = ({ c, on }: { c: Cel | null; on: RefObject<HTMLImageElement | null
 
 export const nameOf = (id: Who) => (id === 'genzo' ? L('黒椿 玄蔵', 'Genzo Kurotsubaki') : id === 'guest' ? L('黒椿 ひな', 'Hina Kurotsubaki') : PEOPLE[id].name);
 
+/** 蔵の一票で、座敷にいない者。閉じ込められていれば黒電話が、帰らなかったなら空の座布団が、その席に出る */
+export const Away = createContext<Kura | null>(null);
+export const useAway = (id?: PersonId): Kura['state'] | null => { const k = useContext(Away); return k && k.who === id ? k.state : null; };
+
+export interface Figure { id: Who; expr?: Expr; glitch?: 0 | 1 | 2 | 3; className?: string; talking?: boolean; /** 電話の向こうの顔を、思い浮かべている */ mind?: boolean }
+export function Portrait({ mind, ...f }: Figure) {
+  const st = useAway(f.id === 'genzo' || f.id === 'guest' ? undefined : f.id);
+  if (!st || st === 'open') return <Face {...f} />;
+  if (mind) return <Face {...f} className={`${f.className ?? ''} mind`} />;
+  return <span className={`portrait wire ${st} ${f.talking ? 'live' : ''} ${f.className ?? ''}`}><img src={stageUrl(st === 'shut' ? 'seat-phone' : 'seat-empty')} alt={st === 'shut' ? L(`${nameOf(f.id)}につながる黒電話`, `The telephone to ${nameOf(f.id)}`) : L('空いた座布団', 'An empty cushion')} draggable={false} /></span>;
+}
 /** 立ち絵。ひとりでにまばたきし、talking の間は口が動く */
-export function Portrait({ id, expr = 'normal', glitch = 0, className = '', talking = false }: {
-  id: Who; expr?: Expr; glitch?: 0 | 1 | 2 | 3; className?: string; talking?: boolean;
-}) {
+function Face({ id, expr = 'normal', glitch = 0, className = '', talking = false }: Figure) {
   const blink = useRef<HTMLImageElement>(null), lips = useRef<HTMLImageElement>(null);
   useEffect(() => {
     let t = 0;
@@ -195,7 +204,7 @@ export function Dialogue({ lines, onDone, big = true, onLine }: { lines: Line[];
   // 右から始め、話し手が替わるたびに反対側へ
   let side = 0, prev: Line | undefined, cur: Line | undefined;
   for (const l of lines.slice(0, i + 1)) if (l.who) { if (cur && cur.who !== l.who) { prev = cur; side = 1 - side; } cur = l; }
-  const p = line.who && PEOPLE[line.who];
+  const p = line.who && PEOPLE[line.who], wired = useAway(line.who) === 'shut';
   return (
     <div className={`dialogue ${line.loud ? 'loud' : ''} ${side ? 'left' : ''}`} onClick={next}>
       {big && line.who && prev?.who && <Portrait key={`b${prev.who}`} id={prev.who} expr={prev.expr} className={`talker back ${side ? '' : 'l'}`} />}
@@ -203,7 +212,7 @@ export function Dialogue({ lines, onDone, big = true, onLine }: { lines: Line[];
       {big && line.who && (line.glitch ?? 0) > 1 && (lines[i - 1]?.glitch ?? 0) < 2 && <Shatter key={`x${i}`} who={line.who} expr={line.expr} left={!!side} deep={line.glitch === 3} />}
       {line.loud && <div className="rush" key={i} />}
       <div className={`talkbox ${p ? '' : 'narr'} ${line.glitch && line.glitch > 1 ? 'cy' : ''}`}>
-        {p && <header><b>{p.name}</b><small>{p.role}</small></header>}
+        {p && <header><b>{p.name}</b><small>{wired ? L('蔵からの電話', 'By phone, from the storehouse') : p.role}</small></header>}
         <p aria-live="polite">{tw.shown}<span className="ghost">{text.slice(tw.shown.length)}</span></p>
         <i className={`more ${tw.done ? 'on' : ''}`}>▼</i>
       </div>

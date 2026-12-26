@@ -3,7 +3,7 @@
  *   npm run play              本編を18区間（序章・続きから・幕間・寝ずの番を前後半・1幕・遊び比べの1幕を6つ・2幕・3幕の捜査・3幕の論戦・二つの結末・敗北とやり直し）、「別の夜」を4区間に分け、6本ずつ並列で検証
  *   npm run play -- --part rooms  全12部屋の全物証を一つずつ手に取る。3本並列（約1分半）
  *   npm run play -- --full    題字から結末まで切れ目なく1本で遊ぶ（約3分）
- *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--part story|keep|acts|vigila|vigilb|1|act1a|act1b|act1c|act1d|act1e|act1f|act2a|act2b|act2c|act2d|2|3|3d|end|let|lose]
+ *   共通: [--url http://localhost:5188] [--seed 10126（本編）] [--lang ja|en] [--policy expose|deal|mix] [--out 保存先] [--who renji|hisako|haitani|makabe|chiyo（kura3）] [--part kura1|kura2|kura3|kura4|kura5|story|keep|acts|vigila|vigilb|1|act1a|act1b|act1c|act1d|act1e|act1f|act2a|act2b|act2c|act2d|2|3|3d|end|let|lose]
  * 区間実行では、前の幕までをエンジンで進めた状態から始める。
  * どの札が正しいかの判定にだけ、開発時に window.__kichu へ公開される状態を使う。
  */
@@ -25,8 +25,8 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 mkdirSync(OUT, { recursive: true });
 const PART = arg('part', has('full') ? 'full' : null);
 if (!PART || PART === 'rooms') {
-  const main = ['story', 'keep', 'acts', 'vigila', 'vigilb', '1', 'act1a', 'act1b', 'act1c', 'act1d', 'act1e', 'act1f', 'act2a', 'act2b', 'act2c', 'act2d', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
-  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let' && p !== 'keep' && !/^act[12]/.test(p) && !p.startsWith('vigil'));
+  const main = ['story', 'keep', 'acts', 'vigila', 'vigilb', '1', 'act1a', 'act1b', 'act1c', 'act1d', 'act1e', 'act1f', 'act2a', 'act2b', 'act2c', 'act2d', 'kura1', 'kura2', 'kura3', 'kura4', 'kura5', '2', '3', '3d', 'end', 'let', 'lose'].map((p) => [p, SEED]);
+  const jobs = PART ? ['rooms0', 'rooms1', 'rooms2'].map((p) => [p, SEED]) : MAIN ? [...main, ...['story', 'acts', '1', 'end'].map((p) => [p, '3'])] : main.filter(([p]) => p !== 'let' && p !== 'keep' && !/^(act[12]|kura)/.test(p) && !p.startsWith('vigil'));
   const codes = [];
   const lane = async () => { // 重くなりすぎないよう、同時に開くのは6本まで
     for (let job; (job = jobs.shift());) {
@@ -41,6 +41,7 @@ if (!PART || PART === 'rooms') {
   console.log(codes.every((c) => c === 0) ? '全区間 成功' : '失敗した区間あり');
   process.exit(codes.every((c) => c === 0) ? 0 : 1);
 }
+const KURA = /^kura[1-5]$/.test(PART); // 蔵の一票。1 ひなの名を書いて破られ、蓮司を入れ、戸の前に座り、三幕の途中で証しを見せる。2 真壁を入れ、三幕の論戦で暴いて出す。3 夜明け前の電話で黙り通し、結末まで（--who で入れる者を選ぶ）。4 約束を破って証しを見せ、代わりに入った真壁を、夜明け前の電話で出す。5 本編の幕と幕をつないで進め、票と寝ずの番と電話の途中で閉じても、同じ所から続けられる
 const FIRST = { 1: 0, 2: 1, 3: 2, '3d': 2, end: 3, let: 3, lose: 0 }[PART] ?? 0;
 const TRIAL2 = /^act2[a-d]$/.test(PART); // 試作の二幕。d 論戦を通して頁が開くまで、a 三人とも疑ってひなに本当を言う、b 決めずにほかの名を言う、c 疑いながら言わず、告発から結末まで
 const TRIAL = /^act1[a-f]$/.test(PART) || TRIAL2; // a はいままでの一幕を終えて、続けて試作を選ぶ。 試作の一幕。b 捜査、c 前半の論戦で問い詰めと足りない札、f 前半の論戦を解く、d 真壁の整理と見立て、e 後半の論戦から一幕の終わりまで
@@ -81,7 +82,7 @@ let shotNo = 0;
 const flaws = new Set();
 const AUDIT = `(()=>{const out=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,e=n.parentElement,s=n.data.trim();if(!s||!e||e.closest('.ghost,script,style,.veil,[aria-hidden]')||!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
 if(${EN}&&/[\\u3000-\\u30ff\\u4e00-\\u9fff\\uff01-\\uff5e]/.test(s)&&!e.closest('.hagu,.white,.strokes,.ki,.brief section i,[lang=ja],.langs'))out.push('日本語: '+s.slice(0,30));
-const box=e.closest('.fuda,.btn,.tab,.pc,.cmd,.topic,.talkbox,.namecard em,.choose button,.half,.sheet,.sheet1,.notes figure,.vote,.vote q,.sitter,.gift,.brief section,.book,.uproar>div,.line7 button,.st,.slip,.rent>div,.phone,.pinned,.who7 button,.why5 button,.scrollv,.trail,.q3');if(!box||e.closest('.dots,.cut,.kind'))continue;
+const box=e.closest('.fuda,.btn,.tab,.pc,.cmd,.topic,.talkbox,.namecard em,.choose button,.half,.sheet,.sheet1,.notes figure,.vote,.vote q,.sitter,.gift,.brief section,.book,.uproar>div,.line7 button,.st,.slip,.rent>div,.phone,.pinned,.breakit,.cand,.watch,.who7 button,.why5 button,.scrollv,.trail,.q3');if(!box||e.closest('.dots,.cut,.kind'))continue;
 const g=document.createRange();g.selectNodeContents(n);const r=g.getBoundingClientRect(),b=box.getBoundingClientRect();if(!r.width||!b.width)continue;const m=box.matches('.uproar>div')?24:4;
 if(r.right>b.right+m||r.left<b.left-m||r.bottom>b.bottom+m||r.top<b.top-34)out.push('はみ出し '+box.className.split(' ')[0]+': '+s.slice(0,40)+' '+[r.left-b.left,b.right-r.right,b.bottom-r.bottom].map(Math.round));}return out})()`;
 const shot = async (name) => {
@@ -123,6 +124,10 @@ const talk = async (stop) => {
   await shot('STUCK'); throw new Error(`会話が進まない: ${stop}`);
 };
 const G = 'window.__kichu.g';
+/** 蔵から帰らなかった者（kura3） */
+let LOST = null;
+/** 会話だけを送る。場面が始まったら止まる */
+const talk0 = async (stop) => { for (let i = 0; i < 200; i++) { if (await ev(`!!(${stop})`)) return; if (await ev(`!!document.querySelector('.dialogue')`)) await key('Enter'); await sleep(90); } await shot('STUCK'); throw new Error(`会話が進まない: ${stop}`); };
 const roomReady = () => until(`document.querySelector('.inv .relit[data-ready]')&&document.querySelector('.points.on')`, 15000, '部屋の描画');
 const goRoom = async (tab) => {
   if (await ev(`document.querySelectorAll('.map .tab')[${tab}].classList.contains('on')`)) { await roomReady(); return; }
@@ -154,9 +159,10 @@ const tell = async (stop, name, pick = 0) => {
 };
 /** 幕間。いくつかの場面と、寝ずの番が続く。sit に渡した者のそばに座り、なければ番を終える */
 const interlude = async (stop, name, pick = 0, sit = []) => {
-  await until(`document.querySelector('.prologue,.vigil')||(${stop})`);
+  await until(`document.querySelector('.prologue,.vigil,.ballot')||(${stop})`);
   for (let n = 0; !(await ev(`!!(${stop})`)); n++) {
-    if (n > 9) throw new Error('幕間が終わらない');
+    if (n > 14) throw new Error('幕間が終わらない');
+    if (await ev(`!!document.querySelector('.ballot')`)) { await sleep(900); await shot(`${name}-ballot`); await click('.cand.c-makabe'); await sleep(700); await click('.mine>.btn'); await until(`document.querySelector('.prologue')`); continue; }
     if (await ev(`!!document.querySelector('.vigil')`)) {
       await sleep(900); await shot(`vigil${n}`);
       for (const p of sit) {
@@ -193,7 +199,7 @@ async function main() {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   const b0 = Date.now();
   if (has('calm')) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('kichu-jingai/settings', '{"calm":true}')` });
-await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEED}&`}lang=${LANG}${TRIAL ? '&trial' : ''}` });
+await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' || PART === 'kura5' ? '' : `seed=${SEED}&`}lang=${LANG}${TRIAL ? '&trial' : ''}` });
   await until(`document.querySelector('.title')`, 20000, '題字');
   perf.boot = `${Date.now() - b0}ms`;
   await sleep(1400); await shot('title'); perf.title = await fps();
@@ -212,13 +218,13 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
     const step = (code) => ev(`import('/src/engine/index.ts').then(E=>{let g=${G};${code};window.__kichu.setG(g)})`);
     const check = async (name, sel, lang) => { await sleep(300); const a = await now(); await reopen(lang); await shot(`title-${name}`); await click('.title .go'); await until(`document.querySelector('${sel}')`, 9000, name); await sleep(500); const b = await now(); if (a !== b) throw new Error(`${name}: ${a} → ${b}`); await shot(`back-${name}`); };
     await step(`g=E.search(g,g.case.acts[0].spots.find(s=>s.kind==='key').id).state`); await check('search', '.inv');
-    await step(`for(const s of g.case.acts[0].spots.filter(s=>s.kind==='key'&&!g.opened.includes(s.id)))g=E.search(g,s.id).state;g=E.startDebate(g).state;const s=E.liveStatements(g).find(s=>s.lie);g=E.strike(g,s.id,E.handOf(g).find(c=>E.breaks(g.case.cards[c],s)),false).state;if(g.pending)g=E.resolveSecret(g,'expose')`);
+    await step(`for(const s of g.case.acts[0].spots.filter(s=>s.kind==='key'&&!g.opened.includes(s.id)))g=E.search(g,s.id).state;g=E.startDebate(g).state;for(let n=0;n<9&&!g.broken.length;n++){const h=E.liveStatements(g).filter(s=>s.lie).flatMap(s=>E.handOf(g).filter(c=>E.breaks(g.case.cards[c],s)).map(c=>[s.id,c]))[0];if(h)g=E.strike(g,h[0],h[1],false).state;else for(const s of E.liveStatements(g))g=E.question(g,s.id)?.state??g}if(g.pending)g=E.resolveSecret(g,'expose')`);
     await check('debate', '.debate'); await closeBanner(); await until(`document.querySelector('.hand')`, 6000, '続きの論戦は、口上なしで始まる'); await sleep(400); await shot('debate-run');
     await sleep(1200); await key('Tab'); await until(`document.querySelector('.book')`); await ev(`[...document.querySelectorAll('.book .tb')].at(-2).click()`); await sleep(300); await shot('ledger-log');
     if (!(await ev(`!!document.querySelector('.book .heard p b')`))) throw new Error('証言が、控えに残らない');
     await key('Escape'); await until(`!document.querySelector('.book')`);
     const other = EN ? 'ja' : 'en'; await check('lang', '.debate', other); if (await ev(`document.documentElement.lang`) !== other) throw new Error('言語が替わらない');
-    await step(`for(const s of E.liveStatements(g).filter(s=>s.lie)){g=E.strike(g,s.id,E.handOf(g).find(c=>E.breaks(g.case.cards[c],s)),false).state;if(g.pending)g=E.resolveSecret(g,'expose')}g=E.endDebate(g)`);
+    await step(`for(let n=0;n<60&&g.act===0;n++){if(g.pending)g=E.resolveSecret(g,'expose');else if(g.phase==='theory')g=E.writeGuess(g,{who:'renji',why:'money',card:'sight-renji'});else if(E.liesLeft(g)===0)g=E.endDebate(g);else{const h=E.liveStatements(g).filter(s=>s.lie).flatMap(s=>E.handOf(g).filter(c=>E.breaks(g.case.cards[c],s)).map(c=>[s.id,c]))[0];if(h)g=E.strike(g,h[0],h[1],false).state;else for(const s of E.liveStatements(g))g=E.question(g,s.id)?.state??g}}`);
     await until(`document.querySelector('.prologue')`); await check('interlude', '.prologue', LANG);
     await reopen(); await click('.title .new'); await sleep(200); await shot('title-sure'); if (await ev(`!!document.querySelector('.prologue')`)) throw new Error('確認なしに始まる');
     await click('.title .new'); await until(`document.querySelector('.prologue')`); return { kept: 4 };
@@ -252,6 +258,95 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
   }
   await sleep(600); await click('.skip'); await until(`document.querySelector('.brief')`); await sleep(300); await click('.brief .btn');
   let decisions = 0;
+  /** 本編のいまの配役で、指定した幕まで解く。deals の者は黙り、ほかは暴く */
+  const play = (upto, phase, deals = [], fresh = true) => ev(`(async()=>{const E=await import('/src/engine/index.ts'),A=await import('/src/ui/main/act1.ts');let g=${fresh ? `E.newGame(${SEED},A.recast)` : G};const D=${JSON.stringify(deals)};
+    for(let n=0;n<400&&!(g.act===${upto}&&g.phase==='${phase}')&&g.phase!=='accuse';n++){
+    if(g.pending)g=E.resolveSecret(g,D.includes(g.pending)?'deal':'expose');
+    else if(g.phase==='investigate'){for(const s of g.case.acts[g.act].spots.filter(s=>s.kind==='key'))g=E.search(g,s.id).state;g=E.startDebate(g).state}
+    else if(g.phase==='theory')g=E.roundOf(g)?.sift?E.closeSift(g,'hina'):E.writeGuess(g,{who:'renji',why:'money',card:'sight-renji'});
+    else if(E.liesLeft(g)===0)g=E.endDebate(g);
+    else{const h=E.liveStatements(g).filter(s=>s.lie).flatMap(s=>E.handOf(g).filter(c=>E.breaks(g.case.cards[c],s)).map(c=>[s.id,c]))[0];if(h)g=E.strike(g,h[0],h[1],false).state;else for(const s of E.liveStatements(g))g=E.question(g,s.id)?.state??g}}
+    if(!(g.act===${upto}&&g.phase==='${phase}')&&g.phase!=='${phase}')throw new Error('解けない '+g.phase+g.act);window.__kichu.setG(g);return g.phase+g.act})()`);
+  const kuraIs = async (want) => { const k = await ev(`JSON.stringify(${G}.kura)`); if (!k.includes(want)) throw new Error(`蔵が ${want} でない: ${k}`); };
+  // 前の配役（遊び比べの甲と、前の版の続き）を確かめる区間
+  if (MAIN && ['1', '2', 'lose', 'acts', 'vigila', 'vigilb', 'full'].includes(PART)) { await until(`document.querySelector('.inv')`); await ev(`import('/src/engine/index.ts').then(E=>window.__kichu.setG(E.newGame(${SEED})))`); }
+  if (KURA) {
+    await until(`document.querySelector('.inv')`);
+    const ballot = async () => { await until(`document.querySelector('.ballot')`, 15000, '最後の一枚'); await sleep(900); };
+    const put = async (sel, name) => { await click(sel); await sleep(900); await shot(`ballot-${name}`); await click('.mine>.btn'); await until(`document.querySelector('.prologue')`); };
+    const vigil = async (door) => {
+      await tell(`document.querySelector('.vigil')`, ''); await until(`document.querySelector('.vigil')`); await sleep(1100); await shot('vigil-door');
+      if (door) { await click('.sitter.door'); await until(`document.querySelector('.prologue')`); await tell('false', 'door', Number(door) - 1); await until(`document.querySelector('.gift')`); await sleep(800); await shot('vigil-sat'); if (!(await ev(`${G}.kura.sat`))) throw new Error('戸の前に座ったことが残らない'); }
+      await click('.vigil .go');
+    };
+    const onto = async (sel) => { for (let n = 0; n < 6 && !(await ev(`!!document.querySelector('${sel}')`)); n++) { await until(`document.querySelector('.prologue,${sel}')`); if (await ev(`!!document.querySelector('.prologue')`)) await tell(`document.querySelector('${sel}')`, ''); await sleep(700); } await until(`document.querySelector('${sel}')`); };
+    const act3 = async () => { await until(`document.querySelector('.inv .banner')`); await closeBanner(); await until(`!document.querySelector('.banner')`); await roomReady(); await sleep(600); };
+    if (PART === 'kura1') {
+      await play(2, 'investigate', ['renji', 'hisako']);
+      await tell(`document.querySelector('.ballot')`, ''); if (await ev(`!!document.querySelector('.prologue')`)) await tell(`document.querySelector('.ballot')`, 'split');
+      await ballot(); await shot('ballot'); if (!(await ev(`document.querySelector('.mine>.btn').disabled`))) throw new Error('書かずに置ける');
+      await put('.cand.c-hina', 'hina'); await tell('false', 'torn'); await ballot(); if (await ev(`!!document.querySelector('.cand.c-hina')`)) throw new Error('破られた名が、まだ選べる');
+      await put('.cand.c-renji', 'renji'); await tell('false', 'enter'); await kuraIs('"renji","state":"shut"');
+      await vigil('3'); await act3(); await shot('act3-room'); if (await ev(`[...document.querySelectorAll('.stand .p-renji')].length`)) throw new Error('蔵の者が部屋にいる');
+      await click('.stand'); await until(`document.querySelector('.asking')`); await click('.topic', 0); await sleep(500); await key('Enter'); await sleep(200); await shot('act3-guilt'); await talk(`!document.querySelector('.dialogue')`); await click('.topic.out'); await sleep(300);
+      await click('.map .kura'); await until(`document.querySelector('.prologue')`); await tell('false', 'visit', 1); await kuraIs('shut'); await sleep(500);
+      const before = await ev(`${G}.self`);
+      await click('.map .kura'); await until(`document.querySelector('.prologue')`); await tell('false', 'visit2', 0); await sleep(100); await tell(`document.querySelector('.points.on')`, 'opened'); await kuraIs('open'); await sleep(500); await shot('act3-after');
+      if (!(await ev(`${G}.self`) < before)) throw new Error('口止め料が返っていない');
+      if (await ev(`!!document.querySelector('.map .kura')`)) throw new Error('開いたあとも、蔵の戸へ行ける');
+      return ev(`({kura:${G}.kura,self:${G}.self,deals:${G}.deals})`);
+    }
+    if (PART === 'kura2') {
+      await play(2, 'investigate', []); await tell(`document.querySelector('.ballot')`, ''); if (await ev(`!!document.querySelector('.prologue')`)) await tell(`document.querySelector('.ballot')`, 'split');
+      await ballot(); await shot('ballot'); await put('.cand.c-makabe', 'makabe'); await tell('false', 'enter'); await vigil('1'); await act3(); await click('.map .kura'); await until(`document.querySelector('.prologue')`); await tell('false', 'visit'); await sleep(300);
+      await play(2, 'debate', [], false); await until(`document.querySelector('.debate .banner')`); await sleep(500); await closeBanner(); await until(`document.querySelector('.dialogue')`);
+      for (let n = 0; n < 30 && await ev(`!!document.querySelector('.dialogue')`); n++) { await key('Enter'); await sleep(300); await shot(`open${n}`); await key('Enter'); await sleep(250); }
+      const began = Date.now(); let wired = false, cuts = 0, beaten = false;
+      while (await ev(`${G}.kura.state==='shut'`)) {
+        if (Date.now() - began > 170000) { await shot('STUCK'); throw new Error('論戦で、蔵が開かない'); }
+        if (await ev(`!!document.querySelector('.choice')`)) { await sleep(300); await shot(`choice${cuts}`); await click('.half.ex'); await sleep(200); continue; }
+        const s = await ev(`(async()=>{const E=await import('/src/engine/index.ts');const g=${G};if(!document.querySelector('.hand')||document.querySelector('.dialogue,.cut,.choice,.mondo,.prologue'))return{busy:1};const x=E.liveStatements(g).find(s=>s.id===document.querySelector('.say')?.dataset.st);if(!x)return{};return{who:x.speaker,dark:!!document.querySelector('.point.dark'),card:x.lie?E.handOf(g).findIndex(i=>E.breaks(g.case.cards[i],x))+1:0}})()`);
+        if (s.busy) { if (await ev(`document.querySelector('.dialogue .wire.live')&&document.querySelector('.talkbox p').textContent.length>4`)) await shot(`phone-talk${cuts}`); if (!beaten && await ev(`!!document.querySelector('.dialogue.loud')&&!document.querySelector('.lies i:not(.torn)')`)) { beaten = true; await mondo(2); } else if (await ev(`!!document.querySelector('.prologue')`)) await tell('false', ''); else await key('Enter'); await sleep(110); continue; }
+        if (s.who === 'makabe' && !wired) { wired = true; await sleep(300); await shot('phone-say'); }
+        if (s.dark && s.card) { for (let m = 0; m < 3 && await ev(`!!document.querySelector('.murmur')`); m++) { try { await click('.murmur'); } catch { /* 流れて消えた */ } } await key(String(s.card)); await key(' '); cuts++; await sleep(500); } else await sleep(60);
+      }
+      await until(`document.querySelector('.dialogue')`); await talk0(`document.querySelector('.prologue')`); await tell('false', 'opened'); await sleep(600); await shot('after-open');
+      return ev(`({kura:${G}.kura,stance:${G}.stance.makabe,broken:${G}.broken.length})`);
+    }
+    if (PART === 'kura4') {
+      await play(2, 'investigate', ['haitani']); await tell(`document.querySelector('.ballot')`, ''); if (await ev(`!!document.querySelector('.prologue')`)) await tell(`document.querySelector('.ballot')`, 'split');
+      await ballot(); const before = await ev(`${G}.self`); await put('.breakit', 'break'); await tell('false', 'break'); await kuraIs('"makabe","state":"shut"');
+      if (await ev(`JSON.stringify([${G}.stance.haitani,${G}.deals.length,${G}.self<${before}])`) !== '["hostile",0,true]') throw new Error('約束を破ったことが残らない');
+      await vigil('2'); await play(3, 'accuse', ['makabe'], false); await kuraIs('shut');
+      await until(`document.querySelector('.vigil')`); await sleep(900); await shot('vigil3'); await click('.vigil .go'); await until(`document.querySelector('.prologue')`); await tell('false', 'call', 0); await until(`document.querySelector('.acc')`); await kuraIs('open'); // 電話から夜明け前までは、切れ目なく続く
+      return ev(`({kura:${G}.kura,deals:${G}.deals})`);
+    }
+    if (PART === 'kura5') {
+      const back = async (name, sel) => {
+        await sleep(400); const a = await ev(`JSON.stringify([${G}.phase,${G}.act,${G}.kura,${G}.paid,${G}.self,${G}.deals])`);
+        await cdp('Page.navigate', { url: `${URL_}/?lang=${LANG}&r=${Math.random()}` }); await until(`document.querySelector('.title .go')`, 9000, '続きから'); await sleep(600); await shot(`title-${name}`);
+        await click('.title .go'); await until(`document.querySelector('${sel}')`, 9000, `続き ${name}`); await sleep(600); await shot(`back-${name}`);
+        const b = await ev(`JSON.stringify([${G}.phase,${G}.act,${G}.kura,${G}.paid,${G}.self,${G}.deals])`); if (a !== b) throw new Error(`${name}: ${a} → ${b}`);
+      };
+      await play(1, 'investigate', ['renji']); await onto('.vigil'); await sleep(800); await click('.vigil .go');
+      await until(`document.querySelector('.inv .banner')`, 15000); if (await ev(`${G}.kura||${G}.act!==1||!${G}.case.recast`)) throw new Error('二幕の始まりがおかしい');
+      await play(2, 'investigate', ['hisako'], false); await onto('.ballot');
+      await ballot(); await back('ballot', '.prologue'); await onto('.ballot');
+      await ballot(); await put('.cand.c-renji', 'renji'); await tell('false', ''); await kuraIs('shut');
+      await onto('.vigil'); await back('vigil', '.vigil'); await click('.vigil .go'); await act3();
+      await back('act3', '.inv'); await play(3, 'accuse', ['makabe'], false); await until(`document.querySelector('.vigil')`); await sleep(800); await click('.vigil .go'); await until(`document.querySelector('.prologue')`); await sleep(600);
+      await back('call', '.prologue'); await tell('false', 'called', 0); await until(`document.querySelector('.acc')`); await kuraIs('open');
+      return ev(`({kura:${G}.kura,deals:${G}.deals})`);
+    }
+    // kura3：黙り通す
+    const who = arg('who', 'renji'), deal = [who], pair = who === 'chiyo' || who === 'makabe' ? [] : [who];
+    await play(2, 'investigate', pair); await tell(`document.querySelector('.ballot')`, ''); if (await ev(`!!document.querySelector('.prologue')`)) await tell(`document.querySelector('.ballot')`, '');
+    await ballot(); await put(`.cand.c-${who}`, who); await tell('false', ''); await kuraIs('shut'); await vigil(''); await play(3, 'accuse', deal, false); await kuraIs('shut');
+    await until(`document.querySelector('.vigil')`); await click('.vigil .go'); await until(`document.querySelector('.prologue')`);
+    await sleep(700); await click('.skip'); await until(`document.querySelector('.choose')`, 4000, '飛ばしても、問いで止まる'); if (await ev(`!!document.querySelector('.skip')`)) throw new Error('問いを飛ばせる');
+    await tell('false', 'call', 1); await until(`document.querySelector('.acc')`); await kuraIs('lost');
+    LOST = who;
+  }
   if (PART.startsWith('rooms')) { // ありうる札をすべて集め、4部屋ずつ置いて巡る
     const N = Number(PART.at(-1));
     await until(`document.querySelector('.inv')`);
@@ -347,15 +442,16 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
     await click('.trialend .btn', 1); await until(`document.querySelector('.prologue')`, 5000, '遺言の続き');
     await interlude(`document.querySelector('.inv')`, '');
     if (PART === 'act2a') { // 疑われた蓮司は、三幕でその話をする
-      await closeBanner(); await until(`!document.querySelector('.banner')`); const tabs = await ev(`document.querySelectorAll('.map .tab').length`); let met = false;
-      for (let t = 0; t < tabs && !met; t++) { await goRoom(t); for (let n = 0; n < await ev(`document.querySelectorAll('.stand').length`) && !met; n++) { if (!(await ev(`!!document.querySelectorAll('.stand')[${n}].querySelector('.p-renji,.p-hisako')`))) continue; await click('.stand', n); await until(`document.querySelector('.asking')`); await sleep(400); await click('.topic', 0); await sleep(300); await key('Enter'); await sleep(500); await shot('grudge'); met = await ev(`/さっきは|先ほど|earlier/.test(document.querySelector('.dialogue')?.textContent??'')`); if (!met) throw new Error('疑ったことを、本人が覚えていない'); } }
+      await closeBanner(); await until(`!document.querySelector('.banner')`); const tabs = await ev(`document.querySelectorAll('.map .tab:not(.kura)').length`); let met = false;
+      for (let t = 0; t < tabs && !met; t++) { await goRoom(t); for (let n = 0; n < await ev(`document.querySelectorAll('.stand').length`) && !met; n++) { if (!(await ev(`!!document.querySelectorAll('.stand')[${n}].querySelector('.p-renji,.p-hisako')`))) continue; await click('.stand', n); await until(`document.querySelector('.asking')`); await sleep(400); await click('.topic', 0); await sleep(300); await key('Enter'); await sleep(500); await shot('grudge'); for (let m = 0; m < 5 && !met; m++) { met = await ev(`/さっきは|先ほど|earlier/.test(document.querySelector('.dialogue')?.textContent??'')`); if (!met) { await key('Enter'); await sleep(450); } } await shot('grudge2'); if (!met) throw new Error('疑ったことを、本人が覚えていない'); } }
       perf.met = met;
     }
     if (PART !== 'act2c') return ev(`({act:${G}.act,asked:${G}.asked,picked:${G}.picked})`);
     await solve(3, 'accuse');
   }
-  if (FIRST > 0) await ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=E.newGame(${SEED}),n=0;for(let a=0;a<${FIRST};a++){for(const s of [...g.case.acts[a].spots].sort((x,y)=>(y.kind==='key')-(x.kind==='key')))g=E.search(g,s.id).state;g=E.startDebate(g).state;while(E.liesLeft(g)>0){const h=g.case.rounds[a].hand;const x=E.liveStatements(g).flatMap(s=>h.filter(i=>E.contradicts(g.case.cards[i].fact,s.claim)).map(i=>[s.id,i]))[0];g=E.strike(g,x[0],x[1],true).state;if(g.pending)g=E.resolveSecret(g,'${POLICY}'==='mix'?(n++%2?'deal':'expose'):'${POLICY}')}g=E.endDebate(g)}if(${PART === 'let'})for(const p of g.case.humans)g=E.sitWith(E.sitWith(g,p),p);window.__kichu.setG(g)})()`);
-  for (let act = TRIAL2 ? 9 : FIRST; act <= LAST; act++) {
+  if (MAIN && FIRST > 1) { await until(`document.querySelector('.inv')`); await play(FIRST, FIRST > 2 ? 'accuse' : 'investigate', POLICY === 'deal' ? ['renji', 'hisako'] : POLICY === 'expose' ? [] : ['soichi']); if (PART === 'let') await ev(`import('/src/engine/index.ts').then(E=>{let g=${G};for(const p of g.case.humans)g=E.sitWith(E.sitWith(g,p),p);window.__kichu.setG(g)})`); }
+  else if (FIRST > 0) await ev(`(async()=>{const E=await import('/src/engine/index.ts');let g=E.newGame(${SEED}),n=0;for(let a=0;a<${FIRST};a++){for(const s of [...g.case.acts[a].spots].sort((x,y)=>(y.kind==='key')-(x.kind==='key')))g=E.search(g,s.id).state;g=E.startDebate(g).state;while(E.liesLeft(g)>0){const h=g.case.rounds[a].hand;const x=E.liveStatements(g).flatMap(s=>h.filter(i=>E.contradicts(g.case.cards[i].fact,s.claim)).map(i=>[s.id,i]))[0];g=E.strike(g,x[0],x[1],true).state;if(g.pending)g=E.resolveSecret(g,'${POLICY}'==='mix'?(n++%2?'deal':'expose'):'${POLICY}')}g=E.endDebate(g)}if(${PART === 'let'})for(const p of g.case.humans)g=E.sitWith(E.sitWith(g,p),p);window.__kichu.setG(g)})()`);
+  for (let act = TRIAL2 || KURA ? 9 : FIRST; act <= LAST; act++) {
     if (PART === 'act1a') {
       await until(`document.querySelector('.inv')`);
       await ev(`import('/src/engine/index.ts').then(E=>{let g=${G};for(const s of g.case.acts[0].spots.filter(s=>s.kind==='key'))g=E.search(g,s.id).state;g=E.startDebate(g).state;for(const s of E.liveStatements(g).filter(s=>s.lie)){g=E.strike(g,s.id,E.handOf(g).find(c=>E.breaks(g.case.cards[c],s)),false).state;if(g.pending)g=E.resolveSecret(g,'expose')}window.__kichu.setG(E.endDebate(g))})`);
@@ -381,7 +477,7 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
     await click('.stand'); await until(`document.querySelector('.asking')`); await sleep(500); await shot(`act${act + 1}-ask`);
     for (const k of [0, 1]) { await click('.topic', k); await sleep(700); if (k) await shot(`act${act + 1}-talk`); await talk(`!document.querySelector('.dialogue')`); }
     await click('.topic.out'); await until(`!document.querySelector('.asking')`);
-    const tabs = await ev(`document.querySelectorAll('.map .tab').length`);
+    const tabs = await ev(`document.querySelectorAll('.map .tab:not(.kura)').length`);
     let seen = 0;
     for (let tab = 0; tab < tabs; tab++) {
       await goRoom(tab);
@@ -506,7 +602,7 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
     return ev(`({act:${G}.act,found:${G}.found.length,guesses:${G}.guesses.length,misses:${G}.misses,beads:${G}.beads})`);
   }
   if (LAST < 2 || PART === '3d') { await until(`${G}.act===${LAST + 1}||${G}.phase==='accuse'`); return ev(`({act:${G}.act,phase:${G}.phase,self:${G}.self,misses:${G}.misses})`); }
-  await interlude(`document.querySelector('.acc')`, PART === 'full' ? 'dawn' : '', 0, PART === 'full' && MAIN ? ['chiyo', 'makabe'] : []);
+  if (!KURA) await interlude(`document.querySelector('.acc')`, PART === 'full' ? 'dawn' : '', 0, PART === 'full' && MAIN ? ['chiyo', 'makabe'] : []);
   await until(`document.querySelector('.acc .banner')`); await closeBanner(); await until(`document.querySelector('.line7')`); await sleep(700); await shot('accuse');
   if (FAIL) {
     const wrong = await ev(`Object.keys(${G}.shares).indexOf(${G}.case.humans[0])`);
@@ -515,7 +611,8 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
     await talk(`document.querySelector('.line7')`); await sleep(600);
     if (await ev(`${G}.beads`) !== before - 2) throw new Error('誤告発で数珠が減らない');
   }
-  await click('.line7 button', await ev(`Object.keys(${G}.shares).indexOf(${G}.case.ai)`)); await sleep(700); await shot('accuse-ai');
+  if (LOST && await ev(`!!document.querySelector('.line7 .p-${LOST}')`)) throw new Error('帰らなかった者が、告発の列にいる');
+  await click('.line7 button', await ev(`Object.keys(${G}.shares).filter(p=>p!==${JSON.stringify(LOST)}).indexOf(${G}.case.ai)`)); await sleep(700); await shot('accuse-ai');
   await click('.acc>.btn.red');
   if (TRIAL2) for (let n = 0; n < 3; n++) { await until(`document.querySelector('.dialogue')`); await sleep(1500); await key('Enter'); await sleep(250); await shot(`pointed${n}`); if (n < 2) { await key('Enter'); await sleep(250); } }
   for (let s = 0; s < 3; s++) {
@@ -539,6 +636,7 @@ await cdp('Page.navigate', { url: `${URL_}/?${PART === 'keep' ? '' : `seed=${SEE
   await tell(`document.querySelector('.end')`, 'epilogue'); await until(`document.querySelector('.end')`); await sleep(400); await shot('ending');
   if ((PART === 'end' || PART === 'let') && !(await ev(`document.querySelector('.log .me .sin')?.textContent===${JSON.stringify(EN ? 'I never told my father that my mother had died' : '母が死んだことを、父に知らせなかった')}&&document.querySelector('.log .me small')?.textContent===${JSON.stringify(EN ? 'Child' : '子')}`))) throw new Error('書いた罪が結末に載らない');
   const r = await ev(`(()=>{const g=${G};return{phase:g.phase,self:g.self,total:g.self+g.reserve+g.pool+Object.values(g.shares).reduce((a,b)=>a+b,0),dark:g.darkHits,misses:g.misses,beads:g.beads}})()`);
+  if (KURA && !(await ev(`!!document.querySelector('.led .kura.unreturned')`))) throw new Error('蔵のことが、結末に載らない');
   if (r.phase !== 'won' || r.total !== 1000) throw new Error(`結末が不正: ${JSON.stringify(r)}`);
   if (MAIN && (await ev(`document.querySelectorAll('.end .led')[0].textContent.includes(${JSON.stringify(EN ? 'Turned self in' : '自首')})`)) !== (PART === 'let')) throw new Error('結末の分岐が、選んだとおりでない');
   if (PART === 'let') { await click('.end .btn', 2); await until(`document.querySelectorAll('.title .btn').length>3`, 5000, '題字に「別の夜」が出る'); await sleep(900); await shot('title-cleared'); return r; }

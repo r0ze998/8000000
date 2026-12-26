@@ -27,7 +27,7 @@ export function unpack(p: Packed, recast: (c: CaseFile) => CaseFile): GameState 
         if (k && k.full) c = { ...c, cards: { ...c.cards, [k.id]: { ...k, text: k.full } } };
       }
       if ([...rest.found, ...rest.words].some((id) => !c.cards[id]) || !c.acts[rest.act] || !(rest.beads >= 0)) throw new Error('札が合わない');
-      return { ...rest, asked: rest.asked ?? [], picked: rest.picked ?? null, case: c, testimonies: witnesses.map((w) => c.people[w].testimony), checkpoint: null };
+      return { ...rest, asked: rest.asked ?? [], picked: rest.picked ?? null, paid: rest.paid ?? {}, kura: rest.kura ?? null, case: c, testimonies: witnesses.map((w) => c.people[w].testimony), checkpoint: null };
     };
     return { ...open(p.now), checkpoint: p.back && open(p.back) };
   } catch { return null; }

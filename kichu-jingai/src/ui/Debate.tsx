@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  mondo, burnOut, dealAmount, endDebate, exposeAmount, handOf, liesLeft, liveStatements, PEOPLE, press, flatStatements, question, resolveSecret, roundOf, ROOMS, SECRETS, SLIP_BY_KEY, strike,
+  isShut, mondo, burnOut, dealAmount, endDebate, exposeAmount, handOf, liesLeft, liveStatements, PEOPLE, press, flatStatements, question, resolveSecret, roundOf, ROOMS, SECRETS, SLIP_BY_KEY, strike,
   TUNING, type GameState, type PersonId, type PressHint, type Statement,
 } from '../engine';
 import { muffle, setHeat, setMusic, setSlow, sfx } from './audio';
 import { hear } from './Log';
-import { Banner, Beads, CardView, Dialogue, pct, plain, Portrait, yen, type Line } from './bits';
+import { Away, Banner, Beads, CardView, Dialogue, pct, plain, Portrait, yen, type Line } from './bits';
 import { hash, mood, murmurs, opening, reactions, VOICE } from './banter';
 import { BEATS, CLOSE, Court, SHOTS, type Shot } from './Court';
 import { Mondo } from './Mondo';
@@ -20,6 +20,8 @@ import * as trial from './main/act1';
 import { MEMORY } from './main/nights';
 import { borrowed } from './main/script';
 import { ending2 } from './main/act2';
+import { byPhone, cardByPhone, ending3, opened, opening3, PLEA, sameThing } from './main/kura';
+import { Watch } from './main/Watch';
 import { Play } from './Prologue';
 
 /** 時間の調整値。すべてミリ秒、または発言内の割合 */
@@ -41,7 +43,7 @@ type Mode =
   | { k: 'cut'; data: CutData; then: Line[] }
   | { k: 'talk'; lines: Line[]; after: 'choice' | 'resume' | 'end' | 'open' | 'mondo' | 'scene'; then?: Line[] }
   | { k: 'scene' } | { k: 'memory'; who: PersonId }
-  | { k: 'choice'; who: PersonId };
+  | { k: 'choice'; who: PersonId } | { k: 'freed'; who: PersonId };
 
 const parts = (t: string) => {
   const m = /^(.*?)\[\[(.+?)\]\](.*)$/s.exec(t)!;
@@ -67,14 +69,15 @@ function aftermath(g: GameState, st: Statement, cardName: string | null): Line[]
   const p = st.speaker;
   const mine = trial.aftermath(g, st);
   if (mine) return mine;
-  const c = g.case, own = isMain(g) ? main.aftermath(p, st.lie) : null;
+  const c = g.case, far = isShut(g, p), own = isMain(g) ? (far && byPhone[p]) || main.aftermath(p, st.lie) : null;
   if (isMain(g) && st.lie === 'aiCover') return []; // 会話ではなく、差し込みの場面で見せる
   if (st.lie === 'secret' || st.lie === 'aiAlibi') {
     const s = SECRETS.find((x) => x.id === c.people[p].secretId)!;
     const out: Line[] = [];
     if (st.claim.t === 'experienced') out.push({ who: p, expr: 'shaken', text: PEOPLE[p].slipConfess });
     out.push({ who: p, expr: 'shaken', text: s.confession[0] }, { who: p, expr: 'normal', text: s.confession[1] });
-    if (cardName) out.push({ text: L(`震える手で、証拠を差し出した。札「${cardName}」を得た。`, `With a shaking hand, the evidence was handed over. Card obtained: “${cardName}.”`), sound: sfx.card });
+    if (cardName && far) out.push({ text: cardByPhone(cardName), sound: sfx.card });
+    else if (cardName) out.push({ text: L(`震える手で、証拠を差し出した。札「${cardName}」を得た。`, `With a shaking hand, the evidence was handed over. Card obtained: “${cardName}.”`), sound: sfx.card });
     if (own) out.push(...own);
     else if (cardName === null || st.lie === 'aiAlibi') out.push(...reactions(p, st.id + p + g.case.seed));
     else out.push(...reactions(p, st.id + p + g.case.seed, 1));
@@ -92,7 +95,7 @@ function aftermath(g: GameState, st: Statement, cardName: string | null): Line[]
   if (st.lie === 'aiSlip') {
     return [
       { who: p, expr: 'glitch', glitch: 2, text: LEAK(st), sound: () => sfx.glitch(2) },
-      ...(own ?? []),
+      ...(own ?? []), ...sameThing(g),
       { text: L(`「${slip.name}」。体験していない者の、もっともらしい作り話だ。……まだ、言い逃れる気でいる。`, `“${slip.name}.” A plausible story, from someone who never lived it. ...And still trying to talk a way out.`) },
     ];
   }
@@ -241,6 +244,8 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
       wait(1650, () => { setMiss(null); setG(r.state); });
     }
   };
+  /** いまの札で、蔵から出せる者 */
+  const freed = useRef<PersonId | null>(null);
   /** 最後の嘘だけは、問答を挟んでから白状させる */
   const held = useRef<Line[] | null>(null);
   const broke = useRef('');
@@ -289,10 +294,11 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
   }, [hold]);
 
   const resume = () => {
-    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: talky ? trial.ending(g) : round.sift ? ending2 : isMain(g) ? main.ENDING[g.act]! : [{ text: ENDING[g.act]! }] });
+    if (liesLeft(g) === 0) setMode({ k: 'talk', after: 'end', lines: talky ? trial.ending(g) : round.sift ? ending2 : isShut(g) && g.act === 2 ? ending3() : isMain(g) ? main.ENDING[g.act]! : [{ text: ENDING[g.act]! }] });
     else setMode({ k: 'run' });
   };
   const decide = (who: PersonId, c: 'expose' | 'deal') => {
+    freed.current = c === 'expose' && isShut(g, who) ? who : null;
     setG(resolveSecret(g, c));
     if (c === 'expose') sfx.drum(); else sfx.coin();
     setMode({
@@ -355,7 +361,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
           <div className="base" /><div className="rod" style={{ width: left * 420 }} /><div className="smoke" style={{ left: left * 420 }} /><div className="ember" style={{ left: left * 420 }} />
         </div>
         <div className="lies" role="img" aria-label={L(`残る嘘 ${liesLeft(g)}`, `Lies left: ${liesLeft(g)}`)}><span>{g.half ? L('綻び', 'FLAWS') : L('嘘', 'LIES')}</span>{Array.from({ length: lies }, (_, i) => <i key={i} className={i < liesLeft(g) ? '' : 'torn'}>{g.half ? L('綻', 'FLAW') : L('嘘', 'LIE')}</i>)}</div>
-        <div className="sp" /><Beads n={g.beads} />
+        <Watch g={g} /><div className="sp" /><Beads n={g.beads} />
         <div className="share"><small>{L('あなたの取り分', 'Your share')}</small>{pct(g.self)}</div>
         <button type="button" className="btn sub" onClick={onBook}>{L('香典帳', 'Ledger')}</button>
       </div>
@@ -373,7 +379,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
 
       {mode.k === 'cut' && <CutIn data={mode.data} onImpact={() => jolt('shakebig')} onDone={() => setMode(mode.then.length ? { k: 'talk', lines: mode.then, after: held.current ? 'mondo' : g.pending ? 'choice' : 'resume' } : { k: 'scene' })} />}
       {mode.k === 'scene' && <Play beats={borrowed} onDone={() => { setMusic('debate'); resume(); }} />}
-      {mode.k === 'memory' && <Play beats={MEMORY[mode.who]!} onDone={() => { setMusic('debate'); setMode({ k: 'choice', who: mode.who }); }} />}
+      {mode.k === 'memory' && <Away.Provider value={null}><Play beats={MEMORY[mode.who]!} onDone={() => { setMusic('debate'); setMode({ k: 'choice', who: mode.who }); }} /></Away.Provider>}
       {mode.k === 'mondo' && <Mondo who={mode.who} words={trial.EXCUSE[broke.current]?.words} onDone={(r) => {
         setG(mondo(g, r)); setMusic('debate');
         const then = mode.then;
@@ -385,8 +391,10 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
         else if (mode.after === 'open') setMode(g.act === 0 && !g.half && g.broken.length === 0 ? { k: 'tut' } : { k: 'run' });
         else if (mode.after === 'choice' && g.pending) setMode({ k: isMain(g) && MEMORY[g.pending] ? 'memory' : 'choice', who: g.pending });
         else if (mode.after === 'end') setG(endDebate(g));
+        else if (freed.current) { const who = freed.current; freed.current = null; setMode({ k: 'freed', who }); }
         else resume();
       }} />}
+      {mode.k === 'freed' && <Play beats={opened(mode.who)} onDone={() => { setMusic('debate'); resume(); }} />}
       {mode.k === 'choice' && <Choice g={g} who={mode.who} onPick={(c) => decide(mode.who, c)} />}
       {mode.k === 'tut' && (
         <div className="tut" onClick={() => { sfx.ok(); setMode({ k: 'run' }); }}>
@@ -402,7 +410,7 @@ export function Debate({ g, setG, onBook, paused }: { g: GameState; setG: (g: Ga
           </div>
         </div>
       )}
-      {mode.k === 'banner' && <Banner no={actName(g.act) + (g.half ? L('・論戦　後段', ': Debate, Part Two') : L('・論戦', ': Debate'))} title={round.title} sub={round.lead} onDone={() => setMode(flatStatements(round.statements).some((s) => g.broken.includes(s.id)) ? { k: 'run' } : { k: 'talk', after: 'open', lines: g.half ? trial.opening2 : (isMain(g) ? main.opening : opening)(g.act, g.case.slots[g.case.deathSlot]!) })} />}
+      {mode.k === 'banner' && <Banner no={actName(g.act) + (g.half ? L('・論戦　後段', ': Debate, Part Two') : L('・論戦', ': Debate'))} title={round.title} sub={round.lead} onDone={() => setMode(flatStatements(round.statements).some((s) => g.broken.includes(s.id)) ? { k: 'run' } : { k: 'talk', after: 'open', lines: g.half ? trial.opening2 : isShut(g) && g.act === 2 ? opening3(g.kura!.who) : (isMain(g) ? main.opening : opening)(g.act, g.case.slots[g.case.deathSlot]!) })} />}
     </div>
   );
 }
@@ -411,21 +419,21 @@ function Choice({ g, who, onPick }: { g: GameState; who: PersonId; onPick: (c: '
   const d = PEOPLE[who];
   const ai = g.case.people[who].isAI;
   const deal = dealAmount(g, who);
-  const over = g.deals.length + 1 >= TUNING.dealsBeforeLeak;
+  const over = g.deals.length + 1 >= TUNING.dealsBeforeLeak, inside = isShut(g, who), alone = isMain(g) && g.case.recast && !ai;
   return (
     <div className="choice" role="dialog" aria-label={L(`${d.name}の罪をどうするか`, `What to do about ${d.name}’s sin`)}>
       <h3>{L(`${d.name}の罪を、どうする`, `${d.name}’s sin. What will you do?`)}</h3>
       <div className="seam" />
       <button type="button" className="half ex" onClick={() => onPick('expose')}>
         <b>{L('暴く', 'EXPOSE')}</b>
-        <ul><li>{L('相手の取り分', 'Their share')}<strong>−{pct(exposeAmount(g, who))}</strong></li><li>{L('書斎の影について証言させる', 'Makes them testify about the shadow in the study')}</li><li>{L('この者は敵対する', 'They turn hostile')}</li></ul>
+        <ul><li>{L('相手の取り分', 'Their share')}<strong>−{pct(exposeAmount(g, who))}</strong></li><li>{L('書斎の影について証言させる', 'Makes them testify about the shadow in the study')}</li><li>{inside ? L('蔵の戸が開く', 'The storehouse opens') : L('この者は敵対する', 'They turn hostile')}</li></ul>
       </button>
       <button type="button" className="half de" onClick={() => onPick('deal')}>
         <b>{L('黙る', 'KEEP QUIET')}</b>
-        <ul><li>{L(L('あなたの取り分', 'Your share'), 'Your share')}<strong>{L('＋', '+')}{pct(deal)}</strong></li><li>{L(`${yen(deal)}の口止め料と、投票の一票`, `${yen(deal)} in hush money, and their vote`)}</li><li>{over ? L('取引3件目。最後に露見する', 'Your third deal. It will come to light') : L(`取引${g.deals.length + 1}件目。3件で露見する`, `Deal no. ${g.deals.length + 1}. The third brings them to light`)}</li></ul>
-        <p>{L('「', '“')}{ai ? d.dealOfferAI : d.dealOffer}{L('」', '”')}</p>
+        <ul><li>{L(L('あなたの取り分', 'Your share'), 'Your share')}<strong>{L('＋', '+')}{pct(deal)}</strong></li><li>{L(`${yen(deal)}の口止め料と、投票の一票`, `${yen(deal)} in hush money, and their vote`)}</li><li>{over ? L('取引3件目。最後に露見する', 'Your third deal. It will come to light') : L(`取引${g.deals.length + 1}件目。3件で露見する`, `Deal no. ${g.deals.length + 1}. The third brings them to light`)}</li>{inside ? <li>{L('蔵の戸は、閉じたまま', 'The storehouse stays shut')}</li> : alone && <li>{L('人間だという証しは、あなただけが持つ', 'Only you will hold the proof that they are human')}</li>}</ul>
+        <p>{L('「', '“')}{(inside && PLEA[who]) || (ai ? d.dealOfferAI : d.dealOffer)}{L('」', '”')}</p>
       </button>
-      <Portrait id={who} expr="shaken" />
+      <Portrait mind id={who} expr="shaken" />
     </div>
   );
 }

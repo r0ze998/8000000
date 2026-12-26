@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { PEOPLE, sitWith, TUNING, type GameState, type PersonId } from '../../engine';
+import { isShut, PEOPLE, sitByDoor, sitWith, TUNING, type GameState, type PersonId } from '../../engine';
 import { ambience, setMusic, sfx } from '../audio';
 import { Portrait } from '../bits';
 import { Motes } from '../fx';
 import { L } from '../lang';
 import { Play } from '../Prologue';
 import { roomUrl, stageUrl } from '../rooms';
+import { DOOR, type Occupant } from './kura';
 import { EPISODES, type Episode } from './nights';
 
 /** 一度の番で、そばに座れる人数 */
@@ -34,11 +35,13 @@ export function Vigil({ g, setG, night, onTell, onDone }: { g: GameState; setG: 
   const [gift, setGift] = useState<{ who: PersonId; bond: boolean } | null>(null);
   const [heard] = useState(heardBefore);
   const [met, setMet] = useState<PersonId[]>([]);
+  /** 蔵にいる者とは、戸ごしに座る */
+  const door = (p: PersonId) => isShut(g, p);
   useEffect(() => { if (!who) { setMusic('warm'); ambience('rain', 0.16); } }, [who]);
   useEffect(() => () => ambience('off'), []);
 
   const episode = (p: PersonId) => { const n = g.bonds[p] ?? 0; return EPISODES[p]?.[n]; };
-  const open = (p: PersonId) => { const e = episode(p); return left > 0 && !met.includes(p) && !!e && e.from <= night; };
+  const open = (p: PersonId) => { const e = episode(p); return left > 0 && (door(p) ? !g.kura!.sat : !met.includes(p) && !!e && e.from <= night); };
   const sit = (p: PersonId) => { if (!open(p)) { sfx.hover(); return; } sfx.steps(); setGift(null); setWho(p); };
   const digit = useRef(sit); digit.current = sit;
   useEffect(() => {
@@ -48,6 +51,7 @@ export function Vigil({ g, setG, night, onTell, onDone }: { g: GameState; setG: 
     return () => removeEventListener('keydown', on);
   }, [who]);
 
+  if (who && door(who)) return <Play key={`d${who}`} beats={DOOR[who as Occupant].beats} onDone={() => { setG(sitByDoor(g)); setLeft(left - 1); setGift({ who, bond: false }); setWho(null); sfx.bell(); }} />;
   if (who) {
     const e = episode(who)!;
     return <Play key={who} beats={e.beats} onChoose={onTell} onDone={() => {
@@ -67,6 +71,13 @@ export function Vigil({ g, setG, night, onTell, onDone }: { g: GameState; setG: 
       <div className="sitters">
         {ORDER.map((p, i) => {
           const n = g.bonds[p] ?? 0, e = episode(p), can = open(p), bond = n >= TUNING.bondTalks, art = e ?? EPISODES[p]![1];
+          if (door(p)) return (
+            <button key={p} type="button" className={`sitter door ${can ? '' : 'shut'}`} aria-disabled={!can} style={{ animationDelay: `${0.1 + i * 0.07}s` }} onClick={() => sit(p)} onPointerEnter={() => can && sfx.hover()}>
+              <span className="bg" style={{ backgroundImage: `url("${stageUrl('kura-shut')}")` }} />
+              <span className="tx"><b>{PEOPLE[p].short}</b>{g.kura!.sat ? <em>{L('戸の前に、座った', 'You sat by the door')}</em> : <><small>{L('蔵の戸の前', 'Outside the storehouse')}</small><em>{L(`「${DOOR[p as Occupant].title}」`, DOOR[p as Occupant].title)}</em></>}</span>
+              <kbd>{i + 1}</kbd>
+            </button>
+          );
           return (
             <button key={p} type="button" className={`sitter ${can ? '' : 'shut'} ${bond ? 'bond' : ''}`} aria-disabled={!can} style={{ animationDelay: `${0.1 + i * 0.07}s` }} onClick={() => sit(p)} onPointerEnter={() => can && sfx.hover()}>
               <span className="bg" style={{ backgroundImage: back(art) }} />
@@ -81,8 +92,8 @@ export function Vigil({ g, setG, night, onTell, onDone }: { g: GameState; setG: 
           );
         })}
       </div>
-      <p className="aside">{HINA[night]}</p>
-      {gift && <div className="gift" key={gift.who} role="status">{gift.bond ? L(<><b>{PEOPLE[gift.who].short}</b>と、縁が結ばれた</>, <>You formed a bond with <b>{PEOPLE[gift.who].short}</b></>) : L('数珠が、ひとつ増えた', 'You gained a prayer bead')}<small>{gift.bond ? L('最後の評決で、味方になりやすくなる', 'More likely to side with you in the final vote') : L('もう一度そばに座ると、縁が結ばれる', 'Sit together once more to form a bond')}</small></div>}
+      <p className="aside">{night === 2 && isShut(g) ? L('ひなは、黒電話に耳を当てている。「まだ、息してるよ」と、教えてくれた。', 'Hina has her ear to the black telephone. “Still breathing,” she tells you.') : HINA[night]}</p>
+      {gift && <div className="gift" key={gift.who} role="status">{gift.bond ? L(<><b>{PEOPLE[gift.who].short}</b>と、縁が結ばれた</>, <>You formed a bond with <b>{PEOPLE[gift.who].short}</b></>) : L('数珠が、ひとつ増えた', 'You gained a prayer bead')}<small>{gift.bond ? L('最後の評決で、味方になりやすくなる', 'More likely to side with you in the final vote') : door(gift.who) ? L('戸の向こうの声が、少しだけ、近くなった', 'The voice behind the door felt a little closer') : L('もう一度そばに座ると、縁が結ばれる', 'Sit together once more to form a bond')}</small></div>}
       <button type="button" className={`btn ${left ? 'sub' : 'red'} go`} autoFocus={left === 0} onClick={() => { sfx.bell(); onDone(); }}>{left ? L('もう休む', 'Get some rest') : L('夜が、更けていく', 'The night deepens')}</button>
     </div>
   );
