@@ -92,15 +92,14 @@ const NO_GESTURES: Gesture[] = [];
 /** これより長く離れていたら、戻ったときにも開く場面を見せる */
 const REOPEN_AFTER = 5 * 60 * 1000;
 /** 開く場面で比べる、道の数 */
-const OPENING_DRAFTS = 12;
+const OPENING_DRAFTS = 40;
 /** 進む向きから見た視点の方角。0 は真正面 */
 const OPENING_TURNS = [0.6, 1, 1.4, 1.8, 2.3, 2.8].flatMap(turn => [turn, -turn]);
 /** 視点の高さ。物に囲まれているときは、上から見る */
 const OPENING_RISES = [0.42, 0.75];
 /** これより良い組み合わせが見つかったら、比べるのをやめる */
 const OPENING_ENOUGH = 0.12;
-/** 比べるのにかけてよい時間（ミリ秒）。過ぎたら、それまでで最も良いものにする */
-const OPENING_BUDGET = 150;
+const HONDEN_BOX = new THREE.Box3(new THREE.Vector3(-0.85, 0, -0.85), new THREE.Vector3(0.85, 2, 0.85));
 
 const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -109,47 +108,40 @@ interface Opening {
   view: THREE.Vector3;
 }
 
-/** 物に隠れず、顔の見える道と視点の組み合わせを選ぶ */
+/**
+ * 物に隠れず、顔の見える道と視点の組み合わせを選ぶ。
+ * 形そのものと比べると開くのが遅れるので、物を囲む箱で確かめる
+ */
 const chooseOpening = (walk: AvatarWalk, objects: THREE.Object3D[]): Opening | null => {
-  const things = objects.map(object => ({ object, box: new THREE.Box3().setFromObject(object) }));
-  const raycaster = new THREE.Raycaster();
-  raycaster.far = FOLLOW_DISTANCE;
+  // 敷石のような低い物は、隠さない
+  const boxes = [HONDEN_BOX, ...objects.map(object => new THREE.Box3().setFromObject(object))].filter(({ max }) => max.y > 0.15);
+  const ray = new THREE.Ray();
+  const hit = new THREE.Vector3();
   const isHidden = ({ x, y }: Spot, view: THREE.Vector3) =>
-    [0.78, 0.5, 0.22].some(height => {
-      // 面は外側からしか当たらないので、カメラのほうから調べる
-      raycaster.set(new THREE.Vector3(x, height, y).addScaledVector(view, FOLLOW_DISTANCE), view.clone().negate());
-      return things.some(({ object, box }) => raycaster.ray.intersectsBox(box) && raycaster.intersectObject(object, true).length > 0);
+    [0.75, 0.45, 0.15].some(height => {
+      ray.origin.set(x, height, y);
+      ray.direction.copy(view);
+      return boxes.some(box => ray.intersectBox(box, hit) !== null && hit.distanceTo(ray.origin) < FOLLOW_DISTANCE);
     });
   let best: Opening | null = null;
   let least = Infinity;
-  const known = new Set<string>();
-  const deadline = performance.now() + OPENING_BUDGET;
   for (let i = 0; i < OPENING_DRAFTS && least > OPENING_ENOUGH; i += 1) {
     const plan = walk.draftOpening();
     if (!plan) break;
-    const key = JSON.stringify(plan.route);
-    if (known.has(key)) continue;
-    known.add(key);
-    const [from, next = plan.face as Spot] = plan.route as [Spot, Spot?];
-    const facing = Math.atan2(next.x - from.x, next.y - from.y);
-    // そばにいる間に通る所は、どこでも見えること。手を合わせるときは、おじぎで頭が前へ出る
+    // そばにいる間に通る所は、どこでも見えること。角を曲がっても、後ろ姿にならないこと
     const near = plan.route.slice(0, 3);
-    const spots = near.flatMap((spot, k) => {
-      const before = near[k - 1];
-      return before ? [{ x: (before.x + spot.x) / 2, y: (before.y + spot.y) / 2 }, spot] : [spot];
-    });
-    if (near.length === 1) spots.push({ x: from.x + Math.sin(facing) * 0.25, y: from.y + Math.cos(facing) * 0.25 });
-    // 角を曲がっても、後ろ姿にならないこと
-    const last = near[near.length - 1] as Spot;
-    const corner = near[near.length - 2];
-    const lastFacing = corner ? Math.atan2(last.x - corner.x, last.y - corner.y) : facing;
+    const from = near[0] as Spot;
+    const steps = near.length > 1 ? near.slice(1).map((spot, k) => [near[k] as Spot, spot] as const) : [[from, plan.face as Spot] as const];
+    const facings = steps.map(([a, b]) => Math.atan2(b.x - a.x, b.y - a.y));
+    const facing = facings[0] as number;
+    const spots = near.length > 1 ? [from, ...steps.flatMap(([a, b]) => [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b])] : [from];
     for (const rise of OPENING_RISES) {
       for (const turn of OPENING_TURNS) {
-        const penalty = Math.max(0, Math.max(Math.abs(turn), turnBetween(facing + turn, lastFacing)) - 1.2) * 0.5 + (rise - 0.42) * 0.3;
-        if (penalty >= least) continue;
-        if (best && performance.now() > deadline) return best;
-        const view = toFollowDirection(facing + turn, rise);
-        let score = penalty;
+        const angle = facing + turn;
+        const back = Math.max(...facings.map(other => turnBetween(angle, other)));
+        let score = Math.max(0, back - 1.2) * 0.5 + (rise - 0.42) * 0.3;
+        if (score >= least) continue;
+        const view = toFollowDirection(angle, rise);
         for (const spot of spots) {
           if (score >= least) break;
           if (isHidden(spot, view)) score += 2 / spots.length;
@@ -600,9 +592,7 @@ export function useShrineScene({
     const show = () => {
       const [stage, walk] = [stageRef.current, walkRef.current];
       if (!stage || !walk?.root.visible || isBusyRef.current) return;
-      stage.root.updateMatrixWorld(true);
-      const land = landRef.current;
-      const opening = chooseOpening(walk, [...Array.from(partsRef.current.values()).map(({ object }) => object), ...(land ? [land] : [])]);
+      const opening = chooseOpening(walk, Array.from(partsRef.current.values()).map(({ object }) => object));
       if (!opening) return;
       walk.open(opening.plan);
       stage.open(walk.root, opening.view);
