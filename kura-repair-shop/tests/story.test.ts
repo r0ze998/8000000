@@ -63,7 +63,7 @@ describe('見立てと値切り', () => {
   it('見立ての点は、白紙・当たり・外れで分かれる', () => { const truth = { origin: 'true', cause: 'blow', past: 'none' } as const; expect(insightOf({ truth, read: {} })).toBe(40); expect(insightOf({ truth, read: truth })).toBe(100); expect(insightOf({ truth, read: { origin: 'fake' } })).toBeLessThan(40); });
   it('手がかりの文は、答えの名を口にしない', () => { for (const k of ['ceramic', 'scroll', 'lacquer', 'metal', 'screen'] as const) for (const row of ROWS) for (const v of READS[row]) { const t = signOf(k, row, { origin: 'true', cause: 'blow', past: 'none', [row]: v } as never, 3).ja; expect(t).toBeTruthy(); expect(t).not.toMatch(/偽物|写し|時代の品|接着剤|落とした/); } });
   it('手の届く客の言い値を呑むと、その値で売れる', () => {
-    for (let seed = 1; seed < 200; seed++) { let s = createGame(seed); s.yen = 99999; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); const it = bought(s); s = mend(s, it.id, { finish: FORMS[it.form].suits }); s = run(s, { c: 'shelve', item: it.id, tier: 'collector' }, { c: 'next' });
+    for (let seed = 1; seed < 200; seed++) { let s = createGame(seed); s.yen = 99999; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); const it = bought(s); s = mend(s, it.id, { finish: FORMS[it.form].suits }); itemOf(s, it.id)!.found = true; s = run(s, { c: 'shelve', item: it.id, tier: 'collector' }, { c: 'next' });
       const n = s.visits.findIndex((v) => v.bid); if (n < 0) continue; const yen = s.yen, bid = s.visits[n]!.bid!; s = run(s, { c: 'bargain', visit: n }); expect(s.yen).toBe(yen + bid); expect(s.stats.sold).toBe(1); return; }
     throw new Error('言い値を出す客が現れない');
   });

@@ -66,7 +66,7 @@ export function flawsOf(i: Pick<Item, 'form' | 'did' | 'old' | 'soft'> & { truth
 }
 /** 傷が、三つの軸から引く分 */
 export const FLAW_COST: Record<Flaw, Craft> = {
-  film: { clean: 14, precise: 24, patina: 0 }, over: { clean: 0, precise: 22, patina: 8 }, crumb: { clean: 0, precise: 12, patina: 26 }, run: { clean: 0, precise: 26, patina: 12 }, dent: { clean: 12, precise: 24, patina: 0 }, soft: { clean: 10, precise: 22, patina: 6 }, extra: { clean: 0, precise: 0, patina: 12 },
+  film: { clean: 14, precise: 24, patina: 0 }, over: { clean: 0, precise: 22, patina: 8 }, crumb: { clean: 0, precise: 12, patina: 26 }, run: { clean: 0, precise: 26, patina: 12 }, dent: { clean: 12, precise: 24, patina: 0 }, soft: { clean: 14, precise: 32, patina: 12 }, extra: { clean: 0, precise: 0, patina: 12 },
 };
 /** 後日、口を開ける傷 */
 export const LIFTS: ReadonlySet<Flaw> = new Set(['film', 'over', 'crumb', 'run', 'soft', 'dent']);

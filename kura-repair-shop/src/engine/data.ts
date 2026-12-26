@@ -41,6 +41,18 @@ export const FINISH_NAME: Record<FinishId, L> = {
   tomo: l('共直し', 'Tomo-naoshi'), yobi: l('呼継ぎ', 'Yobitsugi'),
   leaf: l('金箔で覆う', 'Cover with Gold Leaf'), toned: l('古色の箔を置く', 'Toned Leaf'), scar: l('焦げを留める', 'Keep the Scorches'),
 };
+/** 仕上げの材料代。払うのは、置いたその時 */
+export const FINISH_COST: Record<FinishId, number> = { gold: 700, silver: 250, red: 0, tomo: 0, yobi: 350, bone: 200, ebony: 250, vermilion: 0, tannin: 0, oil: 0, leaf: 900, toned: 500, scar: 0 };
+/** 売るときの値打ち。金は上がり、跡を隠した品は打ち明けて売るぶん下がる */
+export const FINISH_VALUE: Record<FinishId, number> = { gold: 1.15, silver: 1, red: 0.92, tomo: 0.85, yobi: 0.85, bone: 1, ebony: 1, vermilion: 1, tannin: 1, oil: 1, leaf: 1, toned: 1, scar: 1 };
+/** その直し方が手放すもの。選ぶ前に見せる */
+export const FINISH_GIVES: Record<FinishId, L> = {
+  gold: l('値は上がる。普段使いには、立派すぎる', 'Worth more. Too grand for everyday use'), silver: l('いずれ燻む。磨くか、そのままかを問われる', 'It will tarnish. Someone must choose whether to polish it'), red: l('線がはっきり残る。値は少し下がる', 'The line stays plain to see. Worth a little less'),
+  tomo: l('売りやすい。跡は残らず、値は下がる', 'Sells easily. The story is lost, and so is some value'), yobi: l('元の姿には戻らない。写しや偽物も、別の器になる', 'Never the same again. Even a copy becomes its own vessel'),
+  bone: l('軽く見える。汚れは目に付く', 'Looks light. Shows the dirt'), ebony: l('静かになる。祭の華やぎは出ない', 'Quiet. No festival cheer'), vermilion: l('華やぐ。絵より先に、目に入る', 'Festive. Catches the eye before the picture'),
+  tannin: l('古びて見える。若さは消える', 'Looks older. Its youth is gone'), oil: l('若く見える。沈んだ色は出ない', 'Looks younger. No depth of age'),
+  leaf: l('華やかになる。焦げの話は、下に隠れる', 'Splendid. The story of the burns goes under'), toned: l('両方を立てる。どちらも、半分ずつ', 'Serves both sides, each by half'), scar: l('そのまま伝わる。見栄えは、しない', 'Tells everything. Not much to look at'),
+};
 export const FINISH_NOTE: Record<FinishId, L> = {
   gold: l('24金の粉。華やかで、海外の客に強い', '24K powder. Radiant, loved abroad'),
   silver: l('時とともに燻む銀。侘びた品に合う', 'Mellows with age. Suits quiet pieces'),
@@ -130,7 +142,7 @@ const WISH: Partial<Record<ClientId, Partial<Record<Kind, FinishId>>>> = {
 export const TIERS: Record<Tier, { label: L; rate: number; draw: number; note: L }> = {
   fair: { label: l('適正', 'Fair'), rate: 1, draw: 0.78, note: l('相場どおり。よく売れる', 'Market price. Sells readily') },
   bold: { label: l('強気', 'Bold'), rate: 1.35, draw: 0.45, note: l('腕と評判があれば通る', 'Needs skill and reputation') },
-  collector: { label: l('コレクター', 'Collector'), rate: 1.95, draw: 0.13, note: l('銘品か、最上の仕上げだけ', 'Only for signed or superb work') },
+  collector: { label: l('コレクター', 'Collector'), rate: 1.95, draw: 0.13, note: l('銘のある品を、最上に仕上げたときだけ', 'Only for signed work, superbly finished') },
 };
 export const GRADE_AT: readonly [Grade, number][] = [['S', 90], ['A', 77], ['B', 60], ['C', 0]];
 export const GRADE_VALUE: Record<Grade, number> = { S: 1.15, A: 0.92, B: 0.66, C: 0.36 };

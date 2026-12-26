@@ -1,7 +1,7 @@
 /** 画面の状態。engine に操作を送り、結果をどこにどう見せるかを決める。ルールは持たない */
 import { useSyncExternalStore } from 'react';
 import {
-  CASES, FINISHES, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, furoSize, inFuro, restAfter,
+  CASES, FINISHES, caseOf, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, furoSize, inFuro, restAfter,
   type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId,
 } from '../engine';
 import { pack } from '../craft/codec';
@@ -284,7 +284,7 @@ class Store {
   private handOver(c: Command) {
     const o = this.order, i = this.item; if (!o || !i) return;
     // 見立てが三つとも当たっていたら、客が続きを話す
-    const secret = o.story && fullyRead(i) ? CASES[o.story].secret : null; if (!this.send(c)) return;
+    const secret = o.story && fullyRead(i) ? caseOf(this.game!.keeps, o.story).secret : null; if (!this.send(c)) return;
     this.putAway('counter'); if (this.thanks) this.thanks.secret = secret; this.modal = 'thanks'; this.poke();
   }
   endThanks() { this.thanks = null; this.modal = null; this.view = 'shop'; sfx.page(); this.poke(); }

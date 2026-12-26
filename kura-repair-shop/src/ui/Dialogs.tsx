@@ -1,6 +1,6 @@
 /** 紙の窓。依頼・鑑定書・夕方の客・大福帳・稽古場・設定 */
 import { useState } from 'react';
-import { CASES, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, feeOf, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Kind, type L, type Order, type Row, type Way } from '../engine';
+import { beforeOf, caseOf, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, feeOf, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Keep, type Kind, type L, type Order, type Row, type Way } from '../engine';
 import { Bar, Icon, Seal, Sheet } from './bits';
 import { LangButton, OldChoice, stepName } from './Hud';
 import { dateOf, say, t, yen, tDays } from './i18n';
@@ -70,17 +70,18 @@ function Cert() {
 }
 
 /** 客が話したこと。物語の依頼は、尋ねた分だけ増える */
-const linesOf = (o: Order, form: Parameters<typeof kindOf>[0]): L[] => (o.story ? [...CASES[o.story].open] : [CLIENTS[o.client].ask[kindOf(form)]!]);
+const linesOf = (o: Order, form: Parameters<typeof kindOf>[0], keeps: Keep[]): L[] => (o.story ? [...caseOf(keeps, o.story).open] : [CLIENTS[o.client].ask[kindOf(form)]!]);
 /** 松居家を引き合わせた人。いちばん縁の深い客 */
 const introducer = (bond: Partial<Record<ClientId, number>>) => (Object.keys(INTRO) as ClientId[]).sort((a, b) => (bond[b] ?? 0) - (bond[a] ?? 0))[0]!;
 function Guest() {
-  const st = useStore(), o = st.guest!, c = CLIENTS[o.client], g = st.game!, i = g.items.find((x) => x.id === o.item)!, story = o.story ? CASES[o.story] : null, left = 2 - o.asked.length;
+  const st = useStore(), o = st.guest!, c = CLIENTS[o.client], g = st.game!, i = g.items.find((x) => x.id === o.item)!, story = o.story ? caseOf(g.keeps, o.story) : null, past = o.story ? beforeOf(g.keeps, o.story) : null, left = 2 - o.asked.length;
   const say2 = (yes: boolean) => { if (!st.send({ c: 'answer', order: o.id, yes })) return; st.view = st.guest ? 'counter' : 'shop'; st.open(st.guest ? 'guest' : null); if (yes) sfx.peg(); };
   if (o.back !== null) return <Returned key={o.id} />;
   return (
     <Sheet key={o.id} title={say(c.name)} sub={say(c.role)} close={() => st.go('shop')} tone="talk">
       {o.story === 'byobu' && <p className="aside">{say(INTRO[introducer(g.bond)]!)}</p>}
-      {linesOf(o, i.form).map((l, k) => <blockquote key={k}>{say(l)}</blockquote>)}
+      {past && <p className="aside since">{t('since').replace('{p}', say(titleOf({ form: past.case.form, name: past.case.name }))).replace('{w}', wayName(past.way))}</p>}
+      {linesOf(o, i.form, g.keeps).map((l, k) => <blockquote key={k}>{say(l)}</blockquote>)}
       {story && <div className="asks">{o.asked.map((q) => <div key={q} className="asked"><p>{say(story.asks[q]!.q)}</p><blockquote>{say(story.asks[q]!.a)}</blockquote></div>)}
         {left > 0 ? <><h3>{t('askThem').replace('{n}', String(left))}</h3>{story.asks.map((q, k) => !o.asked.includes(k) && <button type="button" key={k} data-ask={k} onClick={() => { if (st.send({ c: 'ask', order: o.id, q: k })) sfx.tap(); }}>{say(q.q)}</button>)}</> : <p className="quiet">{t('askDone')}</p>}</div>}
       <dl className="facts"><div><dt>{t('order')}</dt><dd>{say(titleOf(i))}</dd></div>{!story && st.knows(o.client) && <div><dt>{t('known')}</dt><dd><i className={`swatch sw-${o.want}`} />{say(FINISH_NAME[o.want])}・{t(c.weigh)}</dd></div>}<div><dt>{t('fee')}</dt><dd>{yen(o.fee)}</dd></div><div><dt>{t('until')}</dt><dd>{t('due').replace('{n}', dateOf(o.due))}</dd></div></dl>
@@ -108,7 +109,7 @@ function Adds({ r }: { r: Row }) {
 }
 /** 見立て帳。ルーペで見た跡と、試した応えを突き合わせ、三つの行に自分の読みを書く */
 function Notes() {
-  const st = useStore(), i = st.item!, k = kindOf(i.form), o = st.order, open = !i.result;
+  const st = useStore(), i = st.item!, k = kindOf(i.form), o = st.order, keeps = st.game?.keeps ?? [], open = !i.result;
   return (
     <Sheet title={t('notes')} sub={say(titleOf(i))} close={shut} wide tone="notes">
       <p className="quiet">{t('pairNote')}</p>
@@ -117,7 +118,7 @@ function Notes() {
           <dl className="proof"><div className={eye ? 'on' : ''}><dt>{t('eye')}</dt><dd>{eye ? say(signOf(k, r, i.truth, i.seed)) : t('notSeen')}</dd></div><div className={hand ? 'on' : ''}><dt>{t('hand2')}</dt><dd>{hand ? say(testOf(k, r, i.truth, i.seed)) : open ? <button type="button" className="plain" data-test={r} onClick={() => st.test(r)}>{say(howOf(k, r))}</button> : t('testNo')}</dd></div></dl>
           {on && <details><summary>{t('loreHead')}</summary><p>{say(loreOf(k, r))}</p></details>}{on && <div className="picks3">{READS[r].map((v) => <button type="button" key={v} data-read={`${r}:${v}`} className={i.read[r] === v ? 'on' : ''} aria-pressed={i.read[r] === v} disabled={!open} onClick={() => st.read(r, v)}>{say(readName(k, v))}</button>)}</div>}{on && open && <Adds r={r} />}</div>; })}
       </div>
-      {o && <section className="heard"><h3>{t('heard')}　{say(CLIENTS[o.client].name)}</h3>{linesOf(o, i.form).map((l, n) => <blockquote key={n}>{say(l)}</blockquote>)}{o.story && o.asked.map((q) => <div key={q} className="asked"><p>{say(CASES[o.story!].asks[q]!.q)}</p><blockquote>{say(CASES[o.story!].asks[q]!.a)}</blockquote></div>)}</section>}
+      {o && <section className="heard"><h3>{t('heard')}　{say(CLIENTS[o.client].name)}</h3>{linesOf(o, i.form, keeps).map((l, n) => <blockquote key={n}>{say(l)}</blockquote>)}{o.story && o.asked.map((q) => <div key={q} className="asked"><p>{say(caseOf(keeps, o.story!).asks[q]!.q)}</p><blockquote>{say(caseOf(keeps, o.story!).asks[q]!.a)}</blockquote></div>)}</section>}
       {o && open && !i.home && <footer className="between"><small>{t(i.seen.length || i.tried.length ? 'leaveNote' : 'leaveNo')}</small><button type="button" className="plain" data-leave disabled={!i.seen.length && !i.tried.length} onClick={() => st.giveBack()}>{t('leave')}</button></footer>}
     </Sheet>
   );
@@ -136,7 +137,7 @@ function Thanks() {
   );
 }
 function Letter() {
-  const st = useStore(), k = st.letter!.keep, c = CASES[k.story], who = CLIENTS[c.client];
+  const st = useStore(), k = st.letter!.keep, c = caseOf(st.game!.keeps, k.story), who = CLIENTS[c.client];
   return <Sheet title={`${say(who.name)}`} sub={t('letter')} tone="talk letter"><blockquote>{say((c.ends[k.way] ?? c.other).after)}</blockquote><footer className="between"><small>{say(titleOf({ form: c.form, name: c.name }))}　{wayName(k.way)}</small><button type="button" className="go" data-fold onClick={() => st.readLetter()}>{t('fold')}</button></footer></Sheet>;
 }
 function Yoiyama() {
@@ -170,7 +171,7 @@ function Kura() {
   const st = useStore(), g = st.game!, s = g.stats;
   return (
     <Sheet title={t('kura')} sub={t('chapter')} wide tone="kura">
-      <div className="cols"><section><ul className="kept">{g.keeps.map((k) => { const c = CASES[k.story]; return <li key={k.story}><span><b>{say(titleOf({ form: c.form, name: c.name }))}</b><small>{say(CLIENTS[c.client].name)}</small></span><em>{wayName(k.way)}</em></li>; })}</ul></section>
+      <div className="cols"><section><ul className="kept">{g.keeps.map((k) => { const c = caseOf(g.keeps, k.story); return <li key={k.story}><span><b>{say(titleOf({ form: c.form, name: c.name }))}</b><small>{say(CLIENTS[c.client].name)}</small></span><em>{wayName(k.way)}</em></li>; })}</ul></section>
         <section><dl className="facts">{([['rep', g.rep], ['repaired', s.repaired], ['delivered', s.delivered], ['soldN', s.sold], ['sN', s.s], ['marksN', s.marks], ['backN', s.back]] as const).map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}<div><dt>{t('vaultN')}</dt><dd>{g.vault.length} / {GOODS.length}</dd></div><div><dt>{t('best')}</dt><dd>{yen(s.best)}</dd></div><div><dt>{t('yen')}</dt><dd>{yen(g.yen)}</dd></div></dl></section></div>
       <footer className="between"><small>{t('kuraNote')}</small><button type="button" className="go" data-close onClick={() => st.closeJuly()}>{t('keep')}</button></footer>
     </Sheet>

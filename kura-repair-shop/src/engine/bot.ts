@@ -1,5 +1,5 @@
 /** 自動の店主。釣り合いの確認とテストに使う。出来の数字は、手の丁寧さに応じて直接決める */
-import { CASES, FORMS, ROWS, FINISHES, UPGRADES, apply, createGame, handsOf, itemOf, kindOf, kuraReady, nowOf, onShelf, shelfSize, wantsBright, workable, type Command, type Craft, type GameState, type Tier, type UpgradeId, type Way } from './index';
+import { FINISH_COST, FORMS, ROWS, FINISHES, UPGRADES, apply, caseOf, createGame, handsOf, itemOf, kindOf, kuraReady, nowOf, onShelf, shelfSize, wantsBright, workable, type Command, type Craft, type GameState, type Tier, type UpgradeId, type Way } from './index';
 import { int, type HasRng } from './rng';
 import { RARE_RATE } from './score';
 
@@ -25,10 +25,10 @@ export function playRun(seed: number, how: Hand): { state: GameState; commands: 
         for (const o of [...s.orders]) if (o.state === 'waiting') { const w = itemOf(s, o.item)!.worn; if (o.back !== null) send({ c: 'greet', order: o.id, as: how === 'rough' || w === 'use' || (w === 'tarnish' && !wantsBright(o.client)) ? 'leave' : 'care' }); else send({ c: 'answer', order: o.id, yes: true }); }
         for (const i0 of [...workable(s)].sort((a, b) => (b.order ?? 0) - (a.order ?? 0))) {
           const i = itemOf(s, i0.id)!; if (i.step === 0 && s.hands <= 0) continue;
-          const o = s.orders.find((q) => q.id === i.order), best = o?.story ? (Object.entries(CASES[o.story].ends) as [Way, { taste: number }][]).sort((a, b) => b[1].taste - a[1].taste)[0]![0] : null, sure = how === 'careful' || (how === 'plain' && int(r, 0, 2) > 0);
+          const o = s.orders.find((q) => q.id === i.order), best = o?.story ? (Object.entries(caseOf(s.keeps, o.story).ends) as [Way, { taste: number }][]).sort((a, b) => b[1].taste - a[1].taste)[0]![0] : null, sure = how === 'careful' || (how === 'plain' && int(r, 0, 2) > 0);
           if (!i.home) for (const [k, row] of ROWS.entries()) if (how === 'careful' || (how === 'plain' && k < 2)) { send({ c: 'discover', item: i.id, what: row }); send({ c: 'test', item: i.id, row }); send({ c: 'read', item: i.id, row, as: i.truth[row] }); if (row === 'past' && i.truth.past === 'urushi') send({ c: 'old', item: i.id, as: 'keep' }); }
           if (best === 'leave' && o && sure && send({ c: 'leave', order: o.id })) continue;
-          const all = FINISHES[kindOf(i.form)], finish = sure ? (best && best !== 'leave' ? best : o?.want ?? FORMS[i.form].suits) : all[int(r, 0, all.length - 1)]!;
+          const all = FINISHES[kindOf(i.form)], wish = sure ? (best && best !== 'leave' ? best : o?.want ?? FORMS[i.form].suits) : all[int(r, 0, all.length - 1)]!, finish = FINISH_COST[wish] <= s.yen ? wish : all.find((f) => !FINISH_COST[f])!;
           // 乾くまで待つ。雑な店主と、期日の迫った品だけは、待たずに続ける
           for (let step = nowOf(i); step; step = itemOf(s, i.id)?.result ? null : nowOf(itemOf(s, i.id)!)) { const now = itemOf(s, i.id)!; if (now.dry !== null && how !== 'rough' && !(o && o.due <= s.day)) break; if (!send({ c: 'work', item: i.id, step, marks: craft(), finish, mask: '' })) break; }
           if (!itemOf(s, i.id)?.result) continue;

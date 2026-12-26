@@ -1,6 +1,6 @@
 /** 遊んでいる間の表示。3Dの邪魔をしないよう、四隅だけを使う */
 import { useEffect } from 'react';
-import { CLIENTS, FINISH_NAME, FINISH_NOTE, FORMS, GOODS, RARE_RATE, ROWS, STEP_NAME, TIERS, VAULT_STEPS, callOf, furoSize, howOf, inFuro, daysToDry, kindOf, onShelf, planned, priceOf, saleOdds, shelfSize, signOf, stepsOf, testOf, titleOf, vaultRank, workable, type Item, type Kind, type StepId, type Tier } from '../engine';
+import { CLIENTS, FINISH_COST, FINISH_GIVES, FINISH_NAME, FINISH_NOTE, FORMS, GOODS, RARE_RATE, ROWS, STEP_NAME, TIERS, VAULT_STEPS, callOf, furoSize, howOf, inFuro, daysToDry, kindOf, onShelf, planned, priceOf, saleOdds, shelfSize, signOf, stepsOf, testOf, titleOf, vaultRank, workable, type Item, type Kind, type StepId, type Tier } from '../engine';
 import { CARRY, WASH } from '../craft/session';
 import { Icon, Seal } from './bits';
 import { dateOf, say, t, yen, type Key, tDays } from './i18n';
@@ -86,7 +86,7 @@ export function BenchHud() {
         </div>
       )}
       {st.deciding && !st.choosing && <div className="choose"><h3>{t('oldHead')}</h3><OldChoice /></div>}
-      {st.choosing && <div className="choose"><h3>{t('chooseFinish')}</h3><div>{st.finishes.map((f) => <button type="button" key={f} data-finish={f} onClick={() => st.choose(f)}><i className={`swatch sw-${f}`} /><b>{say(FINISH_NAME[f])}</b><small>{say(FINISH_NOTE[f])}</small>{o && !o.story && o.want === f && st.knows(o.client) ? <em>{t('wish')}</em> : !o && FORMS[it.form].suits === f ? <em>{t('suits')}</em> : null}</button>)}</div><div className="choose-more"><button type="button" className="plain" data-tool="notes" onClick={() => st.open('notes')}><Icon n="ledger" />{t('notes')} {ROWS.filter((r) => it.read[r]).length}/3</button>{o && <button type="button" className="plain" disabled={!it.seen.length && !it.tried.length} title={t('leaveNote')} onClick={() => st.giveBack()}>{t('leave')}</button>}</div></div>}
+      {st.choosing && <div className="choose"><h3>{t('chooseFinish')}</h3><div>{st.finishes.map((f) => <button type="button" key={f} data-finish={f} disabled={!!st.game && st.game.yen < FINISH_COST[f]} onClick={() => st.choose(f)}><i className={`swatch sw-${f}`} /><b>{say(FINISH_NAME[f])}</b><small>{say(FINISH_NOTE[f])}</small>{st.game && <small className="gives"><b>{FINISH_COST[f] ? `${t('stuff')} ${yen(FINISH_COST[f])}` : t('stuffNone')}</b>{say(FINISH_GIVES[f])}</small>}{o && !o.story && o.want === f && st.knows(o.client) ? <em>{t('wish')}</em> : !o && FORMS[it.form].suits === f ? <em>{t('suits')}</em> : null}</button>)}</div><div className="choose-more"><button type="button" className="plain" data-tool="notes" onClick={() => st.open('notes')}><Icon n="ledger" />{t('notes')} {ROWS.filter((r) => it.read[r]).length}/3</button>{o && <button type="button" className="plain" disabled={!it.seen.length && !it.tried.length} title={t('leaveNote')} onClick={() => st.giveBack()}>{t('leave')}</button>}</div></div>}
     </>
   );
 }

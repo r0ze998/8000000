@@ -1,12 +1,13 @@
 /** エンジンの入口。UI も自動プレイもここだけを使う */
 import { LAST_DAY, dayOf } from './calendar';
 import { ROWS } from './clues';
-import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINISH_STEP, FORMS, GOODS, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
+import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINISH_COST, FINISH_NAME, FINISH_STEP, FORMS, GOODS, GRADE_FEE, GRADE_REP, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
 import { BACK_AFTER, HOME, UNMENDED, vaultRank, wantsBright, wornOf } from './home';
 import { chance, int, pick, shuffle, weighted } from './rng';
 import { DRY_GAIN, DRY_NEED, EXTRAS, needOf, nowOf, restAfter, restKind, traceOf, vain } from './route';
 import { RARE_RATE, appraise, gradeOf } from './score';
-import { CASES, CASE_IDS, endOf } from './story';
+import { CASES, CASE_IDS } from './story';
+import { endOf } from './turns';
 import type { CaseId, ClientId, Command, Craft, Entry, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Tier, Truth, Way } from './types';
 
 export const STATE_VERSION = 3;
@@ -36,14 +37,19 @@ export const titleOf = (i: { form: FormId; name: number }): L => {
 export const priceOf = (i: Item, tier: Tier) => round((i.result?.value ?? 0) * TIERS[tier].rate);
 /** 出来ばえで増減した修理代 */
 export const feeOf = (o: Order, g: Grade, vault = 0) => round(o.fee * GRADE_FEE[g] * (vaultRank(vault) >= 3 ? 1.1 : 1));
+/** その値札に、品が見合っているか。強気は良以上の出来、コレクターは銘か名のある品の最上だけ */
+export const merits = (i: Item, tier: Tier) => tier === 'fair' || (tier === 'bold' ? i.result?.grade === 'S' || i.result?.grade === 'A' : i.result?.grade === 'S' && (i.found || i.rare));
 /** その値札で、立ち寄った客1人が買う見込み */
 export function saleOdds(s: GameState, i: Item, tier: Tier): number {
   if (!i.result) return 0;
   const g = i.result.grade;
   let p = TIERS[tier].draw + s.rep * (tier === 'fair' ? 0.001 : 0.0016);
   if (tier !== 'fair') p += (g === 'S' ? 0.2 : g === 'A' ? 0.06 : g === 'B' ? -0.12 : -0.3) + (i.found ? 0.16 : 0);
+  // 跡の見えない品は、誰にでも勧めやすい
+  if (i.result.finish === 'tomo' && tier === 'fair') p += 0.1;
   // 名のある品は、買える人が限られる
   if (i.rare) p -= 0.22;
+  if (!merits(i, tier)) p = Math.min(p, 0.06);
   return clamp(p, 0.02, 0.95);
 }
 
@@ -126,7 +132,7 @@ function evening(x: Ctx) {
     const it = weighted(s, left, likes)!;
     const tier = it.shelf!.tier, ask = priceOf(it, tier);
     const bought = chance(s, clamp(saleOdds(s, it, tier) * (CLIENTS[client].likes.includes(kindOf(it.form)) ? 1.08 : 0.9), 0, 0.97));
-    const bid = !bought && tier !== 'fair' && chance(s, 0.6) ? round(Math.max(priceOf(it, 'fair'), ask * 0.72)) : null;
+    const bid = !bought && tier !== 'fair' && merits(it, tier) && chance(s, 0.6) ? round(Math.max(priceOf(it, 'fair'), ask * 0.72)) : null;
     s.visits.push({ client, item: it.id, ask, bought, bid, line: bought ? CLIENTS[client].buy : bid ? BID_LINE : tier === 'fair' ? CLIENTS[client].pass : pick(s, DEAR_LINES) });
     if (!bought) continue;
     sell(x, it, ask);
@@ -192,7 +198,7 @@ const looked = (r: Pick<Item, 'seen' | 'tried'>, row: Item['seen'][number]) => r
 const allRead = (i: Item) => ROWS.every((k) => i.read[k] === i.truth[k]);
 /** 品を客に渡す。代金・評判・縁が動き、物語の品は控えに残る */
 function handOver(x: Ctx, o: Order, i: Item, way: Way) {
-  const { s } = x, g: Grade | null = i.result?.grade ?? null, fee = g ? feeOf(o, g, s.vault.length) : round(o.fee * 0.3), rep = g ? GRADE_REP[g] : 1, end = o.story ? endOf(o.story, way) : null, c = CLIENTS[o.client];
+  const { s } = x, g: Grade | null = i.result?.grade ?? null, fee = g ? feeOf(o, g, s.vault.length) : round(o.fee * 0.3), rep = g ? GRADE_REP[g] : 1, end = o.story ? endOf(s.keeps, o.story, way) : null, c = CLIENTS[o.client];
   o.state = 'done'; s.items = s.items.filter((k) => k.id !== i.id);
   s.rep = clamp(s.rep + rep, 0, 100); s.stats.delivered++;
   const bond = (end?.bond ?? 0) + (g === 'S' ? 1 : g === 'C' ? -1 : 0) + (o.story && allRead(i) ? 1 : 0); tie(s, o.client, bond);
@@ -306,6 +312,9 @@ function dispatch(x: Ctx, cmd: Command) {
       if (cmd.step === FINISH_STEP[kindOf(i.form)]) {
         const f = cmd.finish;
         if (!f || !FINISHES[kindOf(i.form)].includes(f)) return fail('仕上げを選ぶ。', 'Choose a finish.');
+        const cost = FINISH_COST[f];
+        if (s.yen < cost) return fail('材料を買う銭が足りない。', 'Not enough yen for the materials.');
+        if (cost) pay(s, 'buy', { ja: `材料　${FINISH_NAME[f].ja}`, en: `Materials: ${FINISH_NAME[f].en}` }, -cost);
         i.finish = f;
       }
       i.marks[cmd.step] = cmd.marks; i.mask = cmd.mask;
@@ -313,7 +322,7 @@ function dispatch(x: Ctx, cmd: Command) {
       i.step++; if (rest) i.dry = 0;
       if (i.step < steps.length) return;
       const o = orderOf(s, i.order);
-      i.result = appraise(i, i.finish!, { taste: o?.story ? endOf(o.story, i.finish!).taste : undefined, read: true, want: o?.want ?? null, weigh: o ? CLIENTS[o.client].weigh : null, richGold: s.upgrades.includes('gold') });
+      i.result = appraise(i, i.finish!, { taste: o?.story ? endOf(s.keeps, o.story, i.finish!).taste : undefined, read: true, want: o?.want ?? null, weigh: o ? CLIENTS[o.client].weigh : null, richGold: s.upgrades.includes('gold') });
       s.stats.repaired++; if (i.result.grade === 'S') s.stats.s++;
       x.ev.push({ t: 'finished', item: i.id });
       return;
@@ -409,6 +418,8 @@ export * from './data';
 export * from './calendar';
 export * from './clues';
 export * from './story';
+export * from './turns';
+export * from './night';
 export * from './route';
 export * from './home';
 export { RARE_RATE, appraise, gather, gradeOf } from './score';

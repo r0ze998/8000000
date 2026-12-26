@@ -1,11 +1,16 @@
 /** 出来ばえの採点。工程ごとの数字と見立てを、鑑定書の五つの軸にまとめる */
-import { FORMS, GRADE_AT, GRADE_VALUE, MARK_BONUS, STEPS, kindOf } from './data';
+import { FINISH_VALUE, FORMS, GRADE_AT, GRADE_VALUE, MARK_BONUS, STEPS, kindOf } from './data';
 import { ORIGIN_RATE, insightOf } from './clues';
 import { EXTRAS, FLAW_COST, flawsOf } from './route';
 import type { Craft, FinishId, FormId, Grade, Item, Result, StepId } from './types';
 
 /** 名のある品の値 */
 export const RARE_RATE = 2.8;
+/** 乾く前に継いだ品は、いずれ浮く。見る人が見れば、値を引かれる */
+export const SOFT_VALUE = 0.7;
+/** よその欠片を迎えた器は、もう何かのふりをしない。写しや偽物でも、直しの値が付く */
+const YOBI_RATE = { true: 1, copy: 0.75, fake: 0.4 } as const;
+export const originRate = (o: keyof typeof ORIGIN_RATE, f: FinishId) => (f === 'yobi' ? YOBI_RATE[o] : ORIGIN_RATE[o]);
 /** 工程が、どの軸にどれだけ効くか */
 const WEIGHT: Record<StepId, Craft> = {
   dust: { clean: 1, precise: 0, patina: 0.4 }, fit: { clean: 0, precise: 0.8, patina: 0 }, urushi: { clean: 0, precise: 1.2, patina: 0 }, togi: { clean: 0.2, precise: 0.6, patina: 0.6 }, maki: { clean: 0.2, precise: 0.6, patina: 0 },
@@ -44,6 +49,6 @@ export function appraise(it: Pick<Item, 'form' | 'marks' | 'found'> & Partial<Pi
   const insight = j.read && it.truth && it.read ? insightOf({ truth: it.truth, read: it.read }) : null, hand = c.clean * 0.27 + c.precise * 0.28 + c.patina * 0.25 + taste * 0.2;
   const total = Math.round(insight === null ? hand : hand * 0.88 + insight * 0.12);
   const grade = gradeOf(total);
-  const value = FORMS[it.form].value * (it.rare ? RARE_RATE : 1) * GRADE_VALUE[grade] * (it.truth ? ORIGIN_RATE[it.truth.origin] : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? 1.15 : 1);
+  const value = FORMS[it.form].value * (it.rare ? RARE_RATE : 1) * GRADE_VALUE[grade] * (it.truth ? originRate(it.truth.origin, finish) : 1) * FINISH_VALUE[finish] * (flaws.includes('soft') ? SOFT_VALUE : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? 1.15 : 1);
   return { ...c, insight, taste, total, grade, finish, value: Math.round(value / 50) * 50, flaws };
 }
