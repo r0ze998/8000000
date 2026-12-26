@@ -45,7 +45,7 @@ appId: app.yaoyorozu.shrine
 - extendedWaitUntil:
     visible: "境内へ戻る"
     timeout: 30000
-- assertVisible: "あと.*社"
+- assertVisible: "3社の参拝で渡れます"
 - extendedWaitUntil:
     visible: "描き終わりを待つだけの、出ない文字"
     timeout: 15000
