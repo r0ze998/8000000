@@ -1,10 +1,14 @@
 # 所作で祈り、手を合わせたあとに神さまが現れることを確かめる。ujigami.yaml のあとに使う
 appId: app.yaoyorozu.shrine
 ---
-- tapOn: "祈る"
-- extendedWaitUntil:
-    visible: "祈りを捧げる"
-    timeout: 60000
+# 道具が立ち上がった直後の1回は、アプリに届かないことがある。変わらなければ、もう一度押す
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "祈る"
+      - extendedWaitUntil:
+          visible: "祈りを捧げる"
+          timeout: 15000
 - tapOn: "祈りを捧げる"
 - extendedWaitUntil:
     visible: "ひとすくいで清める"

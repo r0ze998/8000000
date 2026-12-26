@@ -1,7 +1,14 @@
 # 参拝した神社を氏神さまに決めると、神さまの話と小島の育ち方が読めることを確かめる
 appId: app.yaoyorozu.shrine
 ---
-- tapOn: "社記"
+# 道具が立ち上がった直後の1回は、アプリに届かないことがある。変わらなければ、もう一度押す
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "社記"
+      - extendedWaitUntil:
+          visible: ".*まだ決めていません.*"
+          timeout: 15000
 - tapOn: ".*まだ決めていません.*"
 - extendedWaitUntil:
     visible: "お参りした社から"

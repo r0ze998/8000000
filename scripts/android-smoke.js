@@ -122,7 +122,8 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
 
   await step('戻る操作', async () => {
     adb('shell', 'input', 'keyevent', 'BACK');
-    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 5000 });
+    // 絵を描いている間の重い模擬端末では、閉じるまでに5秒を超えることがある
+    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 20000 });
     for (let i = 0; i < 2 && !(await page.locator('.my-shrine-scene').isVisible()); i += 1) {
       adb('shell', 'input', 'keyevent', 'BACK');
       await sleep(1000);
