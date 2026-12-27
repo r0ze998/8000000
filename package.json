@@ -1,6 +1,6 @@
 {
   "name": "8000000",
-  "version": "3.26.0",
+  "version": "3.27.0",
   "description": "祈りと参拝で、自分の神社を育てるアプリ",
   "private": true,
   "dependencies": {
@@ -28,6 +28,7 @@
     "@types/pbf": "^3.0.5",
     "@types/react": "^18.0.17",
     "@types/react-dom": "^18.0.6",
+    "fflate": "^0.8.4",
     "leaflet": "^1.9.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -67,7 +68,8 @@
     "@capacitor/cli": "^9.2.1",
     "@types/leaflet": "^1.9.23",
     "@types/supercluster": "^7.1.3",
-    "@types/three": "^0.160.0"
+    "@types/three": "^0.160.0",
+    "esbuild": "^0.25.12"
   },
   "jest": {
     "transformIgnorePatterns": [

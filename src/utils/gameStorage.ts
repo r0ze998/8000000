@@ -3,9 +3,7 @@
 import { STORAGE_KEYS } from '../constants';
 import { cleanAvatar } from '../constants/avatar';
 import { findPrayerType } from '../constants/prayerTypes';
-import { CHARM_PACKS, isCharmId, parseCharm } from '../constants/charms';
-import { parseGoenPart } from '../constants/goen';
-import { getGreatShrine } from '../constants/greatShrines';
+import { CHARM_PACKS, isCharmId } from '../constants/charms';
 import { canEnshrine, getIsland, ISLAND_NAME_LENGTH, isIslandId } from '../constants/islands';
 import { DEFAULT_OWN, MANNER_OPTIONS, OWN_LIMITS } from '../constants/manner';
 import { isKamiId } from '../constants/kami';
@@ -13,7 +11,7 @@ import { isGuestId } from '../constants/guests';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { getRoomItem, isRoomItemId, isRoomPlace } from '../constants/room';
 import { findSlip, OMIKUJI } from '../constants/omikuji';
-import { isDayGiftId, LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
+import { isDayGiftId, LAND_STAGES, ORNAMENT_POOL } from '../constants/shrineParts';
 import { isTreeId } from '../constants/trees';
 import { getWear, isTailorable, isWearId } from '../constants/wear';
 import {
@@ -29,7 +27,6 @@ import {
   Mourning,
   OmikujiResult,
   PartId,
-  PlacedPart,
   PrayerRecord,
   Shrine,
   PhotoPose,
@@ -43,6 +40,7 @@ import {
 import { isBirthDate } from './birth';
 import { MOURNING_MAX } from './mourning';
 import { isMonthDay } from './matsuri';
+import { isPartId, isPlaced } from './placed';
 import { canBeUjigami } from './ujigami';
 import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
@@ -55,18 +53,8 @@ const isObject = (value: unknown): value is Record<string, any> =>
 const isTime = (value: unknown): value is number =>
   typeof value === 'number' && value > 0 && value < 8.64e15;
 const isText = (value: unknown): value is string => typeof value === 'string';
-const isPartId = (value: unknown): value is PartId =>
-  isText(value) &&
-  (PARTS.some(part => part.id === value) || isTreeId(value) || getGreatShrine(value) !== undefined || parseGoenPart(value) !== null || parseCharm(value) !== null);
 const isPrayerType = (value: unknown) => findPrayerType(value) !== undefined;
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-
-const isPlaced = (value: unknown): value is PlacedPart =>
-  isObject(value) &&
-  isPartId(value.partId) &&
-  [value.x, value.y].every(n => Number.isInteger(n) && Math.abs(n) <= MAX_RADIUS) &&
-  !(value.x === 0 && value.y === 0) &&
-  [0, 1, 2, 3].includes(value.rotation);
 
 const isVisit = (value: unknown): value is VisitRecord =>
   isObject(value) &&

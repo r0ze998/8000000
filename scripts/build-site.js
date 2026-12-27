@@ -28,3 +28,17 @@ const page = path.join(OUT, 'index.html');
 const list = `<ul class="stores">${STORES.map(storeItem).join('')}</ul>`;
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replaceAll('<!-- stores -->', list));
 STORES.filter(store => store.url).forEach(({ badge }) => fs.copyFileSync(path.join(ROOT, 'store', 'badges', badge), path.join(OUT, 'img', badge)));
+
+// 招かれた人が島を見るページ。アプリの立体をそのまま使う
+require('esbuild').buildSync({
+  entryPoints: { shima: path.join(ROOT, 'src/share/index.tsx') },
+  outdir: path.join(OUT, 'shima'),
+  bundle: true,
+  minify: true,
+  target: ['es2020', 'safari16'],
+  loader: { '.woff': 'empty', '.woff2': 'file' },
+  assetNames: 'fonts/[name]-[hash]',
+  define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
+  legalComments: 'linked',
+  logLevel: 'warning'
+});

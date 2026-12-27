@@ -116,7 +116,7 @@ Android 版は、試用版もストア用も同じ鍵で署名します。鍵が
 
 アプリは iPhone と Android だけで配ります。ブラウザで遊べる版は 3.20.0 で終えました。
 
-`main` に入れると、Vercel が**紹介ページ**を配備します。中身は `site/` で、組み立て方は `vercel.json` と `scripts/build-site.js` にあります。アプリ本体は入りません。
+`main` に入れると、Vercel が**紹介ページ**を配備します。中身は `site/` で、組み立て方は `vercel.json` と `scripts/build-site.js` にあります。アプリ本体は入りません。`shima/` は、島へ招くリンクを開くページで、`src/share/` を esbuild でまとめます。
 
 ```bash
 node scripts/build-site.js   # site-dist/ に組み立てる

@@ -56,3 +56,39 @@
   width: 200px;
   height: 200px;
 }
+
+/* 島を見せる */
+.share.island-share > img,
+.island-share .share-blank {
+  width: min(100%, 44dvh);
+  aspect-ratio: 960 / 760;
+  border-radius: 14px;
+}
+
+.island-share-choices {
+  display: grid;
+}
+
+.island-share-choices label + label {
+  border-top: 1px solid var(--line);
+}
+
+.island-share .share-name {
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.island-share .share-name small {
+  display: block;
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+.share.island-share .button:not(.button-primary) {
+  background: var(--field);
+}
+
+.share > p.island-share-message {
+  color: var(--accent-text);
+  font-weight: 700;
+}

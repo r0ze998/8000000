@@ -89,4 +89,4 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
 - テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、縁起物、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
-- `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す
+- `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す。招かれた島のページ（`/shima/`）は `src/share/` を esbuild でまとめたもので、アプリの立体と同じコードを使う。形を変えたら、古いリンクも開けるか確かめる

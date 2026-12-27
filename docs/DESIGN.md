@@ -1,4 +1,4 @@
-# 8000000 設計メモ（v3.26.0）
+# 8000000 設計メモ（v3.27.0）
 
 祈りと参拝で、自分の神社を育てるアプリ。中心の流れは1つだけにした。
 
@@ -500,7 +500,8 @@
 | 糸の交換 | [Habitica](https://github.com/HabitRPG/habitica)（説明だけを見た） | 自作。習慣を貨幣に替えて品と引き換える考え方は同じ。体力が減る罰、くじ、貨幣の販売は取り入れない |
 | 遅い端末での描画 | [drei の PerformanceMonitor](https://drei.docs.pmnd.rs/performances/performance-monitor)、[three-bvh-mobile-perf-kit](https://github.com/ninjaman0901/three-bvh-mobile-perf-kit)（どちらも説明だけを見た） | 自作（`src/utils/pace.ts`）。何回分かの間隔で判断し、早く下げて慎重に戻し、行き来の回数に上限を置く考え方は同じ。前者は React Three Fiber の部品で、ここでは使っていない |
 | 装いの着せ替え | [r3f-ultimate-character-configurator](https://github.com/wass08/r3f-ultimate-character-configurator)、[human-studio-community](https://github.com/buicongnguyen/human-studio-community)（どちらも説明だけを見た） | 自作。作り込んだ人体の模型に部品を重ねる作りで、手続きで描く小さな人形には合わない。1か所に1つだけ着ける考え方は同じ |
-| 1枚の絵 | [html-to-image](https://github.com/bubkoo/html-to-image) | 自作。画面の部品をまるごと絵にする作りで、Safari では書体や絵が抜けることがあり、部品も増える。描くものは3種類なので、canvas に直接描いた |
+| 1枚の絵 | [html-to-image](https://github.com/bubkoo/html-to-image) | 自作。画面の部品をまるごと絵にする作りで、Safari では書体や絵が抜けることがあり、部品も増える。描くものは4種類なので、canvas に直接描いた |
+| 島へ招くリンク | [fflate](https://github.com/101arrowz/fflate)、[lz-string](https://github.com/pieroxy/lz-string)、[pako](https://github.com/nodeca/pako) | fflate。小さく、文字がいちばん短くなり、広げる先の大きさに上限を置ける。サーバーに置く方法は、預かるものと消す手間が増えるので選ばない |
 | 風と水の音 | Web Audio で音を作る小さな公開プロジェクト | 自作。雑音をふるいにかける考え方は同じ。ファイルを持たないので軽い |
 | 振動 | [@capacitor/haptics](https://github.com/ionic-team/capacitor-plugins) | そのまま使う。ウェブ版は `navigator.vibrate` を直接呼ぶ |
 | 多数の印 | Leaflet.markercluster、PruneCluster、supercluster | supercluster |
@@ -515,12 +516,23 @@
 
 ## 1枚の絵
 
-年輪、参拝の印、留守の写真を、余白のある縦長の絵（1080×1350）にして保存や共有ができる。描くのは `src/utils/shareCard.ts`、確かめる画面は `features/share/ShareModal.tsx`。
+年輪、参拝の印、留守の写真、自分の島を、余白のある縦長の絵（1080×1350）にして保存や共有ができる。描くのは `src/utils/shareCard.ts`、確かめる画面は `features/share/ShareModal.tsx` と、島だけは `IslandShare.tsx`。
 
 - 端末の中だけで描き、どこにも送らない。送り先は、本人が端末の画面で選ぶ。
 - 祈りの言葉、願い、木につけた名前は入れない。年輪からは、言葉のある祈りの点も消す。参拝の印は、神社の名前を外せる。
 - 端に小さく「8000000」とだけ入れる。宣伝の文や、読み取る印は入れない。
 - 共有をすすめる知らせは出さない。ほうびも無い。
+
+## 島へ招くリンク
+
+「この島を見せる」は、島だけを眺める画面の左下にある。相手に見える絵を先に見せてから、「リンクで招く」か「絵にして送る」を選ぶ。
+
+- **入るもの**: 置いたもの、土地の広さ、分身の姿。神社の名前と、参拝した大社の写し（行った場所が分かる）は、はじめは外しておき、本人が選んだときだけ入る。
+- **決して入らないもの**: 参拝と祈りの記録、言葉、願い、氏神さま、木の名前、生まれた日。`pickIsland` が、入れるものだけを拾う。
+- **しまい方**（`src/utils/islandLink.ts`）: 島の中身を縮めて、アドレスの `#` のうしろに入れる。ここはサーバーに送られないので、預かるものが増えない。`1.` は形の番号で、形を変えても古いリンクが読めるように残す。
+- **読み方**: 人から届いた文字なので信用しない。長さ、部品の名、マスの範囲と重なりを確かめ、1つでも合わなければ「この島は開けませんでした」と出す。
+- **開いた側**（`src/share/`）: アプリの立体をそのまま使う、見るだけのページ。空は見る人の時刻に合わせる。手を合わせると鈴と柏手が鳴り、花びらが舞う。保存、入力、計測は無い。
+- いいねの数、順位、公開の一覧、招待のほうびは作らない。誰が見たかも、送った人には伝えない。
 
 ## 気づかれにくかったものの入口
 
@@ -535,6 +547,7 @@
 右上の札の下にある目の印を押すと、札やボタン、下の帯がすべて消え、島と空だけになる（`App.tsx` の `isViewing`）。育てた島を、何にも隠されずに見るためのもの。
 
 - 島は、空いた画面の中央へゆっくり収め直す。向きは変えない。回す、近づけるはそのまま使える。触れても、部品や社は選ばない。
+- 左下の「この島を見せる」から、島を人に見せられる（「島へ招くリンク」を参照）。
 - 右下の薄いボタン、Android の戻る操作、キーボードの Esc で戻る。
 - 選んだほうを端末に覚え（`STORAGE_KEYS.VIEWING`）、次もその画面で開く。好みなので、遊びの記録にも、預ける記録にも入れない。
 - お参りの途中は、記録しそこねないよう、いつもの画面で開く。

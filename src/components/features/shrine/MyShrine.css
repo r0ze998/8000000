@@ -63,6 +63,26 @@
   animation: my-shrine-unview 0.6s backwards;
 }
 
+.my-shrine-show {
+  position: absolute;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.6;
+  animation: my-shrine-unview 0.6s backwards;
+}
+
+.my-shrine-show:hover,
+.my-shrine-show:focus-visible,
 .my-shrine-unview:hover,
 .my-shrine-unview:focus-visible {
   opacity: 1;

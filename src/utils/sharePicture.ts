@@ -41,3 +41,23 @@ export const sharePicture = async (image: string, name: string): Promise<void> =
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+
+/** リンクを渡す。渡す画面の無い端末では写しとる。写したときだけ true */
+export const shareLink = async (url: string, title: string): Promise<boolean> => {
+  try {
+    if (isNative()) {
+      await Share.share({ title, url });
+      return false;
+    }
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.share) {
+      await navigator.share({ title, url });
+      return false;
+    }
+  } catch (error) {
+    // 閉じただけのときも、ここに来る
+    console.warn('リンクを渡しませんでした:', error);
+    return false;
+  }
+  await navigator.clipboard.writeText(url);
+  return true;
+};

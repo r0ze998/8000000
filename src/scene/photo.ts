@@ -102,25 +102,25 @@ const findView = (photo: AwayPhoto, motion: GuestMotion, distance: number): { x:
   return best;
 };
 
-const paintSky = (context: CanvasRenderingContext2D, sky: Sky, seed: number) => {
-  const { colors, disc, height } = SKIES[sky];
-  const gradient = context.createLinearGradient(0, 0, 0, PHOTO_HEIGHT);
+export const paintSky = (context: CanvasRenderingContext2D, sky: Sky, seed: number, width = PHOTO_WIDTH, height = PHOTO_HEIGHT) => {
+  const { colors, disc, height: rise } = SKIES[sky];
+  const gradient = context.createLinearGradient(0, 0, 0, height);
   colors.forEach((color, i) => gradient.addColorStop(i / 2, color));
   context.fillStyle = gradient;
-  context.fillRect(0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
+  context.fillRect(0, 0, width, height);
   if (sky === 'night') {
     context.fillStyle = '#ffffff';
     for (let i = 0; i < 60; i += 1) {
       const star = hash(`${seed}/${i}`);
       context.globalAlpha = 0.3 + (star % 60) / 100;
-      context.fillRect(star % PHOTO_WIDTH, (star >>> 10) % (PHOTO_HEIGHT * 0.6), 1.6 + (star % 2), 1.6 + (star % 2));
+      context.fillRect(star % width, (star >>> 10) % (height * 0.6), 1.6 + (star % 2), 1.6 + (star % 2));
     }
     context.globalAlpha = 1;
   }
   context.fillStyle = disc;
   context.globalAlpha = 0.9;
   context.beginPath();
-  context.arc(PHOTO_WIDTH * (seed % 2 ? 0.2 : 0.8), PHOTO_HEIGHT * height, 46, 0, Math.PI * 2);
+  context.arc(width * (seed % 2 ? 0.2 : 0.8), height * rise, 46, 0, Math.PI * 2);
   context.fill();
   context.globalAlpha = 1;
 };

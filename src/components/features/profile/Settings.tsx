@@ -7,7 +7,6 @@ import { MannerSetting, SkySetting } from '../../../types';
 import { BACKUP_ACCEPT, exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
 import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
-import { isMourning } from '../../../utils/mourning';
 import { canVibrate, isNative } from '../../../utils/native';
 import { loadReminder, Reminder, REMINDER_HOURS, setReminder } from '../../../utils/reminders';
 import { pinWidget, WIDGET_GUIDE } from '../../../utils/widget';

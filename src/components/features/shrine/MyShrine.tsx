@@ -67,6 +67,7 @@ import AvatarModal from '../avatar/AvatarModal';
 import BirthModal from '../birth/BirthModal';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
+import IslandShare from '../share/IslandShare';
 import GuestBook, { GuestBookView } from './GuestBook';
 import OmikujiBook from '../omikuji/OmikujiBook';
 import MatsuriModal from '../matsuri/MatsuriModal';
@@ -198,6 +199,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   /** ウィジェットの置き方を見せる。端末が直接置けたときは出さない */
   const [isWidgetOpen, setIsWidgetOpen] = useState(false);
   const [isWidgetAsked, setIsWidgetAsked] = useState(() => loadFromLocalStorage(STORAGE_KEYS.WIDGET_ASKED, false));
+  const [isSharing, setIsSharing] = useState(false);
   const [isLetterAsked, setIsLetterAsked] = useState(false);
   /** 留守の写真を見て、知らせる中身が分かったところで、一度だけ聞く */
   const askLetters = () => {
@@ -763,6 +765,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
         </p>
       )}
 
+      {isViewing && status === 'ready' && (
+        <button type="button" className="my-shrine-show" onClick={() => setIsSharing(true)}>
+          <Icon name="share" size={18} />
+          この島を見せる
+        </button>
+      )}
+      {isSharing && <IslandShare state={state} shrineName={shrineName} sky={sky} season={season} onClose={() => setIsSharing(false)} />}
       {isViewing && (
         <button type="button" className="my-shrine-unview" onClick={toggleView} aria-label="ボタンのある画面に戻る">
           <Icon name="eyeOff" size={22} />

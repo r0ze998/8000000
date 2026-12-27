@@ -39,23 +39,19 @@ test('行事と替わり目が隣り合う日は、行事だけにする', () =>
 
 test('写真と来客の便りは、その時刻に開けば本当にある', () => {
   const placed = (['sakura-1', 'pine-1', 'water-1', 'lantern-stone', 'flower-1', 'rock-1'] as const).map((partId, i) => ({ x: i - 3, y: 1, partId, rotation: 0 as const }));
-  let photos = 0;
-  let guests = 0;
-  for (let week = 0; week < 26; week += 1) {
+  const weeks = Array.from({ length: 26 }, (_, week) => {
     const now = at(1, 5) + week * 7 * DAY;
     const state = { ...base(now), placed };
-    const letters = listLetters(state, now);
-    letters.filter(({ title }) => title.includes('写真')).forEach(letter => {
-      photos += 1;
-      expect(returnHome(state, letter.at).photos.length).toBe(1);
-    });
-    letters.filter(({ title }) => title === 'はじめての来客').forEach(letter => {
-      guests += 1;
-      expect(getPresentGuests(state, letter.at).some(({ id }) => !state.guests[id])).toBe(true);
-    });
-  }
-  expect(photos).toBeGreaterThan(5);
-  expect(guests).toBeGreaterThan(5);
+    return { state, letters: listLetters(state, now) };
+  });
+  const pick = (isWanted: (title: string) => boolean) =>
+    weeks.flatMap(({ state, letters }) => letters.filter(({ title }) => isWanted(title)).map(letter => ({ state, letter })));
+  const photos = pick(title => title.includes('写真'));
+  const guests = pick(title => title === 'はじめての来客');
+  expect(photos.length).toBeGreaterThan(5);
+  expect(guests.length).toBeGreaterThan(5);
+  photos.forEach(({ state, letter }) => expect(returnHome(state, letter.at).photos).toHaveLength(1));
+  guests.forEach(({ state, letter }) => expect(getPresentGuests(state, letter.at).some(({ id }) => !state.guests[id])).toBe(true));
 });
 
 test('忌中の日には届かず、責める言葉や、待っていたとは書かない', () => {
