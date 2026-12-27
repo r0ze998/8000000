@@ -1,0 +1,13 @@
+# ホーム画面に置かれたアイコンを写す
+appId: com.apple.springboard
+---
+- pressKey: home
+- waitForAnimationToEnd:
+    timeout: 5000
+- pressKey: home
+- waitForAnimationToEnd:
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "8000000"
+    timeout: 20000
+- takeScreenshot: 13-icon

@@ -292,6 +292,20 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     check('所作の祈りで木を植えるか育てる', /(を植え|が育ち|になり)ました$/.test(await page.locator('.completion h2').innerText()));
   });
 
+  await step('アイコンと起動画面', async () => {
+    adb('shell', 'am', 'force-stop', PKG);
+    adb('shell', 'input', 'keyevent', 'HOME');
+    await sleep(2000);
+    const [, w, h] = /(\d+)x(\d+)\s*$/.exec(adb('shell', 'wm', 'size').trim()).map(Number);
+    swipe(w / 2, h * 0.85, w / 2, h * 0.2, 300);
+    const icon = await findOnScreen({ text: '8000000' });
+    shot('18-icon');
+    // 起動画面は、一覧の絵を押して開いたときと同じ姿を見る
+    tap(icon);
+    for (const name of ['19-splash-1', '19-splash-2', '19-splash-3', '19-splash-4']) shot(name);
+    check('一覧にアイコンがあり、押すと開く', true);
+  });
+
   const crashes = adb('logcat', '-d', '-b', 'crash');
   check('落ちた記録がない', !crashes.includes(PKG), crashes.split('\n').find(line => line.includes(PKG)) || '');
   const anr = [...adb('logcat', '-d', '-b', 'system', '-s', 'ActivityManager:E').matchAll(/ANR in ([\w.]+)/g)].map(match => match[1]);

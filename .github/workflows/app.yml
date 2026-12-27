@@ -134,6 +134,12 @@ jobs:
           ls -l "$GROUP/widget"
           for sky in dawn day dusk night; do test -s "$GROUP/widget/$sky.png"; done
           maestro --device "$ID" test ../.maestro/widget.yaml
+          # ホーム画面のアイコンと、起動画面
+          maestro --device "$ID" test ../.maestro/icon.yaml
+          xcrun simctl terminate "$ID" "$APP" || true
+          xcrun simctl launch "$ID" "$APP" &
+          for n in 1 2 3 4 5; do xcrun simctl io "$ID" screenshot "14-splash-$n.png"; done
+          wait
       - name: 画面の写真を集める
         if: always()
         run: cp -R ~/.maestro/tests shots/maestro || true
