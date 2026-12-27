@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, MonthDay, Mourning, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, CharmId, GameSettings, GameState, GuestId, IslandId, MonthDay, Mourning, PartId, PrayerAim, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
 import { arrive, getArrival, leaveArrival } from '../utils/arrival';
 import * as away from '../utils/away';
 import { getStarYear, hasNewTurn } from '../utils/birth';
+import { chooseCharm, receiveCharmPacks } from '../utils/charms';
 import { meetGuests } from '../utils/guests';
 import * as islands from '../utils/islands';
 import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
@@ -40,7 +41,8 @@ export function useShrineGame() {
   // 台帳ができる前の記録と、書きそびれた分を補う
   useEffect(() => {
     noteInLedger(stateRef.current, { isBackfill: true });
-  }, []);
+    commit(receiveCharmPacks(stateRef.current, loadSnapshot(), Date.now()));
+  }, [commit]);
 
   // 別のタブでの変更を取り込み、古い状態で上書きしないようにする
   useEffect(() => {
@@ -114,8 +116,8 @@ export function useShrineGame() {
       pickTrace: (id: GuestId) => commit(away.pickTrace(current(), id, Date.now())),
       openPhoto: (id: string) => commit(away.openPhoto(current(), id)),
       noteMemory: (isOpened: boolean) => commit(rules.noteMemory(current(), Date.now(), isOpened)),
-      startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
-        commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),
+      startPrayer: (prayerType: string, duration: number, aim: PrayerAim) =>
+        commit(rules.startPrayer(current(), prayerType, duration, Date.now(), aim)),
       completeRitual: (ritual: Ritual) => commitResult(withArrivals(rules.completeRitual(current(), ritual))),
       /** 神社をひらく。分身も一緒に決める */
       found: (startedAt: number, duration: number, avatar: Avatar) => {
@@ -152,10 +154,9 @@ export function useShrineGame() {
       drawOmikuji: () => commitResult(rules.drawOmikuji(current(), Date.now())),
       tieOmikuji: () => commitResult(rules.tieOmikuji(current())),
       keepOmikuji: () => commit(rules.keepOmikuji(current())),
-      addShrine: (shrine: Shrine) =>
-        commit({ ...current(), customShrines: [...current().customShrines, shrine] }),
-      checkShrine: (id: string, mark: { lat: number; lng: number } | null) => commit(rules.checkShrine(current(), id, mark)),
-      settleVisits: (id: string) => commitResult(withArrivals(rules.settleVisits(current(), id))),
+      chooseCharm: (id: CharmId) => commit(chooseCharm(current(), id, Date.now())),
+      /** 買った組の品を受け取る */
+      receiveCharmPacks: () => commit(receiveCharmPacks(current(), loadSnapshot(), Date.now())),
       updateSettings: (settings: Partial<GameSettings>) =>
         commit({ ...current(), settings: { ...current().settings, ...settings } }),
       /** 書き出したファイルの中身で置き換える。読めなければ null */

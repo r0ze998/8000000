@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getShownAvatar } from '../../../utils/wear';
 import { getKami } from '../../../constants/kami';
 import { findPrayerType, PrayerType } from '../../../constants/prayerTypes';
+import { getPart } from '../../../constants/shrineParts';
+import { isTreeId } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BreathPhase, usePrayerClock } from '../../../hooks/usePrayerClock';
 import { usePrayerScene } from '../../../hooks/usePrayerScene';
@@ -29,7 +31,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
   const { remaining, progress, phase, breath } = usePrayerClock(prayer);
   // 祈りの間に境内は変わらないので、始めに一度だけ決める
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const treeId = useMemo(() => getQuietTree(state, prayer), [prayer]);
+  const partId = useMemo(() => prayer.giftId ?? getQuietTree(state, prayer), [prayer]);
   const known = prayer.treeId;
   const [isResting] = useState(() => isMourning(state, Date.now()));
   const ujigami = isResting ? null : state.ujigami;
@@ -46,7 +48,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
 
   const { containerRef } = usePrayerScene({
     // 育てる木は、祈りの終わりが近づくと、いまの姿から次の姿へ伸びる
-    partId: known && progress < 0.9 ? known : treeId,
+    partId: known && progress < 0.9 ? known : partId,
     isStanding: known !== undefined,
     progress: known && progress >= 0.9 ? 0 : progress,
     breath,
@@ -84,7 +86,7 @@ const PrayerSession: React.FC<PrayerSessionProps> = ({ prayer, state, sky, seaso
           {formatTime(remaining)}
         </p>
         <button type="button" className="button button-small" onClick={onCancel}>
-          {known ? '祈りをやめる' : `${treeId ? getTreeLabel(state, treeId) : '木'}を植えずにやめる`}
+          {known ? '祈りをやめる' : prayer.giftId ? `${getPart(prayer.giftId).name}を授からずにやめる` : `${partId && isTreeId(partId) ? getTreeLabel(state, partId) : '木'}を植えずにやめる`}
         </button>
       </div>
     </div>

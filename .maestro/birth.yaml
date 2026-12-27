@@ -58,7 +58,7 @@ appId: app.yaoyorozu.shrine
     timeout: 30000
 - tapOn: "社の中"
 - extendedWaitUntil:
-    visible: "手を合わせる"
+    visible: "分身が拝む"
     timeout: 30000
 - extendedWaitUntil:
     visible: "描き終わりを待つだけの、出ない文字"

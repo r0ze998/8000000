@@ -134,6 +134,7 @@ export class Stage {
   private readonly pacer = new Pacer(22);
   private elapsed = 0;
   private inset: Inset = { top: 0, bottom: 0, left: 0, right: 0 };
+  private readonly shift = new THREE.Vector2();
   private fitRadius = 3;
   private userMoved = false;
   private fitDistance = 20;
@@ -270,8 +271,8 @@ export class Stage {
     }
   }
 
-  /** 島の半径に合わせて引き、隠れない範囲の中央に置く */
-  fit(radius: number, inset: Inset) {
+  /** 島の半径に合わせて引き、隠れない範囲の中央に置く。isEased なら、向きを変えずにゆっくり収め直す */
+  fit(radius: number, inset: Inset, isEased = false) {
     const changed = radius !== this.fitRadius;
     this.fitRadius = radius;
     this.inset = inset;
@@ -280,7 +281,28 @@ export class Stage {
     if (changed || !this.islets.children.length) this.buildIslets(radius);
 
     this.aimSun();
+    const { x, y } = this.shift;
     this.resize();
+    if (!isEased || changed || this.calm) return;
+    this.shift.set(x, y);
+    this.applyShift();
+    if (this.followed || this.visiting) return;
+    const direction = this.camera.position.clone().sub(this.controls.target).normalize();
+    this.opening = 0;
+    this.pull = PULL;
+    this.goal = { target: new THREE.Vector3(), position: direction.multiplyScalar(this.fitDistance) };
+    this.userMoved = false;
+  }
+
+  /** 隠れない範囲の中央と、画面の中央とのずれ */
+  private getShift(): THREE.Vector2 {
+    const { top, bottom, left, right } = this.inset;
+    return new THREE.Vector2((right - left) / 2, (bottom - top) / 2);
+  }
+
+  private applyShift() {
+    const { clientWidth: width, clientHeight: height } = this.container;
+    this.camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height);
   }
 
   /** 影の落ちる範囲を、境内か、渡っている小島に合わせる */
@@ -332,6 +354,12 @@ export class Stage {
   /** 主役だけを見せる場面で、遠くの小島を消す */
   hideIslets() {
     this.islets.visible = false;
+  }
+
+  /** 品を1つだけ見せる場面で、雲も小島も出さない */
+  hideSurroundings() {
+    this.hideIslets();
+    this.clouds.visible = false;
   }
 
   setUjigami(isChosen: boolean) {
@@ -557,9 +585,9 @@ export class Stage {
     if (!width || !height) return;
     this.renderer.setSize(width, height);
 
-    const { top, bottom, left, right } = this.inset;
     this.camera.aspect = width / height;
-    this.camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
+    this.shift.copy(this.getShift());
+    this.applyShift();
 
     // 斜めから見た島の幅と高さが、空いている範囲に収まる距離
     const distance = this.measure((this.fitRadius + 0.5) * 1.28 + 0.2, (this.fitRadius + 0.5) * 0.95 + 1);
@@ -618,6 +646,12 @@ export class Stage {
     if (this.opening > 0 && this.opening <= delta) this.endOpening(OPENING_PULL);
     else this.opening = Math.max(0, this.opening - delta);
     this.approach(1 - Math.exp(-delta * this.pull));
+    const shift = this.getShift();
+    if (!this.shift.equals(shift)) {
+      if (this.shift.distanceTo(shift) < 0.5) this.shift.copy(shift);
+      else this.shift.lerp(shift, 1 - Math.exp(-delta * PULL));
+      this.applyShift();
+    }
     if (!this.followed && !this.goal && !this.visiting && !this.indoor) this.controls.minDistance = this.nearest;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);

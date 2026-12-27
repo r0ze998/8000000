@@ -6,15 +6,13 @@ import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useShrineDirectory } from '../../../hooks/useShrineDirectory';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { useShrineMap } from '../../../hooks/useShrineMap';
-import { GoenId, Reward, Shrine } from '../../../types';
+import { GoenId, Shrine } from '../../../types';
 import { ArrivalReading } from '../../../types/ledger';
 import { formatDistance } from '../../../utils/formatUtils';
 import { getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
-import { recheckShrine } from '../../../utils/marks';
 import { countGoen } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
-import AddShrineModal from './AddShrineModal';
 import ShrineDetail from './ShrineDetail';
 import './Explore.css';
 
@@ -26,14 +24,7 @@ interface ExploreProps {
   focusShrineId: string | null;
   onArrived: (shrine: Shrine, reading: ArrivalReading) => void;
   onReturn: () => void;
-  /** 授かったものを見せている間は、次の神社を確かめない */
-  isBusy: boolean;
-  /** 電波が無いときに加えた神社を確かめられて、参拝の分を授かった */
-  onSettled: (shrine: Shrine, reward: Reward) => void;
 }
-
-/** これより誤差が大きいと、どの神社にいるのか分からない (m) */
-const ADD_ACCURACY = 200;
 
 type Filter = 'great' | 'goen' | 'marked';
 
@@ -52,8 +43,8 @@ const normalize = (text: string) =>
     .replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 0x60))
     .replace(/\s/g, '');
 
-const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onReturn, isBusy, onSettled }) => {
-  const { shrines: allShrines, status: listStatus, retry } = useShrineDirectory(game.state.customShrines);
+const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onReturn }) => {
+  const { shrines: allShrines, status: listStatus, retry } = useShrineDirectory();
   const [filter, setFilter] = useState<Filter | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const query = normalize(useDebounce(searchQuery, 180));
@@ -65,7 +56,6 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
   const searchRef = useRef<HTMLInputElement>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
-  const [isAdding, setIsAdding] = useState(false);
   const isWide = useMediaQuery('(min-width: 900px)');
 
   const { visits, bookmarks } = game.state;
@@ -170,49 +160,6 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
     await locate();
   };
 
-  // 前に調べた位置は使わず、今いる場所を調べ直す
-  const handleAdd = async () => {
-    const location = await locate();
-    if (!location) return;
-    if (location.accuracy > ADD_ACCURACY) {
-      setMessage(`今の位置は誤差が約${formatDistance(location.accuracy)}あり、神社を加えられませんでした。空の見える場所でもう一度お試しください`);
-      return;
-    }
-    setIsAdding(true);
-  };
-
-  /** 印で確かめ直す。いま確かめられなければ、そのままにする */
-  const { checkShrine, settleVisits } = game;
-  const check = useCallback(
-    async (shrine: Shrine) => {
-      if (listStatus !== 'ready') return;
-      const verdict = await recheckShrine(shrine, allShrines);
-      if (verdict.kind !== 'waiting') checkShrine(shrine.id, verdict.kind === 'found' ? verdict.mark : null);
-      return verdict.kind;
-    },
-    [listStatus, allShrines, checkShrine]
-  );
-
-  // 電波が無いときに加えた神社を、1つずつ確かめる。つながらなければ、次に開いたときにまた試す
-  const waiting = game.state.customShrines.find(shrine => shrine.check === 'waiting');
-  const isCheckingRef = useRef(false);
-  const triedRef = useRef(new Set<string>());
-  useEffect(() => {
-    if (!waiting || isBusy || isCheckingRef.current || listStatus !== 'ready' || triedRef.current.has(waiting.id)) return;
-    isCheckingRef.current = true;
-    triedRef.current.add(waiting.id);
-    check(waiting).then(kind => {
-      isCheckingRef.current = false;
-      if (kind === 'found') {
-        const settled = settleVisits(waiting.id);
-        if (settled) onSettled(waiting, settled.reward);
-        else setMessage(`「${waiting.name}」を、地図の印で確かめました`);
-      } else if (kind && kind !== 'waiting') {
-        setMessage(`「${waiting.name}」は地図の印で確かめられず、記録だけを残します`);
-      }
-    });
-  }, [waiting, isBusy, listStatus, check, settleVisits, onSettled]);
-
   const filters: Array<{ id: Filter; label: string }> = [
     { id: 'great', label: `大社 ${GREAT_SHRINES.length}` },
     ...(tied.size < GOEN.length ? [{ id: 'goen' as const, label: 'まだ無いご縁' }] : []),
@@ -237,7 +184,7 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
         {selected ? (
           <ShrineDetail
             key={selected.id}
-            shrine={game.state.customShrines.find(({ id }) => id === selected.id) ?? selected}
+            shrine={selected}
             game={game}
             shrines={allShrines}
             visitedIds={visitedIds}
@@ -246,7 +193,6 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
             onSelect={setSelected}
             onArrived={onArrived}
             onReturn={onReturn}
-            onCheck={check}
           />
         ) : (
           <>
@@ -335,35 +281,15 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
                     </li>
                   );
                 })}
-                <li className="explore-add">
-                  {results.length === 0 && <p>「{searchQuery}」は見つかりませんでした。</p>}
-                  <button type="button" className="button button-small" onClick={handleAdd}>
-                    <Icon name="plus" size={18} />
-                    今いる神社を地図に加える
-                  </button>
-                </li>
+                {results.length === 0 && (
+                  <li className="explore-none">「{searchQuery}」は見つかりませんでした。別の書き方や、地名でも探せます</li>
+                )}
               </ul>
             )}
           </>
         )}
       </div>
 
-      {isAdding && userLocation && (
-        <AddShrineModal
-          location={userLocation}
-          shrines={allShrines}
-          onClose={() => setIsAdding(false)}
-          onOpen={shrine => {
-            setIsAdding(false);
-            setSelected(shrine);
-          }}
-          onAdd={shrine => {
-            game.addShrine(shrine);
-            setIsAdding(false);
-            setSelected(shrine);
-          }}
-        />
-      )}
     </div>
   );
 };

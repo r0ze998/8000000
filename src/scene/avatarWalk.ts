@@ -306,7 +306,7 @@ export class AvatarWalk {
       const along = part.rotation % 2 === 0 ? y - part.y : x - part.x;
       return Math.cos(along * Math.PI) * 0.27 + 0.075;
     }
-    return part?.partId === 'path-1' ? 0.042 : part?.partId === 'gravel-1' ? 0.026 : part?.partId === 'moss-1' ? 0.06 : 0;
+    return part?.partId === 'path-1' ? 0.042 : part?.partId === 'gravel-1' ? 0.026 : part?.partId === 'moss-1' ? 0.06 : part?.partId === 'stepping-1' || part?.partId === 'gate-1' ? 0.05 : 0;
   }
 
   /** 千本鳥居は低いので、中では少し縮む */

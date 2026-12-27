@@ -10,7 +10,7 @@ import { UserLocation } from '../utils/geoUtils';
 const TILE_URL = 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
   '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>' +
-  ' ・ 神社：<a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">Wikidata</a>';
+  ' ・ 神社：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>';
 
 const JAPAN: L.LatLngBoundsLiteral = [[31, 129.6], [43.6, 145]];
 const NAME_ZOOM = 14;

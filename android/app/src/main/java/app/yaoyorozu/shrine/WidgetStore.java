@@ -18,8 +18,8 @@ final class WidgetStore {
         return new File(new File(context.getFilesDir(), "widget"), name);
     }
 
-    static File image(Context context, String sky) {
-        return file(context, sky + ".png");
+    static File image(Context context, String name) {
+        return file(context, name + ".png");
     }
 
     /** まだ保存していないか、読めなければ null */

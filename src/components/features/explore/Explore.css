@@ -230,9 +230,7 @@
   font-size: 14px;
 }
 
-.explore-add {
-  display: grid;
-  gap: 10px;
+.explore-none {
   padding: 12px;
   font-size: 14px;
 }

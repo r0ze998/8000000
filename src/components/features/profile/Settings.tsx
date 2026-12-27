@@ -1,22 +1,24 @@
 import React, { useRef, useState } from 'react';
 import { APP_VERSION } from '../../../constants';
 import { getGestures, MANNER_OPTIONS, nameGestures, OWN_LIMITS } from '../../../constants/manner';
+import { Cloud } from '../../../hooks/useCloud';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { MannerSetting, SkySetting } from '../../../types';
 import { BACKUP_ACCEPT, exportBackup, loadBackupMark, READ_ERROR, readBackup, Backup, markBackedUp } from '../../../utils/backup';
 import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
-import { isMourning } from '../../../utils/mourning';
 import { canVibrate, isNative } from '../../../utils/native';
-import { loadReminderHour, REMINDER_HOURS, setReminderHour } from '../../../utils/reminders';
+import { loadReminder, Reminder, REMINDER_HOURS, setReminder } from '../../../utils/reminders';
 import { pinWidget, WIDGET_GUIDE } from '../../../utils/widget';
 import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
+import CloudRow from './CloudRow';
 import FestivalRow from './FestivalRow';
 import MourningRow from './MourningRow';
 
 interface SettingsProps {
   game: ShrineGame;
+  cloud: Cloud;
   shrineName: string;
   onRename: () => void;
   onRestoreName: (name: string) => void;
@@ -36,12 +38,12 @@ const OWN_ROWS: Array<{ key: keyof typeof OWN_LIMITS; label: string }> = [
   { key: 'lastBows', label: 'おわりの拝' }
 ];
 
-const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onRestoreName }) => {
+const Settings: React.FC<SettingsProps> = ({ game, cloud, shrineName, onRename, onRestoreName }) => {
   const { state } = game;
   const { manner, ownManner } = state.settings;
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
-  const [reminderHour, setHour] = useState(loadReminderHour);
+  const [reminder, setShownReminder] = useState(loadReminder);
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
   const [widgetMessage, setWidgetMessage] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
@@ -49,10 +51,10 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
 
   const mark = loadBackupMark();
 
-  const handleReminder = async (hour: number | null) => {
+  const handleReminder = async (next: Reminder) => {
     try {
-      const isAllowed = await setReminderHour(hour, isMourning(state, Date.now()));
-      setHour(isAllowed ? hour : null);
+      const isAllowed = await setReminder(next, state);
+      setShownReminder(isAllowed ? next : null);
       setReminderMessage(isAllowed ? null : '通知が許可されていません。端末の設定で、このアプリに許可すると使えます');
     } catch {
       setReminderMessage('お知らせを設定できませんでした');
@@ -197,19 +199,20 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
         <FestivalRow game={game} />
         <MourningRow game={game} />
         {isNative() && (
-          <label className="profile-row">
+          <label className="profile-row profile-row-tall">
             <span>
-              毎日のお知らせ
-              <small>許可すると、祈りの途中で画面を離れたときも、終わりをお知らせします</small>
+              お知らせ
+              <small>「変わったときだけ」は、暦の替わり目と行事の日の朝に届きます。許可すると、祈りの途中で画面を離れたときも、終わりをお知らせします</small>
             </span>
             <select
               className="profile-select"
-              value={reminderHour ?? ''}
-              onChange={event => handleReminder(event.target.value ? Number(event.target.value) : null)}
+              value={reminder ?? ''}
+              onChange={({ target: { value } }) => handleReminder(value === 'letters' ? value : value ? Number(value) : null)}
             >
-              <option value="">なし</option>
+              <option value="">出さない</option>
+              <option value="letters">変わったときだけ</option>
               {REMINDER_HOURS.map(hour => (
-                <option key={hour} value={hour}>{hour}時ごろ</option>
+                <option key={hour} value={hour}>毎日 {hour}時ごろ</option>
               ))}
             </select>
           </label>
@@ -225,6 +228,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
           </div>
         )}
         {widgetMessage && <p className="profile-message" role="status">{widgetMessage}</p>}
+        {cloud.isAvailable && <CloudRow cloud={cloud} shrineName={shrineName} />}
         <div className="profile-row profile-backup">
           <span>
             記録の控え
@@ -259,8 +263,16 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
       </section>
 
       <p className="profile-note">
-        8000000 バージョン{APP_VERSION}。非公式のアプリで、各神社との提携はありません。ブロックチェーンにはまだつながっておらず、記録は外に送りません。
-        神社の名前と位置は Wikidata（CC0）、自分で加えた神社の印は国土地理院ベクトルタイル提供実験、大社の様式と祭神、例祭の日はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
+        8000000 バージョン{APP_VERSION}。非公式のアプリで、各神社との提携はありません。ブロックチェーンにはまだつながっておらず、記録は{cloud.isAvailable ? 'ログインしたときだけ預かります' : '外に送りません'}。
+        神社の名前と位置は{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+          © OpenStreetMap contributors
+        </a>
+        （ODbL）と Wikidata（CC0）で、合わせた一覧は{' '}
+        <a href="https://github.com/r0ze998/8000000/blob/main/public/data/shrines.json" target="_blank" rel="noopener noreferrer">
+          だれでも同じ条件で使えます
+        </a>
+        。大社の様式と祭神、例祭の日はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
       </p>
 
       <nav className="profile-links" aria-label="このアプリについて">
@@ -282,11 +294,16 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
         <Modal title="記録を消す" onClose={() => setIsResetting(false)}>
           <div className="modal-form">
             <h2>記録を消す</h2>
-            <p>境内、部品、参拝帳がすべて消えます。元には戻せません。</p>
+            <p>
+              {cloud.isIn
+                ? 'この端末の境内、部品、参拝帳がすべて消え、ログアウトします。預けた記録は残るので、ログインすると戻せます。'
+                : '境内、部品、参拝帳がすべて消えます。元には戻せません。'}
+            </p>
             <button
               type="button"
               className="button button-primary"
               onClick={() => {
+                cloud.leave().catch(error => console.warn('ログアウトできませんでした:', error));
                 game.reset();
                 setIsResetting(false);
               }}

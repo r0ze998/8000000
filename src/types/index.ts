@@ -45,6 +45,9 @@ export type BasicPartId =
   | 'mikoshi-1'
   | 'takara-1';
 
+/** 祈りで、木の代わりに選べる品 */
+export type DayGiftId = 'path-1' | 'gravel-1' | 'moss-1' | 'stepping-1' | 'rock-1' | 'nanohana-1' | 'flower-1' | 'kikyo-1' | 'suisen-1';
+
 /** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
 export type YashiroId = `yashiro-${string}`;
 
@@ -132,7 +135,23 @@ export type KamiId =
   | 'ubusuna'
   | 'hikari';
 
-export type PartId = BasicPartId | YashiroId | TreeId | GoenPartId;
+/** 本物の神社の境内にあるもの */
+export type GroundsId = 'steps-1' | 'stepping-1' | 'iwakura-1' | 'well-1' | 'fence-1' | 'pillar-1' | 'gate-1' | 'barrels-1' | 'horse-1' | 'ox-1';
+
+/** おみくじで、いつでも授かる縁起物 */
+export type UsualCharmKind =
+  | 'maneki' | 'daruma' | 'tanuki' | 'beko' | 'kazaguruma' | 'furin' | 'temari' | 'kozuchi' | 'bonsai' | 'inu'
+  | 'tora' | 'hato' | 'kokeshi' | 'koboshi' | 'uso' | 'fukusuke' | 'kaeru' | 'hyotan' | 'shishi' | 'denden';
+/** 行事の日にだけ授かる縁起物 */
+export type DayCharmKind = 'hagoita' | 'fukuzasa' | 'oni' | 'hina' | 'koi' | 'chinowa' | 'sasa' | 'usagi' | 'kumade' | 'kane';
+export type CharmKind = UsualCharmKind | DayCharmKind;
+/** 縁起物の色柄の番号 */
+export type CharmLook = 0 | 1 | 2 | 3;
+
+/** charm-種類-色柄 */
+export type CharmId = `charm-${CharmKind}-${CharmLook}`;
+
+export type PartId = BasicPartId | GroundsId | YashiroId | TreeId | GoenPartId | CharmId;
 
 /** 境内を訪れる生きもの */
 export type GuestId =
@@ -191,12 +210,8 @@ export interface Shrine {
     lng: number;
     address: string;
   };
-  /** 自分で地図に加えた神社 */
+  /** 3.22までの版で、自分で地図に加えた神社。いまは加えられず、地図にも出さない */
   isCustom?: boolean;
-  /** 地図の印で確かめた結果。none は印が無く、waiting はまだ確かめていない。確かめる仕組みができる前に加えたものには無い */
-  check?: 'found' | 'none' | 'waiting';
-  /** 自分で加えた神社が、大きな神社の境内にあるときの、その神社の番号 */
-  hostId?: string;
 }
 
 /** 屋根。H 檜皮や柿、K 茅、M 緑青の銅板、C 若い銅板、T 瓦、B 青緑の瓦、R 赤い屋根、P 赤銅 */
@@ -243,7 +258,7 @@ export interface VisitRecord {
   timestamp: number;
   /** 心に留めた時刻。留めていた社に参拝したときだけ */
   wishedAt?: number;
-  /** 地図の印で確かめられなかった神社。帳面に残すだけで、授かりものの数には入れない */
+  /** 3.22までの版で自分で加え、地図の印で確かめられなかった神社。帳面に残すだけで、授かりものの数には入れない */
   isRecordOnly?: true;
   /** 大きな神社の境内にある小さな社。ご縁には数え、節目や小島の数には入れない。この区別ができる前の参拝には無い */
   isInner?: true;
@@ -292,24 +307,30 @@ export interface PrayerRecord {
   treeId?: TreeId;
   /** 前の版の「遠くから祈る」で選んだ神社。いまは書き込まない */
   shrineName?: string;
-  /** その日に育つ木がもう決まっていて、木を育てなかった祈り */
+  /** この祈りで授かった品。木を育てた祈りには無い */
+  giftId?: DayGiftId;
+  /** その日の品がもう決まっていて、何も授からなかった祈り */
   isExtra?: true;
 }
 
+/** 祈りを何に込めるか。その日の1回目は、品か木のどちらか1つ。どちらも無ければ、木を新しく植える */
+export interface PrayerAim {
+  /** 育てる木 */
+  treeId?: TreeId;
+  /** 授かる品 */
+  giftId?: DayGiftId;
+}
+
 /** 静かな祈り。終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
-export interface ActivePrayer {
+export interface ActivePrayer extends PrayerAim {
   prayerType: string;
   duration: number;
   endsAt: number;
-  /** 育てる木。無ければ、新しく植える */
-  treeId?: TreeId;
 }
 
 /** 所作の祈りで決まったこと */
-export interface Ritual {
+export interface Ritual extends PrayerAim {
   prayerType: string;
-  /** 育てる木。無ければ、新しく植える */
-  treeId?: TreeId;
   /** 問いに答えた時刻。植える木の姿は、これと言葉で決まる */
   startedAt: number;
   /** 秒 */
@@ -336,6 +357,19 @@ export interface OmikujiResult {
   timestamp: number;
   /** 引いたあと、境内に結んだか、持ち帰ったか */
   fate?: 'tied' | 'kept';
+  /** 一緒に来た縁起物。3.25.0 より前に引いたものと、好きなものを選べる回には無い */
+  charm?: CharmId;
+}
+
+/** 縁起物が手もとに来たときの記録。境内に置いても、しまっても残る */
+export interface CharmRecord {
+  id: CharmId;
+  at: number;
+  /** おみくじに付いてきた、好きなものを選んだ、買った組に入っていた */
+  from: 'omikuji' | 'choice' | 'pack';
+  rank?: OmikujiRank;
+  number?: number;
+  pack?: string;
 }
 
 /** 着いたことを確かめて、お参りが終わるのを待っている社。緯度と経度は持たない */
@@ -568,6 +602,10 @@ export interface GameState {
   slips: OmikujiResult[];
   /** 境内の結び所に結んだ数 */
   tiedSlips: number;
+  /** 縁起物の由来。古い順 */
+  charms: CharmRecord[];
+  /** 好きな縁起物を選べる、残りの回数 */
+  charmChoices: number;
   arrival: Arrival | null;
   /** 古い順 */
   vows: Vow[];
@@ -596,6 +634,8 @@ export interface Reward {
   prayedDays?: { count: number; gifts: PartId[] };
   /** 祈りで植えたか、育てた木 */
   tree?: TreeReward;
+  /** 木の代わりに選んだ、その日の品。2度目からの祈りでは isNew が無い */
+  gift?: { id: DayGiftId; isNew?: true };
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
   /** 社の中に、新しく届いた品 */

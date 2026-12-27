@@ -9,6 +9,7 @@ import type { FestivalId } from '../../../constants/festivals';
 import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constants/islands';
 import { toRoomPicture } from '../../../constants/room';
 import { THREADS_PER_WEAR } from '../../../constants/wear';
+import { CHARM_IDS, isCharmId } from '../../../constants/charms';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -25,6 +26,7 @@ import { getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting } from '.
 import { getMonthLook, getOwnMatsuri, hasNewRope, hasRenewed, isUjigamiFestival } from '../../../utils/matsuri';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
 import { isNative, tapLightly } from '../../../utils/native';
+import { loadReminder } from '../../../utils/reminders';
 import { pinWidget, WIDGET_GUIDE } from '../../../utils/widget';
 import { STORAGE_KEYS } from '../../../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from '../../../utils';
@@ -65,12 +67,14 @@ import AvatarModal from '../avatar/AvatarModal';
 import BirthModal from '../birth/BirthModal';
 import GoenCard from '../provenance/GoenCard';
 import TreeCard from '../provenance/TreeCard';
+import IslandShare from '../share/IslandShare';
 import GuestBook, { GuestBookView } from './GuestBook';
 import OmikujiBook from '../omikuji/OmikujiBook';
 import MatsuriModal from '../matsuri/MatsuriModal';
 import UjigamiModal from '../ujigami/UjigamiModal';
 import IslandPanel from './IslandPanel';
 import KoyomiModal from './KoyomiModal';
+import LetterAsk from './LetterAsk';
 import PhotoView from './PhotoView';
 import RoomView from './RoomView';
 import './MyShrine.css';
@@ -106,24 +110,28 @@ interface MyShrineProps {
   waiting: Arrival | null;
   /** お参りの案内に戻る */
   onReturn: () => void;
+  /** ボタンを消して、島だけを眺めている */
+  isViewing: boolean;
+  onView: (isOn: boolean) => void;
 }
 
 /** アプリを開いて、はじめて境内を見せるまで false。画面を行き来するたびには寄らない */
 let hasOpened = false;
 
-type Tray = 'tree' | 'building' | 'other';
+type Tray = 'tree' | 'building' | 'other' | 'charm';
 
 const TRAYS: Array<{ id: Tray; label: string }> = [
   { id: 'tree', label: '木' },
   { id: 'building', label: '社' },
-  { id: 'other', label: '道と飾り' }
+  { id: 'other', label: '道と飾り' },
+  { id: 'charm', label: '縁起物' }
 ];
 /** この数を超えたら、手もとの部品を種類で分ける */
 const SINGLE_TRAY = 8;
 /** 一度に並べる木。それより前の木は社記から置く */
 const TREES_SHOWN = 12;
 
-const getTray = (id: PartId): Tray => (isTreeId(id) ? 'tree' : parseGoenPart(id) || getGreatShrine(id) ? 'building' : 'other');
+const getTray = (id: PartId): Tray => (isTreeId(id) ? 'tree' : parseGoenPart(id) || getGreatShrine(id) ? 'building' : isCharmId(id) ? 'charm' : 'other');
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -164,7 +172,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
   onOpenChronicle,
   onOpenVows,
   waiting,
-  onReturn
+  onReturn,
+  isViewing,
+  onView
 }) => {
   const { state } = game;
   const findCell = (id: PartId | null): Cell | null => {
@@ -189,6 +199,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
   /** ウィジェットの置き方を見せる。端末が直接置けたときは出さない */
   const [isWidgetOpen, setIsWidgetOpen] = useState(false);
   const [isWidgetAsked, setIsWidgetAsked] = useState(() => loadFromLocalStorage(STORAGE_KEYS.WIDGET_ASKED, false));
+  const [isSharing, setIsSharing] = useState(false);
+  const [isLetterAsked, setIsLetterAsked] = useState(false);
+  /** 留守の写真を見て、知らせる中身が分かったところで、一度だけ聞く */
+  const askLetters = () => {
+    if (!isNative() || isResting || loadReminder() !== null || loadFromLocalStorage(STORAGE_KEYS.LETTERS_ASKED, false)) return;
+    saveToLocalStorage(STORAGE_KEYS.LETTERS_ASKED, true);
+    setIsLetterAsked(true);
+  };
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const [isAvatarFocused, setIsAvatarFocused] = useState(false);
@@ -212,7 +230,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const others = [
     ...GREAT_SHRINES.map(toYashiroId),
     ...GOEN.flatMap(({ id }) => ([3, 2, 1] as const).map(level => toGoenPart(id, level))),
-    ...PARTS.map(part => part.id)
+    ...PARTS.map(part => part.id),
+    ...CHARM_IDS
   ].filter(id => (state.inventory[id] ?? 0) > 0);
   const focused = focusCell ? getPlacedAt(state, focusCell.x, focusCell.y) : undefined;
 
@@ -358,7 +377,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
     hung: { 'ema-1': state.vows.length, 'musubi-1': state.tiedSlips },
     sky,
     season,
-    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : islandId ? { top: 72, bottom: isShort ? 246 : 322, left: 0, right: 0 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
+    isViewing,
+    inset: isViewing ? { top: 24, bottom: 24, left: 0, right: 0 } : isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : islandId ? { top: 72, bottom: isShort ? 246 : 322, left: 0, right: 0 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
     openCells,
     focusCell,
     kou: kou.index,
@@ -391,7 +411,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
       onOpenRoom(true);
     },
     isPaused: isRoomOpen,
-    onCellTap: handleCellTap,
+    // 眺めている間は、触れても何も選ばない
+    onCellTap: isViewing ? undefined : handleCellTap,
     guests,
     focusGuest: shownGuest?.id ?? null,
     traces,
@@ -405,7 +426,18 @@ const MyShrine: React.FC<MyShrineProps> = ({
     onAvatarAct: setAct
   });
 
+  const toggleView = () => {
+    visitIsland(null);
+    onView(!isViewing);
+    // 押したボタンは消えるので、キーボードの居場所を境内へ移す
+    containerRef.current?.focus({ preventScroll: true });
+  };
+
   const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (isViewing) {
+      if (event.key === 'Escape') toggleView();
+      return;
+    }
     if (islandId) {
       if (event.key === 'Escape') visitIsland(null);
       return;
@@ -468,6 +500,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusCell(null);
     setTrayChoice(getTray(id));
     onSelectPart(id);
+  };
+  const placeFromOmikuji = (id: PartId) => {
+    setIsOmikujiOpen(false);
+    placeFromCard(id);
   };
   const findFromCard = (id: PartId) => {
     setTreeCard(null);
@@ -571,17 +607,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
       };
     }
     const memory = findMemory(state, time);
-    const treeId = memory?.prayer.treeId;
-    if (memory && treeId) {
+    const { treeId, giftId } = memory?.prayer ?? {};
+    const keepsake = treeId ?? giftId;
+    if (memory && keepsake) {
       return {
-        picture: treeId,
+        picture: keepsake,
         lead: `${memory.label}、残した言葉`,
         title: memory.prayer.word ?? '',
         isMemory: true,
         isPinned: true,
         onOpen: () => {
           game.noteMemory(true);
-          setTreeCard(treeId);
+          if (treeId) setTreeCard(treeId);
+          else onOpenChronicle();
         }
       };
     }
@@ -703,7 +741,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const isGoalShown = !isAway && goal && (!isTight || isIdle) && (goal.isPinned || !isTight);
 
   // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
-  const isMemoryShown = Boolean(isGoalShown && goal?.isMemory);
+  const isMemoryShown = Boolean(isGoalShown && goal?.isMemory && !isViewing);
   const { noteMemory } = game;
   useEffect(() => {
     if (isMemoryShown) noteMemory(false);
@@ -716,7 +754,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ref={containerRef}
         className="my-shrine-scene"
         role="application"
-        aria-label="境内。矢印キーでマスを選び、Enterで部品を置く"
+        aria-label={isViewing ? '境内を眺めています。Escで戻る' : '境内。矢印キーでマスを選び、Enterで部品を置く'}
         tabIndex={0}
         onKeyDown={handleKeyDown}
       />
@@ -727,14 +765,33 @@ const MyShrine: React.FC<MyShrineProps> = ({
         </p>
       )}
 
-      <button
-        type="button"
-        className={`my-shrine-name ${shrineName.length > 6 ? 'long' : ''}`}
-        onClick={onRename}
-        aria-label={`${shrineName}。名前を変える`}
-      >
-        {shrineName}
-      </button>
+      {isViewing && status === 'ready' && (
+        <button type="button" className="my-shrine-show" onClick={() => setIsSharing(true)}>
+          <Icon name="share" size={18} />
+          この島を見せる
+        </button>
+      )}
+      {isSharing && <IslandShare state={state} shrineName={shrineName} sky={sky} season={season} onClose={() => setIsSharing(false)} />}
+      {isViewing && (
+        <button type="button" className="my-shrine-unview" onClick={toggleView} aria-label="ボタンのある画面に戻る">
+          <Icon name="eyeOff" size={22} />
+        </button>
+      )}
+
+      <div className={`my-shrine-tools ${isViewing ? 'hidden' : ''}`}>
+      <div className="my-shrine-head">
+        <button
+          type="button"
+          className={`my-shrine-name ${shrineName.length > 6 ? 'long' : ''}`}
+          onClick={onRename}
+          aria-label={`${shrineName}。名前を変える`}
+        >
+          {shrineName}
+        </button>
+        <button type="button" className="my-shrine-view" onClick={toggleView} aria-label="島だけを眺める">
+          <Icon name="eye" size={22} />
+        </button>
+      </div>
 
       {islandId ? (
         <button type="button" className="island-leave" onClick={() => visitIsland(null)}>
@@ -966,7 +1023,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ) : isTight && (isAway || isGoalShown) ? null : (
           <div className="my-shrine-actions">
             <button type="button" className="button button-primary" onClick={() => onPray()}>
-              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、祈る' : '祈って木を育てる'}
+              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、手を合わせる' : '今日、手を合わせる'}
             </button>
             {!isResting && (
               <button type="button" className="button" onClick={onExplore}>
@@ -1047,6 +1104,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           </>
         )}
       </section>
+      </div>
 
       {isRoomOpen && (
         <RoomView
@@ -1081,7 +1139,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         />
       )}
 
-      {isOmikujiOpen && <OmikujiModal game={game} onClose={() => setIsOmikujiOpen(false)} />}
+      {isOmikujiOpen && <OmikujiModal game={game} onPlace={placeFromOmikuji} onClose={() => setIsOmikujiOpen(false)} />}
       {isWidgetOpen && (
         <Modal title="ホーム画面に置く" onClose={() => setIsWidgetOpen(false)}>
           <div className="modal-form">
@@ -1101,9 +1159,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
             setPhotoId(null);
             setBook('photos');
           }}
-          onClose={() => setPhotoId(null)}
+          onClose={() => {
+            setPhotoId(null);
+            askLetters();
+          }}
         />
       )}
+      {isLetterAsked && <LetterAsk state={state} onClose={() => setIsLetterAsked(false)} />}
       {isUjigamiOpen && (
         <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
       )}

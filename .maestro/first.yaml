@@ -44,6 +44,18 @@ appId: app.yaoyorozu.shrine
 - takeScreenshot: 01-ring
 - tapOn: "境内へ"
 - extendedWaitUntil:
+    visible: "参拝帳|あとで"
+    timeout: 40000
+- waitForAnimationToEnd:
+    timeout: 5000
+# つなぎ先のある組み立てでは、一度だけログインに誘う
+- runFlow:
+    when:
+      visible: "あとで"
+    commands:
+      - takeScreenshot: 02-login
+      - tapOn: "あとで"
+- extendedWaitUntil:
     visible: "参拝帳"
     timeout: 40000
 - waitForAnimationToEnd:

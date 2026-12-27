@@ -195,7 +195,7 @@ const AvatarModal: React.FC<AvatarModalProps> = ({ game, onExplore, onClose }) =
         </div>
         <p className="avatar-note">
           {view === 'look'
-            ? 'いつでも選び直せます。選んだ姿は、この端末と記録の控えにだけ残ります。'
+            ? 'いつでも選び直せます。選んだ姿は、この端末に残ります。'
             : '装いは見た目だけのもので、強さや珍しさの差はありません。授かる装いは販売しません。糸も販売せず、期限もありません。アプリの中の絵で、神社の授与品ではありません。'}
         </p>
       </div>

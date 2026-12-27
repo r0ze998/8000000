@@ -3,6 +3,8 @@
 import { App } from '@capacitor/app';
 import { registerPlugin } from '@capacitor/core';
 import { GameState, PlacedPart, Season, Sky } from '../types';
+import { nextTurn, turnStart } from './away';
+import { getPresentGuests, PresentGuest } from './guests';
 import { countVisitedShrines, dayKey } from './shrineGame';
 import { getFestival, getKou } from './koyomi';
 import { isMourning } from './mourning';
@@ -13,7 +15,7 @@ import { getSky } from './skyUtils';
 const WIDGET_URL = 'yaoyorozu://pray';
 
 /** 絵の作り方を変えたら上げる。端末に残っている古い絵を描き直す */
-const ART_VERSION = 1;
+const ART_VERSION = 2;
 const SAVE_DELAY = 2500;
 
 export interface WidgetLine {
@@ -23,13 +25,21 @@ export interface WidgetLine {
   note: string;
 }
 
+/** 来客のいる絵を、この間だけ出す。過ぎたら、来客のいない空の絵に戻る */
+export interface WidgetVisit {
+  from: number;
+  until: number;
+  image: string;
+}
+
 export interface WidgetData {
-  /** 絵の元になったもの。同じなら描き直さない */
+  /** 絵の元になったもの。同じなら描き直さない。1行目が境内、2行目が来客 */
   art: string;
   name: string;
   /** 0時から23時までの空 */
   skies: Sky[];
   lines: WidgetLine[];
+  visits: WidgetVisit[];
 }
 
 interface WidgetPlugin {
@@ -70,12 +80,41 @@ export const getWidgetLines = (state: GameState, now: number): WidgetLine[] => {
     else lines.push({ until: midnightAfter(now, day + 1), title, note });
   }
   const visited = countVisitedShrines(state);
-  lines.push({ title: invite, note: visited > 0 ? `参拝した神社 ${visited}社` : '祈ると、木が育ちます' });
+  lines.push({ title: invite, note: visited > 0 ? `参拝した神社 ${visited}社` : '祈ると、境内が育ちます' });
   return lines;
 };
 
 export const getWidgetSkies = (state: GameState): Sky[] =>
   Array.from({ length: 24 }, (_, hour) => getSky(state.settings.sky, new Date(2000, 0, 1, hour)));
+
+/** 先に描いておく時間帯の数。まる1日と少し。ウィジェットが使える記憶は少ないので、増やしすぎない */
+const VISIT_TURNS = 6;
+
+export interface VisitScene {
+  image: string;
+  sky: Sky;
+  guests: PresentGuest[];
+}
+
+/** これから来る顔ぶれと、出す時間。同じ絵は1枚で済ませる */
+export const listWidgetVisits = (state: GameState, now: number): { visits: WidgetVisit[]; scenes: VisitScene[] } => {
+  const visits: WidgetVisit[] = [];
+  const scenes: VisitScene[] = [];
+  for (let i = 0, from = turnStart(now); i < VISIT_TURNS; i += 1, from = nextTurn(from)) {
+    // きょう祈って増えた来客も入るよう、いまの時間帯だけは今の時刻で見る
+    const guests = getPresentGuests(state, Math.max(from, i === 0 ? now : from));
+    if (!guests.length) continue;
+    const sky = getSky(state.settings.sky, new Date(from));
+    const key = JSON.stringify([sky, guests]);
+    let scene = scenes.find(item => JSON.stringify([item.sky, item.guests]) === key);
+    if (!scene) {
+      scene = { image: `guest-${scenes.length}`, sky, guests };
+      scenes.push(scene);
+    }
+    visits.push({ from, until: nextTurn(from), image: scene.image });
+  }
+  return { visits, scenes };
+};
 
 const getArtKey = (placed: PlacedPart[], season: Season, skies: Sky[]) =>
   JSON.stringify([ART_VERSION, season, [...new Set(skies)], placed.map(({ x, y, partId, rotation }) => [x, y, partId, rotation])]);
@@ -85,21 +124,27 @@ const toBase64 = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1);
 /** canDraw が false なら、絵は前のままにして言葉だけを渡す */
 const saveWidget = async (state: GameState, name: string, season: Season, canDraw: boolean, isStale: () => boolean) => {
   const skies = getWidgetSkies(state);
-  let art = getArtKey(state.placed, season, skies);
+  const { visits, scenes } = listWidgetVisits(state, Date.now());
+  const [land, guests] = [getArtKey(state.placed, season, skies), JSON.stringify(scenes)];
   const files: Record<string, string> = {};
   const saved = (await Widget.getArt())?.art;
+  const [savedLand, savedGuests] = (saved ?? '').split('\n');
+  let art = `${land}\n${guests}`;
+  // まだ描いていない顔ぶれは、出さない
+  let shown = visits;
   if (saved !== art && !canDraw) {
     if (!saved) return;
     art = saved;
+    if (savedLand !== land || savedGuests !== guests) shown = [];
   } else if (saved !== art) {
     const { renderWidgetArt } = await import('../scene/widgetArt');
-    const images = await renderWidgetArt(state.placed, season, [...new Set(skies)]);
-    Object.entries(images).forEach(([sky, image]) => {
-      files[sky] = toBase64(image);
+    const images = await renderWidgetArt(state.placed, season, savedLand === land ? [] : [...new Set(skies)], scenes);
+    Object.entries(images).forEach(([name, image]) => {
+      files[name] = toBase64(image);
     });
   }
   if (isStale()) return;
-  const data: WidgetData = { art, name, skies, lines: getWidgetLines(state, Date.now()) };
+  const data: WidgetData = { art, name, skies, lines: getWidgetLines(state, Date.now()), visits: shown };
   await Widget.save({ data: JSON.stringify(data), files });
 };
 

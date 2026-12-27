@@ -106,6 +106,13 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.getByRole('button', { name: '境内へ', exact: true }).click();
     await page.locator('.my-shrine-scene canvas').waitFor();
     await sleep(3000);
+    // つなぎ先のある組み立てでは、一度だけログインに誘う
+    const later = page.locator('.login-later');
+    if (await later.isVisible()) {
+      shot('02-login');
+      await later.click();
+      await sleep(1000);
+    }
     shot('02-home');
     check('はじめる', true);
   });
@@ -157,16 +164,22 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     check('戻る操作で小窓、詳細、境内の順に戻る', await page.locator('.my-shrine-scene').isVisible());
   });
 
-  await step('毎日のお知らせ', async () => {
+  await step('お知らせ', async () => {
     await page.getByRole('button', { name: '参拝帳', exact: true }).click();
     await page.getByRole('tab', { name: '設定' }).click();
-    const select = page.locator('.profile-row', { hasText: '毎日のお知らせ' }).locator('select');
+    const select = page.locator('.profile-row', { hasText: '変わったときだけ' }).locator('select');
     await select.waitFor();
     check('通知の許可は、使うまで求めない', !adb('shell', 'dumpsys', 'activity', 'top').includes('GrantPermissionsActivity'));
     adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
     await select.selectOption('7');
     await sleep(1500);
     check('毎日のお知らせを予約する', adb('shell', 'dumpsys', 'alarm').includes(PKG) && (await select.inputValue()) === '7');
+    await select.selectOption('letters');
+    await sleep(2500);
+    const booked = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/NOTIFICATION_STORE.xml');
+    const titles = [...booked.matchAll(/title(?:&quot;|"):(?:&quot;|")(.+?)(?:&quot;|")/g)].map(match => match[1]);
+    check('変わったときだけの便りを予約する', titles.length >= 4 && titles.length <= 20 && titles.some(title => title.startsWith('今日は')), titles.join('、'));
+    check('毎日のお知らせは残らない', !titles.includes('今日の境内'));
     await select.evaluate(element => element.scrollIntoView({ block: 'center' }));
     shot('04-settings');
     await page.locator('.profile-row', { hasText: '空の色' }).locator('select').selectOption('night');
@@ -187,6 +200,9 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
   await step('ホーム画面の境内', async () => {
     const files = adb('shell', 'run-as', PKG, 'ls', 'files/widget');
     check('朝昼夕夜の絵を端末に置く', ['dawn', 'day', 'dusk', 'night'].every(sky => files.includes(`${sky}.png`)), files.trim().split(/\s+/).join(' '));
+    const { visits } = JSON.parse(adb('shell', 'run-as', PKG, 'cat', 'files/widget/data.json'));
+    const missing = visits.filter(({ image }) => !files.includes(`${image}.png`));
+    check('来客のいる絵を、出す時間とともに端末に置く', visits.length > 0 && !missing.length, visits.map(({ from, image }) => `${new Date(from).toISOString().slice(5, 13)} ${image}`).join('、'));
     await page.locator('.profile-row', { hasText: 'ホーム画面の境内' }).getByRole('button').click();
     await sleep(3000);
     shot('10-widget-add');

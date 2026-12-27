@@ -24,11 +24,78 @@
   text-align: center;
 }
 
-/* 縦書きの扁額 */
-.my-shrine-name {
+/* 島だけを眺めている間は、見えず、触れられず、読み上げられないようにする */
+.my-shrine-tools {
+  transition: opacity 0.4s, visibility 0.4s;
+}
+
+.my-shrine-tools.hidden {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.my-shrine-head {
   position: absolute;
   top: calc(16px + env(safe-area-inset-top));
   right: 16px;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+.my-shrine-view,
+.my-shrine-unview {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface-ink);
+}
+
+/* 島の邪魔をしないよう薄くし、触れたときだけ濃くする */
+.my-shrine-unview {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  opacity: 0.6;
+  animation: my-shrine-unview 0.6s backwards;
+}
+
+.my-shrine-show {
+  position: absolute;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.6;
+  animation: my-shrine-unview 0.6s backwards;
+}
+
+.my-shrine-show:hover,
+.my-shrine-show:focus-visible,
+.my-shrine-unview:hover,
+.my-shrine-unview:focus-visible {
+  opacity: 1;
+}
+
+@keyframes my-shrine-unview {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 縦書きの扁額 */
+.my-shrine-name {
   padding: 14px 10px;
   border-radius: 6px;
   background: var(--accent);
@@ -189,7 +256,22 @@
   line-height: 1.3;
 }
 
+/* 目の印が札の左に来るので、育ち具合をその手前までにする */
+@media (max-width: 360px) and (max-height: 640px) {
+  .my-shrine-growth {
+    width: 168px;
+  }
+}
+
 @media (max-height: 640px) {
+  .my-shrine-head {
+    grid-auto-flow: column;
+  }
+
+  .my-shrine-view {
+    order: -1;
+  }
+
   .my-shrine-side {
     grid-auto-flow: column;
   }
@@ -324,9 +406,12 @@
 }
 
 @media (min-width: 900px) {
-  .my-shrine-name {
+  .my-shrine-head {
     top: 32px;
     right: 416px;
+  }
+
+  .my-shrine-name {
     padding: 20px 14px;
     font-size: 34px;
   }

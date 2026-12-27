@@ -32,7 +32,7 @@ export interface Plan {
 
 const STEPS: Array<[number, number]> = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 /** くぐるか渡るかして、置いた向きにだけ通れる部品 */
-const GATES: PartId[] = ['torii-1', 'senbon-1', 'bridge-1'];
+const GATES: PartId[] = ['torii-1', 'senbon-1', 'bridge-1', 'gate-1'];
 
 const key = ({ x, y }: Spot) => `${x},${y}`;
 const isSame = (a: Spot, b: Spot) => a.x === b.x && a.y === b.y;
@@ -41,7 +41,7 @@ export const isGate = (id: PartId) => GATES.includes(id);
 export const isShade = (id: PartId) => /^(sakura|maple|pine|cedar|bamboo|goshinboku)-/.test(getPartKind(id));
 
 /** 上を歩ける地面と、どちらからも下に入れる藤棚 */
-const FLOORS: PartId[] = ['path-1', 'gravel-1', 'moss-1', 'fuji-1'];
+const FLOORS: PartId[] = ['path-1', 'gravel-1', 'moss-1', 'fuji-1', 'stepping-1'];
 const isFloor = (id: PartId) => FLOORS.includes(id);
 
 /** そのマスに立てるか。通り抜けるだけの部品の中では立ち止まらない */

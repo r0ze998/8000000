@@ -41,7 +41,7 @@ interface Backfillable {
   isBackfilled?: true;
 }
 
-/** 地図に自分で加えた神社は、名前を書かない。場所と同じく、その人だけのもののため */
+/** 前の版で、地図に自分で加えた神社は、名前を書かない。場所と同じく、その人だけのもののため */
 export interface ShrineRef {
   shrineId: string;
   shrineName?: string;

@@ -17,6 +17,7 @@ import {
   Worship
 } from './components';
 import ArrivalGuide, { ArrivalStep } from './components/features/worship/ArrivalGuide';
+import LoginModal from './components/features/login/LoginModal';
 import VowModal from './components/features/vow/VowModal';
 import { IconName } from './components/common/Icon';
 import { Completion } from './components/features/worship/CompletionModal';
@@ -25,14 +26,16 @@ import { ProfileView } from './components/features/profile/Profile';
 // Constants
 import { Festival } from './constants/festivals';
 import { Question, THANKS_QUESTION } from './constants/questions';
+import { getPart } from './constants/shrineParts';
 import { getStageLabel, getTreeStage, getVariety, parseTree } from './constants/trees';
 
 // Hooks
 import { STORAGE_KEYS } from './constants';
 import { useOnboarding, useShrineGame, useShrineName } from './hooks';
+import { useCloud } from './hooks/useCloud';
 
 // Types
-import { GameState, IslandId, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
+import { GameState, IslandId, PartId, PrayerAim, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
 import { ArrivalReading } from './types/ledger';
 
 // Utils
@@ -47,7 +50,7 @@ import { getMoonPhase } from './utils/koyomi';
 import { isMourning } from './utils/mourning';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell, unlockSound } from './utils/soundUtils';
-import { dayKey, getQuietTree, getTreeLabel, listTrees } from './utils/shrineGame';
+import { dayKey, getQuietTree, getTreeLabel, getUsualAim } from './utils/shrineGame';
 import { getShownAvatar } from './utils/wear';
 import { listenWidget, syncWidget } from './utils/widget';
 
@@ -96,7 +99,7 @@ const App: React.FC = () => {
   const [prayTree, setPrayTree] = useState<TreeId | null>(null);
   const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
   const [profileView, setProfileView] = useState<ProfileView>('chronicle');
-  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId; festival: Festival | null; vowId?: string } | null>(null);
+  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; aim: PrayerAim; festival: Festival | null; vowId?: string } | null>(null);
   const [isVowOpen, setIsVowOpen] = useState(false);
   const [completion, setCompletion] = useState<Completion | null>(null);
   /** 参拝を記録したあと、分身が手を合わせている */
@@ -113,6 +116,31 @@ const App: React.FC = () => {
   const { shrineName, updateShrineName } = useShrineName();
   const game = useShrineGame();
   const { state, completePrayer, completeRitual, recordVisit, arrive, leaveArrival, thankVow } = game;
+  /** 神社が生まれたあと、一度だけログインに誘う */
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [isLoginAsked, setIsLoginAsked] = useState(() => loadFromLocalStorage(STORAGE_KEYS.LOGIN_ASKED, false));
+  const closeLogin = () => {
+    setIsLoginOpen(false);
+    setIsLoginAsked(true);
+    saveToLocalStorage(STORAGE_KEYS.LOGIN_ASKED, true);
+  };
+
+  const cloud = useCloud({
+    state,
+    shrineName,
+    isBusy: isLoading || Boolean(state.activePrayer || ritual),
+    onTake: (next, name) => {
+      const restored = game.restore(next);
+      if (!restored) return null;
+      if (name) updateShrineName(name);
+      // はじめる前の画面から戻した。知らせの小窓は、境内でそのまま出す
+      if (needsOnboarding) {
+        setIsLoginOpen(true);
+        completeOnboarding();
+      }
+      return restored;
+    }
+  });
 
   const sky = getSky(state.settings.sky, now);
   const season = getSeason(now);
@@ -122,6 +150,13 @@ const App: React.FC = () => {
   const isResting = isMourning(state, now.getTime());
   // 着いた直後は now のほうが古いことがあるので、いまの時刻で見る
   const waiting = getArrival(state, Date.now());
+
+  /** 島だけを眺めている。お参りの途中は、記録しそこねないよう、いつもの画面で開く */
+  const [isViewing, setIsViewing] = useState<boolean>(() => !waiting && loadFromLocalStorage(STORAGE_KEYS.VIEWING, false));
+  const isWaiting = Boolean(waiting);
+  useEffect(() => {
+    if (isWaiting) setIsViewing(false);
+  }, [isWaiting]);
 
   // 時刻に合わせて空を変える
   useEffect(() => {
@@ -156,8 +191,8 @@ const App: React.FC = () => {
 
   useEffect(() => setHaptics(state.settings.haptics), [state.settings.haptics]);
 
-  // 忌中のあいだは、毎日のお知らせも休む
-  useEffect(() => syncReminder(isResting), [isResting]);
+  // 開くたび、境内が変わるたびに、先のお知らせを決め直す
+  useEffect(() => (isLoading ? undefined : syncReminder(state)), [isLoading, state]);
 
   const openTab = useCallback((tab: TabType) => {
     setSelectedPart(null);
@@ -167,8 +202,19 @@ const App: React.FC = () => {
     setIsAvatarOpen(false);
     setFocusShrineId(null);
     setPrayTree(null);
+    setIsViewing(false);
     setActiveTab(tab);
   }, []);
+
+  /** 選んだほうを覚えておき、次もその画面で開く */
+  const view = useCallback(
+    (isOn: boolean) => {
+      if (isOn) openTab('myshrine');
+      setIsViewing(isOn);
+      saveToLocalStorage(STORAGE_KEYS.VIEWING, isOn);
+    },
+    [openTab]
+  );
 
   const openProfile = useCallback(
     (view: ProfileView) => {
@@ -224,28 +270,36 @@ const App: React.FC = () => {
   useEffect(
     () =>
       listenBack(() => {
-        if (canGoHome) openTab('myshrine');
-        return canGoHome;
+        if (isViewing) view(false);
+        else if (canGoHome) openTab('myshrine');
+        return isViewing || canGoHome;
       }),
-    [canGoHome, openTab]
+    [isViewing, view, canGoHome, openTab]
   );
+
+  // 誘うのは一度だけ。開いたあとは、預かり終えるまで同じ小窓で知らせる
+  const canAskLogin = cloud.isAvailable && !isLoginAsked && !needsOnboarding && !isLoading && activeTab === 'myshrine';
+  useEffect(() => {
+    if (canAskLogin && (cloud.status === 'out' || cloud.status === 'choose')) setIsLoginOpen(true);
+  }, [canAskLogin, cloud.status]);
 
   const travelAvatar = arrival && getShownAvatar(state);
   const prayerEndsAt = state.activePrayer?.endsAt;
-  const prayerTree = state.activePrayer && getQuietTree(state, state.activePrayer);
-  const prayerTreeName = prayerTree && getTreeLabel(state, state.activePrayer?.treeId ?? prayerTree);
+  const prayerGift = state.activePrayer?.giftId;
+  const prayerTree = state.activePrayer && !prayerGift ? getQuietTree(state, state.activePrayer) : null;
+  const prayerName = prayerGift ? getPart(prayerGift).name : prayerTree && getTreeLabel(state, state.activePrayer?.treeId ?? prayerTree);
   useEffect(
-    () => (prayerEndsAt && prayerTreeName ? notifyPrayerEnd(prayerEndsAt, prayerTreeName) : undefined),
-    [prayerEndsAt, prayerTreeName]
+    () => (prayerEndsAt && prayerName ? notifyPrayerEnd(prayerEndsAt, prayerName) : undefined),
+    [prayerEndsAt, prayerName]
   );
 
   const celebrate = useCallback((result: { state: GameState; reward: Reward } | null) => {
-    const tree = result?.reward.tree;
-    if (!result || !tree) return;
+    if (!result) return;
+    const { tree, gift } = result.reward;
     const { prayers, settings } = result.state;
     if (settings.sound) playBell();
     tapForReward();
-    setCompletion({ title: describeTree(result.state, tree), reward: result.reward, prayer: prayers[prayers.length - 1] });
+    setCompletion({ title: tree ? describeTree(result.state, tree) : gift ? `${getPart(gift.id).name}${gift.isNew ? 'を授かりました' : 'に祈りました'}` : '祈りを終えました', reward: result.reward, prayer: prayers[prayers.length - 1] });
   }, []);
 
   const handlePrayerFinish = useCallback(() => {
@@ -285,11 +339,6 @@ const App: React.FC = () => {
     setCompletion({ title: 'ようこそお参りくださいました', reward: result.reward, visit });
   }, [recordVisit]);
 
-  const handleSettled = useCallback((shrine: Shrine, reward: Reward) => {
-    tapForReward();
-    setCompletion({ title: `「${shrine.name}」を、地図で確かめました`, reward });
-  }, []);
-
   // はじめる前の案内と同じ内容なので、そこを通った人には出さない
   const closeKeepNotice = () => {
     setIsKeepNoticeClosed(true);
@@ -323,7 +372,9 @@ const App: React.FC = () => {
             askToKeepRecords();
             return true;
           }}
+          onLogin={cloud.isAvailable ? () => setIsLoginOpen(true) : undefined}
         />
+        {isLoginOpen && <LoginModal cloud={cloud} shrineName={null} onClose={() => setIsLoginOpen(false)} />}
       </div>
     );
   }
@@ -360,7 +411,7 @@ const App: React.FC = () => {
         <Backdrop moon={moon} />
         <Ritual
           prayerType={ritual.prayerType}
-          treeId={ritual.treeId}
+          aim={ritual.aim}
           question={ritual.question}
           festival={ritual.festival}
           state={state}
@@ -400,6 +451,8 @@ const App: React.FC = () => {
             onOpenVows={() => setIsVowOpen(true)}
             waiting={waiting}
             onReturn={() => setGuideStep('back')}
+            isViewing={isViewing}
+            onView={view}
           />
         )}
         {activeTab === 'worship' && (
@@ -410,7 +463,7 @@ const App: React.FC = () => {
             now={now}
             initialTree={prayTree}
             onOpenVows={() => setIsVowOpen(true)}
-            onRitual={(prayerType, question, treeId) => setRitual({ prayerType, question, treeId, festival })}
+            onRitual={(prayerType, question, aim) => setRitual({ prayerType, question, aim, festival })}
           />
         )}
         {activeTab === 'explore' && (
@@ -420,8 +473,6 @@ const App: React.FC = () => {
               focusShrineId={focusShrineId}
               onArrived={handleArrived}
               onReturn={() => setGuideStep('back')}
-              isBusy={completion !== null}
-              onSettled={handleSettled}
             />
           </Suspense>
         )}
@@ -431,6 +482,7 @@ const App: React.FC = () => {
             shrineName={shrineName}
             onRename={() => setIsRenaming(true)}
             onRestoreName={updateShrineName}
+            cloud={cloud}
             view={profileView}
             onChangeView={setProfileView}
             onOpenShrine={openShrine}
@@ -443,7 +495,7 @@ const App: React.FC = () => {
         )}
       </main>
 
-      <TabNavigation activeTab={activeTab} onTabChange={openTab} />
+      <TabNavigation activeTab={activeTab} isHidden={isViewing} onTabChange={openTab} />
 
       {(game.saveFailed || game.wasBroken) && !isAlertClosed && (
         <div className="app-alert" role="alert">
@@ -458,7 +510,7 @@ const App: React.FC = () => {
         </div>
       )}
 
-      {mayLoseRecords() && !isKeepNoticeClosed && !completion && activeTab === 'myshrine' && (
+      {mayLoseRecords() && !isKeepNoticeClosed && !completion && !isViewing && activeTab === 'myshrine' && (
         <div className="app-alert" role="status">
           <p>
             iPhoneとiPadでは、7日ほど開かないと記録が消えることがあります
@@ -485,7 +537,7 @@ const App: React.FC = () => {
           onThank={({ id }) => {
             setIsVowOpen(false);
             if (state.settings.sound) unlockSound();
-            setRitual({ prayerType: 'gratitude', question: THANKS_QUESTION, treeId: listTrees(state)[0], festival: null, vowId: id });
+            setRitual({ prayerType: 'gratitude', question: THANKS_QUESTION, aim: getUsualAim(state, Date.now()), festival: null, vowId: id });
           }}
           onClose={() => setIsVowOpen(false)}
         />
@@ -540,6 +592,8 @@ const App: React.FC = () => {
         />
       )}
 
+      {isLoginOpen && !completion && !arrival && <LoginModal cloud={cloud} shrineName={shrineName} onClose={closeLogin} />}
+
       {isRenaming && (
         <RenameModal
           initialName={shrineName}
@@ -560,11 +614,12 @@ const App: React.FC = () => {
 
 interface TabNavigationProps {
   activeTab: TabType;
+  isHidden: boolean;
   onTabChange: (tab: TabType) => void;
 }
 
-const TabNavigation = React.memo<TabNavigationProps>(({ activeTab, onTabChange }) => (
-  <nav className="tab-navigation" aria-label="画面の切り替え">
+const TabNavigation = React.memo<TabNavigationProps>(({ activeTab, isHidden, onTabChange }) => (
+  <nav className={`tab-navigation ${isHidden ? 'hidden' : ''}`} aria-label="画面の切り替え">
     {TABS.map(tab => (
       <button
         key={tab.id}

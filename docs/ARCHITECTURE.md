@@ -13,12 +13,12 @@
 ## フォルダ
 
 ```
-public/data/shrines.json   全国の神社（作り方は scripts/build-shrines.mjs）
+public/data/shrines.json   全国の神社（作り方は scripts/build-shrines.mjs と build-osm-shrines.py）
 public/*.html              利用規約、プライバシーポリシー、お問い合わせ。アプリとは別の静的なページ
 scripts/                   データを作るスクリプトと、Android の動作確認
 android/、ios/             スマホアプリの外側。画面は `npm run app:sync` で `build/` から入れる
 .maestro/                  iPhone の動作確認
-supabase/migrations/       将来のクラウドの表。まだどこにもつないでいない
+supabase/migrations/       ログインした人の記録を預かる表。つなぎ方は DESIGN.md
 scripts/db-test/           その表の決まりの確認
 src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
@@ -44,7 +44,9 @@ src/
 | `utils/canonical.ts` | 正規化 JSON（RFC 8785）、SHA-256、UUIDv7 |
 | `utils/ledger.ts` | 記録から、できごと、参拝の証拠、来歴を作る純粋な関数。`toUploadRows` が表の行に直す |
 | `utils/ledgerStore.ts` | 台帳の保存と、書き足す順番 |
-| `utils/snapshot.ts` | 言葉などを除いた、クラウド用の控え |
+| `utils/snapshot.ts` | 言葉などを除いた、預かる控え。端末の記録とのつなぎ直し |
+| `utils/cloud.ts`、`utils/mailLogin.ts`、`hooks/useCloud.ts` | ログインと、記録の預けはずし |
+| `utils/charms.ts` | おみくじに付いてくる縁起物。何が出るか、選べる回、買った組の受け取り |
 | `utils/billing.ts` | `hasEntitlement` と、店につなぐ `BillingProvider`。鍵が無ければ `NoopBillingProvider` |
 | `supabase/migrations/` | 上に対応する表、RLS、書き足すだけにする引き金 |
 
@@ -77,7 +79,7 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`widget.ts`（ホーム画面のウィジェット）、`geoUtils.ts`（位置）、`backup.ts` と `sharePicture.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分ける。振動だけは、できるブラウザでも `navigator.vibrate` で動かす
 - Android の `targetSdkVersion` は 36 に留めている。37 にすると、Google の位置ボタンへの置き換えか、使わない理由の申告が要る（[Google の説明](https://support.google.com/googleplay/android-developer/answer/17033915)）
-- ウィジェットに出す絵と言葉は、`widget.ts` と `scene/widgetArt.ts` が決めて端末に置く。端末側（Android は `ShrineWidget.java`、iPhone は `ios/App/ShrineWidget/`）は、時刻に合うものを選んで並べるだけ。絵は、境内か季節か空の設定が変わったときだけ描き直す
+- ウィジェットに出す絵と言葉は、`widget.ts` と `scene/widgetArt.ts` が決めて端末に置く。端末側（Android は `ShrineWidget.java`、iPhone は `ios/App/ShrineWidget/`）は、時刻に合うものを選んで並べるだけ。絵は、境内か季節か空の設定が変わったときだけ描き直す。来客のいる絵は、これからの6つの時間帯（まる1日と少し）の顔ぶれの分だけ、出す時刻とともに置く。過ぎたら来客のいない絵に戻るので、いない生きものは出ない
 - アプリの識別名を変えるときは、`capacitor.config.json` と `android/app/` のほか、iPhone の `PRODUCT_BUNDLE_IDENTIFIER`（アプリとウィジェット）と、共有の置き場所 `group.…`（`WidgetStore.swift` と2つの `.entitlements`）も直す
 - 版の番号は、Android は `package.json` から取る。画面の `APP_VERSION` と、iOS の `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION`（アプリとウィジェットの両方）は手で合わせる
 - 画面のファイルはアプリの中に入っているので、直したらストアへ出し直す
@@ -86,5 +88,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
-- `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す
+- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、縁起物、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す。招かれた島のページ（`/shima/`）は `src/share/` を esbuild でまとめたもので、アプリの立体と同じコードを使う。形を変えたら、古いリンクも開けるか確かめる

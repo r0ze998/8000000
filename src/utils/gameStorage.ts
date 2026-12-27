@@ -3,8 +3,7 @@
 import { STORAGE_KEYS } from '../constants';
 import { cleanAvatar } from '../constants/avatar';
 import { findPrayerType } from '../constants/prayerTypes';
-import { parseGoenPart } from '../constants/goen';
-import { getGreatShrine } from '../constants/greatShrines';
+import { CHARM_PACKS, isCharmId } from '../constants/charms';
 import { canEnshrine, getIsland, ISLAND_NAME_LENGTH, isIslandId } from '../constants/islands';
 import { DEFAULT_OWN, MANNER_OPTIONS, OWN_LIMITS } from '../constants/manner';
 import { isKamiId } from '../constants/kami';
@@ -12,7 +11,7 @@ import { isGuestId } from '../constants/guests';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { getRoomItem, isRoomItemId, isRoomPlace } from '../constants/room';
 import { findSlip, OMIKUJI } from '../constants/omikuji';
-import { LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
+import { isDayGiftId, LAND_STAGES, ORNAMENT_POOL } from '../constants/shrineParts';
 import { isTreeId } from '../constants/trees';
 import { getWear, isTailorable, isWearId } from '../constants/wear';
 import {
@@ -21,13 +20,13 @@ import {
   AwayPhoto,
   Birth,
   Bookmark,
+  CharmRecord,
   GameState,
   GuestRecord,
   IslandShrine,
   Mourning,
   OmikujiResult,
   PartId,
-  PlacedPart,
   PrayerRecord,
   Shrine,
   PhotoPose,
@@ -41,6 +40,7 @@ import {
 import { isBirthDate } from './birth';
 import { MOURNING_MAX } from './mourning';
 import { isMonthDay } from './matsuri';
+import { isPartId, isPlaced } from './placed';
 import { canBeUjigami } from './ujigami';
 import { createInitialState, grantMissingYashiro, separateTrees, syncGoen } from './shrineGame';
 
@@ -53,18 +53,8 @@ const isObject = (value: unknown): value is Record<string, any> =>
 const isTime = (value: unknown): value is number =>
   typeof value === 'number' && value > 0 && value < 8.64e15;
 const isText = (value: unknown): value is string => typeof value === 'string';
-const isPartId = (value: unknown): value is PartId =>
-  isText(value) &&
-  (PARTS.some(part => part.id === value) || isTreeId(value) || getGreatShrine(value) !== undefined || parseGoenPart(value) !== null);
 const isPrayerType = (value: unknown) => findPrayerType(value) !== undefined;
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-
-const isPlaced = (value: unknown): value is PlacedPart =>
-  isObject(value) &&
-  isPartId(value.partId) &&
-  [value.x, value.y].every(n => Number.isInteger(n) && Math.abs(n) <= MAX_RADIUS) &&
-  !(value.x === 0 && value.y === 0) &&
-  [0, 1, 2, 3].includes(value.rotation);
 
 const isVisit = (value: unknown): value is VisitRecord =>
   isObject(value) &&
@@ -97,11 +87,12 @@ const isPrayer = (value: unknown): value is PrayerRecord =>
   isTime(value.timestamp);
 
 /** 書き足した欄だけが壊れていたら、祈りの記録は残してその欄を落とす */
-const cleanPrayer = ({ question, word, treeId, shrineName, isExtra, ...prayer }: PrayerRecord): PrayerRecord => ({
+const cleanPrayer = ({ question, word, treeId, giftId, shrineName, isExtra, ...prayer }: PrayerRecord): PrayerRecord => ({
   ...prayer,
   ...(isText(question) && { question }),
   ...(isText(word) && word.length > 0 && { word: word.slice(0, WORD_LENGTH) }),
   ...(isText(treeId) && isTreeId(treeId) && { treeId }),
+  ...(isDayGiftId(giftId) && { giftId }),
   ...(isText(shrineName) && { shrineName }),
   ...(isExtra === true && { isExtra })
 });
@@ -115,9 +106,10 @@ const isActivePrayer = (value: unknown): value is ActivePrayer =>
   value.duration > 0 &&
   isTime(value.endsAt);
 
-const cleanActivePrayer = ({ treeId, ...prayer }: ActivePrayer): ActivePrayer => ({
+const cleanActivePrayer = ({ treeId, giftId, ...prayer }: ActivePrayer): ActivePrayer => ({
   ...prayer,
-  ...(isText(treeId) && isTreeId(treeId) && { treeId })
+  ...(isText(treeId) && isTreeId(treeId) && { treeId }),
+  ...(isDayGiftId(giftId) && { giftId })
 });
 
 const isMemory = (value: unknown): value is ShownMemory =>
@@ -186,9 +178,22 @@ const cleanSlip = (value: unknown): OmikujiResult | null =>
         message: value.message,
         timestamp: value.timestamp,
         ...(findSlip(value.number)?.rank === value.rank && { number: value.number }),
-        ...((value.fate === 'tied' || value.fate === 'kept') && { fate: value.fate })
+        ...((value.fate === 'tied' || value.fate === 'kept') && { fate: value.fate }),
+        ...(isCharmId(value.charm) && { charm: value.charm })
       }
     : null;
+
+const cleanCharm = (value: unknown): CharmRecord | null => {
+  if (!isObject(value) || !isCharmId(value.id) || !isTime(value.at) || !['omikuji', 'choice', 'pack'].includes(value.from)) return null;
+  return {
+    id: value.id,
+    at: value.at,
+    from: value.from,
+    ...(OMIKUJI.some(({ rank }) => rank === value.rank) && { rank: value.rank }),
+    ...(findSlip(value.number) && { number: value.number }),
+    ...(CHARM_PACKS.some(({ id }) => id === value.pack) && { pack: value.pack })
+  };
+};
 
 const isDistance = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
@@ -240,13 +245,6 @@ const isShrine = (value: unknown): value is Shrine =>
   Math.abs(value.location.lng) <= 180 &&
   isText(value.location.address);
 
-/** 知らない結果は、まだ確かめていないものとして扱う */
-const cleanShrine = ({ check, hostId, ...shrine }: Shrine): Shrine => ({
-  ...shrine,
-  ...(isText(hostId) && { hostId }),
-  ...(check !== undefined && { check: check === 'found' || check === 'none' ? check : 'waiting' })
-});
-
 /** 形の合わない項目だけを落とす。全体の形が違えば null */
 export const parseGameState = (value: unknown): GameState | null => {
   if (!isObject(value) || value.version !== 1) return null;
@@ -297,12 +295,14 @@ export const parseGameState = (value: unknown): GameState | null => {
     omikuji: cleanSlip(omikuji),
     slips: list(value.slips).flatMap(item => cleanSlip(item) ?? []),
     tiedSlips: Number.isInteger(value.tiedSlips) && value.tiedSlips > 0 ? value.tiedSlips : 0,
+    charms: list(value.charms).flatMap(item => cleanCharm(item) ?? []),
+    charmChoices: Number.isInteger(value.charmChoices) && value.charmChoices > 0 ? value.charmChoices : 0,
     arrival: cleanArrival(value.arrival),
     vows: list(value.vows).filter(isVow).map(cleanVow),
     mourning: cleanMourning(value.mourning),
     festivalDay: isMonthDay(value.festivalDay) ? { month: value.festivalDay.month, date: value.festivalDay.date } : null,
     renewedAt: typeof value.renewedAt === 'number' && Number.isFinite(value.renewedAt) ? value.renewedAt : null,
-    customShrines: list(value.customShrines).filter(isShrine).map(cleanShrine),
+    customShrines: list(value.customShrines).filter(isShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
     ujigami: isUjigami(value.ujigami)
       ? {

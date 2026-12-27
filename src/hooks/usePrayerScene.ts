@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { isDayGiftId } from '../constants/shrineParts';
 import { parseTree } from '../constants/trees';
 import { Gesture } from '../constants/manner';
 import { bowPose, clapPose, createAvatar, ease, isBlinking, PALMS, Pose, SEIZA, STAND } from '../scene/avatar';
@@ -14,7 +15,7 @@ import { Avatar, KamiId, PartId, Season, Sky } from '../types';
 export type AvatarAct = 'stand' | 'breathe' | 'seated' | 'done' | Gesture;
 
 interface PrayerSceneOptions {
-  /** 見せる木。まだ決まっていなければ null で、光る種だけが見える */
+  /** 見せる木か品。まだ決まっていなければ null で、光る種だけが見える */
   partId: PartId | null;
   /** もう育っている木。種からではなく、立っている姿から始める */
   isStanding?: boolean;
@@ -226,7 +227,8 @@ export function usePrayerScene({ partId, isStanding = false, progress, breath, s
     if (!stage || !partId) return undefined;
     const group = new THREE.Group();
     group.userData.partId = partId;
-    const model = buildPart(partId, season);
+    // 敷石や玉砂利は、雪をかぶると小島の地面と見分けがつかない
+    const model = buildPart(partId, isDayGiftId(partId) && season === 'winter' ? 'autumn' : season);
     const { min, max } = model.bounds();
     const look = parseTree(partId);
     const seed = look ? `${look.species}/${look.seed}` : partId;

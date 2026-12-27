@@ -8,6 +8,8 @@ const read = async path => JSON.parse(await readFile(new URL(path, import.meta.u
 const SAME_PLACE = 60;
 /** 下の一覧の社を、本社からこの距離までの間で探す (m) */
 const REACH = 400;
+/** OpenStreetMap から足した社は、大社からこの距離までなら境内の社とみなす (m) */
+const ADDED_REACH = 200;
 
 // 60mより離れていても、境内にある摂社や末社。隣にあるだけの別の神社は入れない
 const KNOWN = {
@@ -67,7 +69,7 @@ const used = new Set();
     .filter(({ shrine, meters }) => {
       const isKnown = greatIds.has(id) && meters <= REACH && KNOWN[name]?.includes(shrine[1]);
       if (isKnown) used.add(`${name}/${shrine[1]}`);
-      return meters <= SAME_PLACE || isKnown;
+      return meters <= SAME_PLACE || isKnown || (greatIds.has(id) && !shrine[0].startsWith('Q') && meters <= ADDED_REACH);
     })
     .sort((a, b) => a.meters - b.meters)
     .map(({ shrine }) => shrine);
