@@ -19,6 +19,7 @@ scripts/                   データを作るスクリプトと、Android の動
 android/、ios/             スマホアプリの外側。画面は `npm run app:sync` で `build/` から入れる
 .maestro/                  iPhone の動作確認
 supabase/migrations/       ログインした人の記録を預かる表。つなぎ方は DESIGN.md
+supabase/functions/        退会のときに Apple とのつながりを切る関数
 scripts/db-test/           その表の決まりの確認
 src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
@@ -82,7 +83,7 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 - ウィジェットに出す絵と言葉は、`widget.ts` と `scene/widgetArt.ts` が決めて端末に置く。端末側（Android は `ShrineWidget.java`、iPhone は `ios/App/ShrineWidget/`）は、時刻に合うものを選んで並べるだけ。絵は、境内か季節か空の設定が変わったときだけ描き直す。来客のいる絵は、これからの6つの時間帯（まる1日と少し）の顔ぶれの分だけ、出す時刻とともに置く。過ぎたら来客のいない絵に戻るので、いない生きものは出ない
 - アプリの識別名を変えるときは、`capacitor.config.json` と `android/app/` のほか、iPhone の `PRODUCT_BUNDLE_IDENTIFIER`（アプリとウィジェット）と、共有の置き場所 `group.…`（`WidgetStore.swift` と2つの `.entitlements`）も直す
 - 版の番号は、Android は `package.json` から取る。画面の `APP_VERSION` と、iOS の `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION`（アプリとウィジェットの両方）は手で合わせる
-- 画面のファイルはアプリの中に入っているので、直したらストアへ出し直す
+- 画面のファイルはアプリの中に入っているので、直したらストアへ出し直す。iPhone 版の出し方は [IOS_RELEASE.md](IOS_RELEASE.md)
 
 ## 開発
 

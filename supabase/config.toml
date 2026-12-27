@@ -1,0 +1,3 @@
+# だれが呼んだかは、関数の中で確かめる。新しい署名の鍵では、入口の確認（verify_jwt）が使えないため
+[functions.revoke-apple]
+verify_jwt = false

@@ -103,10 +103,13 @@ test('覚えは人ごとに分ける。木の置きかえは引き継ぐ', () =>
 });
 
 test('用意のできたログインだけを出す', () => {
-  expect(readMethods('google')).toEqual(['google']);
-  expect(readMethods(' mail, google ,ayashii')).toEqual(['google', 'mail']);
-  expect(readMethods(undefined)).toEqual(['google', 'apple', 'mail']);
-  expect(readMethods('')).toEqual(['google', 'apple', 'mail']);
+  expect(readMethods('google', 'ios')).toEqual(['google']);
+  expect(readMethods(' mail, google ,ayashii', 'ios')).toEqual(['google', 'mail']);
+  expect(readMethods(undefined, 'ios')).toEqual(['google', 'apple', 'mail']);
+  expect(readMethods('', 'ios')).toEqual(['google', 'apple', 'mail']);
+  // Apple は iPhone だけ
+  expect(readMethods('google,apple', 'android')).toEqual(['google']);
+  expect(readMethods(undefined, 'web')).toEqual(['google', 'mail']);
 });
 
 test('ログインから戻る先だけを読み、端末の設定とそろっている', () => {

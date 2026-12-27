@@ -167,8 +167,9 @@ export function useCloud({ state, shrineName, isBusy, onTake }: CloudOptions) {
 
   const erase = useCallback(async () => {
     await queue.current;
-    await cloud.eraseAccount();
-    cloud.saveMark(null);
+    const result = await cloud.eraseAccount();
+    if (result !== 'canceled') cloud.saveMark(null);
+    return result;
   }, []);
 
   return { isAvailable: cloud.hasCloud, isIn: userId !== null, status, head, isTaken, message, signIn, signOut, leave, erase, choose: run };

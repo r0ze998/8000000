@@ -5,20 +5,18 @@ import { ShrineGame } from '../../../hooks/useShrineGame';
 import { countCharm, hasCharmPack } from '../../../utils/charms';
 import { PartThumb } from '../../common/PartList';
 
-/** 買い切りの組。中身はすべて見せる */
+/** 買い切りの組。中身はすべて見せる。店につながらないあいだは出さない */
 const CharmPacks: React.FC<{ game: ShrineGame }> = ({ game }) => {
   const { isAvailable, snapshot, offers, isBusy, message, purchase, restore } = useBilling();
   const { state, receiveCharmPacks } = game;
   // 買ったか、以前のお求めが確かめられたら、手もとに入れる
   useEffect(() => receiveCharmPacks(), [snapshot, receiveCharmPacks]);
 
+  if (!isAvailable) return null;
   return (
     <section className="charm-packs">
       <h2>縁起物の組</h2>
-      <p>
-        {isAvailable ? '' : '販売の準備中です。'}
-        中身を見て選ぶ、一度の買い切りです。どの品も、毎日のおみくじでも授かります。
-      </p>
+      <p>中身を見て選ぶ、一度の買い切りです。どの品も、毎日のおみくじでも授かります。</p>
       {CHARM_PACKS.map(({ id, name, note, items }) => {
         const productKey = `charm_${id}`;
         const offer = offers.find(item => item.productKey === productKey);
@@ -55,11 +53,9 @@ const CharmPacks: React.FC<{ game: ShrineGame }> = ({ game }) => {
           </article>
         );
       })}
-      {isAvailable && (
-        <button type="button" className="charm-restore" disabled={isBusy} onClick={restore}>
-          以前のお求めを確かめる
-        </button>
-      )}
+      <button type="button" className="charm-restore" disabled={isBusy} onClick={restore}>
+        以前のお求めを確かめる
+      </button>
       {message && <p role="status">{message}</p>}
     </section>
   );

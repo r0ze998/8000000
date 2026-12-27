@@ -10,7 +10,7 @@ interface PackListProps {
   onTry: (id: WearId) => void;
 }
 
-/** 買い切りの組。中身はすべて見せて、着けてから決められる */
+/** 買い切りの組。中身はすべて見せて、着けてから決められる。店につながらないあいだは、糸で仕立てる品の一覧になる */
 const PackList: React.FC<PackListProps> = ({ billing, owned, onTry }) => {
   const { isAvailable, offers, isBusy, message, purchase, restore } = billing;
   return (
@@ -19,7 +19,7 @@ const PackList: React.FC<PackListProps> = ({ billing, owned, onTry }) => {
       <p>
         {isAvailable
           ? '一度の買い切りで、4つがそろいます。くじはありません。糸で1つずつ仕立てることもできます。'
-          : '販売の準備中です。一度の買い切りで、くじはありません。糸で1つずつ仕立てることもできます。'}
+          : '着けてみて、気に入ったものを、糸で1つずつ仕立てられます。'}
       </p>
       {PACKS.map(({ id, name, note }) => {
         const items = listPack(id);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Cloud, CloudStatus } from '../../../hooks/useCloud';
 import { formatDate } from '../../../utils/formatUtils';
+import { EraseResult } from '../../../utils/cloud';
 import Modal from '../../common/Modal';
 import LoginModal from '../login/LoginModal';
 
@@ -13,6 +14,12 @@ const NOTES: Record<CloudStatus, string> = {
   waiting: 'つながったときに、自動で預かります'
 };
 
+const ERASED: Record<EraseResult, string | null> = {
+  done: '退会しました。預けた記録は消えました',
+  unlinked: '退会しました。預けた記録は消えました。Appleの一覧にも残る場合は、iPhoneの「設定」のいちばん上の名前から「Appleでサインイン」を開くと消せます',
+  canceled: null
+};
+
 /** 記録を預ける。ログアウトと退会もここから */
 const CloudRow: React.FC<{ cloud: Cloud; shrineName: string }> = ({ cloud, shrineName }) => {
   const { status, head, isIn } = cloud;
@@ -21,11 +28,10 @@ const CloudRow: React.FC<{ cloud: Cloud; shrineName: string }> = ({ cloud, shrin
   const [isWaiting, setIsWaiting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const settle = async (task: () => Promise<void>, done: string, failed: string) => {
+  const settle = async (task: () => Promise<string | null>, failed: string) => {
     setIsWaiting(true);
     try {
-      await task();
-      setMessage(done);
+      setMessage(await task());
       setIsErasing(false);
     } catch (error) {
       console.warn(failed, error);
@@ -51,7 +57,7 @@ const CloudRow: React.FC<{ cloud: Cloud; shrineName: string }> = ({ cloud, shrin
                 type="button"
                 className="button button-small"
                 disabled={isWaiting}
-                onClick={() => settle(cloud.signOut, 'ログアウトしました。記録はこの端末に残っています', 'ログアウトできませんでした')}
+                onClick={() => settle(() => cloud.signOut().then(() => 'ログアウトしました。記録はこの端末に残っています'), 'ログアウトできませんでした')}
               >
                 ログアウト
               </button>
@@ -72,7 +78,7 @@ const CloudRow: React.FC<{ cloud: Cloud; shrineName: string }> = ({ cloud, shrin
               type="button"
               className="button button-primary"
               disabled={isWaiting}
-              onClick={() => settle(cloud.erase, '退会しました。預けた記録は消えました', '退会できませんでした。電波のよい所でお試しください')}
+              onClick={() => settle(() => cloud.erase().then(result => ERASED[result]), '退会できませんでした。電波のよい所でお試しください')}
             >
               退会する
             </button>
