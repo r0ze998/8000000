@@ -90,3 +90,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 - 型の確認だけなら `npx tsc --noEmit -p .`
 - テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、縁起物、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す。招かれた島のページ（`/shima/`）は `src/share/` を esbuild でまとめたもので、アプリの立体と同じコードを使う。形を変えたら、古いリンクも開けるか確かめる
+- 公開のアドレスは `https://8000000.app`。`www.8000000.app` は本体へ転送する。DNS は Cloudflare にあり、`@` と `www` の CNAME を、Vercel の Settings → Domains に出る値へ向ける。Cloudflare のプロキシは使わない（DNS のみ）。証明書は Vercel が作る
+- `https://8000000.vercel.app` は消さない。3.27.0 までのアプリで送った、島へ招くリンクが開けなくなるため

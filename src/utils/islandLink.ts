@@ -9,7 +9,7 @@ import { getShownAvatar } from './wear';
 import { isPlaced } from './placed';
 import { getLandStage } from './shrineGame';
 
-const ISLAND_URL = 'https://8000000.vercel.app/shima/';
+const ISLAND_URL = 'https://8000000.app/shima/';
 /** 形を変えるときは上げる。古い形も読めるように残す */
 const VERSION = '1';
 const MAX_LINK = 8000;
