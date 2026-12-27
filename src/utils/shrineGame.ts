@@ -45,6 +45,7 @@ import {
   VisitRecord
 } from '../types';
 import { calculateBaseReward, getCurrentSeasonalEvent, getTimeOfDay } from './index';
+import { pickCharm, receiveCharm } from './charms';
 import { hash } from './hash';
 import { getSeason, getSky } from './skyUtils';
 import { returnVows } from './vows';
@@ -92,6 +93,8 @@ export const createInitialState = (): GameState => ({
   omikuji: null,
   slips: [],
   tiedSlips: 0,
+  charms: [],
+  charmChoices: 0,
   arrival: null,
   vows: [],
   mourning: null,
@@ -767,13 +770,22 @@ export const drawOmikuji = (
     }) ?? pick(OMIKUJI, () => 0);
 
   const slip = pick(drawn.slips, random);
+  // 縁起物は引いた時点で手もとに入る。包みを開く前に閉じても失わない
+  const charm = pickCharm(state, now, random);
   const result: OmikujiResult = {
     rank: drawn.rank,
     message: slip.message,
     number: slip.number,
-    timestamp: now
+    timestamp: now,
+    ...(charm && { charm })
   };
-  return { state: { ...state, omikuji: result, slips: listSlips(state) }, result };
+  const next: GameState = { ...state, omikuji: result, slips: listSlips(state) };
+  return {
+    state: charm
+      ? receiveCharm(next, { id: charm, at: now, from: 'omikuji', rank: result.rank, number: slip.number })
+      : { ...next, charmChoices: state.charmChoices + 1 },
+    result
+  };
 };
 
 /** 手もとにあるおみくじ。結ぶか決めずに閉じた紙も、失わずに残す */

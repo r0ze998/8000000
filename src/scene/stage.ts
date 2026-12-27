@@ -356,6 +356,12 @@ export class Stage {
     this.islets.visible = false;
   }
 
+  /** 品を1つだけ見せる場面で、雲も小島も出さない */
+  hideSurroundings() {
+    this.hideIslets();
+    this.clouds.visible = false;
+  }
+
   setUjigami(isChosen: boolean) {
     this.hasUjigami = isChosen;
     this.islets.children.forEach(islet => {

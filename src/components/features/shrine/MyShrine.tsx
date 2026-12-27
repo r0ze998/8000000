@@ -9,7 +9,7 @@ import type { FestivalId } from '../../../constants/festivals';
 import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constants/islands';
 import { toRoomPicture } from '../../../constants/room';
 import { THREADS_PER_WEAR } from '../../../constants/wear';
-import { CHARM_IDS } from '../../../constants/charms';
+import { CHARM_IDS, isCharmId } from '../../../constants/charms';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -115,19 +115,20 @@ interface MyShrineProps {
 /** アプリを開いて、はじめて境内を見せるまで false。画面を行き来するたびには寄らない */
 let hasOpened = false;
 
-type Tray = 'tree' | 'building' | 'other';
+type Tray = 'tree' | 'building' | 'other' | 'charm';
 
 const TRAYS: Array<{ id: Tray; label: string }> = [
   { id: 'tree', label: '木' },
   { id: 'building', label: '社' },
-  { id: 'other', label: '道と飾り' }
+  { id: 'other', label: '道と飾り' },
+  { id: 'charm', label: '縁起物' }
 ];
 /** この数を超えたら、手もとの部品を種類で分ける */
 const SINGLE_TRAY = 8;
 /** 一度に並べる木。それより前の木は社記から置く */
 const TREES_SHOWN = 12;
 
-const getTray = (id: PartId): Tray => (isTreeId(id) ? 'tree' : parseGoenPart(id) || getGreatShrine(id) ? 'building' : 'other');
+const getTray = (id: PartId): Tray => (isTreeId(id) ? 'tree' : parseGoenPart(id) || getGreatShrine(id) ? 'building' : isCharmId(id) ? 'charm' : 'other');
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -488,6 +489,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setFocusCell(null);
     setTrayChoice(getTray(id));
     onSelectPart(id);
+  };
+  const placeFromOmikuji = (id: PartId) => {
+    setIsOmikujiOpen(false);
+    placeFromCard(id);
   };
   const findFromCard = (id: PartId) => {
     setTreeCard(null);
@@ -1116,7 +1121,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         />
       )}
 
-      {isOmikujiOpen && <OmikujiModal game={game} onClose={() => setIsOmikujiOpen(false)} />}
+      {isOmikujiOpen && <OmikujiModal game={game} onPlace={placeFromOmikuji} onClose={() => setIsOmikujiOpen(false)} />}
       {isWidgetOpen && (
         <Modal title="ホーム画面に置く" onClose={() => setIsWidgetOpen(false)}>
           <div className="modal-form">

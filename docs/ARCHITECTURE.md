@@ -46,6 +46,7 @@ src/
 | `utils/ledgerStore.ts` | 台帳の保存と、書き足す順番 |
 | `utils/snapshot.ts` | 言葉などを除いた、預かる控え。端末の記録とのつなぎ直し |
 | `utils/cloud.ts`、`utils/mailLogin.ts`、`hooks/useCloud.ts` | ログインと、記録の預けはずし |
+| `utils/charms.ts` | おみくじに付いてくる縁起物。何が出るか、選べる回、買った組の受け取り |
 | `utils/billing.ts` | `hasEntitlement` と、店につなぐ `BillingProvider`。鍵が無ければ `NoopBillingProvider` |
 | `supabase/migrations/` | 上に対応する表、RLS、書き足すだけにする引き金 |
 
@@ -87,5 +88,5 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
-- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
+- テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、縁起物、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
 - `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す

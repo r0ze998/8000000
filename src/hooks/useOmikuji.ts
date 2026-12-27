@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { OmikujiResult, PartId } from '../types';
+import { CharmId, OmikujiResult, PartId } from '../types';
+import { useMediaQuery } from './useMediaQuery';
 import { ShrineGame } from './useShrineGame';
 
 const SHAKE_MS = 900;
@@ -9,6 +10,11 @@ export function useOmikuji(game: ShrineGame) {
   const [slip, setSlip] = useState<OmikujiResult | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [tiedParts, setTiedParts] = useState<PartId[]>([]);
+  // 動きを減らす設定では、包みをほどいた姿から見せる
+  const isCalm = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [hasOpened, setHasOpened] = useState(false);
+  const [chosen, setChosen] = useState<CharmId | null>(null);
+  const isOpened = hasOpened || isCalm;
   const { drawOmikuji } = game;
 
   // 振っている間に閉じたら引かなかったことにして、あとで引けるようにする
@@ -28,6 +34,13 @@ export function useOmikuji(game: ShrineGame) {
     isDrawing,
     /** はじめて結んで授かったもの */
     tiedParts,
+    isOpened,
+    open: () => setHasOpened(true),
+    /** 包みから出たか、選んだ縁起物。開くまでは明かさない */
+    charm: chosen ?? (isOpened ? slip?.charm : undefined),
+    /** 好きなものを選べる回 */
+    canChoose: slip !== null && !slip.charm && !chosen && game.state.charmChoices > 0,
+    choose: setChosen,
     draw: () => setIsDrawing(true),
     tie: () => setTiedParts(game.tieOmikuji()?.parts ?? []),
     keep: game.keepOmikuji

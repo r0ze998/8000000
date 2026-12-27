@@ -138,8 +138,13 @@ export type KamiId =
 /** 本物の神社の境内にあるもの */
 export type GroundsId = 'steps-1' | 'stepping-1' | 'iwakura-1' | 'well-1' | 'fence-1' | 'pillar-1' | 'gate-1' | 'barrels-1' | 'horse-1' | 'ox-1';
 
-/** おみくじに付いてくる縁起物 */
-export type CharmKind = 'maneki' | 'daruma' | 'tanuki' | 'beko' | 'kumade' | 'kazaguruma' | 'furin' | 'temari' | 'kozuchi' | 'bonsai';
+/** おみくじで、いつでも授かる縁起物 */
+export type UsualCharmKind =
+  | 'maneki' | 'daruma' | 'tanuki' | 'beko' | 'kazaguruma' | 'furin' | 'temari' | 'kozuchi' | 'bonsai' | 'inu'
+  | 'tora' | 'hato' | 'kokeshi' | 'koboshi' | 'uso' | 'fukusuke' | 'kaeru' | 'hyotan' | 'shishi' | 'denden';
+/** 行事の日にだけ授かる縁起物 */
+export type DayCharmKind = 'hagoita' | 'fukuzasa' | 'oni' | 'hina' | 'koi' | 'chinowa' | 'sasa' | 'usagi' | 'kumade' | 'kane';
+export type CharmKind = UsualCharmKind | DayCharmKind;
 /** 縁起物の色柄の番号 */
 export type CharmLook = 0 | 1 | 2 | 3;
 
@@ -352,6 +357,19 @@ export interface OmikujiResult {
   timestamp: number;
   /** 引いたあと、境内に結んだか、持ち帰ったか */
   fate?: 'tied' | 'kept';
+  /** 一緒に来た縁起物。3.25.0 より前に引いたものと、好きなものを選べる回には無い */
+  charm?: CharmId;
+}
+
+/** 縁起物が手もとに来たときの記録。境内に置いても、しまっても残る */
+export interface CharmRecord {
+  id: CharmId;
+  at: number;
+  /** おみくじに付いてきた、好きなものを選んだ、買った組に入っていた */
+  from: 'omikuji' | 'choice' | 'pack';
+  rank?: OmikujiRank;
+  number?: number;
+  pack?: string;
 }
 
 /** 着いたことを確かめて、お参りが終わるのを待っている社。緯度と経度は持たない */
@@ -584,6 +602,10 @@ export interface GameState {
   slips: OmikujiResult[];
   /** 境内の結び所に結んだ数 */
   tiedSlips: number;
+  /** 縁起物の由来。古い順 */
+  charms: CharmRecord[];
+  /** 好きな縁起物を選べる、残りの回数 */
+  charmChoices: number;
   arrival: Arrival | null;
   /** 古い順 */
   vows: Vow[];

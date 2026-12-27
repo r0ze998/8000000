@@ -7,6 +7,7 @@ import { countVisitDays } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import BirthModal from '../birth/BirthModal';
+import CharmBook from '../charms/CharmBook';
 import OmikujiBook from '../omikuji/OmikujiBook';
 import UjigamiModal from '../ujigami/UjigamiModal';
 import GoenCard from '../provenance/GoenCard';
@@ -19,7 +20,7 @@ import Settings from './Settings';
 import { Cloud } from '../../../hooks/useCloud';
 import './Profile.css';
 
-export type ProfileView = 'chronicle' | 'goen' | 'great' | 'settings';
+export type ProfileView = 'chronicle' | 'charms' | 'goen' | 'great' | 'settings';
 
 interface ProfileProps {
   game: ShrineGame;
@@ -43,6 +44,7 @@ interface ProfileProps {
 
 const VIEWS: Array<{ id: ProfileView; label: string }> = [
   { id: 'chronicle', label: '社記' },
+  { id: 'charms', label: '縁起物' },
   { id: 'goen', label: 'ご縁' },
   { id: 'great', label: '大社' },
   { id: 'settings', label: '設定' }
@@ -153,6 +155,7 @@ const Profile: React.FC<ProfileProps> = ({
           <p className="profile-note">印はこのアプリの記録です。神社で授かる御朱印ではありません。</p>
         </>
       )}
+      {view === 'charms' && <CharmBook game={game} onPlace={onPlace} onFind={onFind} />}
       {view === 'goen' && <GoenBook visits={state.visits} onOpenGoen={setGoen} />}
       {view === 'great' && <GreatShrineBook visits={state.visits} onOpenShrine={onOpenShrine} />}
       {view === 'settings' && (

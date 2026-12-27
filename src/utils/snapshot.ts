@@ -60,6 +60,8 @@ export const sanitizeGameState = async (state: GameState, secret: string, masks:
     omikuji: state.omikuji,
     slips: state.slips,
     tiedSlips: state.tiedSlips,
+    charms: state.charms,
+    charmChoices: state.charmChoices,
     arrival: null,
     // 願いの言葉と、不幸があったことは、どんな形でも送らない
     vows: [],

@@ -161,11 +161,11 @@ describe('おみくじ', () => {
     expect(canDrawOmikuji(drawn.state, at(6, 11))).toBe(false);
   });
 
-  test('どの運勢でも、もらえる品は同じ。はじめて結ぶときだけ、結び所を授かる', () => {
+  test('どの運勢でも、付いてくる縁起物は1つ。はじめて結ぶときだけ、結び所を授かる', () => {
     const { state } = visit(createInitialState(), 'a', at(6, 10));
     [0, 0.5, 0.999].forEach(luck => {
       const drawn = drawOmikuji(state, at(6, 10), () => luck)!;
-      expect(drawn.state.inventory).toEqual(state.inventory);
+      expect(drawn.state.inventory).toEqual({ ...state.inventory, [drawn.result.charm!]: 1 });
       const tied = tieOmikuji(drawn.state)!;
       expect(tied.parts).toEqual(['musubi-1']);
       expect(tied.state).toMatchObject({ tiedSlips: 1, slips: [], omikuji: { fate: 'tied' } });

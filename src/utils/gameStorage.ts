@@ -3,7 +3,7 @@
 import { STORAGE_KEYS } from '../constants';
 import { cleanAvatar } from '../constants/avatar';
 import { findPrayerType } from '../constants/prayerTypes';
-import { parseCharm } from '../constants/charms';
+import { CHARM_PACKS, isCharmId, parseCharm } from '../constants/charms';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { canEnshrine, getIsland, ISLAND_NAME_LENGTH, isIslandId } from '../constants/islands';
@@ -22,6 +22,7 @@ import {
   AwayPhoto,
   Birth,
   Bookmark,
+  CharmRecord,
   GameState,
   GuestRecord,
   IslandShrine,
@@ -189,9 +190,22 @@ const cleanSlip = (value: unknown): OmikujiResult | null =>
         message: value.message,
         timestamp: value.timestamp,
         ...(findSlip(value.number)?.rank === value.rank && { number: value.number }),
-        ...((value.fate === 'tied' || value.fate === 'kept') && { fate: value.fate })
+        ...((value.fate === 'tied' || value.fate === 'kept') && { fate: value.fate }),
+        ...(isCharmId(value.charm) && { charm: value.charm })
       }
     : null;
+
+const cleanCharm = (value: unknown): CharmRecord | null => {
+  if (!isObject(value) || !isCharmId(value.id) || !isTime(value.at) || !['omikuji', 'choice', 'pack'].includes(value.from)) return null;
+  return {
+    id: value.id,
+    at: value.at,
+    from: value.from,
+    ...(OMIKUJI.some(({ rank }) => rank === value.rank) && { rank: value.rank }),
+    ...(findSlip(value.number) && { number: value.number }),
+    ...(CHARM_PACKS.some(({ id }) => id === value.pack) && { pack: value.pack })
+  };
+};
 
 const isDistance = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
@@ -293,6 +307,8 @@ export const parseGameState = (value: unknown): GameState | null => {
     omikuji: cleanSlip(omikuji),
     slips: list(value.slips).flatMap(item => cleanSlip(item) ?? []),
     tiedSlips: Number.isInteger(value.tiedSlips) && value.tiedSlips > 0 ? value.tiedSlips : 0,
+    charms: list(value.charms).flatMap(item => cleanCharm(item) ?? []),
+    charmChoices: Number.isInteger(value.charmChoices) && value.charmChoices > 0 ? value.charmChoices : 0,
     arrival: cleanArrival(value.arrival),
     vows: list(value.vows).filter(isVow).map(cleanVow),
     mourning: cleanMourning(value.mourning),

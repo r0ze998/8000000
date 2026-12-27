@@ -86,7 +86,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   const goenPart = reward.goen?.isGrown ? toGoenPart(reward.goen.id, reward.goen.level) : undefined;
   const gifts = reward.prayedDays?.gifts ?? [];
   const nextGift = reward.prayedDays && getNextPrayerGift(reward.prayedDays.count);
-  const placeable = [omikuji.tiedParts[0], gifts[gifts.length - 1], yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
+  const placeable = [omikuji.charm, omikuji.tiedParts[0], gifts[gifts.length - 1], yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
   const waited = visit?.wishedAt ? Math.round((visit.timestamp - visit.wishedAt) / 86400000) : 0;
   // 祈ると来客が増える。慰霊の参拝も含め、参拝のときは触れない
   const guests = visit ? [] : getPresentGuests(game.state, Date.now());
@@ -96,7 +96,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
     <Modal title={slip ? 'おみくじ' : title} onClose={onClose}>
       {slip ? (
         <div className="completion">
-          <OmikujiSlip omikuji={omikuji} birth={game.state.birth} />
+          <OmikujiSlip omikuji={omikuji} game={game} />
         </div>
       ) : (
         <div className="completion">
@@ -233,7 +233,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
         {slip && !fate && <OmikujiChoices omikuji={omikuji} />}
         {(!slip || fate) && (placeable ? (
           <button type="button" className="button button-primary" onClick={() => onPlace(placeable)}>
-            {placeable === firstPart && yashiro ? 'この社' : getPart(placeable).name}を境内に置く
+            {placeable === omikuji.charm ? '' : `${placeable === firstPart && yashiro ? 'この社' : getPart(placeable).name}を`}境内に置く
           </button>
         ) : (
           tree && (

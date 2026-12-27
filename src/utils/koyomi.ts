@@ -149,6 +149,9 @@ const FINDERS: Record<CalendarFestivalId, (year: number) => number> = {
   omisoka: year => toYearDay(year, 12, 31)
 };
 
+/** 酉の日。十二支は12日で一巡りし、1970年1月1日は巳の日 */
+export const isRoosterDay = (now: number): boolean => (toDay(now) + 5) % 12 === 9;
+
 export const getFestival = (now: number): Festival | null => {
   const day = toDay(now);
   const year = new Date(now).getFullYear();

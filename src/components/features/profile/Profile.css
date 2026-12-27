@@ -1,6 +1,6 @@
 .profile-views {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, auto);
   gap: 4px;
   margin-top: 16px;
   padding: 4px;
