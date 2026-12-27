@@ -388,54 +388,60 @@ html:not(.js) .track { display: none; }
 
 .gods,
 .season { --sub: #d5def5; --navy: #fff; color: #fff; }
-.gifts { --sub: #4d3f1c; }
 .live { --sub: #573840; }
 
 /* ---- 神さま、社、授かりもの ---- */
 
-.kami {
+/* 横へ流れつづける帯。site.js が同じ列をもう1つ並べ、列1つぶん動いたところで頭へ戻す */
+.belt {
   display: flex;
-  gap: 10px;
-  margin: 0;
-  padding: 44px 24px 8px;
   overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scroll-padding: 24px;
   scrollbar-width: none;
+}
+
+.belt::-webkit-scrollbar { display: none; }
+
+.belt ul {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.kami::-webkit-scrollbar { display: none; }
+.belt img { max-width: none; }
 
-.kami li {
-  flex: 0 0 min(52vw, 230px);
-  scroll-snap-align: start;
-  text-align: center;
-}
+.belt.runs { overflow: hidden; cursor: pointer; }
+.belt.runs ul { animation: belt 96s linear infinite; }
+.belt.runs.back ul { animation-duration: 74s; animation-direction: reverse; }
+.belt.held *,
+.belt.held *::after { animation-play-state: paused !important; }
+
+@keyframes belt { to { transform: translateX(-100%); } }
+
+.kami { padding-block: 40px 14px !important; }
+.kami li { padding: 0 clamp(8px, 1.4vw, 22px); }
 
 .kami img {
   width: auto;
-  height: min(62vw, 270px);
-  margin-inline: auto;
+  height: auto;
+  zoom: 0.78;
   animation: float 5.2s ease-in-out infinite alternate;
 }
 
 .kami li:nth-child(3n + 2) img { animation-duration: 6.4s; animation-delay: -2.1s; }
 .kami li:nth-child(3n) img { animation-duration: 5.8s; animation-delay: -4s; }
+.kami li:nth-child(even) { padding-bottom: 34px; }
 
-.kami p,
-.grow p,
-.gift p {
-  text-wrap: balance;
-  margin-top: 22px;
+.grow p {
+  margin-top: 12px;
   font-size: 16px;
   line-height: 1.6;
   color: var(--sub);
 }
 
-.kami b,
-.grow b,
-.gift b {
+.grow b {
   display: block;
   color: var(--navy);
   font: 400 21px/1.5 var(--serif);
@@ -455,27 +461,32 @@ html:not(.js) .track { display: none; }
 .grow li:nth-child(1) img { width: 52%; }
 .grow li:nth-child(2) img { width: 74%; }
 .grow li:nth-child(3) img { width: 92%; }
-.grow p { margin-top: 12px; }
 
-.gift {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px 16px;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 44px 24px 0;
-  list-style: none;
-  text-align: center;
+/* 授かりものは、木の台に載って流れる */
+.gift { padding-top: 40px !important; }
+
+.gift li {
+  position: relative;
+  padding: 0 clamp(22px, 3vw, 48px) 26px;
+}
+
+.gift li::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 46px;
+  background: linear-gradient(#b9793f 0 0) 0 0 / 100% 7px no-repeat, linear-gradient(90deg, #8d5529 0 0) 100% 0 / 2px 100% no-repeat, #d59a58;
 }
 
 .gift i {
   position: relative;
-  display: inline-block;
+  display: block;
 }
 
 .gift img {
   width: auto;
-  height: clamp(170px, 46vw, 290px);
+  height: auto;
+  zoom: 0.74;
 }
 
 .gift .taiko img { transform-origin: 50% 100%; animation: beat 2.8s ease-out infinite; }
@@ -905,19 +916,10 @@ html:not(.js) .track { display: none; }
   .sheet { padding: 72px 0 150px; }
   .walker { --cross: 34s; }
 
-  .kami {
-    justify-content: center;
-    gap: 0;
-    max-width: 1320px;
-    margin-inline: auto;
-    overflow: visible;
-  }
-
-  .kami li { flex: 0 1 188px; }
-  .kami li:nth-child(even) { padding-top: 48px; }
-  .kami img { height: clamp(170px, 15vw, 224px); }
-  .kami p { padding-inline: 8px; font-size: 15px; }
-  .kami b { font-size: 19px; }
+  .kami img { zoom: 0.9; }
+  .gift img { zoom: 0.95; }
+  .belt.runs ul { animation-duration: 120s; }
+  .belt.runs.back ul { animation-duration: 92s; }
 
   .grow {
     grid-template-columns: 4fr 5fr 6fr;
@@ -926,8 +928,6 @@ html:not(.js) .track { display: none; }
   }
 
   .grow li img { width: 88% !important; }
-
-  .gift { grid-template-columns: repeat(4, 1fr); padding-top: 64px; }
 
   .pairs {
     gap: 96px;
@@ -1087,5 +1087,7 @@ html:not(.js) .track { display: none; }
   :root { --fade: 0.01s; }
   .scene, .scene.on, .brand { transition-duration: 0.01s; transition-delay: 0s; }
   *, *::after { animation: none !important; }
+  .belt { overflow-x: auto !important; }
+  .belt [aria-hidden] { display: none; }
   .walker { transform: translateX(28vw); }
 }
