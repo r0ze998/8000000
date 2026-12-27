@@ -420,7 +420,7 @@
 鍵を入れずに組み立てると、ログインの入口は出ない。
 
 1. Supabase で東京のプロジェクトを作り、`supabase/migrations/` を番号の順に入れる
-2. 組み立てるときに `REACT_APP_SUPABASE_URL` と `REACT_APP_SUPABASE_KEY`（公開用の鍵）を渡す。秘密の鍵（service_role）は、アプリにもこのリポジトリにも入れない
+2. 組み立てるときに `REACT_APP_SUPABASE_URL` と `REACT_APP_SUPABASE_KEY`（公開用の鍵）を、`.env.production` に書く。どちらも公開してよい値。`REACT_APP_LOGIN_METHODS` には、用意のできた方法だけを `google,apple,mail` のように並べる。iPhone 版をストアに出すときは、Apple を必ず入れる。秘密の鍵（service_role、sb_secret_）は、アプリにもこのリポジトリにも入れない
 3. Redirect URLs に `app.yaoyorozu.shrine://login` を加える
 4. Google と Apple のログインを有効にする。同じ確かめ済みのメールアドレスは、1つのアカウントにまとまる
 5. パスワードは8文字以上、番号は6桁にする。確認と再設定のメールの文面を、`{{ .Token }}` を見せる形に替える

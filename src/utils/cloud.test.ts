@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { STORAGE_KEYS } from '../constants';
 import { parseTree } from '../constants/trees';
 import { GameState, TreeId } from '../types';
-import { CloudHead, CloudMark, hasRecords, LOGIN_CALLBACK, loadMark, planSync, readCallback, saveMark, toProgress } from './cloud';
+import { CloudHead, CloudMark, hasRecords, LOGIN_CALLBACK, loadMark, planSync, readCallback, readMethods, saveMark, toProgress } from './cloud';
 import { parseGameState } from './gameStorage';
 import { completeRitual, createInitialState, nameTree } from './shrineGame';
 import { joinSnapshot, sanitizeGameState, SeedMasks } from './snapshot';
@@ -100,6 +100,13 @@ test('覚えは人ごとに分ける。木の置きかえは引き継ぐ', () =>
   expect(loadMark('b')).toEqual({ ...mark, userId: 'b', masks: { 'sakura/1': 2 } });
   localStorage.setItem(STORAGE_KEYS.CLOUD, '{"secret":1}');
   expect(loadMark('a').base).toBeNull();
+});
+
+test('用意のできたログインだけを出す', () => {
+  expect(readMethods('google')).toEqual(['google']);
+  expect(readMethods(' mail, google ,ayashii')).toEqual(['google', 'mail']);
+  expect(readMethods(undefined)).toEqual(['google', 'apple', 'mail']);
+  expect(readMethods('')).toEqual(['google', 'apple', 'mail']);
 });
 
 test('ログインから戻る先だけを読み、端末の設定とそろっている', () => {

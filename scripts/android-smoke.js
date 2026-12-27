@@ -106,6 +106,13 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.getByRole('button', { name: '境内へ', exact: true }).click();
     await page.locator('.my-shrine-scene canvas').waitFor();
     await sleep(3000);
+    // つなぎ先のある組み立てでは、一度だけログインに誘う
+    const later = page.locator('.login-later');
+    if (await later.isVisible()) {
+      shot('02-login');
+      await later.click();
+      await sleep(1000);
+    }
     shot('02-home');
     check('はじめる', true);
   });

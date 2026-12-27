@@ -17,6 +17,17 @@ const CLOUD_URL = process.env.REACT_APP_SUPABASE_URL ?? '';
 const CLOUD_KEY = process.env.REACT_APP_SUPABASE_KEY ?? '';
 export const hasCloud = Boolean(CLOUD_URL && CLOUD_KEY);
 
+export type LoginMethod = LoginProvider | 'mail';
+const METHODS: LoginMethod[] = ['google', 'apple', 'mail'];
+
+/** 用意のできたログインだけを出す。書かれていなければ、すべて */
+export const readMethods = (text: string | undefined): LoginMethod[] => {
+  const names = text?.split(',').map(name => name.trim()) ?? [];
+  const known = METHODS.filter(method => names.includes(method));
+  return known.length ? known : METHODS;
+};
+export const LOGIN_METHODS = readMethods(process.env.REACT_APP_LOGIN_METHODS);
+
 /** ログインの画面から、アプリへ戻る先。iOS と Android の設定、Supabase の Redirect URLs とそろえる */
 export const LOGIN_CALLBACK = 'app.yaoyorozu.shrine://login';
 

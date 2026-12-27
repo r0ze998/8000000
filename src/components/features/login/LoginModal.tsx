@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Cloud } from '../../../hooks/useCloud';
+import { LOGIN_METHODS } from '../../../utils/cloud';
 import { formatDate } from '../../../utils/formatUtils';
 import Modal from '../../common/Modal';
 import MailForm from './MailForm';
@@ -88,15 +89,21 @@ const LoginModal: React.FC<LoginModalProps> = ({ cloud, shrineName, onClose }) =
       <div className="modal-form login">
         <h2>{shrineName === null ? '預けた島に戻る' : 'この島を、預けておきませんか'}</h2>
         {shrineName !== null && <p>端末を替えても、なくしても、同じ島に戻れます。</p>}
-        <button type="button" className="login-button" onClick={() => cloud.signIn('google')}>
-          <GoogleMark />
-          Googleで続ける
-        </button>
-        <button type="button" className="login-button login-apple" onClick={() => cloud.signIn('apple')}>
-          <AppleMark />
-          Appleで続ける
-        </button>
-        <button type="button" className="login-button" onClick={() => setIsMail(true)}>メールアドレスで続ける</button>
+        {LOGIN_METHODS.includes('google') && (
+          <button type="button" className="login-button" onClick={() => cloud.signIn('google')}>
+            <GoogleMark />
+            Googleで続ける
+          </button>
+        )}
+        {LOGIN_METHODS.includes('apple') && (
+          <button type="button" className="login-button login-apple" onClick={() => cloud.signIn('apple')}>
+            <AppleMark />
+            Appleで続ける
+          </button>
+        )}
+        {LOGIN_METHODS.includes('mail') && (
+          <button type="button" className="login-button" onClick={() => setIsMail(true)}>メールアドレスで続ける</button>
+        )}
         {message && <p role="alert">{message}</p>}
         <button type="button" className="login-later" onClick={onClose}>あとで</button>
         <small>
