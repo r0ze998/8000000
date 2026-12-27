@@ -1,6 +1,6 @@
 {
   "name": "8000000",
-  "version": "3.17.1",
+  "version": "3.17.2",
   "description": "祈りと参拝で、自分の神社を育てるアプリ",
   "private": true,
   "dependencies": {

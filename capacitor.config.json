@@ -4,7 +4,7 @@
   "webDir": "build",
   "backgroundColor": "#c6e8ee",
   "plugins": {
-    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#c6e8ee" },
+    "SplashScreen": { "launchAutoHide": false, "launchFadeOutDuration": 450, "backgroundColor": "#1b2b58" },
     "LocalNotifications": { "smallIcon": "ic_stat_torii", "iconColor": "#c93a22" }
   }
 }
