@@ -138,3 +138,58 @@ export const playFire = () => {
   hiss({ from: 260, to: 520, sharpness: 0.7, volume: 0.1, rise: 0.2, seconds: 1.4, delay: 0.1 });
   for (let i = 0; i < 6; i += 1) hiss({ from: 2400, to: 1500, sharpness: 2, volume: 0.1 + Math.random() * 0.12, rise: 0.001, seconds: 0.03, delay: 0.15 + Math.random() * 1.1 });
 };
+
+export interface Ambient {
+  /** 0〜1。なめらかに移る */
+  setLevel: (level: number) => void;
+  stop: () => void;
+}
+
+/** 流れ続ける、ごく小さな音。water は手水の水、air は吸う息とともに寄せる風。鳴らせないときは null */
+export const startAmbient = (kind: 'water' | 'air'): Ambient | null => {
+  const audio = getContext();
+  if (!audio) return null;
+  const isWater = kind === 'water';
+  const source = audio.createBufferSource();
+  source.buffer = getNoise(audio);
+  source.loop = true;
+  const filter = audio.createBiquadFilter();
+  filter.type = isWater ? 'bandpass' : 'lowpass';
+  filter.frequency.value = isWater ? 760 : 240;
+  filter.Q.value = isWater ? 1.6 : 0.3;
+  const gain = audio.createGain();
+  gain.gain.value = 0;
+  source.connect(filter).connect(gain).connect(audio.destination);
+  source.start();
+  // 水は、流れの速さがゆっくり揺れる
+  const drift = isWater ? audio.createOscillator() : null;
+  if (drift) {
+    const depth = audio.createGain();
+    drift.frequency.value = 0.23;
+    depth.gain.value = 170;
+    drift.connect(depth).connect(filter.frequency);
+    drift.start();
+  }
+  return {
+    setLevel: level => {
+      const now = audio.currentTime;
+      gain.gain.setTargetAtTime(level * (isWater ? 0.014 : 0.06), now, 0.25);
+      if (!isWater) filter.frequency.setTargetAtTime(240 + level * 460, now, 0.25);
+    },
+    stop: () => {
+      const now = audio.currentTime;
+      gain.gain.setTargetAtTime(0, now, 0.3);
+      source.stop(now + 1.6);
+      drift?.stop(now + 1.6);
+    }
+  };
+};
+
+/** 手を合わせ終えて、御扉の光とともに残る響き */
+export const playAfterglow = () =>
+  ring([
+    [293.7, 0.06, 6],
+    [440, 0.03, 5],
+    [587.3, 0.022, 4.4],
+    [882, 0.008, 3]
+  ]);

@@ -81,8 +81,55 @@
   pointer-events: auto;
 }
 
-.room-head svg {
+/* 手を合わせ終えたあと、御扉の光が部屋に満ちて引いていく */
+.room-afterglow {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding-top: calc(88px + env(safe-area-inset-top));
+  background: radial-gradient(ellipse 90% 55% at 50% 42%, rgb(255 224 140 / 0.6), rgb(255 206 120 / 0.2) 55%, transparent 80%);
+  color: #3a2a1c;
+  pointer-events: none;
+  animation: room-afterglow 7s ease-out both;
+}
+
+.room-afterglow.quiet {
+  background: none;
+}
+
+.room-afterglow p {
+  padding: 8px 22px;
+  border-radius: 24px;
+  background: rgb(255 252 244 / 0.86);
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+
+@keyframes room-afterglow {
+  0% {
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.room-head button:not(.room-pray) svg {
   transform: scaleX(-1);
+}
+
+.room-head .room-pray {
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 16px 0 12px;
 }
 
 .room-head h1 {
@@ -173,6 +220,12 @@
   line-height: 1.45;
 }
 
+.room-note .button {
+  flex: none;
+  gap: 4px;
+  padding: 0 12px;
+}
+
 .room-note p {
   flex: 1;
 }
@@ -218,7 +271,25 @@
 .room-tray small {
   display: block;
   color: var(--surface-sub);
-  font-size: 11px;
+  font-size: 12px;
+}
+
+.room-tray .room-progress {
+  align-self: end;
+  width: 72px;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.room-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--gold);
+  transform-origin: left;
 }
 
 @media (max-height: 640px) {
@@ -303,6 +374,10 @@
 @media (prefers-reduced-motion: reduce) {
   .room-view {
     animation: none;
+  }
+
+  .room-afterglow {
+    animation-timing-function: linear;
   }
 }
 

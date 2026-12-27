@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { isTreeId } from '../constants/trees';
 import { TIE_STAGES } from '../constants/ujigami';
 import { buildFind, buildGlint } from '../scene/finds';
+import { createFoundingLight, setHondenRise } from '../scene/founding';
 import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
 import { getAir } from '../scene/air';
 import { buildBirthLamps } from '../scene/lamps';
@@ -80,6 +81,8 @@ interface ShrineSceneOptions {
   onAvatarAct?: (act: Act) => void;
   interactive?: boolean;
   autoRotate?: boolean;
+  /** 神社が生まれる場面。何も無い島に光だけがあり、isRisen で社が現れる。途中で外さない */
+  founding?: { breath: number; isRisen: boolean };
 }
 
 export interface UjigamiView extends Pick<Ujigami, 'shrineId' | 'shrineName'> {
@@ -215,9 +218,12 @@ export function useShrineScene({
   onAvatarAct,
   interactive = true,
   autoRotate = false,
+  founding
 }: ShrineSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
+  const foundingRef = useRef(founding);
+  foundingRef.current = founding;
   const landRef = useRef<THREE.Group | null>(null);
   const partsRef = useRef(new Map<string, { object: THREE.Group; item: PlacedPart }>());
   const guestsRef = useRef(new Map<GuestId, THREE.Group>());
@@ -289,8 +295,19 @@ export function useShrineScene({
     focus.visible = false;
     focusRef.current = focus;
     stage.root.add(markers, focus);
+    const light = foundingRef.current ? createFoundingLight() : null;
+    if (light) stage.root.add(light.root);
+    let risenAt: number | null = null;
 
     const stopFrame = stage.onFrame((elapsed, delta) => {
+      const birth = foundingRef.current;
+      if (light && birth) {
+        if (birth.isRisen && risenAt === null) risenAt = elapsed;
+        const since = risenAt === null ? null : stage.calm ? 99 : elapsed - risenAt;
+        light.update(elapsed, delta, birth.breath, since);
+        const honden = landRef.current?.userData.honden as THREE.Object3D | undefined;
+        if (honden) setHondenRise(honden, since);
+      }
       markers.children.forEach(marker => {
         ((marker as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.7 + Math.sin(elapsed * 3.2) * 0.2;
       });
@@ -313,7 +330,8 @@ export function useShrineScene({
         // 置いた瞬間に弾む
         const age = (object.userData.age = (object.userData.age as number) + delta);
         const pop = stage.calm || age > 0.5 ? 1 : 1 + Math.sin(Math.min(1, age / 0.5) * Math.PI * 2.5) * 0.16 * (1 - age / 0.5);
-        object.scale.set(2 - pop, pop, 2 - pop);
+        if (foundingRef.current) object.scale.setScalar(stage.calm ? 1 : Math.max(0.001, THREE.MathUtils.smootherstep(age, 0, 2.2)));
+        else object.scale.set(2 - pop, pop, 2 - pop);
         if (!stage.calm && isSwaying(item.partId)) {
           object.rotation.z = Math.sin(elapsed * 1.1 + item.x * 1.7 + item.y) * 0.018;
         }
@@ -438,6 +456,7 @@ export function useShrineScene({
       canvas.removeEventListener('pointerdown', handleDown);
       canvas.removeEventListener('pointerup', handleUp);
       stopFrame();
+      light?.dispose();
       fieldRef.current?.dispose();
       fieldRef.current = null;
       parts.clear();
@@ -667,7 +686,8 @@ export function useShrineScene({
   // 分身。姿が変わったら、同じ場所で作り直す
   const avatarKey = JSON.stringify(avatar);
   const gestureKey = gestures.join();
-  const avatarSpotRef = useRef<THREE.Vector3 | null>(null);
+  // 神社をひらくときは、選んだ姿がすぐ見えるよう、社の手前に立たせる
+  const avatarSpotRef = useRef<THREE.Vector3 | null>(founding ? new THREE.Vector3(1, 0, 2) : null);
   const isNight = sky === 'night';
   useEffect(() => {
     const stage = stageRef.current;

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { WaterBasin } from '../../../scene/water';
 import { Season, Sky } from '../../../types';
-import { tapLightly } from '../../../utils/native';
-import { playDrop, playWater } from '../../../utils/soundUtils';
+import { tapLightly, touchSoftly } from '../../../utils/native';
+import { playDrop, playWater, startAmbient } from '../../../utils/soundUtils';
 
 interface WashStepProps {
   sky: Sky;
@@ -58,10 +58,20 @@ const WashStep: React.FC<WashStepProps> = ({ sky, season, sound, isFirstWater = 
     return () => clearTimeout(timer);
   }, [isClear]);
 
-  const makeSound = (strength: number) => {
-    if (!sound || performance.now() - lastSound.current < 130) return;
+  // 手水に、水が細く流れ続ける
+  useEffect(() => {
+    if (!sound) return undefined;
+    const water = startAmbient('water');
+    water?.setLevel(1);
+    return () => water?.stop();
+  }, [sound]);
+
+  /** 水にふれた手ごたえ */
+  const respond = (strength: number) => {
+    if (performance.now() - lastSound.current < 130) return;
     lastSound.current = performance.now();
-    playWater(strength);
+    touchSoftly();
+    if (sound) playWater(strength);
   };
 
   const handleDown = ({ clientX, clientY, currentTarget, pointerId, isPrimary }: React.PointerEvent) => {
@@ -69,7 +79,7 @@ const WashStep: React.FC<WashStepProps> = ({ sky, season, sound, isFirstWater = 
     currentTarget.setPointerCapture(pointerId);
     pointer.current = { x: clientX, y: clientY };
     basinRef.current?.tap(clientX, clientY);
-    makeSound(0.6);
+    respond(0.6);
   };
 
   const handleMove = ({ clientX, clientY }: React.PointerEvent) => {
@@ -78,7 +88,7 @@ const WashStep: React.FC<WashStepProps> = ({ sky, season, sound, isFirstWater = 
     const [movedX, movedY] = [clientX - from.x, clientY - from.y];
     basinRef.current?.stroke(clientX, clientY, movedX, movedY);
     pointer.current = { x: clientX, y: clientY };
-    makeSound(Math.min(1, Math.hypot(movedX, movedY) / 30));
+    respond(Math.min(1, Math.hypot(movedX, movedY) / 30));
   };
 
   const handleUp = () => {
@@ -106,7 +116,7 @@ const WashStep: React.FC<WashStepProps> = ({ sky, season, sound, isFirstWater = 
           disabled={isClear}
           onClick={() => {
             basinRef.current?.bless();
-            makeSound(1);
+            respond(1);
           }}
         >
           ひとすくいで清める

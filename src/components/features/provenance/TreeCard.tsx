@@ -11,6 +11,7 @@ import Icon from '../../common/Icon';
 import Modal from '../../common/Modal';
 import { PartThumb } from '../../common/PartList';
 import TextForm from '../../common/TextForm';
+import ShareModal from '../share/ShareModal';
 import TreeRings from './TreeRings';
 import './Card.css';
 
@@ -41,6 +42,7 @@ const TreeCard: React.FC<TreeCardProps> = ({ id, game, prayerId, onPray, onPlace
   const isPlaced = state.placed.some(item => item.partId === id);
   const isOwned = isPlaced || (state.inventory[id] ?? 0) > 0;
   const [isNaming, setIsNaming] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
   const [selected, setSelected] = useState(() => {
     const index = prayers.findIndex(prayer => prayer.id === prayerId);
     return index < 0 ? prayers.length - 1 : index;
@@ -95,6 +97,10 @@ const TreeCard: React.FC<TreeCardProps> = ({ id, game, prayerId, onPray, onPlace
                 <Icon name="chevron" size={20} />
               </button>
             </div>
+            <button type="button" className="card-link" onClick={() => setIsSharing(true)}>
+              <Icon name="share" size={16} />
+              年輪を、1枚の絵にする
+            </button>
             <PrayerNote key={prayer.id} prayer={prayer} onWrite={word => game.writeWord(prayer.id, word)} />
           </>
         ) : (
@@ -112,6 +118,7 @@ const TreeCard: React.FC<TreeCardProps> = ({ id, game, prayerId, onPray, onPlace
               <button type="button" className="button button-plain" onClick={() => onPlace(id)}>境内に置く</button>
             )}
       </div>
+      {isSharing && <ShareModal subject={{ kind: 'ring', id, prayers }} onClose={() => setIsSharing(false)} />}
     </Modal>
   );
 };

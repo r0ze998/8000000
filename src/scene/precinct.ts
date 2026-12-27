@@ -7,7 +7,9 @@ import { buildLand } from './terrain';
 /** 土地と社殿。地面は、上に置いた物に合わせて変わる */
 export const createLand = (stage: Stage, radius: number, season: Season, ground: Map<string, PartId>, flowers?: string[]): THREE.Group => {
   const land = stage.createObject(buildLand(radius, season, ground, flowers), false);
-  land.add(stage.createObject(buildHonden(radius, season)));
+  const honden = stage.createObject(buildHonden(radius, season));
+  land.userData.honden = honden;
+  land.add(honden);
   return land;
 };
 

@@ -381,7 +381,7 @@ export interface Trace {
   /** そばにいた部品 */
   x: number;
   y: number;
-  partId: PartId;
+  partId?: PartId;
 }
 
 /** 写り方。meet は、同じときに来ていた相手と一緒 */
@@ -501,6 +501,8 @@ export interface OwnManner {
 
 export interface GameSettings {
   sound: boolean;
+  /** 所作に合わせた、小さな振動 */
+  haptics: boolean;
   sky: SkySetting;
   manner: MannerSetting;
   ownManner: OwnManner;

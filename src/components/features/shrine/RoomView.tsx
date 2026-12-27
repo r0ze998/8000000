@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Gesture } from '../../../constants/manner';
 import { getRoomItem, listPlaceItems, ROOM_PLACES, toRoomPicture } from '../../../constants/room';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
-import { useRoomScene } from '../../../hooks/useRoomScene';
+import { GLOW_SECONDS, useRoomScene } from '../../../hooks/useRoomScene';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { Avatar, RoomItemId, RoomPlace, Season, Sky } from '../../../types';
 import { hasRenewed } from '../../../utils/matsuri';
-import { tapLightly } from '../../../utils/native';
-import { describeRoomNeed, getRoomChoice, hasRoomItem, listNewRoomItems, listRoomChoices } from '../../../utils/room';
-import { playBow, playClap, playPlace, unlockSound } from '../../../utils/soundUtils';
+import { tapFirmly, tapLightly, touchSoftly } from '../../../utils/native';
+import { describeRoomNeed, getRoomChoice, getRoomProgress, hasRoomItem, listNewRoomItems, listRoomChoices } from '../../../utils/room';
+import { hasPrayedOn } from '../../../utils/shrineGame';
+import { playAfterglow, playBow, playClap, playPlace, unlockSound } from '../../../utils/soundUtils';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import './RoomView.css';
@@ -37,6 +38,8 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
   const dialogRef = useRef<HTMLDialogElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<RoomPlace | null>(null);
+  /** 手を合わせ終えたあとの、光が残っている間。0 なら出さない */
+  const [afterglow, setAfterglow] = useState(0);
   /** 開いてからも、届いたばかりの印を残す */
   const [fresh] = useState(() => listNewRoomItems(state).map(({ id }) => id));
   const isWide = useMediaQuery('(min-width: 900px)');
@@ -68,9 +71,16 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
     gestures,
     sky,
     season,
-    inset: isWide ? { top: 40, bottom: 40, left: 0, right: 400 } : { top: isShort ? 56 : 116, bottom: place ? (isShort ? 236 : 262) : isShort ? 128 : 150, left: 0, right: 0 },
+    inset: isWide ? { top: 40, bottom: 40, left: 0, right: 400 } : { top: isShort ? 56 : 116, bottom: place ? (isShort ? 240 : 272) : isShort ? 128 : 150, left: 0, right: 0 },
     onTap: choosePlace,
+    onGlow: () => {
+      setAfterglow(value => value + 1);
+      touchSoftly();
+      if (sound && !isResting) playAfterglow();
+    },
     onStep: step => {
+      if (step === 'clap') setTimeout(tapFirmly, 270);
+      else touchSoftly();
       if (!sound) return;
       unlockSound();
       if (step === 'clap') setTimeout(playClap, 270);
@@ -86,6 +96,21 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
   useEffect(() => {
     trayRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [place]);
+
+  useEffect(() => {
+    if (!afterglow) return undefined;
+    const timer = setTimeout(() => setAfterglow(0), GLOW_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [afterglow]);
+
+  /** しつらえの途中でも、閉じてから手を合わせる */
+  const pray = () => {
+    choosePlace(null);
+    setAfterglow(0);
+    // 音は、押した操作の中で用意しておく
+    if (sound) unlockSound();
+    startPrayer();
+  };
 
   const chosen = place && getRoomChoice(state, place);
   const arrange = (id: RoomItemId | null) => {
@@ -116,8 +141,18 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
           <Icon name="chevron" size={20} />
           境内へ戻る
         </button>
-        {!place && <h1>{shrineName}</h1>}
+        {!place ? <h1>{shrineName}</h1> : avatar && status === 'ready' && (
+          <button type="button" className="room-pray" onClick={pray}>
+            <Icon name="pray" size={20} />
+            手を合わせる
+          </button>
+        )}
       </header>
+      {afterglow > 0 && (
+        <div key={afterglow} className={`room-afterglow ${isResting ? 'quiet' : ''}`} style={{ animationDuration: `${GLOW_SECONDS}s` }} role="status">
+          <p>{isResting ? '静かに、手を合わせました' : '祈りが、届きました'}</p>
+        </div>
+      )}
 
       <section className="room-panel" aria-label="しつらえ">
         <div className="room-places" role="group" aria-label="しつらえる所">
@@ -145,6 +180,10 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
                   片付ける
                 </button>
               )}
+              <button type="button" className="button button-small room-close" onClick={() => choosePlace(null)}>
+                <Icon name="close" size={16} />
+                閉じる
+              </button>
             </div>
             <div key={place} ref={trayRef} className="room-tray">
               {listPlaceItems(place).map(item => {
@@ -163,6 +202,11 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
                       <b>{item.name}</b>
                       {!isOwned && <small>{describeRoomNeed(state, item)}</small>}
                     </span>
+                    {!isOwned && (
+                      <span className="room-progress" aria-hidden="true">
+                        <i style={{ transform: `scaleX(${getRoomProgress(state, item)})` }} />
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -171,10 +215,10 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
         ) : (
           <div className="room-actions">
             <button type="button" className="button button-primary" onClick={onPray}>
-              {isResting ? '偲んで手を合わせる' : '祈って木を育てる'}
+              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, Date.now()) ? 'もう一度、祈る' : '祈って木を育てる'}
             </button>
             {avatar && status === 'ready' && (
-              <button type="button" className="button" onClick={startPrayer} aria-busy={isPraying}>
+              <button type="button" className="button" onClick={pray} aria-busy={isPraying}>
                 手を合わせる
               </button>
             )}

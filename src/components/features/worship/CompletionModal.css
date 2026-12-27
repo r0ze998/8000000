@@ -92,10 +92,29 @@
   animation-delay: 0.45s;
 }
 
+/* 長い知らせの途中でも、置く、引く、閉じるはいつも見える所に留める */
 .completion-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
   display: grid;
-  gap: 4px;
-  margin-top: 20px;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  margin: 12px -24px -24px;
+  padding: 10px 24px 14px;
+  background: var(--surface);
+}
+
+.completion-actions > .button-primary,
+.completion-actions > .completion-choices,
+.completion-actions > .button-plain:first-child,
+.completion-actions > .button-primary + .button-plain,
+.completion-actions > .completion-choices + .button-plain {
+  grid-column: 1 / -1;
+}
+
+.completion-actions > .completion-omikuji {
+  padding: 0 12px;
 }
 
 .omikuji-shake {

@@ -7,9 +7,9 @@ import { BACKUP_ACCEPT, exportBackup, loadBackupMark, READ_ERROR, readBackup, Ba
 import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
 import { isMourning } from '../../../utils/mourning';
-import { isNative } from '../../../utils/native';
+import { canVibrate, isNative } from '../../../utils/native';
 import { loadReminderHour, REMINDER_HOURS, setReminderHour } from '../../../utils/reminders';
-import { pinWidget } from '../../../utils/widget';
+import { pinWidget, WIDGET_GUIDE } from '../../../utils/widget';
 import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
 import FestivalRow from './FestivalRow';
@@ -61,7 +61,7 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
 
   const handleWidget = async () => {
     const isSupported = await pinWidget().catch(() => false);
-    setWidgetMessage(isSupported ? null : 'ホーム画面の何もない所を長く押し、「ウィジェット」から8000000を選んでください');
+    setWidgetMessage(isSupported ? null : WIDGET_GUIDE);
   };
 
   const handleExport = async () => {
@@ -96,7 +96,10 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
           <button type="button" className="button button-small" onClick={onRename}>{shrineName}</button>
         </div>
         <label className="profile-row">
-          <span>鈴の音</span>
+          <span>
+            音
+            <small>鈴、水、息、柏手などの小さな音</small>
+          </span>
           <input
             type="checkbox"
             role="switch"
@@ -105,6 +108,21 @@ const Settings: React.FC<SettingsProps> = ({ game, shrineName, onRename, onResto
             onChange={event => game.updateSettings({ sound: event.target.checked })}
           />
         </label>
+        {canVibrate() && (
+          <label className="profile-row">
+            <span>
+              振動
+              <small>水にふれる、息を吸う、手を打つときに、わずかに震えます</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="profile-switch"
+              checked={state.settings.haptics}
+              onChange={event => game.updateSettings({ haptics: event.target.checked })}
+            />
+          </label>
+        )}
         <label className="profile-row">
           <span>
             分身

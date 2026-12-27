@@ -24,6 +24,8 @@ interface RoomSceneOptions {
   inset: Inset;
   onTap: (place: RoomPlace) => void;
   onStep: (step: Gesture) => void;
+  /** 作法を終え、御扉から光がもれはじめた */
+  onGlow: () => void;
 }
 
 /** 視点の動ける範囲 */
@@ -61,7 +63,7 @@ const AVATAR_SIZE = 0.94;
 /** 置いた品が、ふわりと収まるまで */
 const SETTLE_SECONDS = 0.45;
 /** 手を合わせ終えて、御扉から光がもれている長さ */
-const GLOW_SECONDS = 4.5;
+export const GLOW_SECONDS = 7;
 
 /** 座ったまま、上半身だけで作法を行う */
 const kneel = ({ lean, bodyZ, headX, leftSwing, leftOut, rightSwing, rightOut }: Pose): Pose => ({
@@ -77,7 +79,7 @@ interface Placed {
 }
 
 /** 社の中の立体。containerRef を付けた要素の中に描く */
-export function useRoomScene({ isGrand, isResting, isRenewed, items, place, avatar, isTraveling, gestures, sky, season, inset, onTap, onStep }: RoomSceneOptions) {
+export function useRoomScene({ isGrand, isResting, isRenewed, items, place, avatar, isTraveling, gestures, sky, season, inset, onTap, onStep, onGlow }: RoomSceneOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
   const placedRef = useRef(new Map<RoomPlace, Placed>());
@@ -87,8 +89,8 @@ export function useRoomScene({ isGrand, isResting, isRenewed, items, place, avat
   const prayedAt = useRef<number | null>(null);
   const isRestingRef = useRef(isResting);
   isRestingRef.current = isResting;
-  const callbacks = useRef({ onTap, onStep, gestures });
-  callbacks.current = { onTap, onStep, gestures };
+  const callbacks = useRef({ onTap, onStep, onGlow, gestures });
+  callbacks.current = { onTap, onStep, onGlow, gestures };
   const viewRef = useRef({ place, inset });
   viewRef.current = { place, inset };
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -139,14 +141,16 @@ export function useRoomScene({ isGrand, isResting, isRenewed, items, place, avat
         item.groups.forEach(group => group.scale.setScalar(size));
         if (t === 1) item.since = null;
       });
-      lamps.forEach((lamp, i) => {
-        const wave = stage.calm ? 0 : Math.sin(elapsed * 6.7 + i * 3) * 0.05 + Math.sin(elapsed * 11.3 + i) * 0.04;
-        lamp.intensity = (lamp.userData.power ?? 0) * (1 + wave);
-      });
       const began = prayedAt.current;
       const since = began === null ? -1 : (performance.now() - began) / 1000 - getGestureSeconds(callbacks.current.gestures);
       const t = since / GLOW_SECONDS;
-      door.setPower(t > 0 && t < 1 && !isRestingRef.current ? Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.95 : 0);
+      // すっと満ちて、ゆっくり引く
+      const glow = t > 0 && t < 1 && !isRestingRef.current ? Math.min(1, t * 6) * (1 - t) ** 1.3 : 0;
+      door.setPower(glow);
+      lamps.forEach((lamp, i) => {
+        const wave = stage.calm ? 0 : Math.sin(elapsed * 6.7 + i * 3) * 0.05 + Math.sin(elapsed * 11.3 + i) * 0.04;
+        lamp.intensity = ((lamp.userData.power ?? 0) + glow * 1.3) * (1 + wave);
+      });
     });
 
     // なぞって回す操作と区別して、軽く押したときだけ選ぶ
@@ -307,6 +311,7 @@ export function useRoomScene({ isGrand, isResting, isRenewed, items, place, avat
       if (seen !== -1) {
         seen = -1;
         setIsPraying(false);
+        callbacks.current.onGlow();
       }
       // ときどき、こちらを振り返る
       const turn = stage.calm ? 0 : THREE.MathUtils.smoothstep(Math.sin(elapsed * 0.42 - 0.6), 0.55, 0.8);

@@ -51,6 +51,16 @@
   white-space: nowrap;
 }
 
+.photo-view-card {
+  display: block;
+  min-height: 44px;
+  margin: 4px auto 0;
+  padding: 0 12px;
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
 @keyframes photo-develop {
   from {
     filter: brightness(1.5) saturate(0.2);

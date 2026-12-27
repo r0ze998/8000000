@@ -1,4 +1,4 @@
-// スマホアプリとして動いているときだけの、端末とのやりとり。ブラウザでは何もしない
+// スマホアプリとして動いているときの、端末とのやりとり。ブラウザでは、振動のほかは何もしない
 
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
@@ -62,13 +62,37 @@ export const resetBars = (): void => {
   if (isNative()) quietly(SystemBars.setStyle({ style: hasPaleBars() ? SystemBarsStyle.Light : SystemBarsStyle.Default }));
 };
 
-export const tapLightly = (): void => {
-  if (isNative()) quietly(Haptics.impact({ style: ImpactStyle.Light }));
+/** 振動できる端末か。指で使わない端末では、設定も出さない */
+export const canVibrate = (): boolean => isNative() || ('vibrate' in navigator && window.matchMedia('(pointer: coarse)').matches);
+
+let hasHaptics = true;
+/** 設定の「振動」に合わせる */
+export const setHaptics = (isOn: boolean): void => {
+  hasHaptics = isOn;
 };
 
-export const tapForReward = (): void => {
-  if (isNative()) quietly(Haptics.notification({ type: NotificationType.Success }));
+/** ブラウザでは、振動に対応する端末でだけ短く震わせる。iPhone のブラウザにはその機能が無い */
+const feel = (task: () => Promise<unknown>, pattern: VibratePattern): void => {
+  if (!hasHaptics) return;
+  if (isNative()) quietly(task());
+  // 一度も触れていないうちに震わせると、ブラウザに止められる
+  else if ((navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) navigator.vibrate?.(pattern);
 };
+
+export const tapLightly = (): void => feel(() => Haptics.impact({ style: ImpactStyle.Light }), 12);
+
+/** 柏手のように、手ごたえのある所作 */
+export const tapFirmly = (): void => feel(() => Haptics.impact({ style: ImpactStyle.Medium }), 24);
+
+/** 水面や息のように、触れたことだけが伝わる、いちばん小さな振動 */
+export const touchSoftly = (): void =>
+  feel(async () => {
+    await Haptics.selectionStart();
+    await Haptics.selectionChanged();
+    await Haptics.selectionEnd();
+  }, 6);
+
+export const tapForReward = (): void => feel(() => Haptics.notification({ type: NotificationType.Success }), [20, 60, 14]);
 
 /** Android の戻る操作。小窓、神社の詳細の順に閉じ、残りは onBack に任せる。false なら画面を離れる */
 export const listenBack = (onBack: () => boolean): (() => void) => {

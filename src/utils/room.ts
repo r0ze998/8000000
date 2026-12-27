@@ -34,6 +34,13 @@ export const listUpcomingRoomItems = (state: GameState, days: number): Array<{ i
 export const findArrivedItems = (before: GameState, after: GameState): RoomItemId[] =>
   ROOM_ITEMS.filter(item => !hasRoomItem(before, item) && hasRoomItem(after, item)).map(({ id }) => id);
 
+/** 届くまでの道のりを、0〜1で */
+export const getRoomProgress = (state: GameState, item: RoomItem): number => {
+  if (!item.need) return 1;
+  const [, goal] = Object.entries(item.need)[0] as [string, number];
+  return (goal - count(state, item.need).rest) / goal;
+};
+
 /** 届くまでの道のり。もう届いていれば空 */
 export const describeRoomNeed = (state: GameState, item: RoomItem): string => {
   if (!item.need || hasRoomItem(state, item)) return '';

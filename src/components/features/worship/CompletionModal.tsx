@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { DEFAULT_AVATAR } from '../../../constants/avatar';
 import { BIRTHDAY_TALE } from '../../../constants/birth';
 import { getGreatShrine } from '../../../constants/greatShrines';
@@ -14,7 +14,7 @@ import { getPart } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, parseTree } from '../../../constants/trees';
 import { getWear, THREADS_PER_WEAR } from '../../../constants/wear';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { GoenProgress, IslandId, OmikujiResult, PartId, PrayerRecord, Reward, VisitRecord, WearId } from '../../../types';
+import { GoenProgress, IslandId, PartId, PrayerRecord, Reward, VisitRecord, WearId } from '../../../types';
 import { formatDate } from '../../../utils/formatUtils';
 import { isBirthdayPrayer } from '../../../utils/birth';
 import { getPresentGuests } from '../../../utils/guests';
@@ -25,14 +25,17 @@ import { getSeason } from '../../../utils/skyUtils';
 import { countVisitDays, getTale, getTie, listVisitWords } from '../../../utils/ujigami';
 import { loadSnapshot } from '../../../utils/billing';
 import { countThreads, listTailorable, toggleWear } from '../../../utils/wear';
-import OmikujiPaper from '../omikuji/OmikujiPaper';
+import { useOmikuji } from '../../../hooks/useOmikuji';
+import { OmikujiChoices, OmikujiSlip } from '../omikuji/OmikujiSlip';
 import ThreadMeter from '../avatar/ThreadMeter';
 import Modal from '../../common/Modal';
 import PartList, { PartThumb } from '../../common/PartList';
 import Phrase from '../../common/Phrase';
 import TextForm from '../../common/TextForm';
 import BackupPrompt from '../../common/BackupPrompt';
+import RingReveal from '../provenance/RingReveal';
 import { RingDisc } from '../provenance/TreeRings';
+import ShareModal, { ShareSubject } from '../share/ShareModal';
 import VisitSeal from '../profile/VisitSeal';
 import './CompletionModal.css';
 
@@ -67,59 +70,33 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   const visit = completion.visit && game.state.visits.find(item => item.id === completion.visit?.id);
   const { ujigami } = game.state;
   const [isWriting, setIsWriting] = useState(false);
-  const [omikuji, setOmikuji] = useState<OmikujiResult | null>(null);
-  const fate = omikuji ? game.state.omikuji?.fate : undefined;
-  const [tiedParts, setTiedParts] = useState<PartId[]>([]);
+  const omikuji = useOmikuji(game);
+  const { slip, fate, isDrawing } = omikuji;
+  const [sharing, setSharing] = useState<ShareSubject | null>(null);
   const isResting = isMourning(game.state, Date.now());
-  const [isDrawing, setIsDrawing] = useState(false);
-  const paperRef = useRef<HTMLDivElement>(null);
-  // 下のボタンを押して開くので、背の低い画面でもくじの頭から見せる
-  useEffect(() => {
-    paperRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [omikuji]);
   // 慰霊の神社では何も授からない
   const { tree } = reward;
   const look = tree && parseTree(tree.id);
   const rings = tree ? findTreePrayers(game.state, tree.id) : [];
+  /** はじめて植えた木。1本目の年輪を、一度だけ大きく見せる */
+  const isFirstRing = tree?.isNew === true && game.state.prayers.length === 1;
   const nextStage = look && getNextTreeStage(look.growth);
   const firstPart: PartId | undefined = tree?.id ?? reward.parts[0];
   const yashiro = firstPart && getGreatShrine(firstPart);
   const goenPart = reward.goen?.isGrown ? toGoenPart(reward.goen.id, reward.goen.level) : undefined;
   const gifts = reward.prayedDays?.gifts ?? [];
   const nextGift = reward.prayedDays && getNextPrayerGift(reward.prayedDays.count);
-  const placeable = [tiedParts[0], gifts[gifts.length - 1], yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
+  const placeable = [omikuji.tiedParts[0], gifts[gifts.length - 1], yashiro ? firstPart : undefined, goenPart, firstPart].find(id => id && (game.state.inventory[id] ?? 0) > 0);
   const waited = visit?.wishedAt ? Math.round((visit.timestamp - visit.wishedAt) / 86400000) : 0;
   // 祈ると来客が増える。慰霊の参拝も含め、参拝のときは触れない
   const guests = visit ? [] : getPresentGuests(game.state, Date.now());
   const canDraw = !isResting && canDrawOmikuji(game.state, Date.now());
 
-  // 振っている間に閉じたら引かなかったことにして、あとで引けるようにする
-  const { drawOmikuji } = game;
-  useEffect(() => {
-    if (!isDrawing) return undefined;
-    const timer = setTimeout(() => {
-      setOmikuji(drawOmikuji()?.result ?? null);
-      setIsDrawing(false);
-    }, 900);
-    return () => clearTimeout(timer);
-  }, [isDrawing, drawOmikuji]);
-
   return (
-    <Modal title={omikuji ? 'おみくじ' : title} onClose={onClose}>
-      {omikuji ? (
+    <Modal title={slip ? 'おみくじ' : title} onClose={onClose}>
+      {slip ? (
         <div className="completion">
-          <OmikujiPaper ref={paperRef} result={omikuji} birth={game.state.birth} />
-          {fate && (
-            <p className="completion-lead" role="status">
-              {fate === 'tied' ? '境内の結び所に、結びました' : '持ち帰りました。参拝帳で読み返せます'}
-            </p>
-          )}
-          {tiedParts.length > 0 && (
-            <>
-              <p className="completion-lead">はじめて結んだので、授かりました</p>
-              <PartList parts={tiedParts} />
-            </>
-          )}
+          <OmikujiSlip omikuji={omikuji} birth={game.state.birth} />
         </div>
       ) : (
         <div className="completion">
@@ -142,6 +119,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
               <small>{getPart(firstPart).description}</small>
             </p>
           )}
+          {isFirstRing && tree && <RingReveal id={tree.id} prayers={rings} />}
           {tree && look && (
             <p className="completion-lead">
               {tree.isNew ? '祈った日ごとに、この木が育ちます' : `${rings.length}回目の祈りが、年輪になりました`}
@@ -187,6 +165,11 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             </div>
           )}
           {visit && ujigami?.shrineId === visit.shrineId && <TieNote days={countVisitDays(game.state.visits, visit.shrineId)} />}
+          {visit && (
+            <button type="button" className="completion-write" onClick={() => setSharing({ kind: 'visit', visit })}>
+              この印を、1枚の絵にする
+            </button>
+          )}
           {visit && <VisitWord key={visit.id} visit={visit} game={game} />}
           {visit && !isMemorialShrine(visit.shrineName) && <VowNote visit={visit} game={game} />}
           {prayer && isYearEnd(prayer.timestamp) && !isResting && (
@@ -247,38 +230,30 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
       )}
 
       <div className="completion-actions">
-        {omikuji && !fate ? (
-          <div className="completion-choices">
-            <button type="button" className="button" onClick={() => setTiedParts(game.tieOmikuji()?.parts ?? [])}>
-              境内に結ぶ
+        {slip && !fate && <OmikujiChoices omikuji={omikuji} />}
+        {(!slip || fate) && (placeable ? (
+          <button type="button" className="button button-primary" onClick={() => onPlace(placeable)}>
+            {placeable === firstPart && yashiro ? 'この社' : getPart(placeable).name}を境内に置く
+          </button>
+        ) : (
+          tree && (
+            <button type="button" className="button button-primary" onClick={() => onFind(tree.id)}>
+              境内で見る
             </button>
-            <button type="button" className="button" onClick={game.keepOmikuji}>
-              持ち帰る
-            </button>
-          </div>
-        ) : canDraw && !omikuji ? (
-          <button type="button" className="button button-primary" onClick={() => setIsDrawing(true)} aria-busy={isDrawing}>
+          )
+        ))}
+        {canDraw && !slip && (
+          <button type="button" className="button completion-omikuji" onClick={omikuji.draw} aria-busy={isDrawing}>
             <span className={isDrawing ? 'omikuji-shake' : ''}>
               {isDrawing ? '振っています…' : '今日のおみくじを引く'}
             </span>
           </button>
-        ) : (
-          placeable ? (
-            <button type="button" className="button button-primary" onClick={() => onPlace(placeable)}>
-              {placeable === firstPart && yashiro ? 'この社' : getPart(placeable).name}を境内に置く
-            </button>
-          ) : (
-            tree && (
-              <button type="button" className="button button-primary" onClick={() => onFind(tree.id)}>
-                境内で見る
-              </button>
-            )
-          )
         )}
         <button type="button" className="button button-plain" onClick={onClose}>
           閉じる
         </button>
       </div>
+      {sharing && <ShareModal subject={sharing} onClose={() => setSharing(null)} />}
     </Modal>
   );
 };

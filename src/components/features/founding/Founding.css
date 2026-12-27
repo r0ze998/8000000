@@ -1,0 +1,171 @@
+.founding,
+.founding-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.founding {
+  overflow: hidden;
+  animation: founding-in 1.6s ease both;
+}
+
+.founding-lead {
+  position: absolute;
+  top: calc(13dvh + env(safe-area-inset-top));
+  right: 24px;
+  left: 24px;
+  font-family: var(--font-display);
+  font-size: clamp(21px, 6vw, 28px);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  animation: founding-in 0.9s ease both;
+}
+
+.founding-foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 0 24px calc(12px + env(safe-area-inset-bottom));
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+
+/* 息をしている間は、文字を下げて島だけにする */
+.founding-foot.away {
+  opacity: 0.15;
+}
+
+.founding-foot a,
+.founding-foot button {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  pointer-events: auto;
+}
+
+.founding-foot button,
+.founding-link {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.founding-link {
+  justify-self: center;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.founding-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  gap: 10px;
+  max-height: 100%;
+  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--surface-ink);
+  overflow-y: auto;
+  animation: founding-rise 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.founding-panel h1:not(.visually-hidden) {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.founding-panel h1:focus {
+  outline: none;
+}
+
+.founding-panel ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  list-style: none;
+}
+
+.founding-panel li button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 4px 4px 6px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: var(--field);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.founding-panel li button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.founding-panel > p {
+  color: var(--surface-sub);
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-height: 640px) {
+  .founding-panel ul {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+
+  .founding-lead {
+    top: calc(7dvh + env(safe-area-inset-top));
+  }
+}
+
+@media (min-width: 900px) {
+  .founding-panel {
+    top: 50%;
+    right: clamp(32px, 5vw, 90px);
+    bottom: auto;
+    left: auto;
+    width: 400px;
+    max-height: calc(100dvh - 48px);
+    padding: 28px 24px;
+    border-radius: 24px;
+    transform: translateY(-50%);
+    animation-name: founding-in;
+  }
+}
+
+@keyframes founding-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes founding-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .founding,
+  .founding-lead,
+  .founding-panel {
+    animation: none;
+  }
+}

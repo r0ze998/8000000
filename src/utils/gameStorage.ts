@@ -129,7 +129,7 @@ const isGuestRecord = (value: unknown): value is GuestRecord =>
 const isSpot = (value: Record<string, any>) => [value.x, value.y].every(n => Number.isInteger(n) && Math.abs(n) <= MAX_RADIUS);
 
 const isTrace = (value: unknown): value is Trace =>
-  isObject(value) && isText(value.guestId) && isGuestId(value.guestId) && isTime(value.at) && isSpot(value) && isPartId(value.partId);
+  isObject(value) && isText(value.guestId) && isGuestId(value.guestId) && isTime(value.at) && isSpot(value) && (value.partId === undefined || isPartId(value.partId));
 
 const isPhoto = (value: unknown): value is AwayPhoto =>
   isObject(value) &&
@@ -327,6 +327,7 @@ export const parseGameState = (value: unknown): GameState | null => {
     activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,
+      haptics: settings?.haptics !== false,
       sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto',
       manner: MANNER_OPTIONS.find(option => option.value === settings?.manner)?.value ?? 'auto',
       ownManner: {

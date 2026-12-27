@@ -54,7 +54,7 @@ appId: app.yaoyorozu.shrine
 - tapOn:
     point: "50%,50%"
 - extendedWaitUntil:
-    visible: ".*を植えました"
+    visible: ".*(を植えました|が育ちました|に祈りました)"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 4000

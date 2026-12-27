@@ -117,6 +117,11 @@ export function useShrineGame() {
       startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
         commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),
       completeRitual: (ritual: Ritual) => commitResult(withArrivals(rules.completeRitual(current(), ritual))),
+      /** 神社をひらく。分身も一緒に決める */
+      found: (startedAt: number, duration: number, avatar: Avatar) => {
+        const founded = rules.foundShrine(current(), startedAt, duration);
+        commit({ ...(founded?.state ?? current()), avatar });
+      },
       cancelPrayer: () => commit(rules.cancelPrayer(current())),
       completePrayer: () => commitResult(withArrivals(rules.completePrayer(current(), Date.now()))),
       /** 着いたことを確かめた。記録は、お参りを終えてから */

@@ -60,6 +60,9 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
   const [selected, setSelected] = useState<Shrine | null>(null);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  /** 現在地を使えなかった。地名から探す道を添える */
+  const [isLost, setIsLost] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
@@ -141,9 +144,11 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
     try {
       const location = await requestLocation();
       setUserLocation(location);
+      setIsLost(false);
       return location;
     } catch (error) {
       setMessage((error as Error).message);
+      setIsLost(true);
       return null;
     } finally {
       setIsLocating(false);
@@ -221,6 +226,13 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
     <div className="explore">
       <div ref={containerRef} className="explore-map" aria-label="神社の地図" onPointerDown={() => setIsSearching(false)} />
 
+      {mapStatus === 'loading' && (
+        <p className="explore-map-loading" role="status">
+          <i aria-hidden="true" />
+          地図を広げています
+        </p>
+      )}
+
       <div className={`explore-panel ${isSearching && !selected ? 'searching' : ''} ${listStatus === 'loading' && !selected ? 'loading' : ''}`}>
         {selected ? (
           <ShrineDetail
@@ -241,6 +253,7 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
             <div className="explore-search">
               <Icon name="search" size={20} />
               <input
+                ref={searchRef}
                 type="search"
                 className="explore-search-input"
                 placeholder="神社の名前や地名"
@@ -263,7 +276,27 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
                 </button>
               ))}
             </div>
-            {notice && <p className="explore-notice" role="status">{notice}</p>}
+            {isLost && message ? (
+              <div className="explore-near lost">
+                <p role="status">{message}</p>
+                <button type="button" className="button button-small" onClick={() => searchRef.current?.focus()}>
+                  地名で探す
+                </button>
+              </div>
+            ) : notice ? (
+              <p className="explore-notice" role="status">{notice}</p>
+            ) : (
+              !userLocation && !query && !filter && !isSearching && (
+                <button type="button" className="explore-near" onClick={handleLocate} aria-busy={isLocating}>
+                  <Icon name="locate" size={24} />
+                  <span>
+                    <b>{isLocating ? '今いる場所を調べています…' : 'いまいる所の、近くの神社'}</b>
+                    近い順に並べます。位置は保存しません
+                  </span>
+                  <Icon name="chevron" size={20} />
+                </button>
+              )
+            )}
 
             {listStatus === 'error' ? (
               <div className="explore-empty">

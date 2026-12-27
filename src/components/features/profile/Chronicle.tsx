@@ -5,10 +5,12 @@ import { toIslandPicture } from '../../../constants/islands';
 import { getPart } from '../../../constants/shrineParts';
 import { getStageLabel, getVariety, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { GoenId, TreeId } from '../../../types';
+import { GoenId, TreeId, VisitRecord } from '../../../types';
 import { ChronicleEntry, getChronicle } from '../../../utils/chronicle';
 import { getIslandName } from '../../../utils/islands';
 import { PartThumb } from '../../common/PartList';
+import Icon from '../../common/Icon';
+import ShareModal from '../share/ShareModal';
 import VisitSeal from './VisitSeal';
 import './Chronicle.css';
 
@@ -44,6 +46,7 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
   const { state } = game;
   const [filter, setFilter] = useState<Filter>('all');
   const [length, setLength] = useState(PAGE);
+  const [sharing, setSharing] = useState<VisitRecord | null>(null);
   const entries = useMemo(() => getChronicle(state), [state]);
   const matched = entries.filter(entry => isShown(filter, entry));
   const shown = matched.slice(0, length);
@@ -55,7 +58,7 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
     return name ? `「${name}」` : look ? getVariety(look).name : '木';
   };
 
-  const describe = (entry: ChronicleEntry): { picture: React.ReactNode; title: string; note?: string; word?: string; onOpen?: () => void } => {
+  const describe = (entry: ChronicleEntry): { picture: React.ReactNode; title: string; note?: string; word?: string; onOpen?: () => void; onShare?: () => void } => {
     switch (entry.kind) {
       case 'prayer': {
         const { treeId, word, question, shrineName: distant } = entry.prayer;
@@ -84,7 +87,8 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
           title: `${visit.shrineName}に参拝`,
           note: [count ? `${count}社目` : 'ふたたび', waited > 0 && `心に留めてから${waited}日`, visit.word && visit.question].filter(Boolean).join('。'),
           word: visit.word,
-          onOpen: () => onOpenShrine(visit.shrineId)
+          onOpen: () => onOpenShrine(visit.shrineId),
+          onShare: () => setSharing(visit)
         };
       }
       case 'goen': {
@@ -126,7 +130,7 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
             {shown
               .filter(entry => getMonth(entry.timestamp) === month)
               .map(entry => {
-                const { picture, title, note, word, onOpen } = describe(entry);
+                const { picture, title, note, word, onOpen, onShare } = describe(entry);
                 const content = (
                   <>
                     <span className="chronicle-day">{new Date(entry.timestamp).getDate()}<small>日</small></span>
@@ -138,7 +142,16 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
                     </span>
                   </>
                 );
-                return <li key={entry.id}>{onOpen ? <button type="button" onClick={onOpen}>{content}</button> : <div>{content}</div>}</li>;
+                return (
+                  <li key={entry.id} className={onShare ? 'shared' : ''}>
+                    {onOpen ? <button type="button" onClick={onOpen}>{content}</button> : <div>{content}</div>}
+                    {onShare && (
+                      <button type="button" className="chronicle-share" aria-label={`${title}した印を、1枚の絵にする`} onClick={onShare}>
+                        <Icon name="share" size={20} />
+                      </button>
+                    )}
+                  </li>
+                );
               })}
           </ol>
         </div>
@@ -148,6 +161,7 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
           さらに前を見る
         </button>
       )}
+      {sharing && <ShareModal subject={{ kind: 'visit', visit: sharing }} onClose={() => setSharing(null)} />}
       {!entries.length && <p className="chronicle-empty">{shrineName}の歩みは、ここに綴られていきます。はじめの一行は、祈りか参拝から。</p>}
       {entries.length > 0 && !matched.length && <p className="chronicle-empty">まだありません。</p>}
     </section>

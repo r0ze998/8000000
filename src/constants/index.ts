@@ -2,7 +2,7 @@
 // Application Constants
 // =============================================================================
 
-export const APP_VERSION = '3.19.0';
+export const APP_VERSION = '3.20.0';
 
 // Prayer durations (in seconds)
 export const PRAYER_DURATIONS = [
@@ -29,6 +29,10 @@ export const STORAGE_KEYS = {
   ENTITLEMENTS: 'entitlements',
   /** v2 までに受け取った部品 */
   LEGACY_DROPS: 'shrineNFTs',
+  /** おみくじの入口を、最後に開いた日 */
+  OMIKUJI_SEEN: 'omikujiSeen',
+  /** ホーム画面に置く案内を、もう見た */
+  WIDGET_ASKED: 'widgetAsked',
   /** 最後に控えを書き出した時点 */
   BACKUP: 'shrineBackup',
   /** iPhone で記録を残す案内を閉じた */

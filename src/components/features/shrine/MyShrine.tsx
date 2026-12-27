@@ -24,12 +24,18 @@ import { getFestival, getKou } from '../../../utils/koyomi';
 import { getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
 import { getMonthLook, getOwnMatsuri, hasNewRope, hasRenewed, isUjigamiFestival } from '../../../utils/matsuri';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
-import { tapLightly } from '../../../utils/native';
+import { isNative, tapLightly } from '../../../utils/native';
+import { pinWidget, WIDGET_GUIDE } from '../../../utils/widget';
+import { STORAGE_KEYS } from '../../../constants';
+import { loadFromLocalStorage, saveToLocalStorage } from '../../../utils';
+import OmikujiModal from '../omikuji/OmikujiModal';
+import Modal from '../../common/Modal';
 import { playPlace, unlockSound } from '../../../utils/soundUtils';
 import type { Act } from '../../../utils/stroll';
 import { loadSnapshot } from '../../../utils/billing';
 import { countThreads, getShownAvatar, listTailorable } from '../../../utils/wear';
 import {
+  canDrawOmikuji,
   canPlaceAt,
   countGoen,
   countInventory,
@@ -177,6 +183,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const [isMatsuriOpen, setIsMatsuriOpen] = useState(false);
   const [isSlipsOpen, setIsSlipsOpen] = useState(false);
   const [isBirthOpen, setIsBirthOpen] = useState(false);
+  const [isOmikujiOpen, setIsOmikujiOpen] = useState(false);
+  /** おみくじの入口を、最後に開いた日 */
+  const [omikujiSeenOn, setOmikujiSeenOn] = useState(() => loadFromLocalStorage(STORAGE_KEYS.OMIKUJI_SEEN, ''));
+  /** ウィジェットの置き方を見せる。端末が直接置けたときは出さない */
+  const [isWidgetOpen, setIsWidgetOpen] = useState(false);
+  const [isWidgetAsked, setIsWidgetAsked] = useState(() => loadFromLocalStorage(STORAGE_KEYS.WIDGET_ASKED, false));
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const [isAvatarFocused, setIsAvatarFocused] = useState(false);
@@ -501,6 +513,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const activeOpener = activePart && getCardOpener(activePart);
   const focusedOpener = focused && getCardOpener(focused.partId);
 
+  /** 横に倒した電話では、急がない知らせを出すと境内が隠れる */
+  const hasRoom = useMediaQuery('(min-height: 480px)');
+
   // 次にすること。ひとつだけ見せる。isPinned は、背の低い画面でも出す
   const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; isPinned?: boolean; onOpen: () => void } | null => {
     if (waiting) {
@@ -570,6 +585,21 @@ const MyShrine: React.FC<MyShrineProps> = ({
         }
       };
     }
+    // 手を合わせた日の、おみくじ。引かずに閉じても、その日はもう出さない
+    if (canDrawOmikuji(state, time) && omikujiSeenOn !== dayKey(time)) {
+      return {
+        picture: 'musubi-1',
+        lead: '手を合わせた日の',
+        title: '今日のおみくじを引けます',
+        isPinned: hasRoom,
+        onOpen: () => {
+          saveToLocalStorage(STORAGE_KEYS.OMIKUJI_SEEN, dayKey(time));
+          setOmikujiSeenOn(dayKey(time));
+          setIsOmikujiOpen(true);
+        }
+      };
+    }
+    const days = countPrayedDays(state);
     // もうすぐ姿が変わる木
     const tending = ownTrees[0];
     const look = tending && parseTree(tending);
@@ -580,6 +610,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
         lead: `あと${next.growth - look.growth}日祈ると、${getStageLabel(next, look.species)}に`,
         title: getTreeLabel(state, tending),
         onOpen: () => onPray(tending)
+      };
+    }
+    // 通知の代わりの戻り口。はじめの数日だけ、一度だけ
+    if (isNative() && !isWidgetAsked && days >= 2 && days <= 7) {
+      return {
+        picture: 'torii-1',
+        lead: '季節の名と、この境内を',
+        title: 'ホーム画面にも置く',
+        onOpen: () => {
+          saveToLocalStorage(STORAGE_KEYS.WIDGET_ASKED, true);
+          setIsWidgetAsked(true);
+          pinWidget().then(isSupported => setIsWidgetOpen(!isSupported), () => setIsWidgetOpen(true));
+        }
       };
     }
     // 祈りか参拝をはじめた人に、一度だけ決めてもらう
@@ -598,7 +641,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
       };
     }
     // もうすぐ届く、手を合わせた日の贈り物
-    const days = countPrayedDays(state);
     const gift = getNextPrayerGift(days);
     if (gift && gift.days - days <= 3 && !hasPrayedOn(state, time)) {
       return { picture: gift.part, lead: `あと${gift.days - days}日手を合わせると`, title: getPart(gift.part).name, onOpen: () => onPray() };
@@ -759,16 +801,22 @@ const MyShrine: React.FC<MyShrineProps> = ({
           <span>{festival?.name ?? kou.name}</span>
           <small>{festival?.reading ?? kou.reading}</small>
         </button>
-        {countRewardedShrines(state) > 0 && (
-          <button type="button" className="my-shrine-islands" onClick={() => visitIsland((listOpenIslands(state).pop() ?? (ISLANDS[0] as Island)).id)}>
-            <PartThumb id={toIslandPicture('hana')} size={40} />
-            小島
+        <div className="my-shrine-places">
+          {countRewardedShrines(state) > 0 && (
+            <button type="button" className="my-shrine-islands" onClick={() => visitIsland((listOpenIslands(state).pop() ?? (ISLANDS[0] as Island)).id)}>
+              <PartThumb id={toIslandPicture('hana')} size={40} />
+              小島
+            </button>
+          )}
+          <button type="button" className="my-shrine-islands" onClick={onOpenVows}>
+            <PartThumb id="ema-1" size={40} />
+            絵馬
           </button>
-        )}
-        <button type="button" className={`my-shrine-islands ${newRoomItems.length ? 'new' : ''}`} onClick={() => onOpenRoom(true)}>
-          <PartThumb id={toRoomPicture('candle')} size={40} />
-          社の中
-        </button>
+          <button type="button" className={`my-shrine-islands ${newRoomItems.length ? 'new' : ''}`} onClick={() => onOpenRoom(true)}>
+            <PartThumb id={toRoomPicture('candle')} size={40} />
+            社の中
+          </button>
+        </div>
       </div>
       </>
       )}
@@ -845,7 +893,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
             <PartThumb id={toFindId(shownTrace.guestId)} size={52} />
             <p>
               <b>{getFind(shownTrace.guestId).name}</b>
-              {formatTurn(shownTrace.at)}、{nameOf(shownTrace.partId)}のそばに残されていました
+              {formatTurn(shownTrace.at)}、{shownTrace.partId ? `${nameOf(shownTrace.partId)}のそば` : '社殿の前'}に残されていました
             </p>
             <button
               type="button"
@@ -918,7 +966,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ) : isTight && (isAway || isGoalShown) ? null : (
           <div className="my-shrine-actions">
             <button type="button" className="button button-primary" onClick={() => onPray()}>
-              {isResting ? '偲んで手を合わせる' : '祈って木を育てる'}
+              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、祈る' : '祈って木を育てる'}
             </button>
             {!isResting && (
               <button type="button" className="button" onClick={onExplore}>
@@ -1033,6 +1081,16 @@ const MyShrine: React.FC<MyShrineProps> = ({
         />
       )}
 
+      {isOmikujiOpen && <OmikujiModal game={game} onClose={() => setIsOmikujiOpen(false)} />}
+      {isWidgetOpen && (
+        <Modal title="ホーム画面に置く" onClose={() => setIsWidgetOpen(false)}>
+          <div className="modal-form">
+            <h2>ホーム画面に置く</h2>
+            <p>{WIDGET_GUIDE}。今の季節の名と、この境内の景色が出ます。</p>
+            <p>参拝帳の「設定」からも、いつでも見られます。</p>
+          </div>
+        </Modal>
+      )}
       {isSlipsOpen && <OmikujiBook state={state} onClose={() => setIsSlipsOpen(false)} />}
 
       {openedPhoto && (

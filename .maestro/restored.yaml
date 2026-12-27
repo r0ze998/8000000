@@ -6,7 +6,7 @@ appId: app.yaoyorozu.shrine
 - extendedWaitUntil:
     visible: "参拝帳"
     timeout: 180000
-- assertNotVisible: "神社をひらく"
+- assertNotVisible: "ゆっくり押さえて、息をひとつ"
 - tapOn: "参拝帳"
 # 参拝の記録は、贈り物の一覧より下にある
 - scrollUntilVisible:

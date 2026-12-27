@@ -41,7 +41,7 @@
 
 .guest-book small {
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .guest-book li b {
@@ -65,7 +65,7 @@
   border-radius: 10px;
   background: var(--gold);
   color: #2b1d08;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   white-space: nowrap;
 }
@@ -83,7 +83,7 @@
   padding: 0 12px;
   border-radius: 18px;
   background: var(--surface);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -120,7 +120,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .guest-book li:not(.met) .guest-book-find .part-thumb {
@@ -168,7 +168,7 @@
   display: block;
   margin-top: 8px;
   color: inherit;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
 }
 

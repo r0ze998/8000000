@@ -129,7 +129,12 @@ const AvatarModal: React.FC<AvatarModalProps> = ({ game, onExplore, onClose }) =
                         className={owned.has(item.id) ? '' : 'away'}
                         aria-pressed={current === item.id}
                         aria-label={owned.has(item.id) ? item.name : `${item.name}を試着。${describeSource(item)}`}
-                        onClick={() => wear(item.id)}
+                        onClick={event => {
+                          const button = event.currentTarget;
+                          wear(item.id);
+                          // 下の欄が広がったあとで、押した装いを見える所へ戻す
+                          requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+                        }}
                       >
                         <PartThumb id={`wear-${item.id}`} size={62} />
                         <span>{item.name}</span>

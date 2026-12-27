@@ -92,7 +92,8 @@ export const RingDisc: React.FC<TreeRingsProps & { onSelect?: (index: number) =>
           />
         );
       })}
-      {chosen && <path className="chosen" d={trace((chosen.from + chosen.to) / 2, phase)} strokeWidth={Math.max(2.4, chosen.to - chosen.from)} />}
+      {/* 太さは、輪の少ない木でも切り口を塗りつぶさないところまで */}
+      {chosen && <path className="chosen" d={trace((chosen.from + chosen.to) / 2, phase)} strokeWidth={Math.min(5, Math.max(2.4, chosen.to - chosen.from))} />}
     </svg>
   );
 };

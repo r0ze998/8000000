@@ -102,7 +102,7 @@ export const createInitialState = (): GameState => ({
   avatar: null,
   customShrines: [],
   activePrayer: null,
-  settings: { sound: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false }, showAvatar: true }
+  settings: { sound: true, haptics: true, sky: 'auto', manner: 'auto', ownManner: { bows: 2, claps: 2, lastBows: 1, isHushed: false }, showAvatar: true }
 });
 
 // =============================================================================
@@ -487,6 +487,19 @@ export const completeRitual = (state: GameState, ritual: Ritual) => {
     getRitualTree(state, ritual),
     hasPrayedOn(state, startedAt) ? duration : Math.max(RITUAL_SECONDS, duration)
   );
+};
+
+/** はじめのひと呼吸で、祠のまわりに現れるもの。物は社から続くマスにしか置けないので、敷石の先に鳥居が立つ */
+const FOUNDING_PARTS = [['path-1', 0, 1], ['torii-1', 0, 2]] as const;
+const FOUNDING_TREE = { x: 1, y: 0 } as const;
+
+/** 神社をひらく。はじめのひと呼吸を最初の祈りとして記録し、鳥居と1本目の木を境内に置く。placed は現れる順 */
+export const foundShrine = (state: GameState, startedAt: number, duration: number): { state: GameState; treeId: TreeId } | null => {
+  const prayed = completeRitual(state, { prayerType: PRAYER_TYPES[0]?.id ?? '', question: '', word: '', startedAt, duration, breaths: BREATHS.usual });
+  const treeId = prayed?.reward.tree?.id;
+  if (!prayed || !treeId) return null;
+  const withTorii = FOUNDING_PARTS.reduce((next, [partId, x, y]) => placePart(next, partId, x, y), prayed.state);
+  return { state: placePart(withTorii, treeId, FOUNDING_TREE.x, FOUNDING_TREE.y), treeId };
 };
 
 /** 静かな祈りを終える。閉じている間に終わった祈りは、終わった時刻の記録にする */

@@ -75,7 +75,7 @@
   border-radius: 10px;
   background: var(--accent);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .koyomi-date button {
@@ -92,7 +92,7 @@
   border-radius: 12px;
   background: var(--gold);
   color: #33240a;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -166,7 +166,7 @@
 .koyomi small {
   flex: none;
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .koyomi-coming li {

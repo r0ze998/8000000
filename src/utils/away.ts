@@ -110,13 +110,10 @@ const leaveTraces = (state: GameState, sightings: Sighting[]): Trace[] => {
     .filter(({ id, at }) => !state.finds[id] || hash(`${at}/${id}/trace`) % REPEAT_ODDS === 0)
     .sort((a, b) => rank(a) - rank(b) || b.at - a.at)
     .slice(0, Math.max(0, MAX_TRACES - state.away.traces.length))
-    .map(({ id, at, x, y }) => ({
-      guestId: id,
-      at,
-      x,
-      y,
-      partId: state.placed.find(item => item.x === x && item.y === y)?.partId ?? 'path-1'
-    }));
+    .map(({ id, at, x, y }) => {
+      const partId = state.placed.find(item => item.x === x && item.y === y)?.partId;
+      return { guestId: id, at, x, y, ...(partId && { partId }) };
+    });
 };
 
 /** 境内を開いたときに呼ぶ。留守の間に来た相手の、跡と写真を残す */

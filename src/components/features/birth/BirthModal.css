@@ -18,7 +18,7 @@
 
 .birth-note {
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
 }
 
@@ -142,14 +142,14 @@
 
 .birth-card dt {
   color: var(--mark);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .birth-card dd {
   display: grid;
   justify-items: center;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .birth-card dd > * {

@@ -3,7 +3,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import { STORAGE_KEYS } from '../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
-import { restoreFromDevice } from './native';
+import { canVibrate, restoreFromDevice, setHaptics, tapFirmly, touchSoftly } from './native';
 import { loadReminderHour, notifyPrayerEnd, setReminderHour, syncReminder } from './reminders';
 
 jest.mock('@capacitor/preferences', () => ({ Preferences: { get: jest.fn(), set: jest.fn() } }));
@@ -99,4 +99,32 @@ test('祈りの途中でやめたら、終わりのお知らせを取り消す',
   stop();
   await flush();
   expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id: 1 }] });
+});
+
+describe('振動', () => {
+  const vibrate = jest.fn();
+  beforeEach(() => {
+    vibrate.mockClear();
+    jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: true }, configurable: true });
+    setHaptics(true);
+  });
+
+  test('できるブラウザでは軽く震え、設定で切れる', () => {
+    expect(canVibrate()).toBe(true);
+    tapFirmly();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    setHaptics(false);
+    tapFirmly();
+    touchSoftly();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+
+  test('まだ画面に触れていないときは震えない', () => {
+    Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false }, configurable: true });
+    touchSoftly();
+    expect(vibrate).not.toHaveBeenCalled();
+  });
 });

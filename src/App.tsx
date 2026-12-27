@@ -13,7 +13,7 @@ import {
   Profile,
   Ritual,
   VisitScene,
-  Welcome,
+  Founding,
   Worship
 } from './components';
 import ArrivalGuide, { ArrivalStep } from './components/features/worship/ArrivalGuide';
@@ -38,9 +38,9 @@ import { ArrivalReading } from './types/ledger';
 // Utils
 import { loadFromLocalStorage, saveToLocalStorage } from './utils';
 import { getArrival } from './utils/arrival';
-import { markBackedUp } from './utils/backup';
+import { Backup, markBackedUp } from './utils/backup';
 import { askToKeepRecords, mayLoseRecords } from './utils/deviceUtils';
-import { hideSplash, listenBack, resetBars, setBarsForSky, tapForReward, tapLightly } from './utils/native';
+import { hideSplash, listenBack, resetBars, setBarsForSky, setHaptics, tapForReward, tapLightly } from './utils/native';
 import { notifyPrayerEnd, syncReminder } from './utils/reminders';
 import { getOwnFestival } from './utils/birth';
 import { getMoonPhase } from './utils/koyomi';
@@ -153,6 +153,8 @@ const App: React.FC = () => {
     window.addEventListener('pagehide', resetBars);
     return () => window.removeEventListener('pagehide', resetBars);
   }, []);
+
+  useEffect(() => setHaptics(state.settings.haptics), [state.settings.haptics]);
 
   // 忌中のあいだは、毎日のお知らせも休む
   useEffect(() => syncReminder(isResting), [isResting]);
@@ -300,16 +302,18 @@ const App: React.FC = () => {
     return (
       <div className="app" data-sky={sky}>
         <Backdrop moon={moon} />
-        <Welcome
+        <Founding
+          state={state}
           sky={sky}
           season={season}
-          onStart={name => {
+          onDone={({ name, avatar, startedAt, duration }) => {
             updateShrineName(name);
+            game.found(startedAt, duration, avatar);
             completeOnboarding();
-            closeKeepNotice();
             askToKeepRecords();
           }}
-          onRestore={backup => {
+          onReadGuide={closeKeepNotice}
+          onRestore={(backup: Backup) => {
             const restored = game.restore(backup.game, backup.ledger);
             if (!restored) return false;
             markBackedUp(restored);

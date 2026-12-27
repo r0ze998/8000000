@@ -60,6 +60,29 @@
   text-align: left;
 }
 
+.chronicle-month li.shared {
+  position: relative;
+}
+
+.chronicle-month li.shared > button:first-child {
+  padding-right: 56px;
+}
+
+.chronicle-month li > .chronicle-share {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  grid-template-columns: none;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--surface-sub);
+  transform: translateY(-50%);
+}
+
 .chronicle-month li > button:hover {
   background: var(--field);
 }
@@ -76,7 +99,7 @@
 }
 
 .chronicle-day small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .chronicle-text {
@@ -89,7 +112,7 @@
 
 .chronicle-text small {
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .chronicle-word {
