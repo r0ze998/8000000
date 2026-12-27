@@ -673,45 +673,6 @@ html:not(.js) .track { display: none; }
   font-weight: 700;
 }
 
-/* ---- 前にブラウザで遊んでいた人へ ---- */
-
-.records {
-  padding: calc(18px + env(safe-area-inset-top)) 24px 20px;
-  background: #17234a;
-  color: #fff;
-  font-size: 16px;
-}
-
-.records[hidden] {
-  display: none;
-}
-
-.records div {
-  max-width: 760px;
-  margin: 0 auto;
-}
-
-.records h2 {
-  font-size: 22px;
-}
-
-.records button {
-  min-height: 48px;
-  margin-top: 14px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--red);
-  color: #fff;
-  font: 700 16px/1 inherit;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.records [role='status']:not(:empty) {
-  margin-top: 10px;
-}
-
 @media (min-width: 900px) {
   body {
     font-size: 18px;
