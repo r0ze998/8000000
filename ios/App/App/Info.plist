@@ -39,6 +39,8 @@
 	<string>境内の写真を、写真アプリに保存するために使います。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>神社に着いたことの確認と、近くの神社を探すために使います。位置は保存せず、外にも送りません。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>神社に着いたことの確認と、近くの神社を探すために使います。位置は保存せず、外にも送りません。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

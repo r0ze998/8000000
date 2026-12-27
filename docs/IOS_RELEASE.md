@@ -39,6 +39,16 @@
 
 GitHub の Actions → **TestFlight** → Run workflow。`.github/workflows/testflight.yml` が、テスト、組み立て、署名、送信まで行う。審査には出さない。版の番号（`MARKETING_VERSION`）は手で上げ、組み立ての番号には実行の番号が付く。
 
+Mac から送るときは、この枝を最新にしてから次を行い、Xcode（26以上）で Archive → Distribute App → App Store Connect と進む。
+
+```bash
+npm ci && npm run build && npx cap sync ios
+```
+
+一度送った番号は使えない。送り直すときは、`MARKETING_VERSION` と `CURRENT_PROJECT_VERSION` を、アプリとウィジェットの両方で上げる。
+
+`Info.plist` に `NSLocationAlwaysAndWhenInUseUsageDescription` を置くのは、位置の部品の中に、裏で位置を取る機能が含まれているため。無いと送ったあとに警告（ITMS-90683）が届く（[Capacitor の説明](https://capacitorjs.com/docs/apis/geolocation)）。アプリが求めるのは「使用中のみ」の許可だけで、裏では位置を使わない。`UIBackgroundModes` は足さない。
+
 | 方法 | 見送った理由、選んだ理由 |
 | --- | --- |
 | [fastlane](https://github.com/fastlane/fastlane) | 広く使われるが、Ruby の部品が増え、証明書をしまう別の置き場所も要る |
@@ -88,7 +98,7 @@ HOW TO TEST A SHRINE VISIT WITHOUT BEING IN JAPAN:
 2. Open the 参拝 (Visit) tab, search for 明治神宮 and select it.
 3. Tap 着きました (I have arrived) > お参りに行く > お参りを終えました.
 
-The app is not a repackaged website. All 3D scenes and the shrine directory are bundled and work offline; only map tiles and the optional backup use the network. It uses location for on-site check-in, local notifications, haptics, the share sheet and a Home Screen widget.
+The app is not a repackaged website. All 3D scenes and the shrine directory are bundled and work offline; only map tiles and the optional backup use the network. It uses location for on-site check-in only while the app is in use (never in the background), local notifications, haptics, the share sheet and a Home Screen widget.
 
 There are no ads, no tracking and no purchases in this version. The free fortune slip (おみくじ) sometimes includes a decorative item; its rates are shown in the app, and it cannot be bought.
 
