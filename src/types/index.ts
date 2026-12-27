@@ -193,6 +193,8 @@ export interface Shrine {
   };
   /** 自分で地図に加えた神社 */
   isCustom?: boolean;
+  /** 地図の印で確かめた結果。none は印が無く、waiting はまだ確かめていない。確かめる仕組みができる前に加えたものには無い */
+  check?: 'found' | 'none' | 'waiting';
 }
 
 /** 屋根。H 檜皮や柿、K 茅、M 緑青の銅板、C 若い銅板、T 瓦、B 青緑の瓦、R 赤い屋根、P 赤銅 */
@@ -239,6 +241,8 @@ export interface VisitRecord {
   timestamp: number;
   /** 心に留めた時刻。留めていた社に参拝したときだけ */
   wishedAt?: number;
+  /** 地図の印で確かめられなかった神社。帳面に残すだけで、授かりものの数には入れない */
+  isRecordOnly?: true;
   /** 参拝したあとに尋ねた問いと、残した言葉 */
   question?: string;
   word?: string;

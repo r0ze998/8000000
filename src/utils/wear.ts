@@ -2,17 +2,16 @@
 
 import { DEFAULT_AVATAR } from '../constants/avatar';
 import { findGoen } from '../constants/goen';
-import { isMemorialShrine } from '../constants/memorialShrines';
 import { findGoenWear, getWear, isInPeriod, isTailorable, SLOTS, THREADS_PER_WEAR, WEAR } from '../constants/wear';
 import { Avatar, GameState, VisitRecord, Wear, WearId } from '../types';
 import { EntitlementSnapshot } from '../types/billing';
 import { hasEntitlement, loadSnapshot } from './billing';
-import { countPrayedDays } from './shrineGame';
+import { countPrayedDays, isRewarded } from './shrineGame';
 
 /** ご縁をはじめて結んだ社。装いごとに1つ */
 export const listGrantedWear = (visits: VisitRecord[]): Map<WearId, VisitRecord> => {
   const granted = new Map<WearId, VisitRecord>();
-  visits.forEach(visit => {
+  visits.filter(isRewarded).forEach(visit => {
     const goen = findGoen(visit.shrineName);
     const item = goen && findGoenWear(goen.id);
     if (item && !granted.has(item.id)) granted.set(item.id, visit);
@@ -29,8 +28,8 @@ export const listOwnedWear = (
   return new Set(WEAR.filter(({ id, from }) => ('pack' in from ? tailored.includes(id) || hasEntitlement(snapshot, `pack:${from.pack}`, now) : granted.has(id))).map(({ id }) => id));
 };
 
-/** いま手もとにある糸。手を合わせた日の通算から、使った分を引く。期限はなく、休んでも減らない。慰霊の参拝では届かない */
-export const countThreads = (state: GameState): number => Math.max(0, countPrayedDays({ ...state, visits: state.visits.filter(({ shrineName }) => !isMemorialShrine(shrineName)) }) - state.tailored.length * THREADS_PER_WEAR);
+/** いま手もとにある糸。手を合わせた日の通算から、使った分を引く。期限はなく、休んでも減らない。慰霊の参拝と、記録だけの参拝では届かない */
+export const countThreads = (state: GameState): number => Math.max(0, countPrayedDays({ ...state, visits: state.visits.filter(isRewarded) }) - state.tailored.length * THREADS_PER_WEAR);
 
 /** まだ手もとに無く、糸で仕立てられる装い */
 export const listTailorable = (state: GameState, snapshot: EntitlementSnapshot | null, now: number = Date.now()): WearId[] => {

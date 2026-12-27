@@ -75,8 +75,9 @@ const isVisit = (value: unknown): value is VisitRecord =>
 const cleanCount = (value: unknown, key: keyof typeof OWN_LIMITS): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(OWN_LIMITS[key], Math.round(value))) : DEFAULT_OWN[key];
 
-const cleanVisit = ({ question, word, ...visit }: VisitRecord): VisitRecord => ({
+const cleanVisit = ({ question, word, isRecordOnly, ...visit }: VisitRecord): VisitRecord => ({
   ...visit,
+  ...(isRecordOnly === true && { isRecordOnly }),
   ...(isText(word) && word.length > 0 && { ...(isText(question) && { question }), word: word.slice(0, WORD_LENGTH) })
 });
 
@@ -238,6 +239,12 @@ const isShrine = (value: unknown): value is Shrine =>
   Math.abs(value.location.lng) <= 180 &&
   isText(value.location.address);
 
+/** 知らない結果は、まだ確かめていないものとして扱う */
+const cleanShrine = ({ check, ...shrine }: Shrine): Shrine => ({
+  ...shrine,
+  ...(check !== undefined && { check: check === 'found' || check === 'none' ? check : 'waiting' })
+});
+
 /** 形の合わない項目だけを落とす。全体の形が違えば null */
 export const parseGameState = (value: unknown): GameState | null => {
   if (!isObject(value) || value.version !== 1) return null;
@@ -293,7 +300,7 @@ export const parseGameState = (value: unknown): GameState | null => {
     mourning: cleanMourning(value.mourning),
     festivalDay: isMonthDay(value.festivalDay) ? { month: value.festivalDay.month, date: value.festivalDay.date } : null,
     renewedAt: typeof value.renewedAt === 'number' && Number.isFinite(value.renewedAt) ? value.renewedAt : null,
-    customShrines: list(value.customShrines).filter(isShrine),
+    customShrines: list(value.customShrines).filter(isShrine).map(cleanShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
     ujigami: isUjigami(value.ujigami)
       ? {

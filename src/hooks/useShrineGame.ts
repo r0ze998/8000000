@@ -10,7 +10,6 @@ import { getStarYear, hasNewTurn } from '../utils/birth';
 import { meetGuests } from '../utils/guests';
 import * as islands from '../utils/islands';
 import { clearLedger, noteInLedger, restoreLedger } from '../utils/ledgerStore';
-import { isMemorialShrine } from '../constants/memorialShrines';
 import * as room from '../utils/room';
 import * as rules from '../utils/shrineGame';
 import { loadSnapshot } from '../utils/billing';
@@ -129,9 +128,9 @@ export function useShrineGame() {
         if (!arrival) return null;
         const { shrineId, shrineName, address, at, distanceM, accuracyM } = arrival;
         const visited = rules.recordVisit(leaveArrival(current()), { id: shrineId, name: shrineName, location: { address } }, at);
-        // 慰霊の神社では何も授からない
-        const result = isMemorialShrine(shrineName) ? visited : withArrivals(visited);
-        const visit = result?.state.visits[result.state.visits.length - 1];
+        const visit = visited?.state.visits[visited.state.visits.length - 1];
+        // 慰霊の神社と、記録だけの神社では、何も授からない
+        const result = visit && rules.isRewarded(visit) ? withArrivals(visited) : visited;
         if (result && visit) commit(result.state, { arrival: { visitId: visit.id, reading: { distanceM, accuracyM } } });
         return result;
       },
@@ -150,6 +149,8 @@ export function useShrineGame() {
       keepOmikuji: () => commit(rules.keepOmikuji(current())),
       addShrine: (shrine: Shrine) =>
         commit({ ...current(), customShrines: [...current().customShrines, shrine] }),
+      checkShrine: (id: string, mark: { lat: number; lng: number } | null) => commit(rules.checkShrine(current(), id, mark)),
+      settleVisits: (id: string) => commitResult(withArrivals(rules.settleVisits(current(), id))),
       updateSettings: (settings: Partial<GameSettings>) =>
         commit({ ...current(), settings: { ...current().settings, ...settings } }),
       /** 書き出したファイルの中身で置き換える。読めなければ null */

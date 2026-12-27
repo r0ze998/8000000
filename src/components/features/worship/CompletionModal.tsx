@@ -226,7 +226,12 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           )}
           {reward.wear && game.state.settings.showAvatar && <WearNote id={reward.wear} game={game} />}
           {reward.thread && game.state.settings.showAvatar && <ThreadNote game={game} onOpen={onOpenAvatar} />}
-          {!firstPart && <p className="completion-lead">参拝帳に記録しました</p>}
+          {!firstPart && (
+            <p className="completion-lead">
+              参拝帳に記録しました
+              {visit?.isRecordOnly && !isMemorialShrine(visit.shrineName) && <small>地図の印で確かめられていないので、授かりものはありません</small>}
+            </p>
+          )}
           {firstPart && getNextLandStage(game.state.culturalCapital) && (
             <p className="completion-lead">杜の育ち +{reward.culturalCapital}</p>
           )}

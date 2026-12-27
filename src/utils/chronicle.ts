@@ -2,10 +2,9 @@
 
 import { findGoen, getGoenLevel, toGoenPart } from '../constants/goen';
 import { ISLANDS } from '../constants/islands';
-import { isMemorialShrine } from '../constants/memorialShrines';
 import { getTreeStage, parseTree, TREE_STAGES } from '../constants/trees';
 import { GameState, GoenPartId, GuestId, IslandId, PrayerRecord, TreeId, VisitRecord } from '../types';
-import { dayKey } from './shrineGame';
+import { dayKey, isRewarded } from './shrineGame';
 
 export type ChronicleEntry = { id: string; timestamp: number } & (
   /** isNew は、その木を植えた祈り */
@@ -45,7 +44,7 @@ export const getChronicle = (state: GameState): ChronicleEntry[] => {
   trees.forEach((prayers, treeId) => listPromotions(prayers, treeId).forEach(entry => entries.push(entry)));
 
   const seen = new Set<string>();
-  let rewarded = 0;
+  const counted = new Set<string>();
   const goen = new Map<string, number>();
   [...state.visits]
     .sort((a, b) => a.timestamp - b.timestamp)
@@ -54,12 +53,11 @@ export const getChronicle = (state: GameState): ChronicleEntry[] => {
       const isFirst = !seen.has(shrineId);
       seen.add(shrineId);
       entries.push({ id, timestamp, kind: 'visit', visit, count: isFirst ? seen.size : 0 });
-      if (isFirst && !isMemorialShrine(shrineName)) {
-        rewarded += 1;
-        const island = ISLANDS.find(item => item.shrines === rewarded);
-        if (island) entries.push({ id: `${id}-island`, timestamp, kind: 'island', islandId: island.id });
-      }
-      const kin = isFirst ? findGoen(shrineName) : null;
+      if (!isRewarded(visit) || counted.has(shrineId)) return;
+      counted.add(shrineId);
+      const island = ISLANDS.find(item => item.shrines === counted.size);
+      if (island) entries.push({ id: `${id}-island`, timestamp, kind: 'island', islandId: island.id });
+      const kin = findGoen(shrineName);
       if (!kin) return;
       const count = (goen.get(kin.id) ?? 0) + 1;
       goen.set(kin.id, count);
