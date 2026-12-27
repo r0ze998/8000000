@@ -106,6 +106,9 @@ interface MyShrineProps {
   waiting: Arrival | null;
   /** お参りの案内に戻る */
   onReturn: () => void;
+  /** ボタンを消して、島だけを眺めている */
+  isViewing: boolean;
+  onView: (isOn: boolean) => void;
 }
 
 /** アプリを開いて、はじめて境内を見せるまで false。画面を行き来するたびには寄らない */
@@ -164,7 +167,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
   onOpenChronicle,
   onOpenVows,
   waiting,
-  onReturn
+  onReturn,
+  isViewing,
+  onView
 }) => {
   const { state } = game;
   const findCell = (id: PartId | null): Cell | null => {
@@ -358,7 +363,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
     hung: { 'ema-1': state.vows.length, 'musubi-1': state.tiedSlips },
     sky,
     season,
-    inset: isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : islandId ? { top: 72, bottom: isShort ? 246 : 322, left: 0, right: 0 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
+    isViewing,
+    inset: isViewing ? { top: 24, bottom: 24, left: 0, right: 0 } : isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : islandId ? { top: 72, bottom: isShort ? 246 : 322, left: 0, right: 0 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
     openCells,
     focusCell,
     kou: kou.index,
@@ -391,7 +397,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
       onOpenRoom(true);
     },
     isPaused: isRoomOpen,
-    onCellTap: handleCellTap,
+    // 眺めている間は、触れても何も選ばない
+    onCellTap: isViewing ? undefined : handleCellTap,
     guests,
     focusGuest: shownGuest?.id ?? null,
     traces,
@@ -405,7 +412,18 @@ const MyShrine: React.FC<MyShrineProps> = ({
     onAvatarAct: setAct
   });
 
+  const toggleView = () => {
+    visitIsland(null);
+    onView(!isViewing);
+    // 押したボタンは消えるので、キーボードの居場所を境内へ移す
+    containerRef.current?.focus({ preventScroll: true });
+  };
+
   const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (isViewing) {
+      if (event.key === 'Escape') toggleView();
+      return;
+    }
     if (islandId) {
       if (event.key === 'Escape') visitIsland(null);
       return;
@@ -703,7 +721,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const isGoalShown = !isAway && goal && (!isTight || isIdle) && (goal.isPinned || !isTight);
 
   // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
-  const isMemoryShown = Boolean(isGoalShown && goal?.isMemory);
+  const isMemoryShown = Boolean(isGoalShown && goal?.isMemory && !isViewing);
   const { noteMemory } = game;
   useEffect(() => {
     if (isMemoryShown) noteMemory(false);
@@ -716,7 +734,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ref={containerRef}
         className="my-shrine-scene"
         role="application"
-        aria-label="境内。矢印キーでマスを選び、Enterで部品を置く"
+        aria-label={isViewing ? '境内を眺めています。Escで戻る' : '境内。矢印キーでマスを選び、Enterで部品を置く'}
         tabIndex={0}
         onKeyDown={handleKeyDown}
       />
@@ -727,14 +745,26 @@ const MyShrine: React.FC<MyShrineProps> = ({
         </p>
       )}
 
-      <button
-        type="button"
-        className={`my-shrine-name ${shrineName.length > 6 ? 'long' : ''}`}
-        onClick={onRename}
-        aria-label={`${shrineName}。名前を変える`}
-      >
-        {shrineName}
-      </button>
+      {isViewing && (
+        <button type="button" className="my-shrine-unview" onClick={toggleView} aria-label="ボタンのある画面に戻る">
+          <Icon name="eyeOff" size={22} />
+        </button>
+      )}
+
+      <div className={`my-shrine-tools ${isViewing ? 'hidden' : ''}`}>
+      <div className="my-shrine-head">
+        <button
+          type="button"
+          className={`my-shrine-name ${shrineName.length > 6 ? 'long' : ''}`}
+          onClick={onRename}
+          aria-label={`${shrineName}。名前を変える`}
+        >
+          {shrineName}
+        </button>
+        <button type="button" className="my-shrine-view" onClick={toggleView} aria-label="島だけを眺める">
+          <Icon name="eye" size={22} />
+        </button>
+      </div>
 
       {islandId ? (
         <button type="button" className="island-leave" onClick={() => visitIsland(null)}>
@@ -1047,6 +1077,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
           </>
         )}
       </section>
+      </div>
 
       {isRoomOpen && (
         <RoomView

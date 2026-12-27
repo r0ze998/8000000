@@ -2,7 +2,7 @@
 // Application Constants
 // =============================================================================
 
-export const APP_VERSION = '3.21.0';
+export const APP_VERSION = '3.22.0';
 
 // Prayer durations (in seconds)
 export const PRAYER_DURATIONS = [
@@ -37,6 +37,8 @@ export const STORAGE_KEYS = {
   OMIKUJI_SEEN: 'omikujiSeen',
   /** ホーム画面に置く案内を、もう見た */
   WIDGET_ASKED: 'widgetAsked',
+  /** 境内を、ボタンのない島だけの画面で開く */
+  VIEWING: 'islandViewing',
   /** 最後に控えを書き出した時点 */
   BACKUP: 'shrineBackup',
   /** iPhone で記録を残す案内を閉じた */

@@ -150,6 +150,13 @@ const App: React.FC = () => {
   // 着いた直後は now のほうが古いことがあるので、いまの時刻で見る
   const waiting = getArrival(state, Date.now());
 
+  /** 島だけを眺めている。お参りの途中は、記録しそこねないよう、いつもの画面で開く */
+  const [isViewing, setIsViewing] = useState<boolean>(() => !waiting && loadFromLocalStorage(STORAGE_KEYS.VIEWING, false));
+  const isWaiting = Boolean(waiting);
+  useEffect(() => {
+    if (isWaiting) setIsViewing(false);
+  }, [isWaiting]);
+
   // 時刻に合わせて空を変える
   useEffect(() => {
     const update = () => {
@@ -194,8 +201,19 @@ const App: React.FC = () => {
     setIsAvatarOpen(false);
     setFocusShrineId(null);
     setPrayTree(null);
+    setIsViewing(false);
     setActiveTab(tab);
   }, []);
+
+  /** 選んだほうを覚えておき、次もその画面で開く */
+  const view = useCallback(
+    (isOn: boolean) => {
+      if (isOn) openTab('myshrine');
+      setIsViewing(isOn);
+      saveToLocalStorage(STORAGE_KEYS.VIEWING, isOn);
+    },
+    [openTab]
+  );
 
   const openProfile = useCallback(
     (view: ProfileView) => {
@@ -251,10 +269,11 @@ const App: React.FC = () => {
   useEffect(
     () =>
       listenBack(() => {
-        if (canGoHome) openTab('myshrine');
-        return canGoHome;
+        if (isViewing) view(false);
+        else if (canGoHome) openTab('myshrine');
+        return isViewing || canGoHome;
       }),
-    [canGoHome, openTab]
+    [isViewing, view, canGoHome, openTab]
   );
 
   // 誘うのは一度だけ。開いたあとは、預かり終えるまで同じ小窓で知らせる
@@ -435,6 +454,8 @@ const App: React.FC = () => {
             onOpenVows={() => setIsVowOpen(true)}
             waiting={waiting}
             onReturn={() => setGuideStep('back')}
+            isViewing={isViewing}
+            onView={view}
           />
         )}
         {activeTab === 'worship' && (
@@ -479,7 +500,7 @@ const App: React.FC = () => {
         )}
       </main>
 
-      <TabNavigation activeTab={activeTab} onTabChange={openTab} />
+      <TabNavigation activeTab={activeTab} isHidden={isViewing} onTabChange={openTab} />
 
       {(game.saveFailed || game.wasBroken) && !isAlertClosed && (
         <div className="app-alert" role="alert">
@@ -494,7 +515,7 @@ const App: React.FC = () => {
         </div>
       )}
 
-      {mayLoseRecords() && !isKeepNoticeClosed && !completion && activeTab === 'myshrine' && (
+      {mayLoseRecords() && !isKeepNoticeClosed && !completion && !isViewing && activeTab === 'myshrine' && (
         <div className="app-alert" role="status">
           <p>
             iPhoneとiPadでは、7日ほど開かないと記録が消えることがあります
@@ -598,11 +619,12 @@ const App: React.FC = () => {
 
 interface TabNavigationProps {
   activeTab: TabType;
+  isHidden: boolean;
   onTabChange: (tab: TabType) => void;
 }
 
-const TabNavigation = React.memo<TabNavigationProps>(({ activeTab, onTabChange }) => (
-  <nav className="tab-navigation" aria-label="画面の切り替え">
+const TabNavigation = React.memo<TabNavigationProps>(({ activeTab, isHidden, onTabChange }) => (
+  <nav className={`tab-navigation ${isHidden ? 'hidden' : ''}`} aria-label="画面の切り替え">
     {TABS.map(tab => (
       <button
         key={tab.id}

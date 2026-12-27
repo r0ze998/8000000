@@ -140,6 +140,13 @@
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   color: var(--surface-sub);
+  transition: opacity 0.4s, visibility 0.4s;
+}
+
+/* 島だけを眺めている間 */
+.tab-navigation.hidden {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .tab-button {
