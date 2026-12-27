@@ -504,6 +504,11 @@
 
 - **島が育つ物語**: 画面を送ると、同じ島が更地から社、木、境内、秋、雪の夜へ変わり、空は朝から夜へ移る。絵は、本物の部品をアプリと同じ仕組みで描き、同じ向きから写した7枚
 - **やり方**: 絵を画面に留め、文の位置で切り替える。[scrollama](https://github.com/russellsamora/scrollama)（MIT）と同じ考え方で、`IntersectionObserver` だけで書いた。[GSAP](https://github.com/greensock/GSAP) は、絵の入れ替えだけには大きい
+- **外の写真**: 島の絵だけでは、本当に神社へ行くアプリだと伝わらない。物語のすぐ下で、神社の写真にアプリの画面を重ねる。写真は [WordPress の写真集](https://wordpress.org/photos/license/)の CC0（権利放棄）のもの。切り抜きと色合わせだけをした
+  - `photo-torii`: [57769d0b2f](https://wordpress.org/photos/photo/57769d0b2f/)（ikt3）
+  - `photo-yashiro`: [900663d700](https://wordpress.org/photos/photo/900663d700/)（atsuo0475watanabe）
+  - `photo-michi`: [78669d0b5d](https://wordpress.org/photos/photo/78669d0b5d/)（maepon）
+  - CC0 は撮った人の権利の話で、神社の許可までは確かめられない。社名が写る所は切り、関係が無いことを書く。申し出があれば外す。許可をもらって撮った写真ができたら、同じ名前で差し替える
 - 動きを減らす設定では、降るものを描かず、すぐに切り替える。JavaScript が動かなくても文は読める
 - 画面の絵は、育った見本の記録を入れて本物のアプリを撮った。店の印とリンクは、店に並んでから載せる
 - 前にブラウザで遊んでいた人にだけ、記録を書き出す入口を出す。形は `exportBackup` と同じ
