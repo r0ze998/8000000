@@ -8,7 +8,7 @@ const path = require('path');
 
 const PKG = 'app.yaoyorozu.shrine';
 const [apk, out] = process.argv.slice(2);
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' });
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8 });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 let failures = 0;
@@ -315,6 +315,12 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
   check('落ちた記録がない', !crashes.includes(PKG), crashes.split('\n').find(line => line.includes(PKG)) || '');
   const anr = [...adb('logcat', '-d', '-b', 'system', '-s', 'ActivityManager:E').matchAll(/ANR in ([\w.]+)/g)].map(match => match[1]);
   check('固まった記録がない', !anr.includes(PKG), anr.length ? `ほかのアプリ: ${[...new Set(anr)].filter(name => name !== PKG).join('、')}` : '');
+  // 固まった理由と、アプリが終わらされた理由は、写真では分からない。失敗したときは端末の記録も残す
+  if (failures) {
+    fs.writeFileSync(path.join(out, 'logcat.txt'), adb('logcat', '-d', '-b', 'main,system,crash,events'));
+    fs.writeFileSync(path.join(out, 'anr.txt'), adb('shell', 'dumpsys', 'dropbox', '--print', 'data_app_anr'));
+    fs.writeFileSync(path.join(out, 'exit.txt'), adb('shell', 'dumpsys', 'activity', 'exit-info', PKG));
+  }
   await device.close();
   console.log(failures ? `${failures}件の失敗` : 'すべて通りました');
   process.exit(failures ? 1 : 0);

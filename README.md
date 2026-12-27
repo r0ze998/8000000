@@ -119,6 +119,7 @@ Android 版は、試用版もストア用も同じ鍵で署名します。鍵が
 
 ```bash
 node scripts/build-site.js   # site-dist/ に組み立てる
+STORE_PREVIEW=1 node scripts/build-site.js   # ストアの印が入った見本。公開には使わない
 python3 scripts/site-fonts.py   # 文を変えたとき。使う字だけの書体を作り直す
 ```
 
