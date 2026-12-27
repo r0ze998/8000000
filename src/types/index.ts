@@ -195,6 +195,8 @@ export interface Shrine {
   isCustom?: boolean;
   /** 地図の印で確かめた結果。none は印が無く、waiting はまだ確かめていない。確かめる仕組みができる前に加えたものには無い */
   check?: 'found' | 'none' | 'waiting';
+  /** 自分で加えた神社が、大きな神社の境内にあるときの、その神社の番号 */
+  hostId?: string;
 }
 
 /** 屋根。H 檜皮や柿、K 茅、M 緑青の銅板、C 若い銅板、T 瓦、B 青緑の瓦、R 赤い屋根、P 赤銅 */
@@ -243,6 +245,8 @@ export interface VisitRecord {
   wishedAt?: number;
   /** 地図の印で確かめられなかった神社。帳面に残すだけで、授かりものの数には入れない */
   isRecordOnly?: true;
+  /** 大きな神社の境内にある小さな社。ご縁には数え、節目や小島の数には入れない。この区別ができる前の参拝には無い */
+  isInner?: true;
   /** 参拝したあとに尋ねた問いと、残した言葉 */
   question?: string;
   word?: string;

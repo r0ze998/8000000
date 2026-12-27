@@ -28,14 +28,15 @@ export const sanitizeGameState = async (state: GameState, secret: string): Promi
     islands: { shrines: state.islands.shrines, names: {} },
     room: state.room,
     tailored: state.tailored,
-    visits: state.visits.map(({ id, shrineId, shrineName, address, timestamp, wishedAt, isRecordOnly }) => ({
+    visits: state.visits.map(({ id, shrineId, shrineName, address, timestamp, wishedAt, isRecordOnly, isInner }) => ({
       id,
       shrineId,
       shrineName: nameOf(shrineId, shrineName),
       address: isCustomShrine(state, shrineId) ? '' : address,
       timestamp,
       ...(wishedAt && { wishedAt }),
-      ...(isRecordOnly && { isRecordOnly })
+      ...(isRecordOnly && { isRecordOnly }),
+      ...(isInner && { isInner })
     })),
     // 問いも除く。誕生日の問いから、生まれた日が分かるため
     prayers: state.prayers.map(({ id, prayerType, duration, timestamp, treeId }) => ({

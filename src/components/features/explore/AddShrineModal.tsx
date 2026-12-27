@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { findHostAt } from '../../../constants/innerShrines';
 import { Shrine } from '../../../types';
 import { UserLocation } from '../../../utils/geoUtils';
 import { fetchMarks, judgePlace, Verdict } from '../../../utils/marks';
@@ -28,8 +29,17 @@ const AddShrineModal: React.FC<AddShrineModalProps> = ({ location, shrines, onAd
   }, []);
 
   const trimmed = name.trim();
-  const add = ({ lat, lng }: { lat: number; lng: number }, check: Shrine['check']) =>
-    onAdd({ id: `custom_${Date.now()}`, name: trimmed, location: { lat, lng, address: '自分で加えた神社' }, isCustom: true, check });
+  const add = ({ lat, lng }: { lat: number; lng: number }, check: Shrine['check']) => {
+    const hostId = findHostAt({ lat, lng }, shrines);
+    onAdd({
+      id: `custom_${Date.now()}`,
+      name: trimmed,
+      location: { lat, lng, address: '自分で加えた神社' },
+      isCustom: true,
+      check,
+      ...(hostId && { hostId })
+    });
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

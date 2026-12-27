@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { findGoen, getGoenLevel, getNextGoenLevel, Goen, toGoenPart } from '../../../constants/goen';
 import { describeShrine, findGreatShrine, toYashiroId } from '../../../constants/greatShrines';
 import { findEnshrined } from '../../../constants/kami';
+import { findHostId } from '../../../constants/innerShrines';
 import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { getPart } from '../../../constants/shrineParts';
 import { findGoenWear } from '../../../constants/wear';
@@ -18,13 +19,17 @@ import { canBeUjigami, countVisitDays, listVisitWords } from '../../../utils/uji
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import UjigamiModal from '../ujigami/UjigamiModal';
+import InnerTour from './InnerTour';
 import './ShrineDetail.css';
 
 interface ShrineDetailProps {
   shrine: Shrine;
   game: ShrineGame;
+  shrines: Shrine[];
+  visitedIds: Set<string>;
   userLocation: UserLocation | null;
   onClose: () => void;
+  onSelect: (shrine: Shrine) => void;
   onArrived: (shrine: Shrine, reading: ArrivalReading) => void;
   /** 着いたまま記録していない社で、案内に戻る */
   onReturn: () => void;
@@ -38,8 +43,11 @@ const NEAR_DISTANCE = { great: 1500, other: 600 };
 const ShrineDetail: React.FC<ShrineDetailProps> = ({
   shrine,
   game,
+  shrines,
+  visitedIds,
   userLocation,
   onClose,
+  onSelect,
   onArrived,
   onReturn,
   onCheck
@@ -52,6 +60,9 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const isDoneToday = hasVisitedToday(game.state, shrine.id, Date.now());
   const great = findGreatShrine(shrine.id);
   const isMemorial = isMemorialShrine(shrine.name);
+  const hostId = findHostId(shrine);
+  const isInner = hostId !== undefined;
+  const host = isInner ? shrines.find(({ id }) => id === hostId) : undefined;
   const milestone = getNextMilestone(game.state);
   const isRecordOnly = isUnchecked(shrine);
   const goen = isRecordOnly ? null : findGoen(shrine.name);
@@ -68,7 +79,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
     setMessage(null);
     try {
       const location = await requestLocation();
-      const arrival = checkArrival(location, shrine.location);
+      const arrival = checkArrival(location, shrine.location, isInner);
       const distance = getDistance(location, shrine.location);
       if (arrival === 'arrived') {
         // 地図に印が載ったかもしれないので、参拝のたびに確かめ直す
@@ -82,7 +93,9 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
               isNative() ? '。端末の設定で「正確な位置情報」を許可しているかも、確かめてください' : ''
             }`
           : distance <= NEAR_DISTANCE[great ? 'great' : 'other']
-          ? `もう少しです。本殿のほうへ進んで、もう一度押してください（本殿まで約${formatDistance(distance)}）`
+          ? isInner
+            ? `もう少しです。この社のすぐそばまで進んで、もう一度押してください（約${formatDistance(distance)}）`
+            : `もう少しです。本殿のほうへ進んで、もう一度押してください（本殿まで約${formatDistance(distance)}）`
           : `まだ境内から離れています（約${formatDistance(distance)}）。着いたら、もう一度押してください`
       );
     } catch (error) {
@@ -118,6 +131,16 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         </div>
       )}
 
+      {host && (
+        <button type="button" className="shrine-detail-host" onClick={() => onSelect(host)}>
+          <span>
+            <b>{host.name}</b>
+            この社がある、神社を見る
+          </span>
+          <Icon name="chevron" size={20} />
+        </button>
+      )}
+
       {goen && <GoenNote goen={goen} shrines={countGoen(game.state.visits).get(goen.id) ?? 0} isVisited={visits.length > 0} isShort={Boolean(great)} />}
       {newWear && (
         <p className="shrine-detail-wear">
@@ -134,12 +157,14 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         </p>
       )}
 
-      {(lastVisit || (!great && (isMemorial || (!isRecordOnly && milestone)))) && (
+      {(lastVisit || (!great && (isMemorial || (!isRecordOnly && (milestone || isInner))))) && (
         <p className="shrine-detail-gift">
           {lastVisit
             ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）${lastWord ? `。前の言葉は「${lastWord.word}」` : ''}`
             : isMemorial
             ? '参拝帳に記録できます。戦没者を慰霊する神社のため、部品は授からず、境内も広がりません'
+            : isInner
+            ? `はじめての参拝で、小物を1つ授かります。${goen ? 'ご縁にも数えます。' : ''}境内を広げるのは、本社の参拝です`
             : milestone && milestone.shrines === countRewardedShrines(game.state) + 1
             ? `はじめての参拝で「${milestone.parts.map(id => getPart(id).name)[0]}」も授かります`
             : 'はじめての参拝で「鳥居」も授かります'}
@@ -173,6 +198,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
           経路を見る
         </a>
       </div>
+      {!isInner && <InnerTour host={shrine} shrines={shrines} visitedIds={visitedIds} onSelect={onSelect} />}
       {canBeUjigami(shrine.name) && (
         <button type="button" className={`shrine-detail-ujigami ${isUjigami ? 'chosen' : ''}`} onClick={() => setIsUjigamiOpen(true)}>
           <PartThumb id={`kami-${isUjigami && game.state.ujigami ? game.state.ujigami.kamiId : findEnshrined(shrine.id, shrine.name)[0]?.id ?? 'ubusuna'}`} size={52} />

@@ -75,9 +75,10 @@ const isVisit = (value: unknown): value is VisitRecord =>
 const cleanCount = (value: unknown, key: keyof typeof OWN_LIMITS): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(OWN_LIMITS[key], Math.round(value))) : DEFAULT_OWN[key];
 
-const cleanVisit = ({ question, word, isRecordOnly, ...visit }: VisitRecord): VisitRecord => ({
+const cleanVisit = ({ question, word, isRecordOnly, isInner, ...visit }: VisitRecord): VisitRecord => ({
   ...visit,
   ...(isRecordOnly === true && { isRecordOnly }),
+  ...(isInner === true && { isInner }),
   ...(isText(word) && word.length > 0 && { ...(isText(question) && { question }), word: word.slice(0, WORD_LENGTH) })
 });
 
@@ -240,8 +241,9 @@ const isShrine = (value: unknown): value is Shrine =>
   isText(value.location.address);
 
 /** 知らない結果は、まだ確かめていないものとして扱う */
-const cleanShrine = ({ check, ...shrine }: Shrine): Shrine => ({
+const cleanShrine = ({ check, hostId, ...shrine }: Shrine): Shrine => ({
   ...shrine,
+  ...(isText(hostId) && { hostId }),
   ...(check !== undefined && { check: check === 'found' || check === 'none' ? check : 'waiting' })
 });
 

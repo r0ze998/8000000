@@ -45,6 +45,7 @@ export const getChronicle = (state: GameState): ChronicleEntry[] => {
 
   const seen = new Set<string>();
   const counted = new Set<string>();
+  const main = new Set<string>();
   const goen = new Map<string, number>();
   [...state.visits]
     .sort((a, b) => a.timestamp - b.timestamp)
@@ -53,10 +54,12 @@ export const getChronicle = (state: GameState): ChronicleEntry[] => {
       const isFirst = !seen.has(shrineId);
       seen.add(shrineId);
       entries.push({ id, timestamp, kind: 'visit', visit, count: isFirst ? seen.size : 0 });
-      if (!isRewarded(visit) || counted.has(shrineId)) return;
-      counted.add(shrineId);
-      const island = ISLANDS.find(item => item.shrines === counted.size);
+      if (!isRewarded(visit)) return;
+      const island = !visit.isInner && !main.has(shrineId) && ISLANDS.find(item => item.shrines === main.size + 1);
+      if (!visit.isInner) main.add(shrineId);
       if (island) entries.push({ id: `${id}-island`, timestamp, kind: 'island', islandId: island.id });
+      if (counted.has(shrineId)) return;
+      counted.add(shrineId);
       const kin = findGoen(shrineName);
       if (!kin) return;
       const count = (goen.get(kin.id) ?? 0) + 1;

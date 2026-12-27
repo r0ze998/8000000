@@ -212,8 +212,11 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
             key={selected.id}
             shrine={game.state.customShrines.find(({ id }) => id === selected.id) ?? selected}
             game={game}
+            shrines={allShrines}
+            visitedIds={visitedIds}
             userLocation={userLocation}
             onClose={() => setSelected(null)}
+            onSelect={setSelected}
             onArrived={onArrived}
             onReturn={onReturn}
             onCheck={check}

@@ -17,6 +17,7 @@ import { BIRTHDAY } from '../constants/birth';
 import { OMIKUJI } from '../constants/omikuji';
 import { findGoen, getGoenLevel, parseGoenPart, toGoenPart } from '../constants/goen';
 import { findGreatShrine, toYashiroId } from '../constants/greatShrines';
+import { findHostId } from '../constants/innerShrines';
 import { ISLANDS } from '../constants/islands';
 import { isMemorialShrine } from '../constants/memorialShrines';
 import { findPrayerType, PRAYER_TYPES } from '../constants/prayerTypes';
@@ -325,9 +326,9 @@ export const isUnchecked = ({ isCustom, check }: Pick<Shrine, 'isCustom' | 'chec
 export const isRewarded = ({ shrineName, isRecordOnly }: Pick<VisitRecord, 'shrineName' | 'isRecordOnly'>): boolean =>
   !isRecordOnly && !isMemorialShrine(shrineName);
 
-/** 節目の数え方 */
+/** 節目と小島の数え方。大きな神社の境内にある社は入れない */
 export const countRewardedShrines = (state: GameState): number =>
-  new Set(state.visits.filter(isRewarded).map(visit => visit.shrineId)).size;
+  new Set(state.visits.filter(visit => isRewarded(visit) && !visit.isInner).map(visit => visit.shrineId)).size;
 
 export const hasVisitedToday = (state: GameState, shrineId: string, now: number): boolean =>
   state.visits.some(
@@ -614,9 +615,19 @@ type VisitResult = { state: GameState; reward: Reward; isFirstVisit: boolean };
 type VisitedShrine = Pick<Shrine, 'id' | 'name'>;
 
 /** before は、この参拝を数える前の状態。visited は、数えたあとの状態 */
-const rewardVisit = (before: GameState, visited: GameState, shrine: VisitedShrine, isFirstVisit: boolean, random: Random): VisitResult => {
-  const parts = pickOrnament(before, random);
-  if (isFirstVisit) {
+const rewardVisit = (
+  before: GameState,
+  visited: GameState,
+  shrine: VisitedShrine,
+  isFirstVisit: boolean,
+  isInner: boolean,
+  random: Random
+): VisitResult => {
+  // 境内の社では、はじめての参拝に小物を1つだけ。くり返しは、記録に残す
+  const parts = isInner && !isFirstVisit ? [] : pickOrnament(before, random);
+  if (isInner) {
+    // 節目も、証の鳥居も、本社の参拝で授かる
+  } else if (isFirstVisit) {
     const count = countRewardedShrines(visited);
     const milestone = VISIT_MILESTONES.find(item => item.shrines === count);
     // 節目でないときも、参拝の証として鳥居を授かる
@@ -630,10 +641,10 @@ const rewardVisit = (before: GameState, visited: GameState, shrine: VisitedShrin
   const yashiro = findNewYashiro(before, shrine.id);
   if (yashiro) kept.unshift(yashiro);
 
-  const { state: next, reward } = applyReward(visited, isFirstVisit ? VISIT_CAPITAL.first : VISIT_CAPITAL.again, kept);
+  const { state: next, reward } = applyReward(visited, isInner ? 0 : isFirstVisit ? VISIT_CAPITAL.first : VISIT_CAPITAL.again, kept);
   // はじめて結んだご縁なら、分身の装いも授かる
   const wear = goen?.isGrown && goen.level === 1 ? findGoenWear(goen.id)?.id : undefined;
-  const island = isFirstVisit ? ISLANDS.find(item => item.shrines === countRewardedShrines(visited))?.id : undefined;
+  const island = isFirstVisit && !isInner ? ISLANDS.find(item => item.shrines === countRewardedShrines(visited))?.id : undefined;
   return { state: syncGoen(next), reward: { ...reward, ...(goen && { goen }), ...(wear && { wear }), ...(island && { island }) }, isFirstVisit };
 };
 
@@ -648,6 +659,7 @@ export const recordVisit = (
 
   const custom = state.customShrines.find(item => item.id === shrine.id);
   const isRecordOnly = custom !== undefined && isUnchecked(custom);
+  const isInner = findHostId(custom ?? shrine) !== undefined;
   // 記録だけの参拝のあとで確かめられた社は、次の参拝がはじめての扱いになる
   const isFirstVisit = !state.visits.some(visit => visit.shrineId === shrine.id && (isRecordOnly || !visit.isRecordOnly));
   const wish = state.bookmarks.find(item => item.shrineId === shrine.id);
@@ -658,7 +670,8 @@ export const recordVisit = (
     address: shrine.location.address,
     timestamp: now,
     ...(wish && { wishedAt: wish.timestamp }),
-    ...(isRecordOnly && { isRecordOnly: true as const })
+    ...(isRecordOnly && { isRecordOnly: true as const }),
+    ...(isInner && { isInner: true as const })
   };
   const visited: GameState = {
     ...state,
@@ -666,7 +679,7 @@ export const recordVisit = (
     bookmarks: state.bookmarks.filter(item => item !== wish),
     vows: returnVows(state.vows, shrine.id, now)
   };
-  return isRewarded(visit) ? rewardVisit(state, visited, shrine, isFirstVisit, random) : { ...applyReward(visited, 0, []), isFirstVisit };
+  return isRewarded(visit) ? rewardVisit(state, visited, shrine, isFirstVisit, isInner, random) : { ...applyReward(visited, 0, []), isFirstVisit };
 };
 
 /** 地図の印で確かめた結果を書き込む。印があれば、その場所へ寄せる */
@@ -694,7 +707,7 @@ export const settleVisits = (state: GameState, id: string, random: Random = Math
     })
   };
   if (!isRewarded({ shrineName: visit.shrineName })) return { ...applyReward(visited, 0, []), isFirstVisit: true };
-  return rewardVisit(state, visited, { id, name: visit.shrineName }, true, random);
+  return rewardVisit(state, visited, { id, name: visit.shrineName }, true, visit.isInner === true, random);
 };
 
 // =============================================================================
