@@ -2,7 +2,7 @@
 // Application Constants
 // =============================================================================
 
-export const APP_VERSION = '3.27.0';
+export const APP_VERSION = '3.27.1';
 
 // Prayer durations (in seconds)
 export const PRAYER_DURATIONS = [
