@@ -32,6 +32,9 @@ interface ShrineDetailProps {
   onCheck: (shrine: Shrine) => Promise<unknown>;
 }
 
+/** これより近ければ、参道にいるかもしれないので、本殿のほうへ案内する (m) */
+const NEAR_DISTANCE = { great: 1500, other: 600 };
+
 const ShrineDetail: React.FC<ShrineDetailProps> = ({
   shrine,
   game,
@@ -66,6 +69,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
     try {
       const location = await requestLocation();
       const arrival = checkArrival(location, shrine.location);
+      const distance = getDistance(location, shrine.location);
       if (arrival === 'arrived') {
         // 地図に印が載ったかもしれないので、参拝のたびに確かめ直す
         if (isRecordOnly) await onCheck(shrine);
@@ -77,7 +81,9 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
           ? `今の位置は誤差が約${formatDistance(location.accuracy)}あり、判断できませんでした。空の見える場所でもう一度お試しください${
               isNative() ? '。端末の設定で「正確な位置情報」を許可しているかも、確かめてください' : ''
             }`
-          : `まだ境内から離れています（約${formatDistance(getDistance(location, shrine.location))}）。着いたら、もう一度押してください`
+          : distance <= NEAR_DISTANCE[great ? 'great' : 'other']
+          ? `もう少しです。本殿のほうへ進んで、もう一度押してください（本殿まで約${formatDistance(distance)}）`
+          : `まだ境内から離れています（約${formatDistance(distance)}）。着いたら、もう一度押してください`
       );
     } catch (error) {
       setMessage((error as Error).message);
