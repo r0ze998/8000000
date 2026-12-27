@@ -18,7 +18,7 @@ public/*.html              利用規約、プライバシーポリシー、お�
 scripts/                   データを作るスクリプトと、Android の動作確認
 android/、ios/             スマホアプリの外側。画面は `npm run app:sync` で `build/` から入れる
 .maestro/                  iPhone の動作確認
-supabase/migrations/       将来のクラウドの表。まだどこにもつないでいない
+supabase/migrations/       ログインした人の記録を預かる表。つなぎ方は DESIGN.md
 scripts/db-test/           その表の決まりの確認
 src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
@@ -44,7 +44,8 @@ src/
 | `utils/canonical.ts` | 正規化 JSON（RFC 8785）、SHA-256、UUIDv7 |
 | `utils/ledger.ts` | 記録から、できごと、参拝の証拠、来歴を作る純粋な関数。`toUploadRows` が表の行に直す |
 | `utils/ledgerStore.ts` | 台帳の保存と、書き足す順番 |
-| `utils/snapshot.ts` | 言葉などを除いた、クラウド用の控え |
+| `utils/snapshot.ts` | 言葉などを除いた、預かる控え。端末の記録とのつなぎ直し |
+| `utils/cloud.ts`、`utils/mailLogin.ts`、`hooks/useCloud.ts` | ログインと、記録の預けはずし |
 | `utils/billing.ts` | `hasEntitlement` と、店につなぐ `BillingProvider`。鍵が無ければ `NoopBillingProvider` |
 | `supabase/migrations/` | 上に対応する表、RLS、書き足すだけにする引き金 |
 

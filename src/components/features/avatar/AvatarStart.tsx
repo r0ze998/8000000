@@ -74,7 +74,7 @@ const AvatarStart: React.FC<AvatarStartProps> = ({ season, onChoose }) => {
             この姿で境内へ
           </button>
         </div>
-        <p className="avatar-note">いつでも選び直せます。選んだ姿は、この端末と記録の控えにだけ残ります。</p>
+        <p className="avatar-note">いつでも選び直せます。選んだ姿は、この端末に残ります。</p>
       </div>
     </div>
   );

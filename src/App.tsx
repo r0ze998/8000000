@@ -257,6 +257,12 @@ const App: React.FC = () => {
     [canGoHome, openTab]
   );
 
+  // 誘うのは一度だけ。開いたあとは、預かり終えるまで同じ小窓で知らせる
+  const canAskLogin = cloud.isAvailable && !isLoginAsked && !needsOnboarding && !isLoading && activeTab === 'myshrine';
+  useEffect(() => {
+    if (canAskLogin && (cloud.status === 'out' || cloud.status === 'choose')) setIsLoginOpen(true);
+  }, [canAskLogin, cloud.status]);
+
   const travelAvatar = arrival && getShownAvatar(state);
   const prayerEndsAt = state.activePrayer?.endsAt;
   const prayerTree = state.activePrayer && getQuietTree(state, state.activePrayer);
@@ -570,8 +576,7 @@ const App: React.FC = () => {
         />
       )}
 
-      {(isLoginOpen || (cloud.isAvailable && !isLoginAsked && cloud.status === 'out') || (cloud.status === 'choose' && !isLoginAsked)) &&
-        !completion && !arrival && activeTab === 'myshrine' && <LoginModal cloud={cloud} shrineName={shrineName} onClose={closeLogin} />}
+      {isLoginOpen && !completion && !arrival && <LoginModal cloud={cloud} shrineName={shrineName} onClose={closeLogin} />}
 
       {isRenaming && (
         <RenameModal

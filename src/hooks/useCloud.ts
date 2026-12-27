@@ -23,6 +23,8 @@ interface CloudOptions {
 export function useCloud({ state, shrineName, isBusy, onTake }: CloudOptions) {
   const [status, setStatus] = useState<CloudStatus>(cloud.hasCloud ? 'loading' : 'out');
   const [head, setHead] = useState<cloud.CloudHead | null>(null);
+  /** 今回のログインで、預けた島を戻した */
+  const [isTaken, setIsTaken] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -57,6 +59,7 @@ export function useCloud({ state, shrineName, isBusy, onTake }: CloudOptions) {
           if (latest.current.userId !== id) return;
           const next = content && latest.current.onTake(joinSnapshot(content, latest.current.state, mark.masks), remote.shrineName);
           if (!next) throw new Error('預けた記録を読めませんでした');
+          setIsTaken(true);
           cloud.saveMark({ ...mark, base: remote.id, progress: cloud.toProgress(next, remote.shrineName ?? name) });
         }
         if (step === 'save') {
@@ -69,6 +72,7 @@ export function useCloud({ state, shrineName, isBusy, onTake }: CloudOptions) {
             return;
           }
           if (latest.current.userId !== id) return;
+          setIsTaken(false);
           cloud.saveMark({ ...mark, base, progress });
           setHead({ id: base, savedAt: Date.now(), shrineName: name });
         }
@@ -94,7 +98,10 @@ export function useCloud({ state, shrineName, isBusy, onTake }: CloudOptions) {
         const { data } = client.auth.onAuthStateChange((_event, session) => {
           setUserId(session?.user.id ?? null);
           if (session) setMessage(null);
-          else setStatus('out');
+          else {
+            setStatus('out');
+            setIsTaken(false);
+          }
         });
         stop = () => data.subscription.unsubscribe();
       },
@@ -164,7 +171,7 @@ export function useCloud({ state, shrineName, isBusy, onTake }: CloudOptions) {
     cloud.saveMark(null);
   }, []);
 
-  return { isAvailable: cloud.hasCloud, isIn: userId !== null, status, head, message, signIn, signOut, leave, erase, choose: run };
+  return { isAvailable: cloud.hasCloud, isIn: userId !== null, status, head, isTaken, message, signIn, signOut, leave, erase, choose: run };
 }
 
 export type Cloud = ReturnType<typeof useCloud>;

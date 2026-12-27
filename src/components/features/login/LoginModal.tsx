@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Cloud } from '../../../hooks/useCloud';
 import { formatDate } from '../../../utils/formatUtils';
 import Modal from '../../common/Modal';
+import MailForm from './MailForm';
 import './Login.css';
 
 /** 各社の決まりに合わせた印。色も形も変えない */
@@ -28,7 +29,17 @@ interface LoginModalProps {
 
 /** ログイン、預かったことの知らせ、島の選びかたを、1枚の小窓で出す */
 const LoginModal: React.FC<LoginModalProps> = ({ cloud, shrineName, onClose }) => {
-  const { status, head, message } = cloud;
+  const { status, head, isTaken, message } = cloud;
+  const [isMail, setIsMail] = useState(false);
+
+  // パスワードを決め直すあいだは、もうログインしていても、終わるまで続ける
+  if (isMail) {
+    return (
+      <Modal title="メールアドレスで続ける" onClose={onClose}>
+        <MailForm isReturning={shrineName === null} onDone={() => setIsMail(false)} onBack={() => setIsMail(false)} />
+      </Modal>
+    );
+  }
 
   if (status === 'choose' && head) {
     return (
@@ -54,10 +65,12 @@ const LoginModal: React.FC<LoginModalProps> = ({ cloud, shrineName, onClose }) =
     return (
       <Modal title="記録を預ける" onClose={onClose}>
         <div className="modal-form login" role="status">
-          <h2>{isDone ? (head ? 'お預かりしました' : 'ログインしました') : status === 'waiting' ? 'つながりませんでした' : 'つないでいます'}</h2>
+          <h2>{isDone ? (isTaken ? 'おかえりなさい' : head ? 'お預かりしました' : 'ログインしました') : status === 'waiting' ? 'つながりませんでした' : 'つないでいます'}</h2>
           <p>
             {isDone
-              ? head
+              ? isTaken
+                ? '預けた島が戻りました。これからも、自動で預かります。'
+                : head
                 ? 'これからは、自動で預かります。新しい端末でも、ログインすると同じ島に戻れます。'
                 : '預けた島は、まだありません。はじめた島から、自動で預かります。'
               : status === 'waiting'
@@ -83,6 +96,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ cloud, shrineName, onClose }) =
           <AppleMark />
           Appleで続ける
         </button>
+        <button type="button" className="login-button" onClick={() => setIsMail(true)}>メールアドレスで続ける</button>
         {message && <p role="alert">{message}</p>}
         <button type="button" className="login-later" onClick={onClose}>あとで</button>
         <small>
