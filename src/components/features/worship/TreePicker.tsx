@@ -39,7 +39,7 @@ const TreePicker: React.FC<TreePickerProps> = ({ state, now, selected, sample, o
             </span>
           </button>
         ) : (
-          <p className="tree-picker-done">木が育つのは、1日に1本です。今日の祈りは、選んだ木の年輪に残ります。</p>
+          <p className="tree-picker-done">授かるのは、1日に1つです。今日の祈りは、選んだ木の年輪に残ります。</p>
         )}
         <ul>
           {listTrees(state).map(id => (

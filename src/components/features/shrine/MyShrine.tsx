@@ -591,17 +591,19 @@ const MyShrine: React.FC<MyShrineProps> = ({
       };
     }
     const memory = findMemory(state, time);
-    const treeId = memory?.prayer.treeId;
-    if (memory && treeId) {
+    const { treeId, giftId } = memory?.prayer ?? {};
+    const keepsake = treeId ?? giftId;
+    if (memory && keepsake) {
       return {
-        picture: treeId,
+        picture: keepsake,
         lead: `${memory.label}、残した言葉`,
         title: memory.prayer.word ?? '',
         isMemory: true,
         isPinned: true,
         onOpen: () => {
           game.noteMemory(true);
-          setTreeCard(treeId);
+          if (treeId) setTreeCard(treeId);
+          else onOpenChronicle();
         }
       };
     }
@@ -998,7 +1000,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ) : isTight && (isAway || isGoalShown) ? null : (
           <div className="my-shrine-actions">
             <button type="button" className="button button-primary" onClick={() => onPray()}>
-              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、祈る' : '祈って木を育てる'}
+              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、祈る' : '今日の祈りへ'}
             </button>
             {!isResting && (
               <button type="button" className="button" onClick={onExplore}>

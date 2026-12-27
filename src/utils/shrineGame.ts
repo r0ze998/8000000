@@ -4,10 +4,9 @@
 
 import {
   LAND_STAGES,
+  listDayGifts,
   ORNAMENT_POOL,
-  DAY_GIFTS,
   PRAYER_MILESTONES,
-  SEASON_FLOWERS,
   STARTER_PARTS,
   STOCK_LIMITS,
   VISIT_CAPITAL,
@@ -26,6 +25,7 @@ import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { getTreeName, getTreeStage, getVarietyFor, growLook, isTreeId, parseTree, toTreeId, TREE_SPECIES, TREE_STAGES, TreeLook } from '../constants/trees';
 import {
   ActivePrayer,
+  DayGiftId,
   GameState,
   GoenId,
   GoenProgress,
@@ -34,6 +34,7 @@ import {
   OmikujiResult,
   PartId,
   PlacedPart,
+  PrayerAim,
   PrayerRecord,
   Reward,
   Ritual,
@@ -255,7 +256,7 @@ export const separateTrees = (state: GameState): GameState =>
     const partId = PRAYER_TYPES.map(type => type.partId).find(id => id.startsWith(species));
     const types = PRAYER_TYPES.filter(type => type.partId === partId).map(type => type.id);
     const unknown = current.prayers
-      .filter(prayer => !prayer.treeId && types.includes(prayer.prayerType))
+      .filter(prayer => !prayer.treeId && !prayer.giftId && types.includes(prayer.prayerType))
       .sort((a, b) => a.timestamp - b.timestamp);
     let next = current;
     let count = 0;
@@ -358,9 +359,9 @@ const applyReward = (
   };
 };
 
-export const startPrayer = (state: GameState, prayerType: string, duration: number, now: number, treeId?: TreeId): GameState => ({
+export const startPrayer = (state: GameState, prayerType: string, duration: number, now: number, { treeId, giftId }: PrayerAim = {}): GameState => ({
   ...state,
-  activePrayer: { prayerType, duration, endsAt: now + duration * 1000, ...(treeId && { treeId }) }
+  activePrayer: { prayerType, duration, endsAt: now + duration * 1000, ...(treeId && { treeId }), ...(giftId && { giftId }) }
 });
 
 export const cancelPrayer = (state: GameState): GameState => ({ ...state, activePrayer: null });
@@ -390,8 +391,10 @@ const getGrownTree = (
 ): TreeId | null => {
   const known = findPrayedTree(state, treeId, timestamp);
   const look = known ? parseTree(known) : null;
-  // 植えるのも育てるのも、1日に1本だけ。急いでも早くは育たない
-  if (known && look) return hasPrayedOn(state, timestamp) ? known : toTreeId(growLook(look, lift));
+  // 授かるのも育てるのも、1日に1つだけ。急いでも早くは育たない
+  const isDone = hasPrayedOn(state, timestamp);
+  if (known && look) return isDone ? known : toTreeId(growLook(look, lift));
+  if (isDone) return null;
 
   const type = findPrayerType(prayerType);
   if (!type) return null;
@@ -422,11 +425,55 @@ export const getNextPrayerGift = (days: number) => PRAYER_MILESTONES.find(item =
 const listPrayerGifts = (state: GameState, days: number): PartId[] =>
   PRAYER_MILESTONES.filter(item => item.days <= days && !countOwned(state, item.part)).map(({ part }) => part);
 
-/** その日の品。もう十分に持っていれば、巡りの次の品にする */
-const pickDayGift = (state: GameState, days: number, timestamp: number): PartId[] => {
-  const flower = SEASON_FLOWERS[getSeason(new Date(timestamp))];
-  const turn = DAY_GIFTS.map((_, i) => DAY_GIFTS[(days - 1 + i) % DAY_GIFTS.length] as PartId | 'flower');
-  return limitParts(state, Array.from(new Set(turn.map(id => (id === 'flower' ? flower : id))))).slice(0, 1);
+/** もう十分に持っていて、これ以上は授からない品 */
+export const isFull = (state: GameState, id: PartId): boolean => !limitParts(state, [id]).length;
+
+/** その日に選んだ品。木を育てた日には無い */
+export const getDayGift = (state: GameState, timestamp: number): DayGiftId | undefined =>
+  state.prayers.find(prayer => prayer.giftId && !prayer.isExtra && dayKey(prayer.timestamp) === dayKey(timestamp))?.giftId;
+
+/**
+ * 祈りを何に込めるか。その日の1回目は選んだとおり。2回目からは何も増えないので、木があれば木の年輪に残し、
+ * 木が無ければ、その日の品に込める
+ */
+export const getPrayerAim = (state: GameState, { treeId, giftId }: PrayerAim, timestamp: number): PrayerAim => {
+  if (!hasPrayedOn(state, timestamp)) return giftId && !isFull(state, giftId) ? { giftId } : { treeId };
+  const known = findPrayedTree(state, treeId, timestamp) ?? listTrees(state)[0];
+  return known ? { treeId: known } : { giftId: getDayGift(state, timestamp) ?? giftId ?? 'path-1' };
+};
+
+/** 木のほかに、その日に選べる品の数 */
+const GIFTS_A_DAY = 2;
+
+/**
+ * その日に選べる品。日付だけで決まり、開き直しても変わらない。
+ * 順をまぜて2つずつ出すので、3日でどの品も一度ずつ巡る。十分に持っている品は、ほかの品に替える
+ */
+export const listTodaysGifts = (state: GameState, now: number): DayGiftId[] => {
+  const at = new Date(now);
+  const all = listDayGifts(getSeason(at));
+  const day = Math.floor(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 86400000);
+  const turns = all.length / GIFTS_A_DAY;
+  const round = Math.floor(day / turns);
+  const order = all.map((id, i) => ({ id, rank: hash(`${round}/${i}`) })).sort((a, b) => a.rank - b.rank);
+  const from = (day % turns) * GIFTS_A_DAY;
+  return [...order.slice(from), ...order.slice(0, from)].map(({ id }) => id).filter(id => !isFull(state, id)).slice(0, GIFTS_A_DAY);
+};
+
+/** はじめに選んでおくもの。前の日と同じ品が今日もあればその品、無ければ続けて育てている木 */
+export const getUsualAim = (state: GameState, now: number): PrayerAim => {
+  const [treeId] = listTrees(state);
+  const last = [...state.prayers].reverse().find(prayer => !prayer.isExtra)?.giftId;
+  const giftId = last && listTodaysGifts(state, now).includes(last) ? last : undefined;
+  return getPrayerAim(state, { treeId, giftId }, now);
+};
+
+/** 品を授かる祈り。木は育たず、枯れもしない */
+const finishGift = (state: GameState, record: Omit<PrayerRecord, 'id' | 'treeId' | 'giftId'>, giftId: DayGiftId, rewardSeconds: number) => {
+  const isFirst = !hasPrayedOn(state, record.timestamp);
+  return settlePrayer(state, { ...record, giftId, ...(!isFirst && { isExtra: true as const }) }, isFirst ? [giftId] : [], rewardSeconds, {
+    gift: { id: giftId, ...(isFirst && { isNew: true as const }) }
+  });
 };
 
 /** from は祈る前からあった木。無ければ、grown を新しく植える */
@@ -439,14 +486,6 @@ const finishPrayer = (
 ): { state: GameState; reward: Reward } | null => {
   if (!grown) return null;
   const { timestamp } = record;
-  const isFirst = !hasPrayedOn(state, timestamp);
-  const at = new Date(timestamp);
-  let culturalCapital = calculateBaseReward(rewardSeconds).culturalCapital;
-  if (isFirst) {
-    if (getCurrentSeasonalEvent(at)) culturalCapital += 20;
-    if (getTimeOfDay(at) === 'morning') culturalCapital += 15;
-  }
-
   const known = findPrayedTree(state, from, timestamp) ?? null;
   const stageOf = (id: TreeId) => getTreeStage((parseTree(id) as TreeLook).growth);
   const tree: TreeReward = {
@@ -456,19 +495,30 @@ const finishPrayer = (
     isPromoted: known !== null && stageOf(known) !== stageOf(grown)
   };
   const tended = known ? replaceTree(state, known, grown) : state;
-  const prayed: GameState = {
-    ...tended,
-    activePrayer: null,
-    prayers: [...tended.prayers, { ...record, id: `prayer_${timestamp}`, treeId: grown, ...(grown === known && { isExtra: true }) }]
-  };
+  return settlePrayer(tended, { ...record, treeId: grown, ...(grown === known && { isExtra: true as const }) }, known ? [] : [grown], rewardSeconds, { tree });
+};
+
+/** 祈りを記録し、授かったものを渡す。state は、この祈りを数える前 */
+const settlePrayer = (
+  state: GameState,
+  record: Omit<PrayerRecord, 'id'>,
+  parts: PartId[],
+  rewardSeconds: number,
+  aim: Pick<Reward, 'tree' | 'gift'>
+): { state: GameState; reward: Reward } => {
+  const { timestamp } = record;
+  const isFirst = !hasPrayedOn(state, timestamp);
+  const at = new Date(timestamp);
+  let culturalCapital = calculateBaseReward(rewardSeconds).culturalCapital;
+  if (isFirst) {
+    if (getCurrentSeasonalEvent(at)) culturalCapital += 20;
+    if (getTimeOfDay(at) === 'morning') culturalCapital += 15;
+  }
+  const prayed: GameState = { ...state, activePrayer: null, prayers: [...state.prayers, { ...record, id: `prayer_${timestamp}` }] };
   const count = countPrayedDays(prayed);
   const gifts = isFirst ? listPrayerGifts(state, count) : [];
-  const { state: next, reward } = applyReward(
-    prayed,
-    culturalCapital,
-    [...(known ? [] : [grown]), ...gifts, ...(isFirst ? pickDayGift(state, count, timestamp) : [])]
-  );
-  return { state: next, reward: { ...reward, tree, ...(isFirst && { prayedDays: { count, gifts } }) } };
+  const { state: next, reward } = applyReward(prayed, culturalCapital, [...parts, ...gifts]);
+  return { state: next, reward: { ...reward, ...aim, ...(isFirst && { prayedDays: { count, gifts } }) } };
 };
 
 /** 所作の祈りを納める */
@@ -476,13 +526,10 @@ export const completeRitual = (state: GameState, ritual: Ritual) => {
   const { prayerType, question, startedAt } = ritual;
   const duration = Math.max(1, Math.round(ritual.duration));
   const word = cleanWord(ritual.word);
-  return finishPrayer(
-    state,
-    { prayerType, duration, timestamp: startedAt, question, ...(word && { word }) },
-    ritual.treeId,
-    getRitualTree(state, ritual),
-    hasPrayedOn(state, startedAt) ? duration : Math.max(RITUAL_SECONDS, duration)
-  );
+  const record = { prayerType, duration, timestamp: startedAt, question, ...(word && { word }) };
+  const rewardSeconds = hasPrayedOn(state, startedAt) ? duration : Math.max(RITUAL_SECONDS, duration);
+  const { treeId, giftId } = getPrayerAim(state, ritual, startedAt);
+  return giftId ? finishGift(state, record, giftId, rewardSeconds) : finishPrayer(state, record, treeId, getRitualTree(state, { ...ritual, treeId }), rewardSeconds);
 };
 
 /** はじめのひと呼吸で、祠のまわりに現れるもの。物は社から続くマスにしか置けないので、敷石の先に鳥居が立つ */
@@ -502,8 +549,10 @@ export const foundShrine = (state: GameState, startedAt: number, duration: numbe
 export const completePrayer = (state: GameState, now: number) => {
   const active = state.activePrayer;
   if (!active || now < active.endsAt) return null;
-  const { prayerType, treeId, duration, endsAt } = active;
-  return finishPrayer(state, { prayerType, duration, timestamp: endsAt }, treeId, getQuietTree(state, active), duration);
+  const { prayerType, duration, endsAt } = active;
+  const record = { prayerType, duration, timestamp: endsAt };
+  const { treeId, giftId } = getPrayerAim(state, active, endsAt);
+  return giftId ? finishGift(state, record, giftId, duration) : finishPrayer(state, record, treeId, getQuietTree(state, { ...active, treeId }), duration);
 };
 
 /** 言葉を思い出させる日数。1年より先は、毎年の同じ日 */
@@ -638,12 +687,15 @@ const rewardVisit = (
     // 節目も、証の鳥居も、本社の参拝で授かる
   } else if (isFirstVisit) {
     const count = countRewardedShrines(visited);
-    const milestone = VISIT_MILESTONES.find(item => item.shrines === count);
+    // 前の版で過ぎていた節目の品も、次の参拝でまとめて授かる
+    const reached = VISIT_MILESTONES.filter(({ shrines, parts: [part] }) => shrines === count || (shrines < count && part && !countOwned(before, part)));
     // 節目でないときも、参拝の証として鳥居を授かる
-    parts.unshift(...(milestone?.parts ?? (['torii-1'] as PartId[])));
+    parts.unshift(...(reached.length ? reached.flatMap(item => item.parts) : (['torii-1'] as PartId[])));
   } else {
-    parts.push('path-1', 'path-1');
+    parts.push('path-1', 'path-1', 'fence-1');
   }
+  // 天神さまの使いの牛
+  if (findGoen(shrine.name)?.id === 'tenjin' && !countOwned(before, 'ox-1')) parts.unshift('ox-1');
   const kept = limitParts(before, parts);
   const goen = isFirstVisit ? getProgress(before, visited, shrine) : undefined;
   if (goen?.isGrown && goen.level === 1) kept.unshift(toGoenPart(goen.id, 1));

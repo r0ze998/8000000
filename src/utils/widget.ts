@@ -70,7 +70,7 @@ export const getWidgetLines = (state: GameState, now: number): WidgetLine[] => {
     else lines.push({ until: midnightAfter(now, day + 1), title, note });
   }
   const visited = countVisitedShrines(state);
-  lines.push({ title: invite, note: visited > 0 ? `参拝した神社 ${visited}社` : '祈ると、木が育ちます' });
+  lines.push({ title: invite, note: visited > 0 ? `参拝した神社 ${visited}社` : '祈ると、境内が育ちます' });
   return lines;
 };
 

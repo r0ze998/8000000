@@ -75,13 +75,13 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
   const [sharing, setSharing] = useState<ShareSubject | null>(null);
   const isResting = isMourning(game.state, Date.now());
   // 慰霊の神社では何も授からない
-  const { tree } = reward;
+  const { tree, gift } = reward;
   const look = tree && parseTree(tree.id);
   const rings = tree ? findTreePrayers(game.state, tree.id) : [];
   /** はじめて植えた木。1本目の年輪を、一度だけ大きく見せる */
   const isFirstRing = tree?.isNew === true && game.state.prayers.length === 1;
   const nextStage = look && getNextTreeStage(look.growth);
-  const firstPart: PartId | undefined = tree?.id ?? reward.parts[0];
+  const firstPart: PartId | undefined = tree?.id ?? gift?.id ?? reward.parts[0];
   const yashiro = firstPart && getGreatShrine(firstPart);
   const goenPart = reward.goen?.isGrown ? toGoenPart(reward.goen.id, reward.goen.level) : undefined;
   const gifts = reward.prayedDays?.gifts ?? [];
@@ -124,9 +124,10 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             <p className="completion-lead">
               {tree.isNew ? '祈った日ごとに、この木が育ちます' : `${rings.length}回目の祈りが、年輪になりました`}
               {!tree.isNew && nextStage && <small>あと{nextStage.growth - look.growth}日祈ると、{getStageLabel(nextStage, look.species)}に</small>}
-              {!tree.isGrown && <small>木が育つのは、1日に1本です</small>}
+              {!tree.isGrown && <small>授かるのは、1日に1つです</small>}
             </p>
           )}
+          {gift && <p className="completion-lead">{gift.isNew ? '境内の好きなところに置けます' : '祈りは残りました。授かるのは、1日に1つです'}</p>}
           {gifts.map(id => (
             <div key={id} className="completion-gift">
               <PartThumb id={id} size={150} />
@@ -141,7 +142,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           {prayer?.word && isBirthdayPrayer(prayer) && <p className="completion-lead">次の誕生日に、あなたへ届きます</p>}
           {prayer && !prayer.word && !isWriting && (
             <button type="button" className="completion-write" onClick={() => setIsWriting(true)}>
-              この木に、ひとこと残す
+              {tree ? 'この木に、ひとこと残す' : 'ひとこと残す'}
             </button>
           )}
           {prayer && isWriting && (
@@ -219,7 +220,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
             <p className="completion-lead">杜の育ち +{reward.culturalCapital}</p>
           )}
           {reward.grownTo && <p className="completion-grown">境内が「{reward.grownTo.name}」に広がりました</p>}
-          <PartList parts={reward.parts.filter(id => !(yashiro && id === firstPart) && id !== goenPart && id !== tree?.id && !gifts.includes(id))} />
+          <PartList parts={reward.parts.filter(id => !(yashiro && id === firstPart) && id !== goenPart && id !== tree?.id && id !== gift?.id && !gifts.includes(id))} />
           {reward.prayedDays && nextGift && (
             <p className="completion-lead">手を合わせて{reward.prayedDays.count}日目。あと{nextGift.days - reward.prayedDays.count}日で、{getPart(nextGift.part).name}が届きます</p>
           )}

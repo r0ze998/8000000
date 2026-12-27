@@ -78,7 +78,7 @@ describe('祈り', () => {
     const result = completePrayer(state, now + 600000);
     expect(result?.reward).toEqual({
       culturalCapital: 20,
-      parts: [expect.stringMatching(/^tree-sakura1-07-/), 'gravel-1'],
+      parts: [expect.stringMatching(/^tree-sakura1-07-/)],
       grownTo: null,
       prayedDays: { count: 1, gifts: [] },
       tree: { id: result?.reward.parts[0], isNew: true, isGrown: true, isPromoted: false }
@@ -110,7 +110,7 @@ describe('参拝', () => {
 
     const again = visit(first.state, 'a', at(6, 11));
     expect(again.isFirstVisit).toBe(false);
-    expect(again.reward).toMatchObject({ culturalCapital: 50, parts: ['lantern-stone', 'path-1', 'path-1'] });
+    expect(again.reward).toMatchObject({ culturalCapital: 50, parts: ['lantern-stone', 'path-1', 'path-1', 'fence-1'] });
     expect(visit(again.state, 'b', at(6, 11)).reward.parts).toEqual(['komainu-1', 'komainu-1', 'lantern-stone']);
   });
 
@@ -120,6 +120,23 @@ describe('参拝', () => {
       state = visit(state, id, at(6, 10)).state;
     });
     expect(visit(state, 'd', at(6, 10)).reward.parts).toEqual(['torii-1', 'lantern-stone']);
+  });
+
+  test('前の版で過ぎていた節目の品も、次のはじめての参拝で授かる', () => {
+    let state = createInitialState();
+    for (let i = 0; i < 9; i += 1) state = visit(state, `s${i}`, at(6, 10)).state;
+    const { 'pillar-1': owned, ...inventory } = state.inventory;
+    expect(owned).toBe(1);
+    const tenth = visit({ ...state, inventory }, 's9', at(6, 10));
+    expect(tenth.reward.parts.filter(id => !id.startsWith('lantern'))).toEqual(['pillar-1', ...Array(4).fill('senbon-1')]);
+    expect(visit(tenth.state, 's10', at(6, 10)).reward.parts).not.toContain('pillar-1');
+  });
+
+  test('天神さまへの参拝で、撫で牛を一度だけ授かる', () => {
+    const go = (state: GameState, id: string) => recordVisit(state, { ...shrine(id), name: '天満宮' }, at(6, 10), () => 0)!;
+    const first = go(createInitialState(), 'a');
+    expect(first.reward.parts).toContain('ox-1');
+    expect(go(first.state, 'b').reward.parts).not.toContain('ox-1');
   });
 
   test('手を合わせた日は通算で数え、同じ日は1日、休んでも減らない', () => {

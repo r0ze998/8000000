@@ -13,7 +13,7 @@ import { isGuestId } from '../constants/guests';
 import { TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { getRoomItem, isRoomItemId, isRoomPlace } from '../constants/room';
 import { findSlip, OMIKUJI } from '../constants/omikuji';
-import { LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
+import { isDayGiftId, LAND_STAGES, ORNAMENT_POOL, PARTS } from '../constants/shrineParts';
 import { isTreeId } from '../constants/trees';
 import { getWear, isTailorable, isWearId } from '../constants/wear';
 import {
@@ -98,11 +98,12 @@ const isPrayer = (value: unknown): value is PrayerRecord =>
   isTime(value.timestamp);
 
 /** 書き足した欄だけが壊れていたら、祈りの記録は残してその欄を落とす */
-const cleanPrayer = ({ question, word, treeId, shrineName, isExtra, ...prayer }: PrayerRecord): PrayerRecord => ({
+const cleanPrayer = ({ question, word, treeId, giftId, shrineName, isExtra, ...prayer }: PrayerRecord): PrayerRecord => ({
   ...prayer,
   ...(isText(question) && { question }),
   ...(isText(word) && word.length > 0 && { word: word.slice(0, WORD_LENGTH) }),
   ...(isText(treeId) && isTreeId(treeId) && { treeId }),
+  ...(isDayGiftId(giftId) && { giftId }),
   ...(isText(shrineName) && { shrineName }),
   ...(isExtra === true && { isExtra })
 });
@@ -116,9 +117,10 @@ const isActivePrayer = (value: unknown): value is ActivePrayer =>
   value.duration > 0 &&
   isTime(value.endsAt);
 
-const cleanActivePrayer = ({ treeId, ...prayer }: ActivePrayer): ActivePrayer => ({
+const cleanActivePrayer = ({ treeId, giftId, ...prayer }: ActivePrayer): ActivePrayer => ({
   ...prayer,
-  ...(isText(treeId) && isTreeId(treeId) && { treeId })
+  ...(isText(treeId) && isTreeId(treeId) && { treeId }),
+  ...(isDayGiftId(giftId) && { giftId })
 });
 
 const isMemory = (value: unknown): value is ShownMemory =>

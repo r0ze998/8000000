@@ -1,10 +1,10 @@
 import { findGoen, getGoenPartName, GOEN, GOEN_LEVELS, toGoenPart } from '../constants/goen';
 import { getQuestion, QUESTIONS, TREE_NAME_LENGTH, WORD_LENGTH } from '../constants/questions';
 import { PRAYER_TYPES } from '../constants/prayerTypes';
-import { getPart, STOCK_LIMITS } from '../constants/shrineParts';
+import { getPart, listDayGifts, STOCK_LIMITS } from '../constants/shrineParts';
 import { getPartKind, getTreeName, growLook, isTreeId, parseTree, toTreeId, TREE_SPECIES, TREE_STAGES } from '../constants/trees';
 import { isKnownFeature } from '../scene/shrineFeatures';
-import { GameState, PrayerRecord, Ritual, Season, Shrine, TreeId } from '../types';
+import { DayGiftId, GameState, PrayerRecord, Ritual, Season, Shrine, TreeId } from '../types';
 import { getChronicle } from './chronicle';
 import { parseGameState } from './gameStorage';
 import {
@@ -18,6 +18,9 @@ import {
   hasGrownOn,
   listTrees,
   getQuietTree,
+  getUsualAim,
+  isFull,
+  listTodaysGifts,
   getRitualTree,
   nameTree,
   placePart,
@@ -101,7 +104,7 @@ describe('所作の祈り', () => {
 
   test('その日の1回目は短くても3分に数え、2回目からは長さのまま', () => {
     const first = pray(createInitialState(), at(6, 10, 15));
-    expect(first.reward.parts).toEqual([first.treeId, 'gravel-1']);
+    expect(first.reward.parts).toEqual([first.treeId]);
     const second = pray(first.state, at(6, 10, 16));
     // その日の1本はもう決まっているので、植えず、その木に祈る
     expect(second.treeId).toBe(first.treeId);
@@ -145,7 +148,7 @@ describe('木を育てる', () => {
     expect(findTreePrayers(state, treeId)).toHaveLength(15);
     expect(getPartKind(treeId)).toBe('sakura-2');
     expect(reward.tree).toEqual({ id: treeId, isNew: false, isGrown: true, isPromoted: true });
-    expect(reward.parts).toEqual(['gravel-1']);
+    expect(reward.parts).toEqual([]);
     expect(reload(state)).toEqual(state);
   });
 
@@ -172,7 +175,7 @@ describe('木を育てる', () => {
     const { treeId: grown } = pray(state, at(4, 2), input);
     expect(grown).toBe(getRitualTree(state, input));
     expect(parseTree(grown)).toEqual(growLook(parseTree(treeId)!, 2));
-    const quiet = reload(startPrayer(state, 'peace', 900, at(4, 2), treeId));
+    const quiet = reload(startPrayer(state, 'peace', 900, at(4, 2), { treeId }));
     const shown = getQuietTree(quiet, quiet.activePrayer!);
     expect(completePrayer(quiet, at(4, 3))?.reward.tree?.id).toBe(shown);
     expect(parseTree(shown!)?.species).toBe('sakura');
@@ -232,19 +235,67 @@ describe('祈った日の授かり物', () => {
     return { state, parts };
   };
 
-  test('運では決めず、決まった順に巡る。草花は季節で替わる', () => {
-    const { parts } = prayDays(8);
-    expect(parts).toEqual([['gravel-1'], ['nanohana-1'], ['path-1'], ['gravel-1'], ['moss-1'], ['path-1'], ['tsukubai-1', 'rock-1'], ['gravel-1']]);
-    const { state } = prayDays(1);
-    expect(pray(state, at(10, 2)).reward.parts).toContain('kikyo-1');
+  test('木か品の、選んだ1つだけを授かる。木は育たず、枯れもしない', () => {
+    const planted = pray(createInitialState(), at(4, 1));
+    const { state, reward } = pray(planted.state, at(4, 2), { giftId: 'path-1', treeId: planted.treeId });
+    expect(reward.parts).toEqual(['path-1']);
+    expect(reward.gift).toEqual({ id: 'path-1', isNew: true });
+    expect(reward).not.toHaveProperty('tree');
+    expect(state.prayers[1]).toMatchObject({ giftId: 'path-1', word: 'ありがとう' });
+    expect(state.prayers[1]).not.toHaveProperty('treeId');
+    expect(listTrees(state)).toEqual([planted.treeId]);
+    expect(reload(state)).toEqual(state);
+    // 静かな祈りでも同じ
+    const quiet = startPrayer(planted.state, 'peace', 180, at(4, 2), { giftId: 'moss-1' });
+    expect(completePrayer(reload(quiet), at(4, 2, 13))?.reward.parts).toEqual(['moss-1']);
   });
 
-  test('十分に持っている品は、巡りの次の品に替わる', () => {
-    const limit = (id: 'gravel-1' | 'nanohana-1') => STOCK_LIMITS[id] as number;
-    const state = { ...createInitialState(), inventory: { 'gravel-1': limit('gravel-1'), 'nanohana-1': limit('nanohana-1') } };
-    expect(prayDays(1, state).parts).toEqual([['path-1']]);
-    const full = { ...createInitialState(), inventory: { ...STOCK_LIMITS } };
-    expect(prayDays(1, full).parts).toEqual([[]]);
+  test('その日の2度目からは、何を選んでも増えない', () => {
+    const first = pray(createInitialState(), at(4, 1), { giftId: 'gravel-1' });
+    // 木がまだ無ければ、その日の品に込める。新しくは植えない
+    const second = pray(first.state, at(4, 1, 13), { giftId: 'moss-1' });
+    expect(second.reward).toMatchObject({ parts: [], gift: { id: 'gravel-1' } });
+    expect(pray(second.state, at(4, 1, 14)).reward.parts).toEqual([]);
+    const planted = pray(second.state, at(4, 2));
+    const third = pray(pray(planted.state, at(4, 3), { giftId: 'gravel-1' }).state, at(4, 3, 13), { giftId: 'gravel-1' });
+    expect(third.reward.parts).toEqual([]);
+    expect(third.reward.tree).toEqual({ id: planted.treeId, isNew: false, isGrown: false, isPromoted: false });
+  });
+
+  test('十分に持っている品は選べず、木を育てる', () => {
+    const planted = pray(createInitialState(), at(4, 1));
+    const state = { ...planted.state, inventory: { ...planted.state.inventory, 'gravel-1': STOCK_LIMITS['gravel-1'] as number } };
+    expect(isFull(state, 'gravel-1')).toBe(true);
+    expect(pray(state, at(4, 2), { giftId: 'gravel-1', treeId: planted.treeId }).reward.tree?.isGrown).toBe(true);
+  });
+
+  test('選べる品は日替わりの2つ。3日でひと巡りし、開き直しても変わらない', () => {
+    const { state } = pray(createInitialState(), at(4, 1));
+    const start = Array.from({ length: 3 }, (_, i) => i + 1).find(day => Math.floor(Date.UTC(2026, 3, day) / 86400000) % 3 === 0) as number;
+    for (let day = start; day < 28; day += 3) {
+      const round = [0, 1, 2].map(i => listTodaysGifts(state, at(4, day + i)));
+      round.forEach(gifts => expect(gifts).toHaveLength(2));
+      expect(new Set(round.flat())).toEqual(new Set(listDayGifts('spring')));
+    }
+    expect(listTodaysGifts(state, at(4, 9, 0))).toEqual(listTodaysGifts(state, at(4, 9, 23)));
+    // 十分に持っている品は、ほかの品に替わる
+    const [first] = listTodaysGifts(state, at(4, 9)) as [DayGiftId];
+    const full = { ...state, inventory: { ...state.inventory, [first]: STOCK_LIMITS[first] } };
+    expect(listTodaysGifts(full, at(4, 9))).toHaveLength(2);
+    expect(listTodaysGifts(full, at(4, 9))).not.toContain(first);
+  });
+
+  test('はじめに選んでおくのは、続けて育てている木。前の日の品が今日もあれば、その品', () => {
+    const planted = pray(createInitialState(), at(4, 1));
+    expect(getUsualAim(planted.state, at(4, 2))).toEqual({ treeId: planted.treeId });
+    const days = Array.from({ length: 20 }, (_, i) => i + 3);
+    days.forEach(day => {
+      const [giftId] = listTodaysGifts(planted.state, at(4, day - 1)) as [DayGiftId];
+      const { state } = pray(planted.state, at(4, day - 1), { giftId });
+      const isOffered = listTodaysGifts(state, at(4, day)).includes(giftId);
+      expect(getUsualAim(state, at(4, day))).toEqual(isOffered ? { giftId } : { treeId: planted.treeId });
+      expect(getUsualAim(state, at(4, day - 1, 20))).toEqual({ treeId: planted.treeId });
+    });
   });
 
   test('特別な品は、手を合わせた日の通算で必ず1つだけ届く。間が空いてもよい', () => {
@@ -256,8 +307,8 @@ describe('祈った日の授かり物', () => {
 
   test('前の版で過ぎていた分も、次の祈りで届く', () => {
     const { state } = prayDays(40);
-    const { 'tsukubai-1': _, 'taiko-1': __, ...inventory } = state.inventory;
-    expect(pray({ ...state, inventory }, at(8, 1)).reward.prayedDays).toEqual({ count: 41, gifts: ['tsukubai-1', 'taiko-1'] });
+    const { 'tsukubai-1': _, 'taiko-1': __, 'steps-1': ___, ...inventory } = state.inventory;
+    expect(pray({ ...state, inventory }, at(8, 1)).reward.prayedDays).toEqual({ count: 41, gifts: ['tsukubai-1', 'steps-1', 'taiko-1'] });
   });
 });
 

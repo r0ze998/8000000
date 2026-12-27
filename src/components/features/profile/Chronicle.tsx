@@ -5,7 +5,7 @@ import { toIslandPicture } from '../../../constants/islands';
 import { getPart } from '../../../constants/shrineParts';
 import { getStageLabel, getVariety, parseTree } from '../../../constants/trees';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { GoenId, TreeId, VisitRecord } from '../../../types';
+import { GoenId, PartId, TreeId, VisitRecord } from '../../../types';
 import { ChronicleEntry, getChronicle } from '../../../utils/chronicle';
 import { getIslandName } from '../../../utils/islands';
 import { PartThumb } from '../../common/PartList';
@@ -61,10 +61,10 @@ const Chronicle: React.FC<ChronicleProps> = ({ game, shrineName, onOpenTree, onO
   const describe = (entry: ChronicleEntry): { picture: React.ReactNode; title: string; note?: string; word?: string; onOpen?: () => void; onShare?: () => void } => {
     switch (entry.kind) {
       case 'prayer': {
-        const { treeId, word, question, shrineName: distant } = entry.prayer;
+        const { treeId, giftId, isExtra, word, question, shrineName: distant } = entry.prayer;
         return {
-          picture: treeId && <PartThumb id={treeId} size={64} />,
-          title: distant ? `${distant}へ遥拝` : treeId ? `${nameOf(treeId)}${entry.isNew ? 'を植える' : 'に祈る'}` : '祈りを捧げる',
+          picture: (treeId ?? giftId) && <PartThumb id={(treeId ?? giftId) as PartId} size={64} />,
+          title: distant ? `${distant}へ遥拝` : treeId ? `${nameOf(treeId)}${entry.isNew ? 'を植える' : 'に祈る'}` : giftId ? `${getPart(giftId).name}${isExtra ? 'に祈る' : 'を授かる'}` : '祈りを捧げる',
           note: word ? question : undefined,
           word,
           onOpen: treeId && (() => onOpenTree(treeId, entry.prayer.id))

@@ -47,7 +47,7 @@ test('開かなくても、暦と行事の日が移っていき、先の分が�
   const lines = getWidgetLines(createInitialState(), at(25));
   expect(lines.slice(0, 5).map(line => line.note)).toEqual(['乃東生', '麋角解', '大晦日', '元日', '雪下出麦']);
   expect(shownAt(createInitialState(), at(25), new Date(2027, 1, 2, 12).getTime())?.note).toBe('鶏始乳');
-  expect(shownAt(createInitialState(), at(25), new Date(2027, 1, 20).getTime())).toEqual({ title: '手を合わせる', note: '祈ると、木が育ちます' });
+  expect(shownAt(createInitialState(), at(25), new Date(2027, 1, 20).getTime())).toEqual({ title: '手を合わせる', note: '祈ると、境内が育ちます' });
 });
 
 test('空は時刻で変わり、設定で固定できる', () => {

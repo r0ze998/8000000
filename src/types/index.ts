@@ -45,6 +45,9 @@ export type BasicPartId =
   | 'mikoshi-1'
   | 'takara-1';
 
+/** 祈りで、木の代わりに選べる品 */
+export type DayGiftId = 'path-1' | 'gravel-1' | 'moss-1' | 'stepping-1' | 'rock-1' | 'nanohana-1' | 'flower-1' | 'kikyo-1' | 'suisen-1';
+
 /** 実在の神社の写し。yashiro- のあとに、その神社の番号がつづく */
 export type YashiroId = `yashiro-${string}`;
 
@@ -299,24 +302,30 @@ export interface PrayerRecord {
   treeId?: TreeId;
   /** 前の版の「遠くから祈る」で選んだ神社。いまは書き込まない */
   shrineName?: string;
-  /** その日に育つ木がもう決まっていて、木を育てなかった祈り */
+  /** この祈りで授かった品。木を育てた祈りには無い */
+  giftId?: DayGiftId;
+  /** その日の品がもう決まっていて、何も授からなかった祈り */
   isExtra?: true;
 }
 
+/** 祈りを何に込めるか。その日の1回目は、品か木のどちらか1つ。どちらも無ければ、木を新しく植える */
+export interface PrayerAim {
+  /** 育てる木 */
+  treeId?: TreeId;
+  /** 授かる品 */
+  giftId?: DayGiftId;
+}
+
 /** 静かな祈り。終わりの時刻で持つ。画面が裏に回っても、閉じられても時間がずれない */
-export interface ActivePrayer {
+export interface ActivePrayer extends PrayerAim {
   prayerType: string;
   duration: number;
   endsAt: number;
-  /** 育てる木。無ければ、新しく植える */
-  treeId?: TreeId;
 }
 
 /** 所作の祈りで決まったこと */
-export interface Ritual {
+export interface Ritual extends PrayerAim {
   prayerType: string;
-  /** 育てる木。無ければ、新しく植える */
-  treeId?: TreeId;
   /** 問いに答えた時刻。植える木の姿は、これと言葉で決まる */
   startedAt: number;
   /** 秒 */
@@ -603,6 +612,8 @@ export interface Reward {
   prayedDays?: { count: number; gifts: PartId[] };
   /** 祈りで植えたか、育てた木 */
   tree?: TreeReward;
+  /** 木の代わりに選んだ、その日の品。2度目からの祈りでは isNew が無い */
+  gift?: { id: DayGiftId; isNew?: true };
   /** 参拝した社のご縁。祈りと慰霊の参拝、同じ社への2度目からは無い */
   goen?: GoenProgress;
   /** 社の中に、新しく届いた品 */

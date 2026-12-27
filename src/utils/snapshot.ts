@@ -42,12 +42,14 @@ export const sanitizeGameState = async (state: GameState, secret: string, masks:
       ...(isInner && { isInner })
     })),
     // 問いも除く。誕生日の問いから、生まれた日が分かるため
-    prayers: state.prayers.map(({ id, prayerType, duration, timestamp, treeId }) => ({
+    prayers: state.prayers.map(({ id, prayerType, duration, timestamp, treeId, giftId, isExtra }) => ({
       id,
       prayerType: toPublicPrayerType(prayerType),
       duration,
       timestamp,
-      ...(treeId && { treeId })
+      ...(treeId && { treeId }),
+      ...(giftId && { giftId }),
+      ...(isExtra && { isExtra })
     })),
     treeNames: {},
     bookmarks: state.bookmarks.filter(({ shrineId }) => !isCustomShrine(state, shrineId)),

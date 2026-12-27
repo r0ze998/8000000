@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../constants';
-import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, MonthDay, Mourning, PartId, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
+import { Avatar, Birth, GameSettings, GameState, GuestId, IslandId, MonthDay, Mourning, PartId, PrayerAim, Reward, Ritual, RoomItemId, RoomPlace, WearId, Shrine, TreeId, Ujigami } from '../types';
 import { ArrivalReading } from '../types/ledger';
 import { saveToLocalStorage } from '../utils';
 import { loadGame, parseGameState } from '../utils/gameStorage';
@@ -114,8 +114,8 @@ export function useShrineGame() {
       pickTrace: (id: GuestId) => commit(away.pickTrace(current(), id, Date.now())),
       openPhoto: (id: string) => commit(away.openPhoto(current(), id)),
       noteMemory: (isOpened: boolean) => commit(rules.noteMemory(current(), Date.now(), isOpened)),
-      startPrayer: (prayerType: string, duration: number, treeId?: TreeId) =>
-        commit(rules.startPrayer(current(), prayerType, duration, Date.now(), treeId)),
+      startPrayer: (prayerType: string, duration: number, aim: PrayerAim) =>
+        commit(rules.startPrayer(current(), prayerType, duration, Date.now(), aim)),
       completeRitual: (ritual: Ritual) => commitResult(withArrivals(rules.completeRitual(current(), ritual))),
       /** 神社をひらく。分身も一緒に決める */
       found: (startedAt: number, duration: number, avatar: Avatar) => {

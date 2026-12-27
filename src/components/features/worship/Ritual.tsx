@@ -5,17 +5,18 @@ import { getKami } from '../../../constants/kami';
 import { Gesture, nameGestures } from '../../../constants/manner';
 import { getShownAvatar } from '../../../utils/wear';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
+import { getPart } from '../../../constants/shrineParts';
 import { parseTree } from '../../../constants/trees';
 import { useAir } from '../../../hooks/useAir';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { AvatarAct, usePrayerScene } from '../../../hooks/usePrayerScene';
 import { useWakeLock } from '../../../hooks/useWakeLock';
-import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../../types';
+import { GameState, PrayerAim, Ritual as RitualResult, Season, Sky } from '../../../types';
 import { isBirthdayPrayer } from '../../../utils/birth';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
 import { tapFirmly, tapLightly, touchSoftly } from '../../../utils/native';
-import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
+import { BREATHS, getBreathLift, getRitualTree, hasPrayedOn } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
 import { describeReading, getTale } from '../../../utils/ujigami';
 import Phrase from '../../common/Phrase';
@@ -26,8 +27,8 @@ import './Ritual.css';
 
 interface RitualProps {
   prayerType: string;
-  /** 育てる木。無ければ、新しく植える */
-  treeId?: TreeId;
+  /** 育てる木か、授かる品。どちらも無ければ、木を植える */
+  aim: PrayerAim;
   question: Question;
   /** 行事の日なら、清めがその日の所作に替わる */
   festival: Festival | null;
@@ -49,8 +50,8 @@ const STEPS: Array<{ id: Step[]; label: string }> = [
 /** 言葉が種へ届くまでの時間 */
 const FLY_MS = 1700;
 
-/** 所作で祈る。水で清め、問いに向き合い、息で木を育て、選んだ作法で納める */
-const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, festival, state, sky, season, onFinish, onCancel }) => {
+/** 所作で祈る。水で清め、問いに向き合い、息で木か品を育て、選んだ作法で納める */
+const Ritual: React.FC<RitualProps> = ({ prayerType, aim, question, festival, state, sky, season, onFinish, onCancel }) => {
   const [step, setStep] = useState<Step>('wash');
   const [openedAt] = useState(() => Date.now());
   const { sound } = state.settings;
@@ -67,7 +68,7 @@ const Ritual: React.FC<RitualProps> = ({ prayerType, treeId, question, festival,
           step={step}
           onStep={setStep}
           prayerType={prayerType}
-          treeId={treeId}
+          aim={aim}
           question={question}
           state={state}
           sky={sky}
@@ -98,7 +99,8 @@ interface SanctuaryProps extends Omit<RitualProps, 'festival' | 'onFinish' | 'on
 }
 
 /** 小島の前。問いから納めるまで、同じ木の前で過ごす */
-const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId, question, state, sky, season, onFinish }) => {
+const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, aim, question, state, sky, season, onFinish }) => {
+  const { treeId, giftId } = aim;
   const { sound } = state.settings;
   // 忌中のあいだは、神さまをお招きしない
   const [isQuiet] = useState(() => isMourning(state, Date.now()));
@@ -125,11 +127,12 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
   const grown = answer && getRitualTree(state, { prayerType, treeId, ...answer, breaths: BREATHS.usual });
   // 育てる木は、はじめから立っている。息がそろったところで、次の姿へ伸びる
   const isReached = step === 'offer' || count >= BREATHS.usual;
-  const partId = treeId && !isReached ? treeId : grown;
+  // 品は種から現れ、息ごとに形になる
+  const partId = giftId ? (answer ? giftId : null) : treeId && !isReached ? treeId : grown;
   const { height = 0 } = (partId && parseTree(partId)) || {};
   // 今日の1本がもう育っていれば、祈っても姿は変わらない
-  const isResting = treeId !== undefined && grown === treeId;
-  const stretch = isResting
+  const isResting = giftId ? hasPrayedOn(state, answer?.startedAt ?? Date.now()) : treeId !== undefined && grown === treeId;
+  const stretch = isResting || giftId
     ? 1
     : treeId
     ? getTall(Math.min(9, height + getBreathLift(count))) / getTall(height)
@@ -139,8 +142,8 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
 
   // 伸びた瞬間に、光の輪を走らせる
   useEffect(() => {
-    if (treeId && isReached) setPulse(value => value + 1);
-  }, [treeId, isReached]);
+    if ((treeId || giftId) && isReached) setPulse(value => value + 1);
+  }, [treeId, giftId, isReached]);
 
   const { containerRef } = usePrayerScene({
     partId,
@@ -182,13 +185,13 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
   return (
     <div className={`ritual-step ritual-sanctuary ${avatar ? 'with-avatar' : ''}`} style={{ '--bow': bow } as React.CSSProperties}>
       <div ref={containerRef} className="ritual-scene" />
-      {step === 'ask' && !answer && <Ask question={question} isPlanting={!treeId} onAnswer={handleAnswer} />}
+      {step === 'ask' && !answer && <Ask question={question} subject={giftId ? `${getPart(giftId).name}に込める` : treeId ? '木に託す' : '種に込める'} onAnswer={handleAnswer} />}
       {step === 'ask' && answer?.word && (
         <p className="ritual-fly" aria-hidden="true">
           {answer.word}
         </p>
       )}
-      {step === 'breathe' && <Breathe breath={breath} isResting={isResting} onDone={() => onStep('offer')} />}
+      {step === 'breathe' && <Breathe breath={breath} grownText={giftId ? (isResting ? `${getPart(giftId).name}に、祈りが重なります` : `${getPart(giftId).name}が、形になりました`) : isResting ? '祈りが、年輪に残ります' : '木が育ちました。続けると、背が伸びます'} onDone={() => onStep('offer')} />}
       {step === 'offer' && answer && (
         <Offer
           sound={sound}
@@ -204,7 +207,7 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
             setPulse(value => value + 1);
             setClaps(value => value + 1);
           }}
-          onDone={() => onFinish({ prayerType, ...(treeId && { treeId }), question: question.text, breaths: count, ...answer })}
+          onDone={() => onFinish({ prayerType, ...aim, question: question.text, breaths: count, ...answer })}
         />
       )}
     </div>
@@ -218,7 +221,7 @@ const getTall = (height: number) => 0.86 + Math.min(9, height) * 0.034;
 // 問い
 // =============================================================================
 
-const Ask: React.FC<{ question: Question; isPlanting: boolean; onAnswer: (word: string) => void }> = ({ question, isPlanting, onAnswer }) => {
+const Ask: React.FC<{ question: Question; subject: string; onAnswer: (word: string) => void }> = ({ question, subject, onAnswer }) => {
   const [word, setWord] = useState('');
 
   return (
@@ -252,10 +255,10 @@ const Ask: React.FC<{ question: Question; isPlanting: boolean; onAnswer: (word: 
           胸にしまう
         </button>
         <button type="submit" className="button button-small button-primary" disabled={!word.trim()}>
-          {isPlanting ? '種に込める' : '木に託す'}
+          {subject}
         </button>
       </div>
-      <p className="ritual-note">{isBirthdayPrayer({ question: question.text }) ? 'この言葉は、次の誕生日に自分へ届きます' : '言葉はこの端末にだけ残り、いつか木のそばで読み返せます'}</p>
+      <p className="ritual-note">{isBirthdayPrayer({ question: question.text }) ? 'この言葉は、次の誕生日に自分へ届きます' : '言葉はこの端末にだけ残り、いつか境内で読み返せます'}</p>
     </form>
   );
 };
@@ -271,7 +274,7 @@ const BREATH_TEXT: Record<BreathState, [string, string]> = {
   exhale: ['吐いて', '吐ききったら、また押さえて']
 };
 
-const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; isResting: boolean; onDone: () => void }> = ({ breath, isResting, onDone }) => {
+const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; grownText: string; onDone: () => void }> = ({ breath, grownText, onDone }) => {
   const { count, state, isShort } = breath;
   const [title, note] = isShort ? SHORT_TEXT : BREATH_TEXT[state];
   const canOffer = count >= BREATHS.least;
@@ -287,7 +290,7 @@ const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; isResting: boole
       <BreathTouch breath={breath} />
       <div className="ritual-head ritual-through">
         <h1 key={title}>{title}</h1>
-        <p role={isShort ? 'status' : undefined}>{!isShort && isGrown && state === 'ready' ? (isResting ? '祈りが、年輪に残ります' : '木が育ちました。続けると、背が伸びます') : note}</p>
+        <p role={isShort ? 'status' : undefined}>{!isShort && isGrown && state === 'ready' ? grownText : note}</p>
       </div>
       <div className="ritual-foot ritual-through">
         <p className="ritual-breaths" role="status" aria-label={`息 ${count}回`}>

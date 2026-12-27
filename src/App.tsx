@@ -26,6 +26,7 @@ import { ProfileView } from './components/features/profile/Profile';
 // Constants
 import { Festival } from './constants/festivals';
 import { Question, THANKS_QUESTION } from './constants/questions';
+import { getPart } from './constants/shrineParts';
 import { getStageLabel, getTreeStage, getVariety, parseTree } from './constants/trees';
 
 // Hooks
@@ -34,7 +35,7 @@ import { useOnboarding, useShrineGame, useShrineName } from './hooks';
 import { useCloud } from './hooks/useCloud';
 
 // Types
-import { GameState, IslandId, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
+import { GameState, IslandId, PartId, PrayerAim, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
 import { ArrivalReading } from './types/ledger';
 
 // Utils
@@ -49,7 +50,7 @@ import { getMoonPhase } from './utils/koyomi';
 import { isMourning } from './utils/mourning';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell, unlockSound } from './utils/soundUtils';
-import { dayKey, getQuietTree, getTreeLabel, listTrees } from './utils/shrineGame';
+import { dayKey, getQuietTree, getTreeLabel, getUsualAim } from './utils/shrineGame';
 import { getShownAvatar } from './utils/wear';
 import { listenWidget, syncWidget } from './utils/widget';
 
@@ -98,7 +99,7 @@ const App: React.FC = () => {
   const [prayTree, setPrayTree] = useState<TreeId | null>(null);
   const [focusShrineId, setFocusShrineId] = useState<string | null>(null);
   const [profileView, setProfileView] = useState<ProfileView>('chronicle');
-  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; treeId?: TreeId; festival: Festival | null; vowId?: string } | null>(null);
+  const [ritual, setRitual] = useState<{ prayerType: string; question: Question; aim: PrayerAim; festival: Festival | null; vowId?: string } | null>(null);
   const [isVowOpen, setIsVowOpen] = useState(false);
   const [completion, setCompletion] = useState<Completion | null>(null);
   /** 参拝を記録したあと、分身が手を合わせている */
@@ -284,20 +285,21 @@ const App: React.FC = () => {
 
   const travelAvatar = arrival && getShownAvatar(state);
   const prayerEndsAt = state.activePrayer?.endsAt;
-  const prayerTree = state.activePrayer && getQuietTree(state, state.activePrayer);
-  const prayerTreeName = prayerTree && getTreeLabel(state, state.activePrayer?.treeId ?? prayerTree);
+  const prayerGift = state.activePrayer?.giftId;
+  const prayerTree = state.activePrayer && !prayerGift ? getQuietTree(state, state.activePrayer) : null;
+  const prayerName = prayerGift ? getPart(prayerGift).name : prayerTree && getTreeLabel(state, state.activePrayer?.treeId ?? prayerTree);
   useEffect(
-    () => (prayerEndsAt && prayerTreeName ? notifyPrayerEnd(prayerEndsAt, prayerTreeName) : undefined),
-    [prayerEndsAt, prayerTreeName]
+    () => (prayerEndsAt && prayerName ? notifyPrayerEnd(prayerEndsAt, prayerName) : undefined),
+    [prayerEndsAt, prayerName]
   );
 
   const celebrate = useCallback((result: { state: GameState; reward: Reward } | null) => {
-    const tree = result?.reward.tree;
-    if (!result || !tree) return;
+    if (!result) return;
+    const { tree, gift } = result.reward;
     const { prayers, settings } = result.state;
     if (settings.sound) playBell();
     tapForReward();
-    setCompletion({ title: describeTree(result.state, tree), reward: result.reward, prayer: prayers[prayers.length - 1] });
+    setCompletion({ title: tree ? describeTree(result.state, tree) : gift ? `${getPart(gift.id).name}${gift.isNew ? 'を授かりました' : 'に祈りました'}` : '祈りを終えました', reward: result.reward, prayer: prayers[prayers.length - 1] });
   }, []);
 
   const handlePrayerFinish = useCallback(() => {
@@ -409,7 +411,7 @@ const App: React.FC = () => {
         <Backdrop moon={moon} />
         <Ritual
           prayerType={ritual.prayerType}
-          treeId={ritual.treeId}
+          aim={ritual.aim}
           question={ritual.question}
           festival={ritual.festival}
           state={state}
@@ -461,7 +463,7 @@ const App: React.FC = () => {
             now={now}
             initialTree={prayTree}
             onOpenVows={() => setIsVowOpen(true)}
-            onRitual={(prayerType, question, treeId) => setRitual({ prayerType, question, treeId, festival })}
+            onRitual={(prayerType, question, aim) => setRitual({ prayerType, question, aim, festival })}
           />
         )}
         {activeTab === 'explore' && (
@@ -535,7 +537,7 @@ const App: React.FC = () => {
           onThank={({ id }) => {
             setIsVowOpen(false);
             if (state.settings.sound) unlockSound();
-            setRitual({ prayerType: 'gratitude', question: THANKS_QUESTION, treeId: listTrees(state)[0], festival: null, vowId: id });
+            setRitual({ prayerType: 'gratitude', question: THANKS_QUESTION, aim: getUsualAim(state, Date.now()), festival: null, vowId: id });
           }}
           onClose={() => setIsVowOpen(false)}
         />
