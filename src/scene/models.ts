@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { parseCharm } from '../constants/charms';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { parseTree, TREE_STAGES, TreeLook } from '../constants/trees';
@@ -6,7 +7,9 @@ import { BasicPartId, PartId, Season, TreeSpecies } from '../types';
 import {
   drawFuji, drawGravel, drawKagami, drawKikyo, drawMikoshi, drawMoss, drawNanohana, drawSuisen, drawTaiko, drawTakara, drawTsukubai
 } from './gifts';
+import { drawCharm } from './charms';
 import { drawGoen } from './goen';
+import { drawGrounds, isGroundsId } from './grounds';
 import { ModelBuilder } from './modelBuilder';
 import { createRandom } from './noise';
 import { drawCedar, drawTree, shide, trunkRope } from './trees';
@@ -655,9 +658,12 @@ export const buildPart = (id: PartId, season: Season, hung?: number): ModelBuild
   const shrine = getGreatShrine(id);
   const goen = parseGoenPart(id);
   const tree = parseTree(id) ?? getSample(id);
+  const charm = parseCharm(id);
   if (shrine) drawYashiro(builder, shrine);
   else if (goen) drawGoen(builder, goen.goen, goen.level);
   else if (tree) drawTree(builder, tree);
+  else if (charm) drawCharm(builder, charm.charm.kind, charm.look);
+  else if (isGroundsId(id)) drawGrounds(builder, id);
   else BUILDERS[id as keyof typeof BUILDERS](builder, hung);
   return builder;
 };

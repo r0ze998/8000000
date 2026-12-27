@@ -9,6 +9,7 @@ import type { FestivalId } from '../../../constants/festivals';
 import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constants/islands';
 import { toRoomPicture } from '../../../constants/room';
 import { THREADS_PER_WEAR } from '../../../constants/wear';
+import { CHARM_IDS } from '../../../constants/charms';
 import { getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -217,7 +218,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const others = [
     ...GREAT_SHRINES.map(toYashiroId),
     ...GOEN.flatMap(({ id }) => ([3, 2, 1] as const).map(level => toGoenPart(id, level))),
-    ...PARTS.map(part => part.id)
+    ...PARTS.map(part => part.id),
+    ...CHARM_IDS
   ].filter(id => (state.inventory[id] ?? 0) > 0);
   const focused = focusCell ? getPlacedAt(state, focusCell.x, focusCell.y) : undefined;
 

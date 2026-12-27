@@ -3,6 +3,7 @@
 import { STORAGE_KEYS } from '../constants';
 import { cleanAvatar } from '../constants/avatar';
 import { findPrayerType } from '../constants/prayerTypes';
+import { parseCharm } from '../constants/charms';
 import { parseGoenPart } from '../constants/goen';
 import { getGreatShrine } from '../constants/greatShrines';
 import { canEnshrine, getIsland, ISLAND_NAME_LENGTH, isIslandId } from '../constants/islands';
@@ -55,7 +56,7 @@ const isTime = (value: unknown): value is number =>
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isPartId = (value: unknown): value is PartId =>
   isText(value) &&
-  (PARTS.some(part => part.id === value) || isTreeId(value) || getGreatShrine(value) !== undefined || parseGoenPart(value) !== null);
+  (PARTS.some(part => part.id === value) || isTreeId(value) || getGreatShrine(value) !== undefined || parseGoenPart(value) !== null || parseCharm(value) !== null);
 const isPrayerType = (value: unknown) => findPrayerType(value) !== undefined;
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 

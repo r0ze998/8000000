@@ -1,6 +1,7 @@
 // 境内に置く部品と、授かる条件
 
 import { LandStage, Part, PartId, Season } from '../types';
+import { getCharmName, parseCharm } from './charms';
 import { getGoenPartName, parseGoenPart } from './goen';
 import { describeShrine, getGreatShrine } from './greatShrines';
 import { getTreeName, getVariety, parseTree } from './trees';
@@ -54,7 +55,19 @@ export const PARTS: Part[] = [
   { id: 'fox-1', name: '稲荷狐', group: 'building', description: '赤い前掛けの狐' },
   { id: 'kagura-1', name: '神楽殿', group: 'building', description: '舞を奉納する舞台' },
   { id: 'senbon-1', name: '千本鳥居', group: 'building', description: '並べると朱の回廊になる' },
-  { id: 'goshinboku-1', name: '御神木', group: 'building', description: '注連縄を張った大木' }
+  { id: 'goshinboku-1', name: '御神木', group: 'building', description: '注連縄を張った大木' },
+
+  // 本物の神社の境内にあるもの (scene/grounds.ts)
+  { id: 'stepping-1', name: '飛び石', group: 'ground', description: '苔の庭を渡る石' },
+  { id: 'steps-1', name: '石段', group: 'building', description: '苔むした段の上に、小さな祠' },
+  { id: 'iwakura-1', name: '磐座', group: 'building', description: '神さまが降りるという大岩' },
+  { id: 'well-1', name: '御神水の井戸', group: 'building', description: '屋根の下に、つるべを下げた井戸' },
+  { id: 'fence-1', name: '玉垣', group: 'building', description: '並べるとつながる、朱の垣' },
+  { id: 'pillar-1', name: '社号標', group: 'building', description: '参道の入口に立つ石の柱' },
+  { id: 'gate-1', name: '楼門', group: 'building', description: '二階建ての朱の門。くぐって入る' },
+  { id: 'barrels-1', name: '奉納の酒樽', group: 'building', description: '菰を巻いた樽を積んだ棚' },
+  { id: 'horse-1', name: '神馬の像', group: 'building', description: '神さまの乗る馬をかたどる' },
+  { id: 'ox-1', name: '撫で牛', group: 'building', description: '撫でられて光る、伏せた牛' }
 ];
 
 export const getPart = (id: PartId): Part => {
@@ -64,6 +77,8 @@ export const getPart = (id: PartId): Part => {
   if (tree) return { id, name: getTreeName(tree), group: 'tree', description: getVariety(tree).note };
   const goen = parseGoenPart(id);
   if (goen) return { id, name: getGoenPartName(goen.goen, goen.level), group: 'yashiro', description: goen.goen.note };
+  const charm = parseCharm(id);
+  if (charm) return { id, name: getCharmName(charm.charm, charm.look), group: 'ornament', description: charm.charm.note };
   return PARTS.find(part => part.id === id) as Part;
 };
 

@@ -132,7 +132,18 @@ export type KamiId =
   | 'ubusuna'
   | 'hikari';
 
-export type PartId = BasicPartId | YashiroId | TreeId | GoenPartId;
+/** 本物の神社の境内にあるもの */
+export type GroundsId = 'steps-1' | 'stepping-1' | 'iwakura-1' | 'well-1' | 'fence-1' | 'pillar-1' | 'gate-1' | 'barrels-1' | 'horse-1' | 'ox-1';
+
+/** おみくじに付いてくる縁起物 */
+export type CharmKind = 'maneki' | 'daruma' | 'tanuki' | 'beko' | 'kumade' | 'kazaguruma' | 'furin' | 'temari' | 'kozuchi' | 'bonsai';
+/** 縁起物の色柄の番号 */
+export type CharmLook = 0 | 1 | 2 | 3;
+
+/** charm-種類-色柄 */
+export type CharmId = `charm-${CharmKind}-${CharmLook}`;
+
+export type PartId = BasicPartId | GroundsId | YashiroId | TreeId | GoenPartId | CharmId;
 
 /** 境内を訪れる生きもの */
 export type GuestId =
