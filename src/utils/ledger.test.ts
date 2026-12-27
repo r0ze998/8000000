@@ -97,9 +97,11 @@ test('書いた言葉も、生の位置も、その人だけが分かること�
   const text = JSON.stringify(rows);
   const seed = hash(`${START}/${WORD}`).toString(36);
   expect(state.prayers[0]?.treeId).toContain(seed);
-  [WORD, '玉砂利', '誕生日', '35.12', '139.65', '秘密の町', '山田', ledger.secret, seed, String(hash(`${START}/${WORD}`)), '1990'].forEach(secret =>
+  [WORD, '玉砂利', '誕生日', '35.12', '139.65', '秘密の町', '山田', ledger.secret, seed, String(hash(`${START}/${WORD}`))].forEach(secret =>
     expect(text).not.toContain(secret)
   );
+  // 番号とハッシュは乱数なので、たまたま同じ数字が並ぶことがある
+  expect(text.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{64}/g, '')).not.toContain('1990');
   Object.values(rows).flat().forEach(row => expect(() => assertPublic(row)).not.toThrow());
 });
 
