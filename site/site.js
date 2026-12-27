@@ -98,50 +98,5 @@
   }).observe(stage);
 })();
 
-// ---- 前にブラウザで遊んでいた人の記録 ----
-
-(() => {
-  const read = key => {
-    try {
-      return JSON.parse(localStorage.getItem(key));
-    } catch {
-      return null;
-    }
-  };
-
-  // ブラウザ版が置いた古い仕組みが残っていると、このページの代わりに昔の画面が出る
-  navigator.serviceWorker?.getRegistrations().then(items => items.forEach(item => item.unregister())).catch(() => undefined);
-
-  const game = read('shrineGame');
-  if (!game || typeof game !== 'object') return;
-
-  const box = document.querySelector('.records');
-  const status = box.querySelector('[role="status"]');
-  box.hidden = false;
-
-  // 形は src/utils/backup.ts の exportBackup と同じ。スマホアプリの「記録の控えから続ける」で読める
-  box.querySelector('button').addEventListener('click', async () => {
-    const ledger = read('shrineLedger');
-    const shrineName = read('shrineName') ?? '';
-    const day = new Date();
-    const name = `8000000-${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}.json`;
-    const file = new File([JSON.stringify({ shrineName, game, ...(ledger && { ledger }) })], name, { type: 'application/json' });
-
-    // ホーム画面から開いた iPhone ではダウンロードが働かないことがあるので、共有の画面から保存する
-    if (/iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-        status.textContent = '書き出しました。スマホアプリを入れるまで、なくさないように保管してください。';
-        return;
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-      }
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    status.textContent = '書き出しました。スマホアプリを入れるまで、なくさないように保管してください。';
-  });
-})();
+// ブラウザ版が置いた古い仕組みが残っていると、このページの代わりに昔の画面が出る
+navigator.serviceWorker?.getRegistrations().then(items => items.forEach(item => item.unregister())).catch(() => undefined);
