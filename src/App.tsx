@@ -191,8 +191,8 @@ const App: React.FC = () => {
 
   useEffect(() => setHaptics(state.settings.haptics), [state.settings.haptics]);
 
-  // 忌中のあいだは、毎日のお知らせも休む
-  useEffect(() => syncReminder(isResting), [isResting]);
+  // 開くたび、境内が変わるたびに、先のお知らせを決め直す
+  useEffect(() => (isLoading ? undefined : syncReminder(state)), [isLoading, state]);
 
   const openTab = useCallback((tab: TabType) => {
     setSelectedPart(null);

@@ -9,7 +9,7 @@ import { mayLoseRecords } from '../../../utils/deviceUtils';
 import { formatDate } from '../../../utils/formatUtils';
 import { isMourning } from '../../../utils/mourning';
 import { canVibrate, isNative } from '../../../utils/native';
-import { loadReminderHour, REMINDER_HOURS, setReminderHour } from '../../../utils/reminders';
+import { loadReminder, Reminder, REMINDER_HOURS, setReminder } from '../../../utils/reminders';
 import { pinWidget, WIDGET_GUIDE } from '../../../utils/widget';
 import KeepGuide from '../../common/KeepGuide';
 import Modal from '../../common/Modal';
@@ -44,7 +44,7 @@ const Settings: React.FC<SettingsProps> = ({ game, cloud, shrineName, onRename, 
   const { manner, ownManner } = state.settings;
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
-  const [reminderHour, setHour] = useState(loadReminderHour);
+  const [reminder, setShownReminder] = useState(loadReminder);
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
   const [widgetMessage, setWidgetMessage] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
@@ -52,10 +52,10 @@ const Settings: React.FC<SettingsProps> = ({ game, cloud, shrineName, onRename, 
 
   const mark = loadBackupMark();
 
-  const handleReminder = async (hour: number | null) => {
+  const handleReminder = async (next: Reminder) => {
     try {
-      const isAllowed = await setReminderHour(hour, isMourning(state, Date.now()));
-      setHour(isAllowed ? hour : null);
+      const isAllowed = await setReminder(next, state);
+      setShownReminder(isAllowed ? next : null);
       setReminderMessage(isAllowed ? null : '通知が許可されていません。端末の設定で、このアプリに許可すると使えます');
     } catch {
       setReminderMessage('お知らせを設定できませんでした');
@@ -200,19 +200,20 @@ const Settings: React.FC<SettingsProps> = ({ game, cloud, shrineName, onRename, 
         <FestivalRow game={game} />
         <MourningRow game={game} />
         {isNative() && (
-          <label className="profile-row">
+          <label className="profile-row profile-row-tall">
             <span>
-              毎日のお知らせ
-              <small>許可すると、祈りの途中で画面を離れたときも、終わりをお知らせします</small>
+              お知らせ
+              <small>「変わったときだけ」は、暦の替わり目と行事の日の朝に届きます。許可すると、祈りの途中で画面を離れたときも、終わりをお知らせします</small>
             </span>
             <select
               className="profile-select"
-              value={reminderHour ?? ''}
-              onChange={event => handleReminder(event.target.value ? Number(event.target.value) : null)}
+              value={reminder ?? ''}
+              onChange={({ target: { value } }) => handleReminder(value === 'letters' ? value : value ? Number(value) : null)}
             >
-              <option value="">なし</option>
+              <option value="">出さない</option>
+              <option value="letters">変わったときだけ</option>
               {REMINDER_HOURS.map(hour => (
-                <option key={hour} value={hour}>{hour}時ごろ</option>
+                <option key={hour} value={hour}>毎日 {hour}時ごろ</option>
               ))}
             </select>
           </label>

@@ -6,6 +6,8 @@ import WidgetKit
 struct ShrineEntry: TimelineEntry {
     let date: Date
     let sky: String
+    /// 出している絵の名。空の名か、来客のいる絵
+    let image: String
     let name: String
     let title: String
     let note: String
@@ -14,7 +16,7 @@ struct ShrineEntry: TimelineEntry {
     /// まだアプリを開いていないときや、選ぶ画面での見本
     static func sample(_ date: Date = Date()) -> ShrineEntry {
         let art = Bundle.main.url(forResource: "sample", withExtension: "png").flatMap { UIImage(contentsOfFile: $0.path) }
-        return ShrineEntry(date: date, sky: "day", name: "8000000", title: "あなたの境内がここに", note: "アプリを開くと映ります", art: art)
+        return ShrineEntry(date: date, sky: "day", image: "day", name: "8000000", title: "あなたの境内がここに", note: "アプリを開くと映ります", art: art)
     }
 }
 
@@ -44,12 +46,13 @@ struct ShrineProvider: TimelineProvider {
             let sky = data.skies[calendar.component(.hour, from: date)]
             let now = date.timeIntervalSince1970 * 1000
             guard let line = data.lines.first(where: { now < ($0.until ?? .infinity) }) else { continue }
-            if let last = entries.last, last.sky == sky, last.title == line.title, last.note == line.note { continue }
-            if images[sky] == nil {
-                images[sky] = WidgetStore.imageURL(sky).flatMap { UIImage(contentsOfFile: $0.path) }
+            let image = data.visits?.first { $0.from <= now && now < $0.until }?.image ?? sky
+            if let last = entries.last, last.image == image, last.title == line.title, last.note == line.note { continue }
+            if images[image] == nil {
+                images[image] = WidgetStore.load(image) ?? WidgetStore.load(sky)
             }
-            guard let art = images[sky] else { return [.sample(start)] }
-            entries.append(ShrineEntry(date: date, sky: sky, name: data.name, title: line.title, note: line.note, art: art))
+            guard let art = images[image] else { return [.sample(start)] }
+            entries.append(ShrineEntry(date: date, sky: sky, image: image, name: data.name, title: line.title, note: line.note, art: art))
         }
         return entries
     }

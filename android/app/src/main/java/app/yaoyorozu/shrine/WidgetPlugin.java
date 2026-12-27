@@ -9,16 +9,15 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Iterator;
-import java.util.List;
 import org.json.JSONObject;
 
 /** 画面側の src/utils/widget.ts から呼ばれ、ウィジェットに出すものを受け取る */
 @CapacitorPlugin(name = "ShrineWidget")
 public class WidgetPlugin extends Plugin {
 
-    private static final List<String> SKIES = Arrays.asList("dawn", "day", "dusk", "night");
+    /** 空ごとの絵と、来客のいる絵 */
+    private static final String IMAGES = "dawn|day|dusk|night|guest-[0-5]";
 
     @PluginMethod
     public void getArt(PluginCall call) {
@@ -38,10 +37,10 @@ public class WidgetPlugin extends Plugin {
         }
         try {
             // 絵を先に置く。途中で止まっても、次に開いたときに描き直される
-            for (Iterator<String> skies = files.keys(); skies.hasNext(); ) {
-                String sky = skies.next();
-                if (!SKIES.contains(sky)) continue;
-                WidgetStore.write(WidgetStore.image(getContext(), sky), Base64.decode(files.optString(sky), Base64.DEFAULT));
+            for (Iterator<String> names = files.keys(); names.hasNext(); ) {
+                String name = names.next();
+                if (!name.matches(IMAGES)) continue;
+                WidgetStore.write(WidgetStore.image(getContext(), name), Base64.decode(files.optString(name), Base64.DEFAULT));
             }
             WidgetStore.writeData(getContext(), data);
         } catch (IOException | IllegalArgumentException error) {

@@ -4,7 +4,8 @@ import { Preferences } from '@capacitor/preferences';
 import { STORAGE_KEYS } from '../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
 import { canVibrate, restoreFromDevice, setHaptics, tapFirmly, touchSoftly } from './native';
-import { loadReminderHour, notifyPrayerEnd, setReminderHour, syncReminder } from './reminders';
+import { loadReminder, notifyPrayerEnd, setReminder, syncReminder } from './reminders';
+import { createInitialState } from './shrineGame';
 
 jest.mock('@capacitor/preferences', () => ({ Preferences: { get: jest.fn(), set: jest.fn() } }));
 jest.mock('@capacitor/local-notifications', () => ({
@@ -69,27 +70,50 @@ test('ブラウザでは端末の機能に触れない', async () => {
   expect(LocalNotifications.checkPermissions).not.toHaveBeenCalled();
 });
 
+const state = createInitialState();
+const resting = { ...state, mourning: { since: Date.now(), days: 50 } as never };
+
 test('毎日のお知らせは、許可されたときだけ予約して覚える', async () => {
-  expect(await setReminderHour(7, false)).toBe(true);
-  expect(loadReminderHour()).toBe(7);
+  expect(await setReminder(7, state)).toBe(true);
+  expect(loadReminder()).toBe(7);
   expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
 
   isGranted = false;
-  expect(await setReminderHour(18, false)).toBe(false);
-  expect(loadReminderHour()).toBeNull();
+  expect(await setReminder(18, state)).toBe(false);
+  expect(loadReminder()).toBeNull();
   expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
 });
 
 test('忌中のあいだは、時刻だけ覚えて鳴らさず、明けたら予約し直す', async () => {
-  expect(await setReminderHour(7, true)).toBe(true);
-  expect(loadReminderHour()).toBe(7);
+  jest.useFakeTimers();
+  const sync = async (next: typeof state) => {
+    const stop = syncReminder(next);
+    jest.runAllTimers();
+    await flush();
+    stop();
+  };
+  expect(await setReminder(7, resting)).toBe(true);
+  expect(loadReminder()).toBe(7);
+  await sync(resting);
   expect(LocalNotifications.schedule).not.toHaveBeenCalled();
-  syncReminder(true);
-  await flush();
-  expect(LocalNotifications.schedule).not.toHaveBeenCalled();
-  syncReminder(false);
-  await flush();
+  await sync(state);
   expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
+  jest.useRealTimers();
+});
+
+test('便りは、古い予約をすべて取り消してから、まとめて予約する。やめると残らない', async () => {
+  expect(await setReminder('letters', state)).toBe(true);
+  expect(loadReminder()).toBe('letters');
+  const [{ notifications: letters }] = notifications.schedule.mock.calls[0] as [{ notifications: Array<{ id: number }> }];
+  const canceled = (notifications.cancel.mock.calls[0]?.[0].notifications ?? []).map(({ id }) => id);
+  expect(letters.length).toBeGreaterThan(3);
+  expect(letters.every(({ id }) => canceled.includes(id))).toBe(true);
+  expect(canceled).toContain(2);
+
+  await setReminder(null, state);
+  expect(notifications.cancel).toHaveBeenCalledTimes(2);
+  expect(notifications.schedule).toHaveBeenCalledTimes(1);
+  expect(loadReminder()).toBeNull();
 });
 
 test('祈りの途中でやめたら、終わりのお知らせを取り消す', async () => {

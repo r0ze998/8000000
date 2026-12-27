@@ -144,7 +144,7 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
         {!place ? <h1>{shrineName}</h1> : avatar && status === 'ready' && (
           <button type="button" className="room-pray" onClick={pray}>
             <Icon name="pray" size={20} />
-            手を合わせる
+            分身が拝む
           </button>
         )}
       </header>
@@ -215,11 +215,11 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
         ) : (
           <div className="room-actions">
             <button type="button" className="button button-primary" onClick={onPray}>
-              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, Date.now()) ? 'もう一度、祈る' : '今日の祈りへ'}
+              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, Date.now()) ? 'もう一度、手を合わせる' : '今日、手を合わせる'}
             </button>
             {avatar && status === 'ready' && (
               <button type="button" className="button" onClick={pray} aria-busy={isPraying}>
-                手を合わせる
+                分身が拝む
               </button>
             )}
           </div>

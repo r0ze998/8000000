@@ -257,6 +257,15 @@
   font-weight: 700;
 }
 
+.letter-ask {
+  justify-items: center;
+  text-align: center;
+}
+
+.letter-ask .button {
+  width: 100%;
+}
+
 .progress {
   height: 6px;
   border-radius: 3px;

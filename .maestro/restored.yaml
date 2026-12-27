@@ -20,7 +20,7 @@ appId: app.yaoyorozu.shrine
     timeout: 120000
 - tapOn: "設定"
 - scrollUntilVisible:
-    element: "毎日のお知らせ.*"
+    element: "お知らせ.*"
     direction: DOWN
     timeout: 120000
 - takeScreenshot: 07-settings

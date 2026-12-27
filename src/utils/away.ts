@@ -23,13 +23,15 @@ export const MAX_PHOTOS = 200;
 /** 写真に写す、来客のまわりのマス */
 const PHOTO_REACH = 3;
 
-const turnStart = (time: number): number => {
+/** いまの顔ぶれが揃った時刻 */
+export const turnStart = (time: number): number => {
   const date = new Date(time);
   const hour = [...TURNS].reverse().find(turn => date.getHours() >= turn) ?? 0;
   return date.setHours(hour, 0, 0, 0);
 };
 
-const nextTurn = (start: number): number => {
+/** 次に顔ぶれが変わる時刻 */
+export const nextTurn = (start: number): number => {
   const date = new Date(start);
   const hour = TURNS.find(turn => turn > date.getHours());
   if (hour !== undefined) return date.setHours(hour, 0, 0, 0);

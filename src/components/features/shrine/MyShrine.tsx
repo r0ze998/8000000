@@ -26,6 +26,7 @@ import { getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting } from '.
 import { getMonthLook, getOwnMatsuri, hasNewRope, hasRenewed, isUjigamiFestival } from '../../../utils/matsuri';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
 import { isNative, tapLightly } from '../../../utils/native';
+import { loadReminder } from '../../../utils/reminders';
 import { pinWidget, WIDGET_GUIDE } from '../../../utils/widget';
 import { STORAGE_KEYS } from '../../../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from '../../../utils';
@@ -72,6 +73,7 @@ import MatsuriModal from '../matsuri/MatsuriModal';
 import UjigamiModal from '../ujigami/UjigamiModal';
 import IslandPanel from './IslandPanel';
 import KoyomiModal from './KoyomiModal';
+import LetterAsk from './LetterAsk';
 import PhotoView from './PhotoView';
 import RoomView from './RoomView';
 import './MyShrine.css';
@@ -196,6 +198,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
   /** ウィジェットの置き方を見せる。端末が直接置けたときは出さない */
   const [isWidgetOpen, setIsWidgetOpen] = useState(false);
   const [isWidgetAsked, setIsWidgetAsked] = useState(() => loadFromLocalStorage(STORAGE_KEYS.WIDGET_ASKED, false));
+  const [isLetterAsked, setIsLetterAsked] = useState(false);
+  /** 留守の写真を見て、知らせる中身が分かったところで、一度だけ聞く */
+  const askLetters = () => {
+    if (!isNative() || isResting || loadReminder() !== null || loadFromLocalStorage(STORAGE_KEYS.LETTERS_ASKED, false)) return;
+    saveToLocalStorage(STORAGE_KEYS.LETTERS_ASKED, true);
+    setIsLetterAsked(true);
+  };
   const [treeCard, setTreeCard] = useState<TreeId | null>(null);
   const [goenCard, setGoenCard] = useState<GoenId | null>(null);
   const [isAvatarFocused, setIsAvatarFocused] = useState(false);
@@ -1005,7 +1014,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ) : isTight && (isAway || isGoalShown) ? null : (
           <div className="my-shrine-actions">
             <button type="button" className="button button-primary" onClick={() => onPray()}>
-              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、祈る' : '今日の祈りへ'}
+              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、手を合わせる' : '今日、手を合わせる'}
             </button>
             {!isResting && (
               <button type="button" className="button" onClick={onExplore}>
@@ -1141,9 +1150,13 @@ const MyShrine: React.FC<MyShrineProps> = ({
             setPhotoId(null);
             setBook('photos');
           }}
-          onClose={() => setPhotoId(null)}
+          onClose={() => {
+            setPhotoId(null);
+            askLetters();
+          }}
         />
       )}
+      {isLetterAsked && <LetterAsk state={state} onClose={() => setIsLetterAsked(false)} />}
       {isUjigamiOpen && (
         <UjigamiModal game={game} onExplore={onExplore} onOpenShrine={onOpenShrine} onClose={() => setIsUjigamiOpen(false)} />
       )}

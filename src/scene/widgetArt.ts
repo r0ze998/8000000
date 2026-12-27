@@ -1,19 +1,22 @@
 import * as THREE from 'three';
 import { PlacedPart, Season, Sky } from '../types';
+import { VisitScene } from '../utils/widget';
+import { buildGuest, placeGuest } from './guests';
 import { createLand, createPlaced } from './precinct';
-import { Stage } from './stage';
+import { disposeObject, Stage } from './stage';
 
 const WIDTH = 720;
 const HEIGHT = 560;
 
 const nextFrame = () => new Promise(resolve => setTimeout(resolve, 60));
 
-/** ホーム画面のウィジェットに出す、空を抜いた境内の絵。空ごとに1枚ずつ PNG で返す */
+/** ホーム画面のウィジェットに出す、空を抜いた境内の絵。空ごとと、来客の顔ぶれごとに、1枚ずつ PNG で返す */
 export const renderWidgetArt = async (
   placed: PlacedPart[],
   season: Season,
-  skies: Sky[]
-): Promise<Partial<Record<Sky, string>>> => {
+  skies: Sky[],
+  visits: VisitScene[] = []
+): Promise<Record<string, string>> => {
   // 小さく出す絵なので、広い境内でも、置いた物が収まるだけの島にする
   const radius = Math.max(2, ...placed.map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y))));
   const stage = new Stage(document.createElement('div'), false);
@@ -34,16 +37,28 @@ export const renderWidgetArt = async (
     camera.lookAt(0, 0, 0);
     frame(camera, stage.root);
 
-    const images: Partial<Record<Sky, string>> = {};
-    for (const sky of skies) {
+    const images: Record<string, string> = {};
+    const isOpen = (x: number, y: number) => !ground.has(`${x},${y}`);
+    const scenes = [...skies.map(sky => ({ image: sky as string, sky, guests: [] as VisitScene['guests'] })), ...visits];
+    for (const { image, sky, guests } of scenes) {
       // 1枚ごとに手を離し、操作が引っかからないようにする
       await nextFrame();
       stage.setAtmosphere(sky, season);
       stage.scene.children.filter(child => child instanceof THREE.InstancedMesh).forEach(child => {
         child.visible = false;
       });
+      const visitors = guests.map(({ id, x, y }) => {
+        const object = stage.createObject(buildGuest(id));
+        placeGuest(object, id, x, y, isOpen);
+        stage.root.add(object);
+        return object;
+      });
       stage.renderer.render(stage.scene, camera);
-      images[sky] = stage.renderer.domElement.toDataURL('image/png');
+      images[image] = stage.renderer.domElement.toDataURL('image/png');
+      visitors.forEach(object => {
+        stage.root.remove(object);
+        disposeObject(object);
+      });
     }
     return images;
   } finally {

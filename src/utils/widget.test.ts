@@ -1,7 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { GameState } from '../types';
 import { createInitialState } from './shrineGame';
-import { getWidgetLines, getWidgetSkies, syncWidget } from './widget';
+import { getPresentGuests } from './guests';
+import { getWidgetLines, getWidgetSkies, listWidgetVisits, syncWidget } from './widget';
 
 const mockSaved: Array<{ data: string; files: Record<string, string> }> = [];
 let mockArt: string | undefined;
@@ -18,7 +19,7 @@ jest.mock('@capacitor/core', () => ({
     }
   })
 }));
-jest.mock('../scene/widgetArt', () => ({ renderWidgetArt: () => mockRender() }));
+jest.mock('../scene/widgetArt', () => ({ renderWidgetArt: (...args: unknown[]) => mockRender(...args) }));
 
 const at = (day: number, hour = 9) => new Date(2026, 11, day, hour).getTime();
 const withPrayers = (...days: number[]): GameState => ({
@@ -57,6 +58,21 @@ test('空は時刻で変わり、設定で固定できる', () => {
   expect(new Set(getWidgetSkies({ ...state, settings: { ...state.settings, sky: 'night' } }))).toEqual(new Set(['night']));
 });
 
+test('来客の絵は、これからの1日ほどの、実際に来ている間だけ出す', () => {
+  const state = withPrayers(23, 24);
+  const now = at(25, 9);
+  const { visits, scenes } = listWidgetVisits(state, now);
+  expect(visits.length).toBeGreaterThan(0);
+  expect(scenes.length).toBeLessThanOrEqual(6);
+  visits.forEach(({ from, until, image }) => {
+    const scene = scenes.find(item => item.image === image);
+    expect(getPresentGuests(state, from)).toEqual(scene?.guests);
+    expect(getPresentGuests(state, until - 1)).toEqual(scene?.guests);
+  });
+  expect(Math.max(...visits.map(({ until }) => until))).toBeLessThan(now + 2 * 86400000);
+  expect(listWidgetVisits(createInitialState(), now)).toEqual({ visits: [], scenes: [] });
+});
+
 describe('端末へ渡す', () => {
   const flush = async () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
@@ -76,12 +92,12 @@ describe('端末へ渡す', () => {
   });
 
   test('境内が変わったときだけ絵を描き直す', async () => {
-    const state = createInitialState();
+    const state = withPrayers(23);
     syncWidget(state, '杜', 'winter');
     await wait();
     expect(mockSaved[0]?.files).toEqual({ day: 'AAAA' });
 
-    syncWidget(withPrayers(25), '杜', 'winter');
+    syncWidget(state, '社', 'winter');
     await wait();
     expect(mockSaved[1]?.files).toEqual({});
     expect(mockRender).toHaveBeenCalledTimes(1);

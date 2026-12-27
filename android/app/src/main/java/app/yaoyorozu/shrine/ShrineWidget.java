@@ -109,7 +109,8 @@ public class ShrineWidget extends AppWidgetProvider {
             if (skies == null || line == null) return;
 
             String sky = skies.optString(Calendar.getInstance().get(Calendar.HOUR_OF_DAY));
-            Bitmap image = BitmapFactory.decodeFile(WidgetStore.image(context, sky).getPath());
+            Bitmap image = BitmapFactory.decodeFile(WidgetStore.image(context, currentImage(data.optJSONArray("visits"), sky)).getPath());
+            if (image == null) image = BitmapFactory.decodeFile(WidgetStore.image(context, sky).getPath());
             if (image == null) return;
             art = image;
             background = backgroundOf(sky);
@@ -127,6 +128,17 @@ public class ShrineWidget extends AppWidgetProvider {
                 if (line != null && now < line.optLong("until", Long.MAX_VALUE)) return line;
             }
             return null;
+        }
+
+        /** 来客のいる間はその絵、いなければ空の絵。前の版で保存したものには visits が無い */
+        private static String currentImage(JSONArray visits, String sky) {
+            if (visits == null) return sky;
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < visits.length(); i += 1) {
+                JSONObject visit = visits.optJSONObject(i);
+                if (visit != null && visit.optLong("from") <= now && now < visit.optLong("until")) return visit.optString("image", sky);
+            }
+            return sky;
         }
 
         private static int backgroundOf(String sky) {
