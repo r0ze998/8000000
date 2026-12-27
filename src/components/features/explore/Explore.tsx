@@ -66,8 +66,13 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
   const isWide = useMediaQuery('(min-width: 900px)');
 
   const { visits, bookmarks } = game.state;
+  const { toggleBookmark } = game;
   const tied = useMemo(() => countGoen(visits), [visits]);
-  const marked = useMemo(() => new Set(bookmarks.map(item => item.shrineId)), [bookmarks]);
+  // 一覧から外れた神社は、数えない
+  const marked = useMemo(() => {
+    const ids = new Set(bookmarks.map(item => item.shrineId));
+    return new Set(allShrines.filter(({ id }) => ids.has(id)).map(({ id }) => id));
+  }, [bookmarks, allShrines]);
   const shrines = useMemo(
     () => (filter ? allShrines.filter(shrine => isMatch(filter, shrine, tied, marked)) : allShrines),
     [allShrines, filter, tied, marked]
@@ -79,10 +84,20 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
     const great = focusShrineId ? findGreatShrine(focusShrineId) : undefined;
     const ids = great ? [great.id, ...great.branches] : [focusShrineId];
     const target = ids.map(id => allShrines.find(shrine => shrine.id === id)).find(Boolean);
-    if (!target) return;
-    isFocusedRef.current = true;
-    setSelected(target);
-  }, [focusShrineId, allShrines]);
+    if (target) {
+      isFocusedRef.current = true;
+      setSelected(target);
+    } else if (focusShrineId && listStatus === 'ready') {
+      isFocusedRef.current = true;
+      const mark = bookmarks.find(item => item.shrineId === focusShrineId);
+      if (mark) toggleBookmark({ id: mark.shrineId, name: mark.shrineName });
+      setMessage(
+        mark
+          ? `「${mark.shrineName}」は、いまの地図にありません。心に留めた社から外しました`
+          : 'この神社は、いまの地図にありません。参拝帳の記録は残っています'
+      );
+    }
+  }, [focusShrineId, allShrines, listStatus, bookmarks, toggleBookmark]);
 
   const visitedIds = useMemo(
     () => new Set(game.state.visits.map(visit => visit.shrineId)),
