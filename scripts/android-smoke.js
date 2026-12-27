@@ -294,7 +294,7 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.locator('.completion').waitFor();
     await sleep(2500);
     shot('17-tree');
-    check('所作の祈りで木を植えるか育てる', /(を植え|が育ち|になり)ました$/.test(await page.locator('.completion h2').innerText()));
+    check('所作の祈りで木に祈る', /(を植え|が育ち|に祈り|になり)ました$/.test(await page.locator('.completion h2').innerText()));
   });
 
   await step('アイコンと起動画面', async () => {
