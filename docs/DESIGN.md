@@ -513,7 +513,7 @@
 - 画面の絵は、育った見本の記録を入れて本物のアプリを撮った。どれも 660×1434 で、縁を付けず、同じ高さと影にする。小窓の画面は、暗い背景が写らない大きさで撮る。おみくじは小窓が低く、縁なしにできないので載せない
 - 広い画面では、見出し、画面、説明がひと目に収まる高さにする
 - **文字の背後**: 場面の空に合わせた淡い色（`--veil`）を、文の後ろにだけぼかして敷く。文字と背景の明るさの差は、どの場面も6倍以上ある（2026年12月に、4つの大きさで測った）
-- **店への入口**: 最初の画面と最後の2か所。`scripts/build-site.js` の `STORES` に公開ページのアドレスを入れると、公式の印に替わる。空のあいだは店の名前だけを出す。公式の印は、店で手に入るアプリの公開ページへつなぐときに使うもの（[Apple](https://developer.apple.com/app-store/marketing/guidelines/jp/)、[Google](https://partnermarketinghub.withgoogle.com/brands/google-play/visual-identity/badge-guidelines/)）。印は `store/badges/` に置き、色や形を変えない
+- **店への入口**: 最初の画面と最後の2か所。`scripts/build-site.js` の `STORES` に公開ページのアドレスを入れると、公式の印に替わる。空のあいだは店の名前だけを出す。公式の印は、店で手に入るアプリの公開ページへつなぐときに使うもの（[Apple](https://developer.apple.com/jp/app-store/marketing/guidelines/)、[Google](https://play.google.com/intl/ja/badges/)）。印は `store/badges/` に置き、色や形を変えない
 - **運営**: 株式会社雪風。リンクは `https://www.yukikaze.games/` にする。`www` の無い方は、証明書が合わず開けない（2026年12月）
 - 前にブラウザで遊んでいた人にだけ、記録を書き出す入口を出す。形は `exportBackup` と同じ
 
