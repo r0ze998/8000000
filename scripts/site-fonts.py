@@ -29,7 +29,7 @@ for family, weight, name in [
                 continue
             left -= hit
             options = Options()
-            options.layout_features = ['palt', 'kern']
+            options.layout_features = ['palt', 'kern', 'vert', 'vpal']
             subsetter = Subsetter(options)
             subsetter.populate(unicodes=hit)
             subsetter.subset(font)

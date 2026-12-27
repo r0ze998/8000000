@@ -38,6 +38,10 @@
   );
   marks.forEach(mark => watcher.observe(mark));
 
+  // 神さまや授かりものは、見えているあいだだけ動かす
+  const lively = new IntersectionObserver(entries => entries.forEach(entry => entry.target.classList.toggle('seen', entry.isIntersecting)), { rootMargin: '140px 0px' });
+  document.querySelectorAll('.sheet, .start').forEach(sheet => lively.observe(sheet));
+
   // ---- 降るもの ----
 
   const canvas = document.querySelector('.drift');
