@@ -19,7 +19,7 @@ const InnerTour: React.FC<InnerTourProps> = ({ host, shrines, visitedIds, onSele
   const inner = useMemo(() => {
     const ids = listInnerIds(host.id);
     return shrines
-      .filter(shrine => shrine.hostId === host.id || ids.includes(shrine.id))
+      .filter(shrine => ids.includes(shrine.id))
       .map(shrine => ({ shrine, distance: getDistance(host.location, shrine.location) }))
       .sort((a, b) => a.distance - b.distance);
   }, [host, shrines]);

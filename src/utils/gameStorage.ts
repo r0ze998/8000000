@@ -240,13 +240,6 @@ const isShrine = (value: unknown): value is Shrine =>
   Math.abs(value.location.lng) <= 180 &&
   isText(value.location.address);
 
-/** 知らない結果は、まだ確かめていないものとして扱う */
-const cleanShrine = ({ check, hostId, ...shrine }: Shrine): Shrine => ({
-  ...shrine,
-  ...(isText(hostId) && { hostId }),
-  ...(check !== undefined && { check: check === 'found' || check === 'none' ? check : 'waiting' })
-});
-
 /** 形の合わない項目だけを落とす。全体の形が違えば null */
 export const parseGameState = (value: unknown): GameState | null => {
   if (!isObject(value) || value.version !== 1) return null;
@@ -302,7 +295,7 @@ export const parseGameState = (value: unknown): GameState | null => {
     mourning: cleanMourning(value.mourning),
     festivalDay: isMonthDay(value.festivalDay) ? { month: value.festivalDay.month, date: value.festivalDay.date } : null,
     renewedAt: typeof value.renewedAt === 'number' && Number.isFinite(value.renewedAt) ? value.renewedAt : null,
-    customShrines: list(value.customShrines).filter(isShrine).map(cleanShrine),
+    customShrines: list(value.customShrines).filter(isShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
     ujigami: isUjigami(value.ujigami)
       ? {

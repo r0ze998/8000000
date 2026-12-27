@@ -56,7 +56,6 @@
 - 近くの1社を氏神さまに決められる。参拝した日が増えるほど、社の小島が境内へ近づき、社、参道、灯籠、玉垣、ご神木、橋と整う
 - 参拝したあとに、境内で気づいたことをひとこと残し、次に来たときに読み返す
 - 次に行く社として、心に留めておける
-- 地図にない神社は、その場で加えられる。国土地理院の地図に神社の印があれば、ほかの神社と同じように授かり、無ければ参拝帳への記録だけになる
 - 祈るか参拝した日は、おみくじを1度引ける（百番まで）。境内に結ぶか、持ち帰って読み返す。運勢で、もらえる品は変わらない。生まれた日を入れると、その年のひとことが添えられる
 
 ### 参拝帳
@@ -88,6 +87,7 @@ http://localhost:3000 で起動します。環境変数の設定は要りませ�
 | `npm run build` | 本番用に `build/` へ書き出す |
 | `bash scripts/db-test/run.sh` | クラウドの表（`supabase/`）の決まりを、使い捨ての PostgreSQL で確かめる |
 | `node scripts/build-shrines.mjs` | 神社のデータを Wikidata から作り直す |
+| `python3 scripts/build-osm-shrines.py <作業用の置き場所>` | そのデータに、OpenStreetMap の神社を足す |
 
 位置情報は、`localhost` か HTTPS のページでだけ使えます。
 
@@ -145,17 +145,16 @@ python3 scripts/site-fonts.py   # 文を変えたとき。使う字だけの書�
 
 ## データの出典
 
-- 神社の名前と位置: [Wikidata](https://www.wikidata.org/)（CC0）
+- 神社の名前と位置: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL）と [Wikidata](https://www.wikidata.org/)（CC0）。合わせた一覧 `public/data/shrines.json` は [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) で使える
 - 大きな神社の様式、祭神、社格と、位置の一部: [ウィキペディア日本語版](https://ja.wikipedia.org/)の各記事（CC BY-SA 4.0）を参考にした
 - 七十二候の名と読み: [ウィキペディア日本語版「七十二候」](https://ja.wikipedia.org/wiki/七十二候)の略本暦（1874年）。日付は自前の計算で求め、[国立天文台の暦要項](https://eco.mtk.nao.ac.jp/koyomi/yoko/)と照らし合わせた
 - 地図: [国土地理院 地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)
-- 神社の印: [国土地理院ベクトルタイル提供実験](https://github.com/gsi-cyberjapan/gsimaps-vector-experiment)
 
 非公式のアプリで、各神社との提携はありません。社の写しは特徴をもとに簡略化したもので、正確な縮尺や配置ではありません。参拝の印は、神社で授かる御朱印ではありません。
 
 ## ライセンス
 
-MIT License
+MIT License。神社の一覧 `public/data/shrines.json` だけは ODbL 1.0。
 
 ## 作者
 

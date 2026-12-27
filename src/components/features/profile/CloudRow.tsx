@@ -40,7 +40,7 @@ const CloudRow: React.FC<{ cloud: Cloud; shrineName: string }> = ({ cloud, shrin
         <span>
           島を預ける
           <small>{NOTES[status]}{status === 'saved' && head && `（${formatDate(head.savedAt)}）`}</small>
-          <small>祈りの言葉、願い、生まれた日、木や島につけた名前、自分で加えた神社は預かりません。</small>
+          <small>祈りの言葉、願い、生まれた日、木や島につけた名前は預かりません。</small>
         </span>
         <div>
           {!isIn && <button type="button" className="button button-small" onClick={() => setIsOpen(true)}>ログイン</button>}

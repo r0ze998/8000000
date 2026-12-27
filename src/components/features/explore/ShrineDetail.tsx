@@ -14,7 +14,7 @@ import { isNative } from '../../../utils/native';
 import { getArrival } from '../../../utils/arrival';
 import { describeRule, isRuleDay } from '../../../utils/matsuri';
 import { checkArrival, getDistance, readArrival, requestLocation, UserLocation } from '../../../utils/geoUtils';
-import { countGoen, countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday, isUnchecked } from '../../../utils/shrineGame';
+import { countGoen, countRewardedShrines, findYashiroVisit, getNextMilestone, hasVisitedToday } from '../../../utils/shrineGame';
 import { canBeUjigami, countVisitDays, listVisitWords } from '../../../utils/ujigami';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
@@ -33,8 +33,6 @@ interface ShrineDetailProps {
   onArrived: (shrine: Shrine, reading: ArrivalReading) => void;
   /** 着いたまま記録していない社で、案内に戻る */
   onReturn: () => void;
-  /** 自分で加えた神社を、地図の印で確かめ直す */
-  onCheck: (shrine: Shrine) => Promise<unknown>;
 }
 
 /** これより近ければ、参道にいるかもしれないので、本殿のほうへ案内する (m) */
@@ -49,8 +47,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   onClose,
   onSelect,
   onArrived,
-  onReturn,
-  onCheck
+  onReturn
 }) => {
   const [isChecking, setIsChecking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -64,8 +61,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
   const isInner = hostId !== undefined;
   const host = isInner ? shrines.find(({ id }) => id === hostId) : undefined;
   const milestone = getNextMilestone(game.state);
-  const isRecordOnly = isUnchecked(shrine);
-  const goen = isRecordOnly ? null : findGoen(shrine.name);
+  const goen = findGoen(shrine.name);
   const newWear = goen && game.state.settings.showAvatar && !countGoen(game.state.visits).has(goen.id) ? findGoenWear(goen.id) : undefined;
   const isUjigami = game.state.ujigami?.shrineId === shrine.id;
   const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
@@ -82,8 +78,6 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
       const arrival = checkArrival(location, shrine.location, isInner);
       const distance = getDistance(location, shrine.location);
       if (arrival === 'arrived') {
-        // 地図に印が載ったかもしれないので、参拝のたびに確かめ直す
-        if (isRecordOnly) await onCheck(shrine);
         onArrived(shrine, readArrival(location, shrine.location));
         return;
       }
@@ -149,15 +143,7 @@ const ShrineDetail: React.FC<ShrineDetailProps> = ({
         </p>
       )}
 
-      {isRecordOnly && !isMemorial && (
-        <p className="shrine-detail-gift">
-          {shrine.check === 'waiting'
-            ? '地図の印を、まだ確かめていません。参拝を記録しておくと、確かめられたときに授かります'
-            : '地図に神社の印が見つからないため、参拝帳への記録だけになります。部品は授からず、境内も広がりません'}
-        </p>
-      )}
-
-      {(lastVisit || (!great && (isMemorial || (!isRecordOnly && (milestone || isInner))))) && (
+      {(lastVisit || (!great && (isMemorial || milestone || isInner))) && (
         <p className="shrine-detail-gift">
           {lastVisit
             ? `これまでに${visits.length}回参拝（前回 ${formatDate(lastVisit.timestamp)}）${lastWord ? `。前の言葉は「${lastWord.word}」` : ''}`

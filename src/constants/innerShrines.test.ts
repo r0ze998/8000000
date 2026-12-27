@@ -7,7 +7,7 @@ import { isIslandOpen } from '../utils/islands';
 import { getChronicle } from '../utils/chronicle';
 import { countGoen, countRewardedShrines, createInitialState, recordVisit } from '../utils/shrineGame';
 import { GREAT_SHRINES } from './greatShrines';
-import { findHostAt, findHostId, listInnerIds } from './innerShrines';
+import { findHostId, listInnerIds } from './innerShrines';
 import { ISLANDS } from './islands';
 
 const NOW = new Date('2026-12-27T10:00:00').getTime();
@@ -20,7 +20,7 @@ const find = (name: string): Shrine => {
 };
 const NAIKU = find('皇大神宮');
 const ARAMATSURI = find('荒祭宮');
-const SUMIYOSHI = 'Q0-sumiyoshi';
+const INARI = find('中司孫太郎稲荷神社');
 
 test('一覧の番号は、すべて神社の一覧にあり、二重に数えない', () => {
   const inner = (rows as string[][]).flatMap(([, ids = '', rest = '']) => [...ids.split(' '), ...rest.split(' ')]).filter(Boolean);
@@ -69,18 +69,16 @@ test('境内の社では小物を1つだけ授かり、境内も節目の数も�
 });
 
 test('ご縁には数える。小島の節目を、もう一度知らせない', () => {
-  const inner = { id: 'custom_1', name: '住吉神社', location: { lat: 35, lng: 135, address: '' }, isCustom: true, check: 'found' as const, hostId: SUMIYOSHI };
   const goal = ISLANDS.find(({ shrines }) => shrines > 0)?.shrines ?? 0;
-  let state = { ...createInitialState(), customShrines: [inner] };
+  let state = createInitialState();
   for (let i = 0; i < goal; i++) state = recordVisit(state, { id: `Q-${i}`, name: `森${i}神社`, location: { address: '' } }, NOW + i, () => 0)?.state as typeof state;
   const goen = countGoen(state.visits).size;
-  const result = recordVisit(state, inner, NOW + DAY, () => 0);
+  const result = recordVisit(state, INARI, NOW + DAY, () => 0);
   expect(result?.reward.island).toBeUndefined();
   expect(countGoen(result?.state.visits ?? []).size).toBe(goen + 1);
   expect(getChronicle(result?.state ?? state).filter(({ kind }) => kind === 'island')).toHaveLength(ISLANDS.filter(({ id, shrines }) => shrines > 0 && isIslandOpen(state, id)).length);
   const restored = parseGameState(JSON.parse(JSON.stringify(result?.state)));
   expect(restored?.visits[goal]?.isInner).toBe(true);
-  expect(restored?.customShrines[0]?.hostId).toBe(SUMIYOSHI);
 });
 
 test('区別ができる前に記録した分は、そのまま数える', () => {
@@ -88,12 +86,12 @@ test('区別ができる前に記録した分は、そのまま数える', () =>
   expect(countRewardedShrines({ ...createInitialState(), visits: [old] })).toBe(1);
 });
 
-test('自分で加えた神社も、大社の境内なら境内の社になる', () => {
-  const shrines = [NAIKU, ARAMATSURI];
-  const north = (from: Shrine, meters: number) => ({ lat: from.location.lat + meters / 111195, lng: from.location.lng });
-  expect(findHostAt(north(NAIKU, 150), shrines)).toBe(NAIKU.id);
-  expect(findHostAt(north(NAIKU, 250), shrines)).toBeUndefined();
-  const small = { id: 'Q-small', name: '森神社', location: { lat: 36, lng: 136, address: '' } };
-  expect(findHostAt(north(small, 50), [small])).toBe(small.id);
-  expect(findHostAt(north(small, 100), [small])).toBeUndefined();
+test('前の版で自分で加え、記録だけにした参拝は、控えから戻しても授かりものに変わらない', () => {
+  const visit = { id: 'v', shrineId: 'custom_1', shrineName: '丘の稲荷神社', address: '自分で加えた神社', timestamp: NOW, isRecordOnly: true as const };
+  const custom = { id: 'custom_1', name: '丘の稲荷神社', location: { lat: 35, lng: 135, address: '自分で加えた神社' }, isCustom: true };
+  const restored = parseGameState(JSON.parse(JSON.stringify({ ...createInitialState(), visits: [visit], customShrines: [custom] })));
+  expect(restored?.visits).toEqual([visit]);
+  expect(restored?.customShrines).toHaveLength(1);
+  expect(countRewardedShrines(restored ?? createInitialState())).toBe(0);
+  expect(countGoen(restored?.visits ?? []).size).toBe(0);
 });

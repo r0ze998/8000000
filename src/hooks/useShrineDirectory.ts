@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Shrine } from '../types';
 
 type Row = [string, string, number, number, number, string, string, number];
@@ -37,15 +37,15 @@ const loadDirectory = (): Promise<Shrine[]> => {
 };
 
 /** 全国の神社。よく知られた順に並んでいる */
-export function useShrineDirectory(customShrines: Shrine[]) {
-  const [directory, setDirectory] = useState<Shrine[]>([]);
+export function useShrineDirectory() {
+  const [shrines, setShrines] = useState<Shrine[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   const load = useCallback(() => {
     setStatus('loading');
     loadDirectory().then(
       list => {
-        setDirectory(list);
+        setShrines(list);
         setStatus('ready');
       },
       error => {
@@ -57,7 +57,6 @@ export function useShrineDirectory(customShrines: Shrine[]) {
 
   useEffect(load, [load]);
 
-  const shrines = useMemo(() => [...customShrines, ...directory], [customShrines, directory]);
   return { shrines, status, retry: load };
 }
 

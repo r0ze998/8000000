@@ -18,7 +18,7 @@ $$;
 -- src/constants/memorialShrines.ts と同じ規則
 create function public.is_memorial_shrine(name text) returns boolean
 language sql immutable parallel safe set search_path = '' as $$
-  select coalesce(name ~ '靖[国國]神社|護[国國]神社|招魂社|忠魂社', false)
+  select coalesce(name ~ '靖[国國]神社|護[国國]神社|招魂神?社|忠魂社|忠霊社', false)
 $$;
 
 -- =============================================================================

@@ -337,11 +337,6 @@ const App: React.FC = () => {
     setCompletion({ title: 'ようこそお参りくださいました', reward: result.reward, visit });
   }, [recordVisit]);
 
-  const handleSettled = useCallback((shrine: Shrine, reward: Reward) => {
-    tapForReward();
-    setCompletion({ title: `「${shrine.name}」を、地図で確かめました`, reward });
-  }, []);
-
   // はじめる前の案内と同じ内容なので、そこを通った人には出さない
   const closeKeepNotice = () => {
     setIsKeepNoticeClosed(true);
@@ -476,8 +471,6 @@ const App: React.FC = () => {
               focusShrineId={focusShrineId}
               onArrived={handleArrived}
               onReturn={() => setGuideStep('back')}
-              isBusy={completion !== null}
-              onSettled={handleSettled}
             />
           </Suspense>
         )}

@@ -152,10 +152,6 @@ export function useShrineGame() {
       drawOmikuji: () => commitResult(rules.drawOmikuji(current(), Date.now())),
       tieOmikuji: () => commitResult(rules.tieOmikuji(current())),
       keepOmikuji: () => commit(rules.keepOmikuji(current())),
-      addShrine: (shrine: Shrine) =>
-        commit({ ...current(), customShrines: [...current().customShrines, shrine] }),
-      checkShrine: (id: string, mark: { lat: number; lng: number } | null) => commit(rules.checkShrine(current(), id, mark)),
-      settleVisits: (id: string) => commitResult(withArrivals(rules.settleVisits(current(), id))),
       updateSettings: (settings: Partial<GameSettings>) =>
         commit({ ...current(), settings: { ...current().settings, ...settings } }),
       /** 書き出したファイルの中身で置き換える。読めなければ null */

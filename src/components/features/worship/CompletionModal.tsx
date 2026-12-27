@@ -212,8 +212,7 @@ const CompletionModal: React.FC<CompletionModalProps> = ({ completion, game, shr
           {!firstPart && (
             <p className="completion-lead">
               参拝帳に記録しました
-              {visit?.isRecordOnly && !isMemorialShrine(visit.shrineName) && <small>地図の印で確かめられていないので、授かりものはありません</small>}
-              {visit?.isInner && !visit.isRecordOnly && !isMemorialShrine(visit.shrineName) && <small>境内の社の小物は、はじめての参拝で授かります</small>}
+              {visit?.isInner && !isMemorialShrine(visit.shrineName) && <small>境内の社の小物は、はじめての参拝で授かります</small>}
             </p>
           )}
           {firstPart && reward.culturalCapital > 0 && getNextLandStage(game.state.culturalCapital) && (

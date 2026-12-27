@@ -13,7 +13,7 @@
 ## フォルダ
 
 ```
-public/data/shrines.json   全国の神社（作り方は scripts/build-shrines.mjs）
+public/data/shrines.json   全国の神社（作り方は scripts/build-shrines.mjs と build-osm-shrines.py）
 public/*.html              利用規約、プライバシーポリシー、お問い合わせ。アプリとは別の静的なページ
 scripts/                   データを作るスクリプトと、Android の動作確認
 android/、ios/             スマホアプリの外側。画面は `npm run app:sync` で `build/` から入れる

@@ -264,7 +264,15 @@ const Settings: React.FC<SettingsProps> = ({ game, cloud, shrineName, onRename, 
 
       <p className="profile-note">
         8000000 バージョン{APP_VERSION}。非公式のアプリで、各神社との提携はありません。ブロックチェーンにはまだつながっておらず、記録は{cloud.isAvailable ? 'ログインしたときだけ預かります' : '外に送りません'}。
-        神社の名前と位置は Wikidata（CC0）、自分で加えた神社の印は国土地理院ベクトルタイル提供実験、大社の様式と祭神、例祭の日はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
+        神社の名前と位置は{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+          © OpenStreetMap contributors
+        </a>
+        （ODbL）と Wikidata（CC0）で、合わせた一覧は{' '}
+        <a href="https://github.com/r0ze998/8000000/blob/main/public/data/shrines.json" target="_blank" rel="noopener noreferrer">
+          だれでも同じ条件で使えます
+        </a>
+        。大社の様式と祭神、例祭の日はウィキペディア日本語版（CC BY-SA）を参考にしています。社の写しは特徴をもとに簡略化したもので、正確な縮尺ではありません。
       </p>
 
       <nav className="profile-links" aria-label="このアプリについて">

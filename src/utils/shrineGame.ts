@@ -318,11 +318,7 @@ export const dayKey = (timestamp: number): string => {
 export const countVisitedShrines = (state: GameState): number =>
   new Set(state.visits.map(visit => visit.shrineId)).size;
 
-/** 印で確かめられていないので、参拝しても記録だけになる神社。確かめる仕組みができる前に加えたものは、そのまま認める */
-export const isUnchecked = ({ isCustom, check }: Pick<Shrine, 'isCustom' | 'check'>): boolean =>
-  isCustom === true && (check === 'none' || check === 'waiting');
-
-/** 授かりものや、ご縁の数に入れる参拝。慰霊の神社と、地図の印で確かめられなかった神社は入れない */
+/** 授かりものや、ご縁の数に入れる参拝。慰霊の神社と、前に自分で加えて記録だけにした神社は入れない */
 export const isRewarded = ({ shrineName, isRecordOnly }: Pick<VisitRecord, 'shrineName' | 'isRecordOnly'>): boolean =>
   !isRecordOnly && !isMemorialShrine(shrineName);
 
@@ -670,11 +666,8 @@ export const recordVisit = (
 ): VisitResult | null => {
   if (hasVisitedToday(state, shrine.id, now)) return null;
 
-  const custom = state.customShrines.find(item => item.id === shrine.id);
-  const isRecordOnly = custom !== undefined && isUnchecked(custom);
-  const isInner = findHostId(custom ?? shrine) !== undefined;
-  // 記録だけの参拝のあとで確かめられた社は、次の参拝がはじめての扱いになる
-  const isFirstVisit = !state.visits.some(visit => visit.shrineId === shrine.id && (isRecordOnly || !visit.isRecordOnly));
+  const isInner = findHostId(shrine) !== undefined;
+  const isFirstVisit = !state.visits.some(visit => visit.shrineId === shrine.id);
   const wish = state.bookmarks.find(item => item.shrineId === shrine.id);
   const visit: VisitRecord = {
     id: `visit_${now}`,
@@ -683,7 +676,6 @@ export const recordVisit = (
     address: shrine.location.address,
     timestamp: now,
     ...(wish && { wishedAt: wish.timestamp }),
-    ...(isRecordOnly && { isRecordOnly: true as const }),
     ...(isInner && { isInner: true as const })
   };
   const visited: GameState = {
@@ -693,34 +685,6 @@ export const recordVisit = (
     vows: returnVows(state.vows, shrine.id, now)
   };
   return isRewarded(visit) ? rewardVisit(state, visited, shrine, isFirstVisit, isInner, random) : { ...applyReward(visited, 0, []), isFirstVisit };
-};
-
-/** 地図の印で確かめた結果を書き込む。印があれば、その場所へ寄せる */
-export const checkShrine = (state: GameState, id: string, mark: { lat: number; lng: number } | null): GameState => ({
-  ...state,
-  customShrines: state.customShrines.map(shrine =>
-    shrine.id !== id
-      ? shrine
-      : mark
-      ? { ...shrine, check: 'found' as const, location: { ...shrine.location, lat: mark.lat, lng: mark.lng } }
-      : { ...shrine, check: 'none' as const }
-  )
-});
-
-/** 電波が無いまま参拝した社の印が、あとで見つかった。はじめての参拝の分を、ここで授かる */
-export const settleVisits = (state: GameState, id: string, random: Random = Math.random): VisitResult | null => {
-  const visit = state.visits.find(item => item.shrineId === id && item.isRecordOnly);
-  if (!visit) return null;
-  const visited: GameState = {
-    ...state,
-    visits: state.visits.map(item => {
-      if (item.shrineId !== id || !item.isRecordOnly) return item;
-      const { isRecordOnly, ...counted } = item;
-      return counted;
-    })
-  };
-  if (!isRewarded({ shrineName: visit.shrineName })) return { ...applyReward(visited, 0, []), isFirstVisit: true };
-  return rewardVisit(state, visited, { id, name: visit.shrineName }, true, visit.isInner === true, random);
 };
 
 // =============================================================================
