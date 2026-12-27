@@ -111,10 +111,17 @@
   font-size: 19px;
 }
 
-.my-shrine-growth {
+.my-shrine-top {
   position: absolute;
   top: calc(18px + env(safe-area-inset-top));
   left: 20px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.my-shrine-growth {
   display: grid;
   gap: 6px;
   width: 196px;
@@ -128,158 +135,36 @@
   line-height: 1.2;
 }
 
-/* いま来ている生きものと、来客帳の入り口 */
-.my-shrine-guests {
-  position: absolute;
-  top: calc(104px + env(safe-area-inset-top));
-  left: 16px;
-  display: flex;
-  align-items: center;
-  max-width: calc(100% - 92px);
-  min-height: 44px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 0 0 0 4px;
-  border-radius: 22px;
-  background: var(--surface);
-  color: var(--surface-ink);
-}
-
-.my-shrine-guests::-webkit-scrollbar {
-  display: none;
-}
-
-.my-shrine-guests button {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-}
-
-.my-shrine-guests button[aria-pressed='true'] {
-  background: var(--gold);
-}
-
-/* 来客が多い日は顔ぶれを横に送り、来客帳はいつも右に出しておく */
-.my-shrine-guests .my-shrine-book {
-  position: sticky;
-  right: 0;
-  display: block;
-  width: auto;
-  padding: 0 14px 0 10px;
-  border-radius: 0 22px 22px 0;
-  background: var(--surface);
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.my-shrine-guests small {
-  margin-left: 6px;
-  color: var(--surface-sub);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-/* はじめて会った印と、新しく届いた印 */
-.my-shrine-islands.new::after,
-.my-shrine-guests .new::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.my-shrine-side {
-  position: absolute;
-  top: calc(160px + env(safe-area-inset-top));
-  left: 18px;
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-}
-
-/* 行き先が3つになったら2列にして、下のボタンにかからないようにする */
-.my-shrine-places {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, auto);
-  gap: 8px;
-}
-
-.my-shrine-islands {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  width: 52px;
-  padding: 4px 0 6px;
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--surface-ink);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-/* 暦の短冊 */
+/* 暦の短冊。候の名と読みを1行で */
 .my-shrine-koyomi {
-  min-width: 44px;
-  padding: 14px 8px 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 14px 9px 16px;
   border-radius: 3px;
   background: #fffcf4;
-  box-shadow: inset 0 5px var(--gold);
+  box-shadow: inset 5px 0 var(--gold);
   color: #2c2430;
-  text-align: left;
   white-space: nowrap;
-  writing-mode: vertical-rl;
+  pointer-events: auto;
 }
 
 .my-shrine-koyomi span {
-  display: block;
   font-family: var(--font-display);
-  font-size: 19px;
-  line-height: 1.1;
+  font-size: 18px;
   letter-spacing: 0.06em;
 }
 
 .my-shrine-koyomi small {
-  display: block;
+  overflow: hidden;
+  max-width: 11em;
   color: #6a5f6c;
   font-size: 11px;
-  line-height: 1.3;
+  text-overflow: ellipsis;
 }
 
-/* 目の印が札の左に来るので、育ち具合をその手前までにする */
-@media (max-width: 360px) and (max-height: 640px) {
-  .my-shrine-growth {
-    width: 168px;
-  }
-}
-
-@media (max-height: 640px) {
-  .my-shrine-head {
-    grid-auto-flow: column;
-  }
-
-  .my-shrine-view {
-    order: -1;
-  }
-
-  .my-shrine-side {
-    grid-auto-flow: column;
-  }
-
-  .my-shrine-places {
-    grid-template-rows: auto;
-  }
-
+@media (max-width: 360px) {
   .my-shrine-koyomi small {
     display: none;
   }
@@ -293,13 +178,51 @@
   display: grid;
   gap: 10px;
   padding: 0 0 12px;
+  pointer-events: none;
 }
 
-.my-shrine-actions {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 10px;
-  padding: 0 16px;
+.my-shrine-panel > * {
+  pointer-events: auto;
+}
+
+.my-shrine-panel > .my-shrine-doors {
+  pointer-events: none;
+}
+
+/* 台の中では、札と部品に面を重ねない */
+.my-shrine-panel.sheet {
+  gap: 4px;
+  padding: 4px 0 8px;
+  pointer-events: auto;
+}
+
+/* 札の中身が替わっても、部品の列を動かさない */
+.sheet .my-shrine-guide {
+  min-height: 48px;
+  padding: 0 0 0 2px;
+  background: none;
+}
+
+.my-shrine-panel .sheet-head {
+  order: -1;
+}
+
+/* 触れた物の札は、入口の下に出す。知らせと入れ替わっても、入口は動かない */
+.my-shrine-panel:not(.sheet) .my-shrine-guide {
+  order: 1;
+}
+
+.sheet .my-shrine-note {
+  -webkit-line-clamp: 1;
+}
+
+.sheet .my-shrine-part,
+.sheet .my-shrine-empty {
+  background: none;
+}
+
+.sheet .my-shrine-part {
+  background: var(--field);
 }
 
 .my-shrine-guide {
@@ -333,10 +256,6 @@
   color: #2b1d08;
   font-size: 12px;
   font-style: normal;
-}
-
-.my-shrine-tray-title {
-  display: none;
 }
 
 .my-shrine-tray {
@@ -420,37 +339,18 @@
     font-size: 26px;
   }
 
-  .my-shrine-growth {
+  .my-shrine-top {
     top: 32px;
     left: calc(var(--nav-width) + 32px);
+  }
+
+  .my-shrine-growth {
     width: 240px;
     font-size: 14px;
   }
 
   .my-shrine-stage {
     font-size: 32px;
-  }
-
-  .my-shrine-guests {
-    top: 136px;
-    left: calc(var(--nav-width) + 28px);
-  }
-
-  .my-shrine-side {
-    top: 200px;
-    left: calc(var(--nav-width) + 32px);
-  }
-
-  .my-shrine-koyomi {
-    padding: 18px 12px 16px;
-  }
-
-  .my-shrine-koyomi span {
-    font-size: 24px;
-  }
-
-  .my-shrine-koyomi small {
-    font-size: 12px;
   }
 
   .my-shrine-panel {
@@ -468,17 +368,21 @@
     overflow-y: auto;
   }
 
-  .my-shrine-actions,
-  .my-shrine-tray {
+  .my-shrine-panel,
+  .my-shrine-panel.sheet {
+    gap: 14px;
+    padding: 20px;
+    pointer-events: auto;
+  }
+
+  .my-shrine-tray,
+  .my-shrine-doors {
     padding: 0;
   }
 
-  .my-shrine-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .my-shrine-guide {
-    min-height: 114px;
+  .my-shrine-doors button {
+    flex: 1;
+    justify-content: center;
     background: var(--field);
   }
 
@@ -488,26 +392,18 @@
     margin: 0;
   }
 
-  .my-shrine-tray-title {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 8px;
-    font-size: 15px;
-  }
-
   .my-shrine-tray {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
   }
 
   .my-shrine-part,
-  .my-shrine-goal,
-  .my-shrine-actions .button:not(.button-primary) {
+  .my-shrine-goal {
     background: var(--field);
   }
 
   .my-shrine-goal {
-    order: -1;
+    order: -2;
     padding: 10px 12px;
   }
 
@@ -540,36 +436,6 @@
   white-space: nowrap;
 }
 
-.my-shrine-trays {
-  display: flex;
-  gap: 6px;
-  padding: 0 16px;
-}
-
-.my-shrine-trays button {
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 18px;
-  background: var(--surface);
-  color: var(--surface-ink);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.my-shrine-trays button[aria-pressed='true'] {
-  background: var(--gold);
-  color: #2b1d08;
-}
-
-.my-shrine-trays button:disabled {
-  opacity: 0.5;
-}
-
-.my-shrine-trays small {
-  font-size: 12px;
-  font-weight: 500;
-}
-
 .my-shrine-part .great {
   top: 4px;
   right: 4px;
@@ -585,13 +451,33 @@
   gap: 6px;
 }
 
-@media (min-width: 900px) {
-  .my-shrine-trays {
-    padding: 0;
+/* 横に倒した電話。知らせは2つの入口の間に、台は右に置いて、島を隠さない */
+@media (max-height: 480px) and (max-width: 899px) {
+  .my-shrine-head {
+    grid-auto-flow: column;
   }
 
-  .my-shrine-trays button:not([aria-pressed='true']) {
-    background: var(--field);
+  .my-shrine-view {
+    order: -1;
+  }
+
+  .my-shrine-panel:not(.sheet) > * {
+    grid-area: 1 / 1;
+    align-self: center;
+  }
+
+  .my-shrine-panel .my-shrine-goal,
+  .my-shrine-panel:not(.sheet) .my-shrine-guide {
+    width: calc(100% - 330px);
+    margin: 0 auto 0 146px;
+  }
+
+  .my-shrine-panel.sheet {
+    left: auto;
+    width: 420px;
+    max-height: calc(100dvh - var(--nav-height));
+    border-radius: 22px 0 0 0;
+    overflow-y: auto;
   }
 }
 

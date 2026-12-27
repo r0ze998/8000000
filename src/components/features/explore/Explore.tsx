@@ -168,6 +168,8 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
 
   let notice = message;
   if (!notice && mapStatus === 'error') notice = '地図を読み込めませんでした。通信状況を確かめてください';
+  /** 大きな入口を出しているあいだは、検索の横の小さなボタンを出さない */
+  const isNearOffered = !isLost && !notice && !userLocation && !query && !filter && !isSearching;
 
   return (
     <div className="explore">
@@ -210,10 +212,12 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
                 value={searchQuery}
                 onChange={event => setSearchQuery(event.target.value)}
               />
-              <button type="button" className="explore-locate" onClick={handleLocate} aria-busy={isLocating}>
-                <Icon name="locate" size={20} />
-                {isLocating ? '確認中' : '近くの神社'}
-              </button>
+              {!isNearOffered && (
+                <button type="button" className="explore-locate" onClick={handleLocate} aria-busy={isLocating}>
+                  <Icon name="locate" size={20} />
+                  {isLocating ? '確認中' : '近くの神社'}
+                </button>
+              )}
             </div>
             <div className="explore-filters" role="group" aria-label="絞り込み">
               {filters.map(({ id, label }) => (
@@ -232,7 +236,7 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
             ) : notice ? (
               <p className="explore-notice" role="status">{notice}</p>
             ) : (
-              !userLocation && !query && !filter && !isSearching && (
+              isNearOffered && (
                 <button type="button" className="explore-near" onClick={handleLocate} aria-busy={isLocating}>
                   <Icon name="locate" size={24} />
                   <span>

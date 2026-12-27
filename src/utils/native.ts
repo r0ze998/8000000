@@ -94,7 +94,7 @@ export const touchSoftly = (): void =>
 
 export const tapForReward = (): void => feel(() => Haptics.notification({ type: NotificationType.Success }), [20, 60, 14]);
 
-/** Android の戻る操作。小窓、神社の詳細の順に閉じ、残りは onBack に任せる。false なら画面を離れる */
+/** Android の戻る操作。小窓、神社の詳細や開いた台の順に閉じ、残りは onBack に任せる。false なら画面を離れる */
 export const listenBack = (onBack: () => boolean): (() => void) => {
   if (!isNative()) return () => undefined;
   const listener = App.addListener('backButton', () => {
@@ -104,7 +104,7 @@ export const listenBack = (onBack: () => boolean): (() => void) => {
       dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
       return;
     }
-    const detail = document.querySelector<HTMLButtonElement>('.shrine-detail-close');
+    const detail = document.querySelector<HTMLButtonElement>('.shrine-detail-close, .sheet-close, .island-leave');
     if (detail) {
       detail.click();
       return;

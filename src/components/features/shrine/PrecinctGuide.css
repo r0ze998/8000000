@@ -1,0 +1,58 @@
+.precinct h2 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.precinct h3 {
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.precinct ul {
+  list-style: none;
+}
+
+.precinct button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.precinct-places {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.precinct-places button {
+  height: 100%;
+  padding: 10px 6px 14px;
+  background: var(--field);
+}
+
+.precinct-places b {
+  font-size: 16px;
+}
+
+.precinct-places small {
+  color: var(--surface-sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.precinct-guests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.precinct-guests button {
+  padding: 6px 2px 8px;
+}

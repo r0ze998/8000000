@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
+import type { PictureId } from '../../../hooks/usePartThumbnails';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GoenId, PartId, TreeId } from '../../../types';
 import { getBirthKou } from '../../../utils/birth';
 import { countGoen, countPrayedDays, countVisitedShrines, listSlips } from '../../../utils/shrineGame';
-import { countVisitDays } from '../../../utils/ujigami';
-import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
 import BirthModal from '../birth/BirthModal';
 import CharmBook from '../charms/CharmBook';
@@ -82,6 +81,13 @@ const Profile: React.FC<ProfileProps> = ({
     { label: '手を合わせた日', value: countPrayedDays(state), unit: '日' }
   ];
 
+  const doors: Array<{ picture: PictureId; name: string; note: string; onOpen: () => void }> = [
+    { picture: `kami-${ujigami?.kamiId ?? 'ubusuna'}`, name: '氏神さま', note: ujigami?.shrineName ?? 'まだ決めていません', onOpen: () => setIsUjigamiOpen(true) },
+    { picture: birthKou ? `sign-${birthKou.index}` : 'sign-birthday', name: '生まれの札', note: birthKou?.name ?? 'まだつくっていません', onOpen: () => setIsBirthOpen(true) },
+    { picture: 'ema-1', name: '絵馬', note: state.vows.length ? `掛けた願い ${state.vows.length}` : 'まだ掛けていません', onOpen: onOpenVows },
+    { picture: 'musubi-1', name: 'おみくじ', note: listSlips(state).length ? '持ち帰った紙' : 'まだ持ち帰っていません', onOpen: () => setIsSlipsOpen(true) }
+  ];
+
   return (
     <div className="profile page">
       <h1 className="page-title">参拝帳</h1>
@@ -106,44 +112,17 @@ const Profile: React.FC<ProfileProps> = ({
               </div>
             ))}
           </dl>
-          <button type="button" className="profile-ujigami" onClick={() => setIsUjigamiOpen(true)}>
-            <PartThumb id={`kami-${ujigami?.kamiId ?? 'ubusuna'}`} size={72} />
-            <span>
-              氏神さま
-              <b>{ujigami ? ujigami.shrineName : 'まだ決めていません'}</b>
-              {ujigami
-                ? `${ujigami.kamiName}。${countVisitDays(state.visits, ujigami.shrineId)}日お参りしました`
-                : '近くの1社を決めると、祈りに神さまが現れます'}
-            </span>
-            <Icon name="chevron" size={20} />
-          </button>
-          <button type="button" className="profile-ujigami" onClick={() => setIsBirthOpen(true)}>
-            <PartThumb id={birthKou ? `sign-${birthKou.index}` : 'sign-birthday'} size={72} />
-            <span>
-              生まれの札
-              <b>{birthKou ? birthKou.name : 'まだつくっていません'}</b>
-              {birthKou ? birthKou.meaning : '生まれた日の季節を、1枚の札にします'}
-            </span>
-            <Icon name="chevron" size={20} />
-          </button>
-          <button type="button" className="profile-ujigami" onClick={onOpenVows}>
-            <PartThumb id="ema-1" size={72} />
-            <span>
-              絵馬
-              <b>{state.vows.length ? '掛けた願い' : 'まだ掛けていません'}</b>
-              願いを書いて掛け、実ったらお礼を伝えます
-            </span>
-            <Icon name="chevron" size={20} />
-          </button>
-          <button type="button" className="profile-ujigami" onClick={() => setIsSlipsOpen(true)}>
-            <PartThumb id="musubi-1" size={72} />
-            <span>
-              おみくじ
-              <b>{listSlips(state).length ? '持ち帰った紙' : 'まだ持ち帰っていません'}</b>
-              引いた言葉を、いつでも読み返せます
-            </span>
-            <Icon name="chevron" size={20} />
-          </button>
+          <div className="profile-doors">
+            {doors.map(({ picture, name, note, onOpen }) => (
+              <button key={name} type="button" className="profile-ujigami" onClick={onOpen}>
+                <PartThumb id={picture} size={56} />
+                <span>
+                  {name}
+                  <b>{note}</b>
+                </span>
+              </button>
+            ))}
+          </div>
           <PrayerGifts state={state} />
           <Chronicle
             game={game}

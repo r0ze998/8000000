@@ -4,6 +4,7 @@
 }
 
 .worship-question {
+  flex: none;
   min-height: 116px;
   text-align: center;
 }
@@ -51,9 +52,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  min-height: 44px;
+  gap: 14px;
+  align-self: center;
+  min-height: 52px;
   margin: 2px 0 12px;
+  padding: 4px 6px 4px 18px;
+  border-radius: 26px;
+  background: var(--surface);
+  color: var(--surface-ink);
   text-align: left;
 }
 
@@ -68,6 +74,15 @@
 
 .worship-tree-name small {
   font-size: 13px;
+}
+
+.worship-tree-name p:last-child {
+  padding-right: 12px;
+}
+
+.worship-tree-name .button {
+  border-radius: 22px;
+  background: var(--field);
 }
 
 .worship-types {
@@ -139,13 +154,22 @@
   grid-template-columns: repeat(6, 1fr);
 }
 
-/* 長さの欄と同じ高さにして、切り替えても動かないようにする */
+/* いまの祈り方の説明と、もう一方への切り替え */
 .worship-about {
-  display: grid;
-  place-content: center;
-  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
   font-size: 13px;
-  text-align: center;
+}
+
+.worship-about button {
+  flex: none;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* 背の低い画面でも、始めるボタンまで一度に見せる */
@@ -174,7 +198,6 @@
   }
 
   .worship-about {
-    min-height: 0;
     font-size: 12px;
   }
 }

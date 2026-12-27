@@ -1,0 +1,149 @@
+/* 置く、しつらえる、のあいだだけ下に出す台。見出しと中身を1枚の面にまとめる */
+.sheet {
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  color: var(--surface-ink);
+  animation: sheet-rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0 8px 0 16px;
+}
+
+.sheet-head > p,
+.sheet-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet-head > p {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sheet-tabs {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sheet-tabs button {
+  flex: none;
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  color: var(--surface-sub);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sheet-tabs button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--surface-ink);
+}
+
+.sheet-tabs small {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sheet-close {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--accent-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sheet-turn {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.sheet-turn:not(.next) svg {
+  transform: scaleX(-1);
+}
+
+/* 新しいものがある印 */
+.sheet-turn.new::after,
+.my-shrine-doors .new::after,
+.room-doors .new::after,
+.room-tray .new::after,
+.precinct .new::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 画面の下の両端に置く入口。真ん中は空けて、奥を見せる */
+.my-shrine-doors,
+.room-doors {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.my-shrine-doors button,
+.room-doors button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 0 18px 0 14px;
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--surface-ink);
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+.my-shrine-doors small {
+  color: var(--surface-sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@keyframes sheet-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+@media (min-width: 900px) {
+  .sheet {
+    border-radius: 24px;
+    animation: none;
+  }
+
+  .sheet-head {
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}

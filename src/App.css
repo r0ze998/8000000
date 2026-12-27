@@ -162,6 +162,22 @@
   color: var(--accent-text);
 }
 
+/* まだ手を合わせていない日の、小さな灯。数も言葉も添えない */
+.tab-button.waiting {
+  position: relative;
+}
+
+.tab-button.waiting:not(.active)::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 12px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
 /* 押せるもの */
 .button {
   display: inline-flex;

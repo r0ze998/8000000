@@ -62,6 +62,8 @@ interface ShrineSceneOptions {
   isPaused?: boolean;
   /** 島だけを眺めている。切り替わるときは、構図をゆっくり直す */
   isViewing?: boolean;
+  /** 手もとの部品を開いている。眺めと同じように、島をゆっくり収め直す */
+  isArranging?: boolean;
   onCellTap?: (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => void;
   guests?: PresentGuest[];
   /** 近くに寄って見せる来客 */
@@ -207,6 +209,7 @@ export function useShrineScene({
   onHondenTap,
   isPaused = false,
   isViewing = false,
+  isArranging = false,
   onCellTap,
   guests = NO_GUESTS,
   focusGuest = null,
@@ -481,11 +484,12 @@ export function useShrineScene({
   }, [sky, season, kou]);
 
   const { top, bottom, left, right } = inset;
-  const wasViewing = useRef(isViewing);
+  const framing = `${isViewing}/${isArranging}`;
+  const lastFraming = useRef(framing);
   useEffect(() => {
-    stageRef.current?.fit(radius, { top, bottom, left, right }, wasViewing.current !== isViewing);
-    wasViewing.current = isViewing;
-  }, [radius, top, bottom, left, right, isViewing]);
+    stageRef.current?.fit(radius, { top, bottom, left, right }, lastFraming.current !== framing);
+    lastFraming.current = framing;
+  }, [radius, top, bottom, left, right, framing]);
 
   // 土地と社殿
   const flowers = kou === undefined ? undefined : getAir(kou).flowers;
