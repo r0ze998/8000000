@@ -8,6 +8,23 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SHARED = ['terms.html', 'privacy.html', 'contact.html', 'pages.css', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
+// ストアに並んだら、公開ページのアドレスを入れる。公式の印は、開ける先があるときだけ使える決まり（docs/DESIGN.md）
+// 見本を見るときは STORE_PREVIEW=1 を付けて動かす
+const STORES = [
+  { url: '', badge: 'app-store.svg', size: [109, 40], device: 'iPhone', name: 'App Store', alt: 'App Storeからダウンロード' },
+  { url: '', badge: 'google-play.png', size: [135, 40], device: 'Android', name: 'Google Play', alt: 'Google Playで手に入れよう' }
+].map(store => ({ ...store, url: store.url || (process.env.STORE_PREVIEW ? '#preview' : '') }));
+
+const storeItem = ({ url, badge, size: [width, height], device, name, alt }) =>
+  url
+    ? `<li><a href="${url}"><img src="img/${badge}" width="${width}" height="${height}" alt="${alt}" /></a></li>`
+    : `<li><small>${device}</small>${name}</li>`;
+
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'site'), OUT, { recursive: true });
 SHARED.forEach(name => fs.copyFileSync(path.join(ROOT, 'public', name), path.join(OUT, name)));
+
+const page = path.join(OUT, 'index.html');
+const list = `<ul class="stores">${STORES.map(storeItem).join('')}</ul>`;
+fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replaceAll('<!-- stores -->', list));
+STORES.filter(store => store.url).forEach(({ badge }) => fs.copyFileSync(path.join(ROOT, 'store', 'badges', badge), path.join(OUT, 'img', badge)));
