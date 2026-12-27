@@ -122,36 +122,42 @@
   }
 }
 
-.room-head button:not(.room-pray) svg {
+.room-head button svg {
   transform: scaleX(-1);
 }
 
-.room-head .room-pray {
-  gap: 6px;
-  margin-left: auto;
-  padding: 0 16px 0 12px;
-}
-
-.room-head h1 {
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.room-panel {
+.room-panel,
+.room-doors {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  display: grid;
-  gap: 10px;
-  padding-bottom: calc(18px + env(safe-area-inset-bottom));
 }
 
-.room-places,
+.room-doors {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
+.room-panel {
+  padding: 4px 0 calc(12px + env(safe-area-inset-bottom));
+}
+
+.room-panel h2 {
+  min-width: 5.2em;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.room-panel .sheet-head {
+  padding-left: 8px;
+}
+
+.room-panel .sheet-close {
+  margin-left: auto;
+}
+
 .room-tray {
   display: flex;
   gap: 8px;
@@ -160,94 +166,19 @@
   scrollbar-width: none;
 }
 
-.room-places button {
-  position: relative;
-  flex: none;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 22px;
-  background: var(--surface);
-  color: var(--surface-ink);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.room-places button[aria-pressed='true'] {
-  background: var(--accent);
-  color: #fff;
-}
-
-.room-places .new::after,
-.room-tray .new::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  right: 5px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.room-actions {
-  display: flex;
-  gap: 10px;
-  padding: 0 16px;
-}
-
-.room-actions .button {
-  flex: 1;
-  padding: 0 12px;
-  white-space: nowrap;
-}
-
-.room-actions .button-primary {
-  flex: 1.4;
-}
-
-.room-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 56px;
-  margin: 0 16px;
-  padding: 6px 8px 6px 16px;
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--surface-ink);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.room-note .button {
-  flex: none;
-  gap: 4px;
-  padding: 0 12px;
-}
-
-.room-note p {
-  flex: 1;
-}
-
-.room-note b {
-  display: block;
-  font-size: 15px;
-}
-
 .room-tray button {
   position: relative;
   display: grid;
-  flex: 0 0 104px;
+  flex: 0 0 92px;
   align-content: start;
   justify-items: center;
   gap: 2px;
-  padding: 6px 6px 8px;
+  padding: 6px 4px 8px;
   border: 2px solid transparent;
   border-radius: 16px;
-  background: var(--surface);
+  background: var(--field);
   color: var(--surface-ink);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
 }
 
@@ -255,64 +186,50 @@
   border-color: var(--accent);
 }
 
-.room-tray .locked .part-thumb {
-  opacity: 0.38;
+.room-none {
+  display: grid;
+  place-items: center;
+  color: var(--surface-sub);
+}
+
+/* 次に届く品。まだ選べないので、押せるものと形を変える */
+.room-coming {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  width: 196px;
+  padding: 0 8px;
+  color: var(--surface-sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.room-coming .part-thumb {
+  flex: none;
+  opacity: 0.45;
   filter: saturate(0.3);
 }
 
-.room-tray span:not(.part-thumb) {
-  text-wrap: balance;
-}
-
-.room-tray b {
+.room-coming b {
   display: block;
+  font-size: 13px;
 }
 
-.room-tray small {
-  display: block;
-  color: var(--surface-sub);
-  font-size: 12px;
-}
-
-.room-tray .room-progress {
-  align-self: end;
-  width: 72px;
-  height: 4px;
-  margin-top: 4px;
-  border-radius: 2px;
-  background: var(--line);
+.room-note {
   overflow: hidden;
-}
-
-.room-progress i {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--gold);
-  transform-origin: left;
-}
-
-@media (max-height: 640px) {
-  .room-panel {
-    gap: 6px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  }
-
-  .room-note {
-    min-height: 48px;
-  }
+  min-height: 30px;
+  padding: 4px 20px;
+  color: var(--surface-sub);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (min-width: 900px) {
   .room-head {
     top: 28px;
-    right: 440px;
     left: 32px;
-  }
-
-  /* 部屋に重なるので、広い画面では出さない */
-  .room-head h1 {
-    display: none;
   }
 
   .room-panel {
@@ -320,54 +237,25 @@
     right: 24px;
     bottom: auto;
     left: auto;
-    max-height: calc(100dvh - 48px);
-    align-content: start;
-    gap: 16px;
     width: 376px;
     padding: 20px;
-    border-radius: 24px;
-    background: var(--surface);
-    color: var(--surface-ink);
-    overflow-y: auto;
   }
 
-  .room-places,
+  .room-doors {
+    right: 24px;
+    left: auto;
+    gap: 12px;
+    padding: 0;
+  }
+
   .room-tray {
     flex-wrap: wrap;
-    padding: 0;
-    overflow: visible;
+    padding: 12px 0;
   }
 
-  .room-actions,
   .room-note {
-    margin: 0;
     padding: 0;
-  }
-
-  .room-actions {
-    flex-direction: column;
-  }
-
-  .room-actions .button {
-    flex: none;
-    background-color: var(--field);
-  }
-
-  .room-actions .button-primary {
-    background-color: var(--accent);
-  }
-
-  .room-places button,
-  .room-tray button {
-    background: var(--field);
-  }
-
-  .room-places button[aria-pressed='true'] {
-    background: var(--accent);
-  }
-
-  .room-tray button {
-    flex-basis: 106px;
+    white-space: normal;
   }
 }
 

@@ -50,7 +50,7 @@ import { getMoonPhase } from './utils/koyomi';
 import { isMourning } from './utils/mourning';
 import { getSeason, getSky } from './utils/skyUtils';
 import { playBell, unlockSound } from './utils/soundUtils';
-import { dayKey, getQuietTree, getTreeLabel, getUsualAim } from './utils/shrineGame';
+import { hasPrayedOn, dayKey, getQuietTree, getTreeLabel, getUsualAim } from './utils/shrineGame';
 import { getShownAvatar } from './utils/wear';
 import { listenWidget, syncWidget } from './utils/widget';
 
@@ -495,7 +495,7 @@ const App: React.FC = () => {
         )}
       </main>
 
-      <TabNavigation activeTab={activeTab} isHidden={isViewing} onTabChange={openTab} />
+      <TabNavigation activeTab={activeTab} isHidden={isViewing} hasPrayed={isResting || hasPrayedOn(state, now.getTime())} onTabChange={openTab} />
 
       {(game.saveFailed || game.wasBroken) && !isAlertClosed && (
         <div className="app-alert" role="alert">
@@ -615,16 +615,18 @@ const App: React.FC = () => {
 interface TabNavigationProps {
   activeTab: TabType;
   isHidden: boolean;
+  /** 今日はもう手を合わせた。まだなら、祈るに小さな灯をともす */
+  hasPrayed: boolean;
   onTabChange: (tab: TabType) => void;
 }
 
-const TabNavigation = React.memo<TabNavigationProps>(({ activeTab, isHidden, onTabChange }) => (
+const TabNavigation = React.memo<TabNavigationProps>(({ activeTab, isHidden, hasPrayed, onTabChange }) => (
   <nav className={`tab-navigation ${isHidden ? 'hidden' : ''}`} aria-label="画面の切り替え">
     {TABS.map(tab => (
       <button
         key={tab.id}
         type="button"
-        className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
+        className={`tab-button ${activeTab === tab.id ? 'active' : ''} ${tab.id === 'worship' && !hasPrayed ? 'waiting' : ''}`}
         aria-current={activeTab === tab.id ? 'page' : undefined}
         onClick={() => onTabChange(tab.id)}
       >

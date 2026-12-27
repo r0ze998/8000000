@@ -39,9 +39,14 @@ appId: app.yaoyorozu.shrine
 # 小島へ渡る。まだ1社なので、条件を示す
 - tapOn: "境内"
 - extendedWaitUntil:
-    visible: "小島"
+    visible: "境内案内.*"
     timeout: 30000
-- tapOn: "小島"
+- tapOn: "境内案内.*"
+- extendedWaitUntil:
+    visible: "小島.*"
+    timeout: 15000
+- takeScreenshot: 21-guide
+- tapOn: "小島.*"
 - extendedWaitUntil:
     visible: "境内へ戻る"
     timeout: 30000
@@ -54,9 +59,13 @@ appId: app.yaoyorozu.shrine
 - tapOn: "境内へ戻る"
 # 社の中へ入り、灯りを見る
 - extendedWaitUntil:
-    visible: "社の中"
+    visible: "境内案内.*"
     timeout: 30000
-- tapOn: "社の中"
+- tapOn: "境内案内.*"
+- extendedWaitUntil:
+    visible: "社の中.*"
+    timeout: 15000
+- tapOn: "社の中.*"
 - extendedWaitUntil:
     visible: "分身が拝む"
     timeout: 30000
@@ -65,7 +74,11 @@ appId: app.yaoyorozu.shrine
     timeout: 15000
     optional: true
 - takeScreenshot: 23-room
-- tapOn: "灯り"
+- tapOn: "しつらえる"
+- extendedWaitUntil:
+    visible: "次の所.*"
+    timeout: 15000
+- tapOn: "次の所.*"
 - extendedWaitUntil:
     visible: "灯明皿"
     timeout: 15000

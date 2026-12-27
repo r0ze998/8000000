@@ -1,0 +1,92 @@
+name: TestFlight
+
+# iPhone のアプリを組み立て、手で始めたときだけ TestFlight に送る。審査には出さない。
+# 要る鍵（Secrets）と、はじめの準備は docs/IOS_RELEASE.md にある
+on:
+  workflow_dispatch:
+  # 組み立てまでを確かめる。署名も送信もしない
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/testflight.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: 鍵がそろっているか確かめる
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          for name in TEAM KEY_ID ISSUER KEY; do
+            [ -n "${!name}" ] || { echo "::error::鍵が足りません（$name）。docs/IOS_RELEASE.md を見てください"; exit 1; }
+          done
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - if: github.event_name == 'workflow_dispatch'
+        run: CI=true npx react-scripts test --watchAll=false
+      - run: npm run build && npx cap sync ios
+      # 署名は、次の書き出しのときに Apple の側で行う。端末の登録も、証明書の預け置きも要らない
+      - name: 組み立てる
+        env:
+          ARCHIVE: ${{ runner.temp }}/App.xcarchive
+        run: |
+          xcodebuild -version
+          # 同じ番号は2度送れないので、実行の番号を足す
+          BASE=$(sed -n 's/.*CURRENT_PROJECT_VERSION = \([0-9]*\);.*/\1/p' ios/App/App.xcodeproj/project.pbxproj | head -1)
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BASE.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" -quiet
+          # 署名なしで組み立てると、使う機能（共有の置き場所、Appleでサインイン）の印が落ちる。仮の署名で書き入れておく
+          APP="$ARCHIVE/Products/Applications/App.app"
+          codesign -f -s - --entitlements ios/App/ShrineWidget/ShrineWidget.entitlements "$APP"/PlugIns/*.appex
+          codesign -f -s - --entitlements ios/App/App/App.entitlements "$APP"
+          codesign -d --entitlements - --xml "$APP" | grep -q com.apple.developer.applesignin
+          for part in "$APP" "$APP"/PlugIns/*.appex; do
+            codesign -d --entitlements - --xml "$part" | grep -q group.app.yaoyorozu.shrine
+            plutil -p "$part/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleVersion|CFBundleShortVersionString'
+          done
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          xcrun altool --help 2>&1 | grep -E 'upload-app|upload-package|validate-app' || true
+      - name: 署名して、TestFlight に送る
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ARCHIVE: ${{ runner.temp }}/App.xcarchive
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          FILE=~/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
+          trap 'rm -f "$FILE"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$FILE")
+          cp ios/ExportOptions.plist "$RUNNER_TEMP/export.plist"
+          plutil -insert teamID -string "$TEAM" "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$RUNNER_TEMP/out" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" -authenticationKeyPath "$FILE"
+          # 送る前に、本物の署名にも機能の印が残っているかを見る
+          unzip -q "$RUNNER_TEMP"/out/*.ipa -d "$RUNNER_TEMP/ipa"
+          APP="$RUNNER_TEMP/ipa/Payload/App.app"
+          codesign -d --entitlements - --xml "$APP" | grep -q com.apple.developer.applesignin
+          for part in "$APP" "$APP"/PlugIns/*.appex; do
+            codesign -d --entitlements - --xml "$part" | grep -q group.app.yaoyorozu.shrine
+          done
+          xcrun altool --upload-app --type ios -f "$RUNNER_TEMP"/out/*.ipa --apiKey "$KEY_ID" --apiIssuer "$ISSUER"

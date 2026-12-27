@@ -164,20 +164,6 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
       )}
 
       <div className="worship-start">
-        <div className="worship-choices" role="radiogroup" aria-label="祈り方">
-          {[false, true].map(value => (
-            <label key={String(value)}>
-              <input
-                type="radio"
-                name="style"
-                className="visually-hidden"
-                checked={value === isQuiet}
-                onChange={() => setIsQuiet(value)}
-              />
-              <span>{value ? '静かに祈る' : '所作で祈る'}</span>
-            </label>
-          ))}
-        </div>
         {isQuiet ? (
           <div className="worship-choices worship-durations" role="radiogroup" aria-label="祈りの長さ">
             {PRAYER_DURATIONS.map(option => (
@@ -193,12 +179,14 @@ const Worship: React.FC<WorshipProps> = ({ game, sky, season, now, initialTree, 
               </label>
             ))}
           </div>
-        ) : (
-          <p className="worship-about">{festival ? `${festival.lead}。1〜2分` : isResting ? '水で清め、音を立てずに納めます。1〜2分' : '水で清め、息を届けて納めます。1〜2分'}</p>
-        )}
+        ) : null}
         <button type="button" className="button button-primary" onClick={handleStart}>
           祈りを捧げる
         </button>
+        <div className="worship-about">
+          <p>{isQuiet ? '画面を閉じても続きます' : festival ? `${festival.lead}。1〜2分` : isResting ? '水で清め、音を立てずに納めます。1〜2分' : '水で清め、息を届けて納めます。1〜2分'}</p>
+          <button type="button" onClick={() => setIsQuiet(!isQuiet)}>{isQuiet ? '所作で祈る' : '静かに祈る'}</button>
+        </div>
       </div>
 
       {isPicking && (

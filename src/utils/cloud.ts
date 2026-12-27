@@ -2,9 +2,11 @@
 
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { STORAGE_KEYS } from '../constants';
 import { GameState } from '../types';
+import { createSecret, sha256 } from './canonical';
 import { hash } from './hash';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
 import { isNative, quietly } from './native';
@@ -20,13 +22,13 @@ export const hasCloud = Boolean(CLOUD_URL && CLOUD_KEY);
 export type LoginMethod = LoginProvider | 'mail';
 const METHODS: LoginMethod[] = ['google', 'apple', 'mail'];
 
-/** 用意のできたログインだけを出す。書かれていなければ、すべて */
-export const readMethods = (text: string | undefined): LoginMethod[] => {
+/** 用意のできたログインだけを出す。書かれていなければ、すべて。Apple は iPhone の標準の画面を使うので、iPhone だけ */
+export const readMethods = (text: string | undefined, platform: string): LoginMethod[] => {
   const names = text?.split(',').map(name => name.trim()) ?? [];
   const known = METHODS.filter(method => names.includes(method));
-  return known.length ? known : METHODS;
+  return (known.length ? known : METHODS).filter(method => method !== 'apple' || platform === 'ios');
 };
-export const LOGIN_METHODS = readMethods(process.env.REACT_APP_LOGIN_METHODS);
+export const LOGIN_METHODS = readMethods(process.env.REACT_APP_LOGIN_METHODS, Capacitor.getPlatform());
 
 /** ログインの画面から、アプリへ戻る先。iOS と Android の設定、Supabase の Redirect URLs とそろえる */
 export const LOGIN_CALLBACK = 'app.yaoyorozu.shrine://login';
@@ -44,14 +46,36 @@ export const getClient = (): Promise<SupabaseClient> => {
 // ログイン
 // =============================================================================
 
+/** iPhone の標準の画面で、Apple に確かめてもらう。やめたときは null */
+const askApple = async (nonce?: string) => {
+  const { AppleSignIn, ErrorCode, SignInScope } = await import('@capawesome/capacitor-apple-sign-in');
+  try {
+    return await AppleSignIn.signIn({ scopes: [SignInScope.Email], nonce });
+  } catch (error) {
+    if ((error as { code?: string }).code === ErrorCode.SignInCanceled) return null;
+    throw error;
+  }
+};
+
+const signInWithApple = async (): Promise<void> => {
+  // Apple にはハッシュだけを渡す。証を盗んでも、もとの値が無ければ使えない
+  const nonce = createSecret();
+  const client = await getClient();
+  const answer = await askApple(await sha256(nonce));
+  if (!answer) return;
+  const { error } = await client.auth.signInWithIdToken({ provider: 'apple', token: answer.idToken, nonce });
+  if (error) throw error;
+};
+
 export const signIn = async (provider: LoginProvider): Promise<void> => {
+  if (provider === 'apple') return signInWithApple();
   const { data, error } = await (await getClient()).auth.signInWithOAuth({
     provider,
     options: {
       redirectTo: isNative() ? LOGIN_CALLBACK : window.location.origin + window.location.pathname,
       skipBrowserRedirect: isNative(),
       // 前の人のまま入らないよう、毎回えらんでもらう
-      ...(provider === 'google' && { queryParams: { prompt: 'select_account' } })
+      queryParams: { prompt: 'select_account' }
     }
   });
   if (error) throw error;
@@ -92,11 +116,29 @@ export const signOut = async (): Promise<void> => {
   if (error) throw error;
 };
 
+/** done: 退会した / unlinked: 退会したが、Apple とのつながりは自分で切ってもらう / canceled: やめた */
+export type EraseResult = 'done' | 'unlinked' | 'canceled';
+
 /** 退会。預けた記録もログインも消える。端末の記録は残す */
-export const eraseAccount = async (): Promise<void> => {
-  const { error } = await (await getClient()).rpc('erase_my_account');
+export const eraseAccount = async (): Promise<EraseResult> => {
+  const client = await getClient();
+  const { data } = await client.auth.getSession();
+  let isLinked: boolean = data.session?.user.app_metadata.providers?.includes('apple') ?? false;
+  if (isLinked && Capacitor.getPlatform() === 'ios') {
+    try {
+      const answer = await askApple();
+      if (!answer) return 'canceled';
+      const { error } = await client.functions.invoke('revoke-apple', { body: { code: answer.authorizationCode } });
+      isLinked = Boolean(error);
+    } catch (error) {
+      // つながりを切れなくても、退会は必ず進める
+      console.warn('Apple とのつながりを切れませんでした:', error);
+    }
+  }
+  const { error } = await client.rpc('erase_my_account');
   if (error) throw error;
   await signOut().catch(() => undefined);
+  return isLinked ? 'unlinked' : 'done';
 };
 
 // =============================================================================

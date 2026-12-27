@@ -1,6 +1,6 @@
 {
   "name": "8000000",
-  "version": "3.27.1",
+  "version": "3.29.0",
   "description": "祈りと参拝で、自分の神社を育てるアプリ",
   "private": true,
   "dependencies": {
@@ -17,6 +17,7 @@
     "@capacitor/preferences": "^9.0.3",
     "@capacitor/share": "^9.0.3",
     "@capacitor/splash-screen": "^9.0.3",
+    "@capawesome/capacitor-apple-sign-in": "^9.0.0",
     "@fontsource/zen-antique-soft": "^5.3.2",
     "@fontsource/zen-kaku-gothic-new": "^5.3.2",
     "@supabase/supabase-js": "^2.121.0",

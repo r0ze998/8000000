@@ -105,26 +105,13 @@ const IslandPanel: React.FC<IslandPanelProps> = ({
           </button>
         </div>
       ) : (
-        <div className="my-shrine-guide">
-          <p>
-            {target === null ? (
-              <>
-                <b>すべての場所に、社が並びました</b>
-                入口に石灯籠が立ちました。夜は灯がともります
-              </>
-            ) : shrines.length > 0 ? (
-              <>
-                <b>祀る社を選ぶ</b>
-                光っている場所を押すと、置く所を変えられます
-              </>
-            ) : (
-              <>
-                <b>手もとに、社がありません</b>
-                神社に参拝すると授かります。境内の社をしまって、移すこともできます
-              </>
-            )}
-          </p>
-        </div>
+        <p className="island-hint">
+          {target === null
+            ? 'すべての場所に、社が並びました。夜は入口の石灯籠に灯がともります'
+            : shrines.length > 0
+              ? '光っている場所に祀る社を、下から選びます'
+              : '手もとに社がありません。神社に参拝すると授かります。境内の社をしまって、移すこともできます'}
+        </p>
       )}
 
       {isOpen && (
@@ -150,7 +137,6 @@ const IslandPanel: React.FC<IslandPanelProps> = ({
 
       {isOpen && target !== null && shrines.length > 0 && (
         <>
-          <h2 className="my-shrine-tray-title">手もとの社 <span>{shrines.length}</span></h2>
           <div className="my-shrine-tray">
             {shrines.filter(canEnshrine).map(partId => (
               <button

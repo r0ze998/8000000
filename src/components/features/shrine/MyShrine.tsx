@@ -3,7 +3,7 @@ import { toAvatarPicture } from '../../../constants/avatar';
 import { BIRTHDAY, STARS } from '../../../constants/birth';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
 import { getFind, toFindId } from '../../../constants/finds';
-import { getGuest, GUESTS } from '../../../constants/guests';
+import { getGuest } from '../../../constants/guests';
 import { getNextGoenLevel, getGoen, GOEN, parseGoenPart, toGoenPart } from '../../../constants/goen';
 import type { FestivalId } from '../../../constants/festivals';
 import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constants/islands';
@@ -74,9 +74,11 @@ import MatsuriModal from '../matsuri/MatsuriModal';
 import UjigamiModal from '../ujigami/UjigamiModal';
 import IslandPanel from './IslandPanel';
 import KoyomiModal from './KoyomiModal';
+import PrecinctGuide from './PrecinctGuide';
 import LetterAsk from './LetterAsk';
 import PhotoView from './PhotoView';
 import RoomView from './RoomView';
+import '../../common/Sheet.css';
 import './MyShrine.css';
 
 interface MyShrineProps {
@@ -177,6 +179,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
   onView
 }) => {
   const { state } = game;
+  /** 手もとの部品を開いて、境内に置いている */
+  const [isTrayOpen, setIsTrayOpen] = useState(selectedPart !== null);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const findCell = (id: PartId | null): Cell | null => {
     const item = id && state.placed.find(({ partId }) => partId === id);
     return item ? { x: item.x, y: item.y } : null;
@@ -220,7 +225,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
     hasOpened = true;
   }, []);
   const isWide = useMediaQuery('(min-width: 900px)');
-  const isShort = useMediaQuery('(max-height: 640px)');
+  /** 横に倒した電話。台を下でなく右に出す */
+  const isLow = useMediaQuery('(max-height: 480px)') && !isWide;
 
   const stage = getLandStage(state.culturalCapital);
   const nextStage = getNextLandStage(state.culturalCapital);
@@ -250,6 +256,9 @@ const MyShrine: React.FC<MyShrineProps> = ({
     ? tray === 'tree' ? shownTrees : others.filter(id => getTray(id) === tray)
     : [...shownTrees, ...others];
 
+  useEffect(() => {
+    if (selectedPart) setIsTrayOpen(true);
+  }, [selectedPart]);
   useEffect(() => {
     if (selectedPart && !activePart) onSelectPart(null);
   }, [selectedPart, activePart, onSelectPart]);
@@ -325,7 +334,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
       })),
     [state, islandGuests]
   );
+  const isDecorating = (isTrayOpen || isWide) && !islandId;
+  const closeTray = () => {
+    setIsTrayOpen(false);
+    onSelectPart(null);
+    setFocusCell(null);
+  };
   const visitIsland = (id: IslandId | null) => {
+    setIsTrayOpen(false);
     onSelectPart(null);
     setFocusCell(null);
     clearVisitors();
@@ -378,7 +394,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
     sky,
     season,
     isViewing,
-    inset: isViewing ? { top: 24, bottom: 24, left: 0, right: 0 } : isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : islandId ? { top: 72, bottom: isShort ? 246 : 322, left: 0, right: 0 } : { top: 96, bottom: isShort ? 240 : isSplit ? 306 : 262, left: 0, right: 0 },
+    inset: isViewing ? { top: 24, bottom: 24, left: 0, right: 0 } : isWide ? { top: 0, bottom: 0, left: 88, right: 400 } : isLow ? { top: 12, bottom: 76, left: isDecorating || islandId ? 0 : 200, right: isDecorating || islandId ? 420 : 200 } : islandId ? { top: 64, bottom: 268, left: 0, right: 0 } : isDecorating ? { top: 24, bottom: isSplit ? 290 : 246, left: 0, right: 0 } : { top: 112, bottom: 168, left: 0, right: 0 },
+    isArranging: isTrayOpen,
     openCells,
     focusCell,
     kou: kou.index,
@@ -459,8 +476,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
       }
       placeAt(focusCell);
     } else if (event.key === 'Escape') {
-      onSelectPart(null);
-      setFocusCell(null);
+      closeTray();
       clearVisitors();
     }
   };
@@ -499,6 +515,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setGoenCard(null);
     setFocusCell(null);
     setTrayChoice(getTray(id));
+    setIsTrayOpen(true);
     onSelectPart(id);
   };
   const placeFromOmikuji = (id: PartId) => {
@@ -549,13 +566,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const activeOpener = activePart && getCardOpener(activePart);
   const focusedOpener = focused && getCardOpener(focused.partId);
 
-  /** 横に倒した電話では、急がない知らせを出すと境内が隠れる */
-  const hasRoom = useMediaQuery('(min-height: 480px)');
-
-  // 次にすること。ひとつだけ見せる。isPinned は、背の低い画面でも出す
-  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; isPinned?: boolean; onOpen: () => void } | null => {
+  // 次にすること。ひとつだけ見せる
+  const findGoal = (): { picture: PictureId; lead: string; title: string; isMemory?: boolean; onOpen: () => void } | null => {
     if (waiting) {
-      return { picture: 'torii-1', lead: 'お参りを終えたら、記録できます', title: waiting.shrineName, isPinned: true, onOpen: onReturn };
+      return { picture: 'torii-1', lead: 'お参りを終えたら、記録できます', title: waiting.shrineName, onOpen: onReturn };
     }
     // 忌中のあいだは、何も誘わない
     if (isResting) return null;
@@ -566,7 +580,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: 'sign-birthday',
         lead: birthday.isToday ? '今日は、お誕生日です' : '過ぎたお誕生日を、お祝いします',
         title: '十二の灯をともす',
-        isPinned: true,
         onOpen: () => onPray()
       };
     }
@@ -575,7 +588,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: 'feast-naorai',
         lead: `${shrineName}の例祭です`,
         title: `${matsuri.count}度目の祭り`,
-        isPinned: true,
         onOpen: () => setIsMatsuriOpen(true)
       };
     }
@@ -584,7 +596,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: 'flag-1',
         lead: `${ujigami.shrineName}`,
         title: '今日は例祭です',
-        isPinned: true,
         onOpen: () => setIsUjigamiOpen(true)
       };
     }
@@ -593,7 +604,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: 'feast-offering',
         lead: '新しい月の、はじまりです',
         title: 'お供えを新しくする',
-        isPinned: true,
         onOpen: () => setIsMatsuriOpen(true)
       };
     }
@@ -602,7 +612,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: 'sign-0',
         lead: '春が立ち、年の星が替わりました',
         title: `「${getBirthTurn(birth, time).year.mark}」の年へ`,
-        isPinned: true,
         onOpen: () => setIsBirthOpen(true)
       };
     }
@@ -615,7 +624,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         lead: `${memory.label}、残した言葉`,
         title: memory.prayer.word ?? '',
         isMemory: true,
-        isPinned: true,
         onOpen: () => {
           game.noteMemory(true);
           if (treeId) setTreeCard(treeId);
@@ -629,7 +637,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: 'musubi-1',
         lead: '手を合わせた日の',
         title: '今日のおみくじを引けます',
-        isPinned: hasRoom,
         onOpen: () => {
           saveToLocalStorage(STORAGE_KEYS.OMIKUJI_SEEN, dayKey(time));
           setOmikujiSeenOn(dayKey(time));
@@ -674,7 +681,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
         picture: toIslandPicture(firstIsland.id),
         lead: `${getIslandName(state, firstIsland.id)}へ渡れます`,
         title: '島に社を祀る',
-        isPinned: true,
         onOpen: () => visitIsland(firstIsland.id)
       };
     }
@@ -735,10 +741,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const newRoomItems = listNewRoomItems(state);
   const goal = findGoal();
   const isAway = unopened.length > 0 || traces.length > 0;
-  // 背の低い画面で部品も多いと、暦の札に重なる。下の帯からも行ける「祈る」「参拝に行く」に替えて出す
-  const isTight = isShort && !isWide && isSplit;
-  const isIdle = !isAvatarFocused && !activePart && !shownGuest && !shownTrace && !picked && !focused;
-  const isGoalShown = !isAway && goal && (!isTight || isIdle) && (goal.isPinned || !isTight);
+  // 触れた物の札を出しているあいだと、部品を置いているあいだは、知らせを引っ込める
+  const isTouching = isAvatarFocused || shownGuest || shownTrace || picked || focused;
+  const isNoticeShown = isWide ? !shownTrace && !picked : !isTouching && !isDecorating;
+  const isGoalShown = !isAway && goal && isNoticeShown;
+  /** 社の中に、まだ見ていない品がある。来客は島に見えているので、印を出さない */
+  const hasNews = newRoomItems.length > 0;
 
   // 残した言葉は、見せた日を覚えておき、しばらく間を空ける
   const isMemoryShown = Boolean(isGoalShown && goal?.isMemory && !isViewing);
@@ -779,7 +787,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
       )}
 
       <div className={`my-shrine-tools ${isViewing ? 'hidden' : ''}`}>
-      <div className="my-shrine-head">
+      {!islandId && !(isDecorating && !isWide) && <div className="my-shrine-head">
         <button
           type="button"
           className={`my-shrine-name ${shrineName.length > 6 ? 'long' : ''}`}
@@ -791,15 +799,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
         <button type="button" className="my-shrine-view" onClick={toggleView} aria-label="島だけを眺める">
           <Icon name="eye" size={22} />
         </button>
-      </div>
+      </div>}
 
       {islandId ? (
         <button type="button" className="island-leave" onClick={() => visitIsland(null)}>
           <Icon name="chevron" size={20} />
           境内へ戻る
         </button>
-      ) : (
-      <>
+      ) : (!isDecorating || isWide) && (
+      <div className="my-shrine-top">
       <div className="my-shrine-growth">
         <p className="my-shrine-stage">{stage.name}</p>
         {nextStage && (
@@ -816,69 +824,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
         )}
       </div>
 
-      <div className="my-shrine-guests" role="group" aria-label="境内にいるもの">
-        {avatar && (
-          <button
-            type="button"
-            aria-label="分身に近づく"
-            aria-pressed={isAvatarFocused}
-            onClick={() => {
-              onSelectPart(null);
-              focusAvatar(!isAvatarFocused);
-            }}
-          >
-            <PartThumb id={toAvatarPicture(avatar)} size={40} />
-          </button>
-        )}
-        {guests.map(({ id }) => (
-          <button
-            key={id}
-            type="button"
-            className={isNew(id) ? 'new' : ''}
-            aria-label={`${getGuest(id).name}に近づく`}
-            aria-pressed={shownGuest?.id === id}
-            onClick={() => {
-              onSelectPart(null);
-              setFocusCell(null);
-              clearVisitors();
-              setFocusGuest(shownGuest?.id === id ? null : id);
-            }}
-          >
-            <PartThumb id={id} size={38} />
-          </button>
-        ))}
-        <button type="button" className="my-shrine-book" onClick={() => setBook('guests')}>
-          来客帳
-          <small>{Object.keys(state.guests).length} / {GUESTS.length}</small>
-        </button>
-      </div>
-
-      <div className="my-shrine-side">
         <button type="button" className="my-shrine-koyomi" onClick={() => setIsKoyomiOpen(true)} aria-label={`暦。いまは${kou.name}、${kou.reading}`}>
           <span>{festival?.name ?? kou.name}</span>
           <small>{festival?.reading ?? kou.reading}</small>
         </button>
-        <div className="my-shrine-places">
-          {countRewardedShrines(state) > 0 && (
-            <button type="button" className="my-shrine-islands" onClick={() => visitIsland((listOpenIslands(state).pop() ?? (ISLANDS[0] as Island)).id)}>
-              <PartThumb id={toIslandPicture('hana')} size={40} />
-              小島
-            </button>
-          )}
-          <button type="button" className="my-shrine-islands" onClick={onOpenVows}>
-            <PartThumb id="ema-1" size={40} />
-            絵馬
-          </button>
-          <button type="button" className={`my-shrine-islands ${newRoomItems.length ? 'new' : ''}`} onClick={() => onOpenRoom(true)}>
-            <PartThumb id={toRoomPicture('candle')} size={40} />
-            社の中
-          </button>
-        </div>
       </div>
-      </>
       )}
 
-      <section className="my-shrine-panel">
+      <section className={`my-shrine-panel ${isDecorating || islandId ? 'sheet' : ''}`}>
         {islandId ? (
           <IslandPanel
             key={islandId}
@@ -912,9 +865,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
                 {getCardLabel(activePart)}
               </button>
             )}
-            <button type="button" className="button button-small" onClick={() => onSelectPart(null)}>
-              やめる
-            </button>
           </div>
         ) : isAvatarFocused && avatar ? (
           <div className="my-shrine-guide">
@@ -1020,31 +970,33 @@ const MyShrine: React.FC<MyShrineProps> = ({
               <span className={focusedOpener ? 'visually-hidden' : ''}>しまう</span>
             </button>
           </div>
-        ) : isTight && (isAway || isGoalShown) ? null : (
-          <div className="my-shrine-actions">
-            <button type="button" className="button button-primary" onClick={() => onPray()}>
-              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, now.getTime()) ? 'もう一度、手を合わせる' : '今日、手を合わせる'}
-            </button>
-            {!isResting && (
-              <button type="button" className="button" onClick={onExplore}>
-                参拝に行く
-              </button>
-            )}
+        ) : isDecorating && shownParts.length > 0 ? (
+          <div className="my-shrine-guide">
+            <p>
+              置いた物に触れると、回すかしまえます
+            </p>
           </div>
-        )}
+        ) : null}
 
-        <h2 className="my-shrine-tray-title">
-          手もとの部品 <span>{countInventory(state)}</span>
-        </h2>
-        {isSplit && (
-          <div className="my-shrine-trays" role="group" aria-label="手もとの部品の種類">
-            {TRAYS.map(({ id, label }) => (
-              <button key={id} type="button" aria-pressed={tray === id} disabled={!countTray(id)} onClick={() => setTrayChoice(id)}>
-                {label} <small>{countTray(id)}</small>
-              </button>
-            ))}
-          </div>
-        )}
+        {isDecorating && <>
+        <div className="sheet-head">
+          {isSplit ? (
+            <div className="sheet-tabs" role="group" aria-label="手もとの部品の種類">
+              {TRAYS.filter(({ id }) => countTray(id) > 0).map(({ id, label }) => (
+                <button key={id} type="button" aria-pressed={tray === id} onClick={() => setTrayChoice(id)}>
+                  {label} <small>{countTray(id)}</small>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p>手もとの部品</p>
+          )}
+          {!isWide && (
+            <button type="button" className="sheet-close" onClick={closeTray}>
+              おわる
+            </button>
+          )}
+        </div>
         {shownParts.length > 0 ? (
           <div key={isSplit ? tray : ''} className="my-shrine-tray">
             {shownParts.map(id => (
@@ -1071,8 +1023,24 @@ const MyShrine: React.FC<MyShrineProps> = ({
         ) : (
           <p className="my-shrine-empty">すべて置きました。祈ると木が、参拝すると建物が増えます。</p>
         )}
+        </>}
 
-        {isAway && !activePart && !shownTrace && !picked && (
+        {(!isDecorating || isWide) && (
+          <div className="my-shrine-doors">
+            {!isWide && (
+              <button type="button" onClick={() => setIsTrayOpen(true)}>
+                <Icon name="decorate" size={22} />
+                飾る
+                {countInventory(state) > 0 && <small>{countInventory(state)}</small>}
+              </button>
+            )}
+            <button type="button" className={hasNews ? 'new' : ''} aria-label={hasNews ? '境内案内。新しいものがあります' : undefined} onClick={() => setIsGuideOpen(true)}>
+              <Icon name="sign" size={22} />
+              境内案内
+            </button>
+          </div>
+        )}
+        {isAway && !activePart && isNoticeShown && (
           <button
             type="button"
             className="my-shrine-goal away"
@@ -1106,10 +1074,28 @@ const MyShrine: React.FC<MyShrineProps> = ({
       </section>
       </div>
 
+      {isGuideOpen && (
+        <PrecinctGuide
+          state={state}
+          avatar={avatar}
+          guests={guests.map(({ id }) => ({ id, isNew: isNew(id) }))}
+          newItems={newRoomItems.length}
+          onAvatar={() => focusAvatar(true)}
+          onGuest={id => {
+            focusAvatar(false);
+            setFocusGuest(id);
+          }}
+          onRoom={() => onOpenRoom(true)}
+          onIslands={() => visitIsland((listOpenIslands(state).pop() ?? (ISLANDS[0] as Island)).id)}
+          onVows={onOpenVows}
+          onGuestBook={() => setBook('guests')}
+          onClose={() => setIsGuideOpen(false)}
+        />
+      )}
+
       {isRoomOpen && (
         <RoomView
           game={game}
-          shrineName={shrineName}
           avatar={avatar}
           isTraveling={isTraveling}
           gestures={gestures}
@@ -1117,7 +1103,6 @@ const MyShrine: React.FC<MyShrineProps> = ({
           isGrand={stage.radius >= 5}
           sky={sky}
           season={season}
-          onPray={() => onPray()}
           onClose={() => onOpenRoom(false)}
         />
       )}

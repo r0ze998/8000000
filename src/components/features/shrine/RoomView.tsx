@@ -8,15 +8,14 @@ import { Avatar, RoomItemId, RoomPlace, Season, Sky } from '../../../types';
 import { hasRenewed } from '../../../utils/matsuri';
 import { tapFirmly, tapLightly, touchSoftly } from '../../../utils/native';
 import { describeRoomNeed, getRoomChoice, getRoomProgress, hasRoomItem, listNewRoomItems, listRoomChoices } from '../../../utils/room';
-import { hasPrayedOn } from '../../../utils/shrineGame';
 import { playAfterglow, playBow, playClap, playPlace, unlockSound } from '../../../utils/soundUtils';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
+import '../../common/Sheet.css';
 import './RoomView.css';
 
 interface RoomViewProps {
   game: ShrineGame;
-  shrineName: string;
   avatar: Avatar | null;
   isTraveling: boolean;
   gestures: Gesture[];
@@ -26,13 +25,11 @@ interface RoomViewProps {
   isResting: boolean;
   sky: Sky;
   season: Season;
-  /** 祈るの画面へ */
-  onPray: () => void;
   onClose: () => void;
 }
 
 /** 社の中。御扉の前を、届いた品でしつらえる */
-const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveling, gestures, isGrand, isResting, sky, season, onPray, onClose }) => {
+const RoomView: React.FC<RoomViewProps> = ({ game, avatar, isTraveling, gestures, isGrand, isResting, sky, season, onClose }) => {
   const { state } = game;
   const { sound } = state.settings;
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -71,7 +68,7 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
     gestures,
     sky,
     season,
-    inset: isWide ? { top: 40, bottom: 40, left: 0, right: 400 } : { top: isShort ? 56 : 116, bottom: place ? (isShort ? 240 : 272) : isShort ? 128 : 150, left: 0, right: 0 },
+    inset: isWide ? { top: 40, bottom: 40, left: 0, right: 400 } : { top: isShort ? 56 : 84, bottom: place ? (isShort ? 228 : 270) : isShort ? 72 : 96, left: 0, right: 0 },
     onTap: choosePlace,
     onGlow: () => {
       setAfterglow(value => value + 1);
@@ -112,6 +109,14 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
     startPrayer();
   };
 
+  /** まだ見ていない品のある所から開く */
+  const openTray = () => choosePlace(unseen[0]?.place ?? 'offering');
+  const order = ROOM_PLACES.findIndex(({ id }) => id === place);
+  const turn = (step: number) => choosePlace((ROOM_PLACES[(order + step + ROOM_PLACES.length) % ROOM_PLACES.length] as (typeof ROOM_PLACES)[number]).id);
+  // 手もとの品と、次に届く1つだけを並べる
+  const owned = place ? listPlaceItems(place).filter(item => hasRoomItem(state, item)) : [];
+  const [coming] = place ? listPlaceItems(place).filter(item => !hasRoomItem(state, item)).sort((a, b) => getRoomProgress(state, b) - getRoomProgress(state, a)) : [];
+
   const chosen = place && getRoomChoice(state, place);
   const arrange = (id: RoomItemId | null) => {
     if (!place) return;
@@ -141,12 +146,6 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
           <Icon name="chevron" size={20} />
           境内へ戻る
         </button>
-        {!place ? <h1>{shrineName}</h1> : avatar && status === 'ready' && (
-          <button type="button" className="room-pray" onClick={pray}>
-            <Icon name="pray" size={20} />
-            分身が拝む
-          </button>
-        )}
       </header>
       {afterglow > 0 && (
         <div key={afterglow} className={`room-afterglow ${isResting ? 'quiet' : ''}`} style={{ animationDuration: `${GLOW_SECONDS}s` }} role="status">
@@ -154,77 +153,67 @@ const RoomView: React.FC<RoomViewProps> = ({ game, shrineName, avatar, isTraveli
         </div>
       )}
 
-      <section className="room-panel" aria-label="しつらえ">
-        <div className="room-places" role="group" aria-label="しつらえる所">
-          {ROOM_PLACES.map(({ id, name }) => (
-            <button
-              key={id}
-              type="button"
-              className={unseen.some(item => item.place === id) ? 'new' : ''}
-              aria-pressed={place === id}
-              onClick={() => choosePlace(place === id ? null : id)}
-            >
-              {name}
+      {place ? (
+        <section className="room-panel sheet" aria-label="しつらえ">
+          <div className="sheet-head">
+            <button type="button" className="sheet-turn" aria-label="前の所" onClick={() => turn(-1)}>
+              <Icon name="chevron" size={20} />
             </button>
-          ))}
-        </div>
-        {place ? (
-          <>
-            <div className="room-note" role="status">
-              <p>
-                <b>{chosen ? getRoomItem(chosen).name : '何も置いていません'}</b>
-                {chosen ? getRoomItem(chosen).note : '下から選んで置けます'}
-              </p>
-              {chosen && place !== 'wall' && (
-                <button type="button" className="button button-small" onClick={() => arrange(null)}>
-                  片付ける
-                </button>
-              )}
-              <button type="button" className="button button-small room-close" onClick={() => choosePlace(null)}>
-                <Icon name="close" size={16} />
-                閉じる
+            <h2 role="status">{ROOM_PLACES[order]?.name}</h2>
+            <button type="button" className={`sheet-turn next ${unseen.length ? 'new' : ''}`} aria-label={unseen.length ? '次の所。新しい品があります' : '次の所'} onClick={() => turn(1)}>
+              <Icon name="chevron" size={20} />
+            </button>
+            <button type="button" className="sheet-close" onClick={() => choosePlace(null)}>
+              おわる
+            </button>
+          </div>
+          <div key={place} ref={trayRef} className="room-tray">
+            {owned.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                className={fresh.includes(item.id) ? 'new' : ''}
+                aria-pressed={chosen === item.id}
+                onClick={() => arrange(item.id)}
+              >
+                <PartThumb id={toRoomPicture(item.id)} size={isShort ? 48 : 64} />
+                <b>{item.name}</b>
               </button>
-            </div>
-            <div key={place} ref={trayRef} className="room-tray">
-              {listPlaceItems(place).map(item => {
-                const isOwned = hasRoomItem(state, item);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`${isOwned ? '' : 'locked'} ${fresh.includes(item.id) ? 'new' : ''}`}
-                    aria-pressed={chosen === item.id}
-                    disabled={!isOwned}
-                    onClick={() => arrange(item.id)}
-                  >
-                    <PartThumb id={toRoomPicture(item.id)} size={isShort ? 52 : 68} />
-                    <span>
-                      <b>{item.name}</b>
-                      {!isOwned && <small>{describeRoomNeed(state, item)}</small>}
-                    </span>
-                    {!isOwned && (
-                      <span className="room-progress" aria-hidden="true">
-                        <i style={{ transform: `scaleX(${getRoomProgress(state, item)})` }} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <div className="room-actions">
-            <button type="button" className="button button-primary" onClick={onPray}>
-              {isResting ? '偲んで手を合わせる' : hasPrayedOn(state, Date.now()) ? 'もう一度、手を合わせる' : '今日、手を合わせる'}
-            </button>
-            {avatar && status === 'ready' && (
-              <button type="button" className="button" onClick={pray} aria-busy={isPraying}>
-                分身が拝む
+            ))}
+            {place !== 'wall' && (
+              <button type="button" aria-pressed={!chosen} onClick={() => arrange(null)}>
+                <span className="room-none" style={{ height: isShort ? 48 : 64 }}>
+                  <Icon name="minus" size={24} />
+                </span>
+                <b>置かない</b>
               </button>
             )}
+            {coming && (
+              <div className="room-coming">
+                <PartThumb id={toRoomPicture(coming.id)} size={isShort ? 48 : 64} />
+                <p>
+                  <b>{coming.name}</b>
+                  {describeRoomNeed(state, coming)}
+                </p>
+              </div>
+            )}
           </div>
-        )}
-      </section>
+          <p className="room-note" role="status">{chosen ? getRoomItem(chosen).note : '何も置いていません'}</p>
+        </section>
+      ) : (
+        <div className="room-doors">
+          <button type="button" className={unseen.length ? 'new' : ''} onClick={openTray}>
+            <Icon name="decorate" size={22} />
+            しつらえる
+          </button>
+          {avatar && status === 'ready' && (
+            <button type="button" onClick={pray} aria-busy={isPraying}>
+              <Icon name="pray" size={22} />
+              分身が拝む
+            </button>
+          )}
+        </div>
+      )}
     </dialog>
   );
 };
