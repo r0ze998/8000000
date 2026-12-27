@@ -64,7 +64,8 @@ h3 {
 
 /* 見出しは、読点のところでだけ折り返す */
 h2 span,
-.lead span {
+.lead span,
+.what span {
   display: inline-block;
 }
 
@@ -234,6 +235,11 @@ a {
 .hero .lead {
   margin-top: 10px;
   font: 400 clamp(19px, 6.2vw, 34px) / 1.4 var(--serif);
+}
+
+/* 何のアプリかを、はじめの1秒で伝える */
+.hero .what {
+  margin-top: 6px;
 }
 
 /* ストアへの入口。まだ並んでいない店は、店の名前だけを出す（scripts/build-site.js） */
@@ -1091,4 +1097,9 @@ html:not(.js) .track { display: none; }
   .belt { overflow-x: auto !important; }
   .belt [aria-hidden] { display: none; }
   .walker { transform: translateX(28vw); }
+}
+
+/* 幅の狭い電話。言葉を1行に収め、読みが絵に重ならないようにする */
+@media (max-width: 340px) {
+  .hero .lead { font-size: 18px; letter-spacing: -0.02em; white-space: nowrap; }
 }
