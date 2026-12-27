@@ -38,6 +38,27 @@
   );
   marks.forEach(mark => watcher.observe(mark));
 
+  // 神さまや授かりものは、見えているあいだだけ動かす
+  const lively = new IntersectionObserver(entries => entries.forEach(entry => entry.target.classList.toggle('seen', entry.isIntersecting)), { rootMargin: '140px 0px' });
+  document.querySelectorAll('.sheet, .start').forEach(sheet => lively.observe(sheet));
+
+  // 流れる帯。触れるか、指している間は止まる
+  const loader = new IntersectionObserver(entries => entries.forEach(({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    target.querySelectorAll('img').forEach(image => { image.loading = 'eager'; });
+    loader.unobserve(target);
+  }), { rootMargin: '900px 0px' });
+  document.querySelectorAll('.belt').forEach(belt => {
+    const copy = belt.firstElementChild.cloneNode(true);
+    copy.setAttribute('aria-hidden', 'true');
+    belt.append(copy);
+    belt.classList.add('runs');
+    belt.addEventListener('pointerup', event => event.pointerType !== 'mouse' && belt.classList.toggle('held'));
+    belt.addEventListener('pointerenter', event => event.pointerType === 'mouse' && belt.classList.add('held'));
+    belt.addEventListener('pointerleave', event => event.pointerType === 'mouse' && belt.classList.remove('held'));
+    loader.observe(belt);
+  });
+
   // ---- 降るもの ----
 
   const canvas = document.querySelector('.drift');
