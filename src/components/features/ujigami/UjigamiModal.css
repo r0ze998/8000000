@@ -60,7 +60,7 @@
 
 .ujigami-note {
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
 }
 
@@ -116,7 +116,7 @@
   border: 2px solid transparent;
   border-radius: 14px;
   background: var(--field);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.4;
 }
@@ -165,7 +165,7 @@
 .ujigami-year small {
   display: block;
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .ujigami-stages {
@@ -180,7 +180,7 @@
   border-radius: 12px;
   background: var(--field);
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .ujigami-stages b {
@@ -202,7 +202,7 @@
 .ujigami-words small {
   display: block;
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .ujigami-words q {

@@ -1,0 +1,64 @@
+.inner-tour h3 {
+  font-size: 16px;
+}
+
+.inner-tour > p {
+  margin-top: 2px;
+  color: var(--surface-sub);
+  font-size: 13px;
+}
+
+.inner-tour ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inner-tour button,
+.shrine-detail-host {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--field);
+  font-size: 13px;
+  text-align: left;
+}
+
+.inner-tour button {
+  grid-template-columns: 26px 1fr auto;
+}
+
+.shrine-detail-host {
+  flex-shrink: 0;
+  grid-template-columns: 1fr auto;
+  line-height: 1.5;
+}
+
+.inner-tour b,
+.shrine-detail-host b {
+  display: block;
+  font-size: 15px;
+}
+
+.inner-tour-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--surface-sub);
+  border-radius: 50%;
+  opacity: 0.5;
+}
+
+.inner-tour .visited .inner-tour-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  opacity: 1;
+}

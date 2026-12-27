@@ -33,14 +33,19 @@ const MAX_ALLOWANCE = 200;
 /** これより誤差が大きいと、着いたかどうかを判断できない */
 const MAX_ACCURACY = 500;
 
+/** 大きな神社の境内にある社。1か所に立ったまま、いくつも記録できないようにする */
+const INNER = { radius: 100, allowance: 50, accuracy: 200 };
+
 export type ArrivalCheck = 'arrived' | 'far' | 'unclear';
 
 export const checkArrival = (
   location: UserLocation,
-  shrine: { lat: number; lng: number }
+  shrine: { lat: number; lng: number },
+  isInner = false
 ): ArrivalCheck => {
-  if (location.accuracy > MAX_ACCURACY) return 'unclear';
-  const reach = PRECINCT_RADIUS + Math.min(location.accuracy, MAX_ALLOWANCE);
+  const { radius, allowance, accuracy } = isInner ? INNER : { radius: PRECINCT_RADIUS, allowance: MAX_ALLOWANCE, accuracy: MAX_ACCURACY };
+  if (location.accuracy > accuracy) return 'unclear';
+  const reach = radius + Math.min(location.accuracy, allowance);
   return getDistance(location, shrine) <= reach ? 'arrived' : 'far';
 };
 

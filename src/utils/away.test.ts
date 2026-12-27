@@ -4,7 +4,7 @@ import { GameState, GuestId, PartId } from '../types';
 import { getPhotoTitle, listMissedTurns, MAX_TRACES, openPhoto, pickTrace, returnHome } from './away';
 import { parseGameState } from './gameStorage';
 import { getPresentGuests, meetGuests } from './guests';
-import { createInitialState } from './shrineGame';
+import { createInitialState, foundShrine } from './shrineGame';
 
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).getTime();
 const PARTS: Array<[number, number, PartId]> = [
@@ -95,5 +95,37 @@ describe('留守の間', () => {
     expect(reload(old as GameState)).toMatchObject({ away: { seenAt: null, traces: [] }, finds: {}, photos: [] });
     const broken = { ...old, away: { seenAt: 'x', traces: [{ guestId: 'guest-x' }] }, finds: { 'guest-cat': 5, 'guest-x': 5 }, photos: [{ id: 'a' }] };
     expect(reload(broken as never)).toMatchObject({ away: { seenAt: null, traces: [] }, finds: { 'guest-cat': 5 }, photos: [] });
+  });
+});
+
+describe('はじめの数日', () => {
+  const START = [6, 9, 12, 17, 22];
+
+  test.each(START)('%i時にひらいた神社では、3日目までに来客の跡か写真が残る', hour => {
+    for (let day = 1; day <= 28; day += 3) {
+      const opened = at(5, day, hour);
+      const founded = foundShrine(createInitialState(), opened, 8);
+      if (!founded) throw new Error('ひらけませんでした');
+      let state = returnHome(founded.state, opened);
+      state = returnHome(state, at(5, day + 1, 12));
+      state = returnHome(state, at(5, day + 2, 12));
+      expect(state.away.traces.length + state.photos.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('何も置いていなくても、次の日には猫が様子を見にくる。ほかの来客を知ったあとは来ない', () => {
+    const prayed = { ...createInitialState(), prayers: [{ id: 'p', prayerType: 'gratitude', duration: 60, timestamp: at(5, 1) }] };
+    expect(getPresentGuests(prayed, at(5, 1, 13))).toEqual([]);
+    expect(getPresentGuests(prayed, at(5, 2))).toEqual([{ id: 'guest-cat', x: 0, y: 1 }]);
+    expect(getPresentGuests(meetGuests(prayed, ['guest-sparrow'], at(5, 1)), at(5, 2))).toEqual([]);
+    expect(getPresentGuests(createInitialState(), at(5, 2))).toEqual([]);
+  });
+
+  test('置いた物の無い所に残された跡も、読み直しても消えない', () => {
+    const prayed = { ...createInitialState(), prayers: [{ id: 'p', prayerType: 'gratitude', duration: 60, timestamp: at(5, 1) }] };
+    let state = returnHome(prayed, at(5, 1, 13));
+    for (let day = 2; day < 12 && !state.away.traces.length; day += 1) state = returnHome(state, at(5, day));
+    expect(state.away.traces[0]).toMatchObject({ guestId: 'guest-cat' });
+    expect(reload(state)?.away).toEqual(state.away);
   });
 });

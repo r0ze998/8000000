@@ -1,6 +1,11 @@
 # 参拝した神社を氏神さまに決めると、神さまの話と小島の育ち方が読めることを確かめる
 appId: app.yaoyorozu.shrine
 ---
+# 前の手順で設定を下まで送っているので、上のタブが見えるまで戻す
+- scrollUntilVisible:
+    element: "社記"
+    direction: UP
+    timeout: 120000
 # 道具が立ち上がった直後の1回は、アプリに届かないことがある。変わらなければ、もう一度押す
 - retry:
     maxRetries: 2

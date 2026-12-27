@@ -7,6 +7,7 @@ import {
   countPrayedDays,
   createInitialState,
   drawOmikuji,
+  foundShrine,
   keepOmikuji,
   listSlips,
   tieOmikuji,
@@ -226,5 +227,23 @@ describe('慰霊の神社', () => {
     const first = visit(createInitialState(), 'a', at(5, 1)).state;
     const between = recordVisit(first, memorial, at(5, 1), () => 0)!.state;
     expect(visit(between, 'b', at(5, 2)).reward.parts).toEqual(direct.reward.parts);
+  });
+});
+
+describe('神社をひらく', () => {
+  test('はじめのひと呼吸で、鳥居と1本目の木が立ち、最初の祈りとして残る', () => {
+    const now = at(5, 10);
+    const founded = foundShrine(createInitialState(), now, 8);
+    if (!founded) throw new Error('ひらけませんでした');
+    const { state, treeId } = founded;
+    expect(state.placed.map(({ partId, x, y }) => [partId, x, y])).toEqual([['path-1', 0, 1], ['torii-1', 0, 2], [treeId, 1, 0]]);
+    expect(state.prayers).toHaveLength(1);
+    expect(state.prayers[0]).toMatchObject({ treeId, timestamp: now });
+    expect(state.prayers[0]).not.toHaveProperty('word');
+    expect(countPrayedDays(state)).toBe(1);
+    expect(canDrawOmikuji(state, now)).toBe(true);
+    // 見せた木と、記録する木は同じ
+    expect(foundShrine(createInitialState(), now, 8)?.treeId).toBe(treeId);
+    expect(parseGameState(JSON.parse(JSON.stringify(state)))?.placed).toEqual(state.placed);
   });
 });

@@ -25,7 +25,7 @@
 
 .card-small {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .card-link {
@@ -108,7 +108,7 @@
 .card-turn small {
   display: block;
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -139,7 +139,7 @@
   border-radius: 14px;
   background: var(--field);
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .card-levels b {
@@ -182,7 +182,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
 }
 

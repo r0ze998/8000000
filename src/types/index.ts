@@ -193,6 +193,10 @@ export interface Shrine {
   };
   /** 自分で地図に加えた神社 */
   isCustom?: boolean;
+  /** 地図の印で確かめた結果。none は印が無く、waiting はまだ確かめていない。確かめる仕組みができる前に加えたものには無い */
+  check?: 'found' | 'none' | 'waiting';
+  /** 自分で加えた神社が、大きな神社の境内にあるときの、その神社の番号 */
+  hostId?: string;
 }
 
 /** 屋根。H 檜皮や柿、K 茅、M 緑青の銅板、C 若い銅板、T 瓦、B 青緑の瓦、R 赤い屋根、P 赤銅 */
@@ -239,6 +243,10 @@ export interface VisitRecord {
   timestamp: number;
   /** 心に留めた時刻。留めていた社に参拝したときだけ */
   wishedAt?: number;
+  /** 地図の印で確かめられなかった神社。帳面に残すだけで、授かりものの数には入れない */
+  isRecordOnly?: true;
+  /** 大きな神社の境内にある小さな社。ご縁には数え、節目や小島の数には入れない。この区別ができる前の参拝には無い */
+  isInner?: true;
   /** 参拝したあとに尋ねた問いと、残した言葉 */
   question?: string;
   word?: string;
@@ -373,7 +381,7 @@ export interface Trace {
   /** そばにいた部品 */
   x: number;
   y: number;
-  partId: PartId;
+  partId?: PartId;
 }
 
 /** 写り方。meet は、同じときに来ていた相手と一緒 */
@@ -493,6 +501,8 @@ export interface OwnManner {
 
 export interface GameSettings {
   sound: boolean;
+  /** 所作に合わせた、小さな振動 */
+  haptics: boolean;
   sky: SkySetting;
   manner: MannerSetting;
   ownManner: OwnManner;

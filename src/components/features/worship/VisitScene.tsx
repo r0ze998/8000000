@@ -6,6 +6,7 @@ import { isMemorialShrine } from '../../../constants/memorialShrines';
 import { useVisitScene } from '../../../hooks/useVisitScene';
 import { Avatar, GameState, Season, Sky, VisitRecord } from '../../../types';
 import { getOwnGestures } from '../../../utils/mourning';
+import { tapFirmly, touchSoftly } from '../../../utils/native';
 import { playBow, playClap } from '../../../utils/soundUtils';
 import Backdrop from '../../common/Backdrop';
 import './VisitScene.css';
@@ -37,6 +38,8 @@ const VisitScene: React.FC<VisitSceneProps> = ({ visit, avatar, state, sky, seas
   const leave = useCallback(() => setIsLeaving(true), []);
   const handleStep = (step: Gesture | 'done') => {
     if (step === 'done') setIsDone(true);
+    if (step === 'clap') setTimeout(tapFirmly, 270);
+    else touchSoftly();
     if (!sound) return;
     if (step === 'clap') setTimeout(playClap, 270);
     if (step === 'bow') playBow();

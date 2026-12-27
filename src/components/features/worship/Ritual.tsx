@@ -6,6 +6,7 @@ import { Gesture, nameGestures } from '../../../constants/manner';
 import { getShownAvatar } from '../../../utils/wear';
 import { Question, WORD_LENGTH } from '../../../constants/questions';
 import { parseTree } from '../../../constants/trees';
+import { useAir } from '../../../hooks/useAir';
 import { useBreath, BreathState } from '../../../hooks/useBreath';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { AvatarAct, usePrayerScene } from '../../../hooks/usePrayerScene';
@@ -13,11 +14,12 @@ import { useWakeLock } from '../../../hooks/useWakeLock';
 import { GameState, Ritual as RitualResult, Season, Sky, TreeId } from '../../../types';
 import { isBirthdayPrayer } from '../../../utils/birth';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
-import { tapLightly } from '../../../utils/native';
+import { tapFirmly, tapLightly, touchSoftly } from '../../../utils/native';
 import { BREATHS, getBreathLift, getRitualTree } from '../../../utils/shrineGame';
 import { playBow, playBreath, playClap, unlockSound } from '../../../utils/soundUtils';
 import { describeReading, getTale } from '../../../utils/ujigami';
 import Phrase from '../../common/Phrase';
+import BreathTouch, { SHORT_TEXT } from './BreathTouch';
 import FestivalStep from './FestivalStep';
 import WashStep from './WashStep';
 import './Ritual.css';
@@ -116,6 +118,8 @@ const Sanctuary: React.FC<SanctuaryProps> = ({ step, onStep, prayerType, treeId,
     if (sound) playBreath(count);
   });
   const { count, depth } = breath;
+
+  useAir(sound && step === 'breathe', depth);
 
   // 息が増えると背が伸びる。組み立て直さず、その場で縦に伸ばす
   const grown = answer && getRitualTree(state, { prayerType, treeId, ...answer, breaths: BREATHS.usual });
@@ -268,8 +272,8 @@ const BREATH_TEXT: Record<BreathState, [string, string]> = {
 };
 
 const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; isResting: boolean; onDone: () => void }> = ({ breath, isResting, onDone }) => {
-  const { count, state, press, release } = breath;
-  const [title, note] = BREATH_TEXT[state];
+  const { count, state, isShort } = breath;
+  const [title, note] = isShort ? SHORT_TEXT : BREATH_TEXT[state];
   const canOffer = count >= BREATHS.least;
   const isGrown = count >= BREATHS.usual;
 
@@ -278,37 +282,12 @@ const Breathe: React.FC<{ breath: ReturnType<typeof useBreath>; isResting: boole
     if (count >= BREATHS.most && state === 'ready') onDone();
   }, [count, state, onDone]);
 
-  const isKey = (event: React.KeyboardEvent) => event.key === ' ' || event.key === 'Enter';
-
   return (
     <>
-      <button
-        type="button"
-        className="ritual-touch"
-        aria-label="押さえている間に息を吸い、離して吐く"
-        onPointerDown={event => {
-          if (!event.isPrimary || event.button !== 0) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          press();
-        }}
-        onPointerUp={release}
-        onPointerCancel={release}
-        onContextMenu={event => event.preventDefault()}
-        onKeyDown={event => {
-          if (!isKey(event)) return;
-          event.preventDefault();
-          if (!event.repeat) press();
-        }}
-        onKeyUp={event => {
-          if (!isKey(event)) return;
-          event.preventDefault();
-          release();
-        }}
-        onBlur={release}
-      />
+      <BreathTouch breath={breath} />
       <div className="ritual-head ritual-through">
         <h1 key={title}>{title}</h1>
-        <p>{isGrown && state === 'ready' ? (isResting ? '祈りが、年輪に残ります' : '木が育ちました。続けると、背が伸びます') : note}</p>
+        <p role={isShort ? 'status' : undefined}>{!isShort && isGrown && state === 'ready' ? (isResting ? '祈りが、年輪に残ります' : '木が育ちました。続けると、背が伸びます') : note}</p>
       </div>
       <div className="ritual-foot ritual-through">
         <p className="ritual-breaths" role="status" aria-label={`息 ${count}回`}>
@@ -397,7 +376,8 @@ const Offer: React.FC<OfferProps> = ({ gestures, sound, kami, onAppear, onGestur
   const clap = () => {
     isBusy.current = true;
     if (sound && gesture === 'clap') playClap();
-    tapLightly();
+    if (gesture === 'clap') tapFirmly();
+    else touchSoftly();
     onClap();
     later(next, gesture === 'palms' ? PALMS_MS : CLAP_MS);
   };

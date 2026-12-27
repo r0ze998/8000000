@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { DEFAULT_AVATAR, KINDS, toAvatarPicture } from '../../../constants/avatar';
-import { Avatar, AvatarKind, AvatarRobe, Season } from '../../../types';
+import { KINDS, toAvatarPicture, toStarter } from '../../../constants/avatar';
+import { Avatar, Season } from '../../../types';
 import { tapLightly } from '../../../utils/native';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
@@ -8,18 +8,6 @@ import AvatarPreview from './AvatarPreview';
 import LookChoices from './LookChoices';
 import './Avatar.css';
 import './AvatarStart.css';
-
-/** 並んだときに見分けやすい、それぞれの着物。あとで選び直せる */
-const ROBE_OF: Record<AvatarKind, AvatarRobe> = {
-  person: 'indigo',
-  fox: 'madder',
-  tanuki: 'leaf',
-  cat: 'wisteria',
-  rabbit: 'sakura',
-  kodama: 'linen'
-};
-
-const toStarter = (kind: AvatarKind): Avatar => ({ ...DEFAULT_AVATAR, kind, robe: ROBE_OF[kind] });
 
 interface AvatarStartProps {
   season: Season;

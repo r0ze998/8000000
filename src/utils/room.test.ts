@@ -1,7 +1,7 @@
 import { getRoomItem, listPlaceItems, ROOM_ITEMS, ROOM_PLACES } from '../constants/room';
 import { GameState, PrayerRecord, VisitRecord } from '../types';
 import { parseGameState } from './gameStorage';
-import { arrangeRoom, describeRoomNeed, findArrivedItems, getRoomChoice, hasRoomItem, listNewRoomItems, listRoomChoices, listUpcomingRoomItems, seeRoomItems } from './room';
+import { arrangeRoom, describeRoomNeed, findArrivedItems, getRoomChoice, getRoomProgress, hasRoomItem, listNewRoomItems, listRoomChoices, listUpcomingRoomItems, seeRoomItems } from './room';
 import { createInitialState } from './shrineGame';
 
 const DAY = 86400000;
@@ -66,4 +66,10 @@ describe('社の中', () => {
     const broken = { ...old, room: { items: { light: 'candle', offering: 'candle', wall: 'none', seat: 'none', roof: 'rice', left: 3 }, seen: ['candle', 'candle', 'nothing'] } };
     expect(parseGameState(JSON.parse(JSON.stringify(broken)))?.room).toEqual({ items: { light: 'candle', seat: 'none' }, seen: ['candle'] });
   });
+});
+
+test('届くまでの道のりは、0から1の間で増え、届くと1になる', () => {
+  const gold = getRoomItem('candle');
+  expect([0, 1, 2, 3, 9].map(days => Number(getRoomProgress(create(days), gold).toFixed(2)))).toEqual([0, 0.33, 0.67, 1, 1]);
+  expect(getRoomProgress(create(), getRoomItem('plain'))).toBe(1);
 });

@@ -24,7 +24,7 @@ src/
 ├── App.tsx                画面の切り替えと、全体の状態を配る所
 ├── components/
 │   ├── common/            どの画面でも使う部品
-│   └── features/          shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、birth（生まれの札）、avatar（分身）、provenance（木の来歴とご縁）
+│   └── features/          founding（神社が生まれる場面）、shrine（境内）、worship（祈る）、explore（参拝）、profile（参拝帳）、ujigami（氏神さま）、birth（生まれの札）、avatar（分身）、provenance（木の来歴とご縁）、omikuji（おみくじ）、share（1枚の絵）
 ├── constants/             部品、報酬、祈りの種類などの数値と文
 ├── data/                  大きな神社の様式と特徴
 ├── hooks/                 状態、立体、地図、時計などの React フック
@@ -69,11 +69,13 @@ src/
 - 画面が裏にあるあいだは、立体の描画を止める
 - 手水鉢の波は、短い辺を96マスに区切って手もとで計算する。GPU の追加機能に頼らないので、端末を選ばない
 
-Service Worker は使わない。過去に登録されたものは `index.tsx` で解除する。ウェブ版はオフラインでは動かない。
+Service Worker は使わない。過去に登録されたものは `index.tsx` と、紹介ページの `site.js` で解除する。
+
+ブラウザで開けるのは、作るときと確かめるときのため。利用者には配らない。`KeepGuide` など、iPhone のブラウザ向けの案内はまだ残っている。
 
 ## スマホアプリ
 
-- 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`widget.ts`（ホーム画面のウィジェット）、`geoUtils.ts`（位置）、`backup.ts` と `sharePicture.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分け、ウェブ版の動きは変えない
+- 端末の機能を呼ぶのは `native.ts`（保存、振動、戻る操作など）、`reminders.ts`（お知らせ）、`widget.ts`（ホーム画面のウィジェット）、`geoUtils.ts`（位置）、`backup.ts` と `sharePicture.ts`（共有）、`useWakeLock.ts`（画面の点灯）だけ。どれも `isNative()` で分ける。振動だけは、できるブラウザでも `navigator.vibrate` で動かす
 - Android の `targetSdkVersion` は 36 に留めている。37 にすると、Google の位置ボタンへの置き換えか、使わない理由の申告が要る（[Google の説明](https://support.google.com/googleplay/android-developer/answer/17033915)）
 - ウィジェットに出す絵と言葉は、`widget.ts` と `scene/widgetArt.ts` が決めて端末に置く。端末側（Android は `ShrineWidget.java`、iPhone は `ios/App/ShrineWidget/`）は、時刻に合うものを選んで並べるだけ。絵は、境内か季節か空の設定が変わったときだけ描き直す
 - アプリの識別名を変えるときは、`capacitor.config.json` と `android/app/` のほか、iPhone の `PRODUCT_BUNDLE_IDENTIFIER`（アプリとウィジェット）と、共有の置き場所 `group.…`（`WidgetStore.swift` と2つの `.entitlements`）も直す
@@ -85,4 +87,4 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
 - テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
-- `main` に入れると Vercel が配備する
+- `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す

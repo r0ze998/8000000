@@ -35,9 +35,10 @@ appId: com.apple.springboard
 - tapOn:
     text: "Done|完了"
     optional: true
+# 端末は、入っているウィジェットを1つずつ順に描く。重い機械では、順番が来るまで3分近く仮の絵のまま待たされる
 - extendedWaitUntil:
     visible: ".*手を合わせ.*"
-    timeout: 30000
+    timeout: 360000
 - takeScreenshot: 11-widget
 - tapOn: ".*手を合わせ.*"
 - extendedWaitUntil:

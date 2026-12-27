@@ -125,6 +125,9 @@ export const syncWidget = (state: GameState, name: string, season: Season): (() 
   };
 };
 
+/** 端末から直接は置けないときの案内 */
+export const WIDGET_GUIDE = 'ホーム画面の何もない所を長く押し、「ウィジェット」から8000000を選んでください';
+
 /** ホーム画面に置くかを端末に尋ねてもらう。端末が対応していなければ false */
 export const pinWidget = async (): Promise<boolean> => (await Widget.pin()).isSupported;
 

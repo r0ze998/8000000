@@ -75,8 +75,10 @@ const isVisit = (value: unknown): value is VisitRecord =>
 const cleanCount = (value: unknown, key: keyof typeof OWN_LIMITS): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(OWN_LIMITS[key], Math.round(value))) : DEFAULT_OWN[key];
 
-const cleanVisit = ({ question, word, ...visit }: VisitRecord): VisitRecord => ({
+const cleanVisit = ({ question, word, isRecordOnly, isInner, ...visit }: VisitRecord): VisitRecord => ({
   ...visit,
+  ...(isRecordOnly === true && { isRecordOnly }),
+  ...(isInner === true && { isInner }),
   ...(isText(word) && word.length > 0 && { ...(isText(question) && { question }), word: word.slice(0, WORD_LENGTH) })
 });
 
@@ -127,7 +129,7 @@ const isGuestRecord = (value: unknown): value is GuestRecord =>
 const isSpot = (value: Record<string, any>) => [value.x, value.y].every(n => Number.isInteger(n) && Math.abs(n) <= MAX_RADIUS);
 
 const isTrace = (value: unknown): value is Trace =>
-  isObject(value) && isText(value.guestId) && isGuestId(value.guestId) && isTime(value.at) && isSpot(value) && isPartId(value.partId);
+  isObject(value) && isText(value.guestId) && isGuestId(value.guestId) && isTime(value.at) && isSpot(value) && (value.partId === undefined || isPartId(value.partId));
 
 const isPhoto = (value: unknown): value is AwayPhoto =>
   isObject(value) &&
@@ -238,6 +240,13 @@ const isShrine = (value: unknown): value is Shrine =>
   Math.abs(value.location.lng) <= 180 &&
   isText(value.location.address);
 
+/** 知らない結果は、まだ確かめていないものとして扱う */
+const cleanShrine = ({ check, hostId, ...shrine }: Shrine): Shrine => ({
+  ...shrine,
+  ...(isText(hostId) && { hostId }),
+  ...(check !== undefined && { check: check === 'found' || check === 'none' ? check : 'waiting' })
+});
+
 /** 形の合わない項目だけを落とす。全体の形が違えば null */
 export const parseGameState = (value: unknown): GameState | null => {
   if (!isObject(value) || value.version !== 1) return null;
@@ -293,7 +302,7 @@ export const parseGameState = (value: unknown): GameState | null => {
     mourning: cleanMourning(value.mourning),
     festivalDay: isMonthDay(value.festivalDay) ? { month: value.festivalDay.month, date: value.festivalDay.date } : null,
     renewedAt: typeof value.renewedAt === 'number' && Number.isFinite(value.renewedAt) ? value.renewedAt : null,
-    customShrines: list(value.customShrines).filter(isShrine),
+    customShrines: list(value.customShrines).filter(isShrine).map(cleanShrine),
     memory: isMemory(value.memory) ? { at: value.memory.at, isOpened: value.memory.isOpened } : null,
     ujigami: isUjigami(value.ujigami)
       ? {
@@ -318,6 +327,7 @@ export const parseGameState = (value: unknown): GameState | null => {
     activePrayer: isActivePrayer(value.activePrayer) ? cleanActivePrayer(value.activePrayer) : null,
     settings: {
       sound: settings?.sound !== false,
+      haptics: settings?.haptics !== false,
       sky: SKIES.includes(settings?.sky) ? settings.sky : 'auto',
       manner: MANNER_OPTIONS.find(option => option.value === settings?.manner)?.value ?? 'auto',
       ownManner: {

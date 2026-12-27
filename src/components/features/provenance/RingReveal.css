@@ -1,0 +1,70 @@
+.ring-reveal {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+/* 輪が1本のうちは切り口が小さいので、絵の真ん中だけを大きく見せる */
+.ring-reveal > div {
+  position: relative;
+  width: 200px;
+  height: 156px;
+  overflow: hidden;
+}
+
+.ring-reveal .ring-disc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -150px 0 0 -150px;
+  width: 300px;
+  height: 300px;
+  filter: drop-shadow(0 4px 8px rgba(12, 20, 48, 0.28));
+  animation: ring-open 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.ring-reveal .ring-disc .chosen {
+  fill: none;
+  stroke-dasharray: 260;
+  animation: ring-carve 3.2s 0.9s ease-in-out both;
+}
+
+.ring-reveal h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.ring-reveal p {
+  font-size: 14px;
+}
+
+@keyframes ring-open {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+
+/* 朱でひと回り刻み、木になじませる */
+@keyframes ring-carve {
+  from {
+    stroke-dashoffset: 260;
+  }
+  65% {
+    stroke-dashoffset: 0;
+    opacity: 0.85;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-reveal .ring-disc,
+  .ring-reveal .ring-disc .chosen {
+    animation: none;
+  }
+}

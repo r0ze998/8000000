@@ -56,6 +56,16 @@ export const getGuestCapacity = (state: GameState, now: number): number => {
   return 1 + (prayed > 0 ? 1 : 0) + (prayed >= LONG_PRAYER ? 1 : 0) + (getOwnMatsuri(state, now) ? FESTIVAL_GUESTS : 0);
 };
 
+/** はじめの来客 */
+const FIRST_GUEST: GuestId = 'guest-cat';
+
+/** 何も置いていない境内にも、祈りか参拝をした次の日からは、猫が社殿の前へ様子を見にくる。ほかの誰かに会うまで */
+const findCurious = (state: GameState, now: number): PresentGuest[] => {
+  const isUnknown = Object.keys(state.guests).every(id => id === FIRST_GUEST);
+  const hasBegun = [...state.prayers, ...state.visits].some(({ timestamp }) => timestamp < now && dayKey(timestamp) !== dayKey(now));
+  return isUnknown && hasBegun ? [{ id: FIRST_GUEST, x: 0, y: 1 }] : [];
+};
+
 /** いま境内にいる来客。朝・昼・夕・夜と、日付が変わるごとに入れ替わる */
 export const getPresentGuests = (state: GameState, now: number): PresentGuest[] => {
   const date = new Date(now);
@@ -64,7 +74,7 @@ export const getPresentGuests = (state: GameState, now: number): PresentGuest[] 
   const turn = `${dayKey(now)}/${hour}`;
   const taken = new Set<string>();
 
-  return GUESTS.filter(guest => (guest.seasons?.includes(season) ?? true) && (guest.hours?.includes(hour) ?? true))
+  const present = GUESTS.filter(guest => (guest.seasons?.includes(season) ?? true) && (guest.hours?.includes(hour) ?? true))
     .map(guest => ({ guest, order: hash(`${turn}/${guest.id}`), spots: findSpots(guest, state.placed) }))
     .filter(({ spots }) => spots.length > 0)
     .sort((a, b) => a.order - b.order)
@@ -77,6 +87,7 @@ export const getPresentGuests = (state: GameState, now: number): PresentGuest[] 
       taken.add(`${x},${y}`);
       return { id: guest.id, x, y };
     });
+  return present.length ? present : findCurious(state, now);
 };
 
 /** 小島に来ている来客。x と z は、島の中心から見た場所 */

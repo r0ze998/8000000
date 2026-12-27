@@ -84,21 +84,26 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
 
   let page = await open();
   await step('はじめる', async () => {
-    await page.getByRole('button', { name: '神社をひらく' }).waitFor();
-    await sleep(3000);
-    shot('01-welcome');
-    await page.getByLabel('あなたの神社の名前').fill('試しの杜');
-    await page.getByRole('button', { name: '神社をひらく' }).click();
-    const fox = page.locator('.avatar-lineup button', { hasText: '狐' });
-    await fox.waitFor();
+    const breath = page.locator('.breath-touch');
+    await breath.waitFor();
     await sleep(6000);
-    shot('01-avatar');
-    await fox.click();
-    const enter = page.getByRole('button', { name: 'この姿で境内へ' });
-    await enter.waitFor();
+    shot('01-empty');
+    // 何も無い島に、ひと呼吸を届ける
+    await breath.focus();
+    await page.keyboard.down(' ');
+    await page.locator('.founding.rising').waitFor();
+    await page.keyboard.up(' ');
+    const fox = page.locator('.founding-panel li button', { hasText: '狐' });
+    await fox.waitFor();
     await sleep(3000);
-    shot('01-avatar-look');
-    await enter.click();
+    shot('01-founded');
+    await fox.click();
+    await page.getByRole('button', { name: 'この姿にする' }).click();
+    await page.getByRole('button', { name: 'この神社に、名前をつける' }).click();
+    await page.getByLabel('あなたの神社の名前').fill('試しの杜');
+    await sleep(4000);
+    shot('01-ring');
+    await page.getByRole('button', { name: '境内へ', exact: true }).click();
     await page.locator('.my-shrine-scene canvas').waitFor();
     await sleep(3000);
     shot('02-home');
@@ -289,7 +294,7 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.locator('.completion').waitFor();
     await sleep(2500);
     shot('17-tree');
-    check('所作の祈りで木を植えるか育てる', /(を植え|が育ち|になり)ました$/.test(await page.locator('.completion h2').innerText()));
+    check('所作の祈りで木に祈る', /(を植え|が育ち|に祈り|になり)ました$/.test(await page.locator('.completion h2').innerText()));
   });
 
   await step('アイコンと起動画面', async () => {

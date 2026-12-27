@@ -154,3 +154,15 @@ export const parseAvatarPicture = (id: string): { avatar: Avatar; part: 'body' |
   });
   return avatar && { avatar, part: part as 'body' | 'head' };
 };
+
+/** 並んだときに見分けやすい、それぞれの着物。あとで選び直せる */
+const ROBE_OF: Record<AvatarKind, AvatarRobe> = {
+  person: 'indigo',
+  fox: 'madder',
+  tanuki: 'leaf',
+  cat: 'wisteria',
+  rabbit: 'sakura',
+  kodama: 'linen'
+};
+
+export const toStarter = (kind: AvatarKind): Avatar => ({ ...DEFAULT_AVATAR, kind, robe: ROBE_OF[kind] });

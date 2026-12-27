@@ -1,0 +1,59 @@
+.breath-touch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.breath-touch:focus-visible {
+  outline-offset: -6px;
+}
+
+/* 押さえた所から、息の深さだけ静かに広がる波紋 */
+.breath-ripple {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.6s ease-out;
+}
+
+.breath-ripple.held {
+  opacity: 1;
+  transition-duration: 0.12s;
+}
+
+.breath-ripple i {
+  position: absolute;
+  top: -110px;
+  left: -110px;
+  width: 220px;
+  height: 220px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(30, 50, 90, 0.16), inset 0 0 26px rgba(255, 255, 255, 0.5);
+  transform: scale(calc(0.34 + var(--depth) * 0.66));
+  transition: transform 0.12s linear;
+  animation: breath-ring 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.breath-ripple i:nth-child(2) {
+  opacity: 0.6;
+  transform: scale(calc(0.3 + var(--depth) * 1.02));
+}
+
+.breath-ripple i:nth-child(3) {
+  opacity: 0.32;
+  transform: scale(calc(0.26 + var(--depth) * 1.42));
+}
+
+@keyframes breath-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}

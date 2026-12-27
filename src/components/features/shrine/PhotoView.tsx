@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { usePhotoImage } from '../../../hooks/usePhotoImage';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { AwayPhoto } from '../../../types';
@@ -7,6 +7,7 @@ import { formatDate, formatTurn } from '../../../utils/formatUtils';
 import { sharePicture } from '../../../utils/sharePicture';
 import Icon from '../../common/Icon';
 import Modal from '../../common/Modal';
+import ShareModal from '../share/ShareModal';
 import './PhotoView.css';
 
 interface PhotoViewProps {
@@ -20,6 +21,7 @@ interface PhotoViewProps {
 /** 留守の間の写真を1枚、大きく見せる */
 const PhotoView: React.FC<PhotoViewProps> = ({ photo, game, onOpenAlbum, onClose }) => {
   const image = usePhotoImage(photo);
+  const [isSharing, setIsSharing] = useState(false);
   const { openPhoto } = game;
   const title = getPhotoTitle(photo);
 
@@ -55,7 +57,11 @@ const PhotoView: React.FC<PhotoViewProps> = ({ photo, game, onOpenAlbum, onClose
             保存・共有
           </button>
         </div>
+        <button type="button" className="photo-view-card" disabled={!image} onClick={() => setIsSharing(true)}>
+          余白をつけて、1枚の絵にする
+        </button>
       </div>
+      {isSharing && <ShareModal subject={{ kind: 'photo', photo }} onClose={() => setIsSharing(false)} />}
     </Modal>
   );
 };

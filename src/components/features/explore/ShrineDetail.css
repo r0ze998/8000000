@@ -29,13 +29,13 @@
   margin-bottom: -10px;
   padding-right: 40px;
   color: var(--surface-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .shrine-detail-place,
 .shrine-detail-note {
   color: var(--surface-sub);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .shrine-detail-gift {
