@@ -7,6 +7,18 @@ appId: com.apple.springboard
 - pressKey: home
 - waitForAnimationToEnd:
     timeout: 5000
+# アイコンが2ページ目にあり、ホームを押すと1ページ目へ戻ることがある。見えるまでめくる
+- repeat:
+    times: 3
+    while:
+      notVisible: "8000000"
+    commands:
+      - swipe:
+          start: "85%,65%"
+          end: "15%,65%"
+          duration: 300
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible: "8000000"
     timeout: 20000

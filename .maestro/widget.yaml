@@ -35,9 +35,10 @@ appId: com.apple.springboard
 - tapOn:
     text: "Done|完了"
     optional: true
+# 起動したばかりの重い機械では、中身が届くまで仮の絵のまま待たされる
 - extendedWaitUntil:
     visible: ".*手を合わせ.*"
-    timeout: 30000
+    timeout: 120000
 - takeScreenshot: 11-widget
 - tapOn: ".*手を合わせ.*"
 - extendedWaitUntil:
