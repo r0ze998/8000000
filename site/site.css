@@ -63,7 +63,8 @@ h3 {
 }
 
 /* 見出しは、読点のところでだけ折り返す */
-h2 span {
+h2 span,
+.lead span {
   display: inline-block;
 }
 
@@ -232,7 +233,7 @@ a {
 
 .hero .lead {
   margin-top: 10px;
-  font: 400 clamp(23px, 6.2vw, 34px) / 1.4 var(--serif);
+  font: 400 clamp(19px, 6.2vw, 34px) / 1.4 var(--serif);
 }
 
 /* ストアへの入口。まだ並んでいない店は、店の名前だけを出す（scripts/build-site.js） */
