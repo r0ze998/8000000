@@ -1,7 +1,7 @@
 // スマホアプリとして動いているときの、端末とのやりとり。ブラウザでは、振動のほかは何もしない
 
 import { App } from '@capacitor/app';
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -43,23 +43,39 @@ export const hideSplash = (): void => {
   if (isNative()) quietly(SplashScreen.hide());
 };
 
-/** 古い WebView では画面が上下の帯の下まで広がらず、帯はいつも明るい空の色になる */
-const hasPaleBars = (): boolean => {
+const Bars = registerPlugin<{ setColor(options: { color: string }): Promise<void> }>('ShrineBars');
+
+/** 規約などのページの上下に出す色。android の styles.xml の sky と同じ */
+const PALE = '#c6e8ee';
+
+/** 古い WebView では画面が上下の帯の下まで広がらず、帯に窓の地の色が見える */
+const showsWindow = (): boolean => {
   const version = /Android.*Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
   return version !== undefined && Number(version) < 140;
 };
 
-/** 画面上部の時計などを、空の色の上でも読めるようにする */
-export const setBarsForSky = (sky: Sky): void => {
+const paintBars = async (color: string, style: SystemBarsStyle): Promise<void> => {
+  let readable = style;
+  if (showsWindow()) {
+    try {
+      await Bars.setColor({ color });
+    } catch {
+      // 帯は明るいままなので、字は濃くしておく
+      readable = SystemBarsStyle.Light;
+    }
+  }
+  await SystemBars.setStyle({ style: readable });
+};
+
+/** 画面の上下の帯を空の色に合わせ、時計などを読めるようにする */
+export const setBarsForSky = (sky: Sky, color: string): void => {
   if (!isNative()) return;
-  const isDark = (sky === 'dusk' || sky === 'night') && !hasPaleBars();
-  const style = isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
-  quietly(SystemBars.setStyle({ style }));
+  quietly(paintBars(color, sky === 'dusk' || sky === 'night' ? SystemBarsStyle.Dark : SystemBarsStyle.Light));
 };
 
 /** 規約などのページへ移るときは、端末の明暗の設定に合わせる */
 export const resetBars = (): void => {
-  if (isNative()) quietly(SystemBars.setStyle({ style: hasPaleBars() ? SystemBarsStyle.Light : SystemBarsStyle.Default }));
+  if (isNative()) quietly(paintBars(PALE, showsWindow() ? SystemBarsStyle.Light : SystemBarsStyle.Default));
 };
 
 /** 振動できる端末か。指で使わない端末では、設定も出さない */
