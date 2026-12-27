@@ -69,7 +69,9 @@ src/
 - 画面が裏にあるあいだは、立体の描画を止める
 - 手水鉢の波は、短い辺を96マスに区切って手もとで計算する。GPU の追加機能に頼らないので、端末を選ばない
 
-Service Worker は使わない。過去に登録されたものは `index.tsx` で解除する。ウェブ版はオフラインでは動かない。
+Service Worker は使わない。過去に登録されたものは `index.tsx` と、紹介ページの `site.js` で解除する。
+
+ブラウザで開けるのは、作るときと確かめるときのため。利用者には配らない。`KeepGuide` など、iPhone のブラウザ向けの案内はまだ残っている。
 
 ## スマホアプリ
 
@@ -85,4 +87,4 @@ Service Worker は使わない。過去に登録されたものは `index.tsx` �
 - 起動 `npm start`、テスト `npm test`、書き出し `npm run build`
 - 型の確認だけなら `npx tsc --noEmit -p .`
 - テストは、規則、木の来歴とご縁、氏神さま、来客、留守の間、暦、保存、位置の判定、控え、台帳、課金、分身の装い、端末とのやりとり（`src/utils/*.test.ts`）と、大きな神社のデータと形（`src/constants/greatShrines.test.ts`）にある
-- `main` に入れると Vercel が配備する
+- `main` に入れると Vercel が紹介ページ（`site/`）を配備する。`vercel.json` で、アプリの代わりに `site-dist/` を出す
