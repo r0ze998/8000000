@@ -27,6 +27,10 @@ export const STORAGE_KEYS = {
   LEDGER: 'shrineLedger',
   /** 買ったもののうち、いま使えるもの */
   ENTITLEMENTS: 'entitlements',
+  /** 最後に預けた控えと、木の種の置きかえの覚え */
+  CLOUD: 'cloudMark',
+  /** ログインの誘いを、もう見た */
+  LOGIN_ASKED: 'loginAsked',
   /** v2 までに受け取った部品 */
   LEGACY_DROPS: 'shrineNFTs',
   /** おみくじの入口を、最後に開いた日 */

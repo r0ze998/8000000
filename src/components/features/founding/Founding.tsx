@@ -45,10 +45,12 @@ interface FoundingProps {
   onRestore: (backup: Backup) => boolean;
   /** iPhone で記録を残す方法を読んだ */
   onReadGuide: () => void;
+  /** 預けた島に戻る。預かる先が無い組み立てでは出さない */
+  onLogin?: () => void;
 }
 
 /** 神社が生まれる場面。何も無い島にひと呼吸を届けると、社と鳥居と1本目の木が立つ。はじめの一度だけ */
-const Founding: React.FC<FoundingProps> = ({ state, sky, season, onDone, onRestore, onReadGuide }) => {
+const Founding: React.FC<FoundingProps> = ({ state, sky, season, onDone, onRestore, onReadGuide, onLogin }) => {
   const { sound } = state.settings;
   const [step, setStep] = useState<Step>('breath');
   const [openedAt] = useState(() => Date.now());
@@ -170,13 +172,14 @@ const Founding: React.FC<FoundingProps> = ({ state, sky, season, onDone, onResto
         <div className={`founding-foot ${isHeld ? 'away' : ''}`}>
           {message && <p role="alert">{message}</p>}
           <p>
-            登録は不要で、記録はこの端末の中だけに残ります。
+            登録しなくても、はじめられます。記録はこの端末の中に残ります。
             <a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>に同意のうえ、お使いください。
           </p>
           <div>
             {mayLoseRecords() && (
               <button type="button" onClick={() => setIsGuideOpen(true)}>先に、ホーム画面へ置く</button>
             )}
+            {onLogin && <button type="button" onClick={onLogin}>預けた島に戻る</button>}
             <button type="button" onClick={() => fileRef.current?.click()}>記録の控えから続ける</button>
           </div>
           <input ref={fileRef} type="file" accept={BACKUP_ACCEPT} hidden onChange={handleFile} />

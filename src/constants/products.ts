@@ -12,8 +12,8 @@ export const PRODUCTS: Product[] = [
     kind: 'subscription',
     period: 'month',
     name: '杜の会 月ごと',
-    description: '記録の自動の控えと、すべての組の装い',
-    entitlementKeys: ['cloud_sync', 'sanctuary_plus', ...PACK_KEYS],
+    description: 'すべての組の装い',
+    entitlementKeys: ['sanctuary_plus', ...PACK_KEYS],
     appleProductId: null,
     googleProductId: null,
     stripePriceId: null
@@ -23,8 +23,8 @@ export const PRODUCTS: Product[] = [
     kind: 'subscription',
     period: 'year',
     name: '杜の会 年ごと',
-    description: '記録の自動の控えと、すべての組の装い',
-    entitlementKeys: ['cloud_sync', 'sanctuary_plus', ...PACK_KEYS],
+    description: 'すべての組の装い',
+    entitlementKeys: ['sanctuary_plus', ...PACK_KEYS],
     appleProductId: null,
     googleProductId: null,
     stripePriceId: null

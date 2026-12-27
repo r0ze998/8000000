@@ -9,7 +9,7 @@ create function pg_temp.refuse(label text, statement text) returns void language
 begin
   begin
     execute statement;
-  exception when insufficient_privilege or check_violation or unique_violation or foreign_key_violation or not_null_violation then
+  exception when insufficient_privilege or check_violation or unique_violation or foreign_key_violation or not_null_violation or sqlstate 'PT409' then
     raise notice 'OK   %（%）', label, sqlerrm;
     return;
   end;
@@ -74,10 +74,19 @@ insert into public.provenance_assets (id, account_id, asset_kind, local_ref_id, 
   select public.uuid_v7(), :'me', 'visit', 'lie', :'memorial', :'memorial_evidence', canonical_spec_json, spec_hash, true, true from public.provenance_assets limit 1;
 select pg_temp.expect('慰霊の神社は、端末が true と言っても false', not mint_eligible and not transferable) from public.provenance_assets where local_ref_id = 'lie';
 
-insert into public.game_snapshots (account_id, kind, game_version, content_json) values (:'me', 'sanitized', 1, '{"version":1,"birth":null,"treeNames":{},"customShrines":[]}');
-insert into public.game_snapshots (account_id, kind, game_version, ciphertext, cipher_params) values (:'me', 'encrypted', 1, 'x', '{"alg":"AES-GCM"}');
-select pg_temp.refuse('控えに言葉を入れる', format('insert into public.game_snapshots (account_id, kind, game_version, content_json) values (%L, ''sanitized'', 1, ''{"prayers":[{"word":"x"}]}'')', :'me'));
-select pg_temp.refuse('控えに生まれた日を入れる', format('insert into public.game_snapshots (account_id, kind, game_version, content_json) values (%L, ''sanitized'', 1, ''{"birth":{"year":1990}}'')', :'me'));
+select public.save_snapshot('{"version":1,"birth":null,"treeNames":{},"customShrines":[]}', 1, 'マイ神社', null) as first \gset
+select pg_temp.refuse('控えを、関数を通さずに書く', format('insert into public.game_snapshots (account_id, kind, game_version, content_json) values (%L, ''sanitized'', 1, ''{}'')', :'me'));
+select pg_temp.refuse('控えを直に消す', 'delete from public.game_snapshots');
+select pg_temp.refuse('古い端末が、新しい控えの上に預ける', 'select public.save_snapshot(''{}'', 1, ''a'', null)');
+select public.save_snapshot('{"version":1}', 1, 'マイ神社', :'first') as second \gset
+select pg_temp.expect('同じ日の控えは、1つにまとまる', count(*) = 1 and bool_and(id = :'second')) from public.game_snapshots;
+select public.save_snapshot('{"version":1}', 1, 'マイ神社', null, true) as chosen \gset
+select pg_temp.expect('選んで置きかえても、前の控えは残る', count(*) = 2) from public.game_snapshots;
+select public.save_snapshot('{"version":1}', 1, 'マイ神社', null, true) from generate_series(1, 9);
+select pg_temp.expect('残す控えは、7つまで', count(*) = 7) from public.game_snapshots;
+select pg_temp.refuse('控えに言葉を入れる', 'select public.save_snapshot(''{"prayers":[{"word":"x"}]}'', 1, ''a'', null, true)');
+select pg_temp.refuse('控えに生まれた日を入れる', 'select public.save_snapshot(''{"birth":{"year":1990}}'', 1, ''a'', null, true)');
+select pg_temp.refuse('記録だけを消して、ログインを残す', 'select public.erase_my_records()');
 select pg_temp.refuse('権利を自分で足す', format('insert into public.entitlements (account_id, entitlement_key) values (%L, ''cloud_sync'')', :'me'));
 select pg_temp.refuse('他人のウォレットを名乗る', format('insert into public.account_identities (account_id, provider, subject) values (%L, ''caip10'', ''eip155:1:0xab'')', :'me'));
 
@@ -127,6 +136,7 @@ select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000000');
 select public.erase_my_account();
 select pg_temp.expect('退会すると、自分の番号も無くなる', public.current_account_id() is null);
 reset role;
+select pg_temp.expect('退会で、ログインそのものも消える', not exists (select from auth.users where id = 'aaaaaaaa-0000-4000-8000-000000000000') and exists (select from auth.users where id = 'bbbbbbbb-0000-4000-8000-000000000000'));
 select pg_temp.expect('退会で記録が消え、取引だけが残る', (select count(*) from public.shrine_events) + (select count(*) from public.provenance_assets) + (select count(*) from public.visit_evidences)
   + (select count(*) from public.game_snapshots) = 0 and (select count(*) from public.billing_transactions) = 2
   and (select erased_at is not null and auth_user_id is null from public.accounts where id = :'me') and (select count(*) from public.account_identities where account_id = :'me') = 0);

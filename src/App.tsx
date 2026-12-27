@@ -17,6 +17,7 @@ import {
   Worship
 } from './components';
 import ArrivalGuide, { ArrivalStep } from './components/features/worship/ArrivalGuide';
+import LoginModal from './components/features/login/LoginModal';
 import VowModal from './components/features/vow/VowModal';
 import { IconName } from './components/common/Icon';
 import { Completion } from './components/features/worship/CompletionModal';
@@ -30,6 +31,7 @@ import { getStageLabel, getTreeStage, getVariety, parseTree } from './constants/
 // Hooks
 import { STORAGE_KEYS } from './constants';
 import { useOnboarding, useShrineGame, useShrineName } from './hooks';
+import { useCloud } from './hooks/useCloud';
 
 // Types
 import { GameState, IslandId, PartId, Reward, Ritual as RitualResult, Shrine, TreeId, TreeReward, VisitRecord } from './types';
@@ -113,6 +115,31 @@ const App: React.FC = () => {
   const { shrineName, updateShrineName } = useShrineName();
   const game = useShrineGame();
   const { state, completePrayer, completeRitual, recordVisit, arrive, leaveArrival, thankVow } = game;
+  /** 神社が生まれたあと、一度だけログインに誘う */
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [isLoginAsked, setIsLoginAsked] = useState(() => loadFromLocalStorage(STORAGE_KEYS.LOGIN_ASKED, false));
+  const closeLogin = () => {
+    setIsLoginOpen(false);
+    setIsLoginAsked(true);
+    saveToLocalStorage(STORAGE_KEYS.LOGIN_ASKED, true);
+  };
+
+  const cloud = useCloud({
+    state,
+    shrineName,
+    isBusy: isLoading || Boolean(state.activePrayer || ritual),
+    onTake: (next, name) => {
+      const restored = game.restore(next);
+      if (!restored) return null;
+      if (name) updateShrineName(name);
+      // はじめる前の画面から戻した。知らせの小窓は、境内でそのまま出す
+      if (needsOnboarding) {
+        setIsLoginOpen(true);
+        completeOnboarding();
+      }
+      return restored;
+    }
+  });
 
   const sky = getSky(state.settings.sky, now);
   const season = getSeason(now);
@@ -323,7 +350,9 @@ const App: React.FC = () => {
             askToKeepRecords();
             return true;
           }}
+          onLogin={cloud.isAvailable ? () => setIsLoginOpen(true) : undefined}
         />
+        {isLoginOpen && <LoginModal cloud={cloud} shrineName={null} onClose={() => setIsLoginOpen(false)} />}
       </div>
     );
   }
@@ -431,6 +460,7 @@ const App: React.FC = () => {
             shrineName={shrineName}
             onRename={() => setIsRenaming(true)}
             onRestoreName={updateShrineName}
+            cloud={cloud}
             view={profileView}
             onChangeView={setProfileView}
             onOpenShrine={openShrine}
@@ -539,6 +569,9 @@ const App: React.FC = () => {
           onClose={() => setCompletion(null)}
         />
       )}
+
+      {(isLoginOpen || (cloud.isAvailable && !isLoginAsked && cloud.status === 'out') || (cloud.status === 'choose' && !isLoginAsked)) &&
+        !completion && !arrival && activeTab === 'myshrine' && <LoginModal cloud={cloud} shrineName={shrineName} onClose={closeLogin} />}
 
       {isRenaming && (
         <RenameModal

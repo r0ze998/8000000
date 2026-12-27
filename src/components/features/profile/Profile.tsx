@@ -16,12 +16,14 @@ import GoenBook from './GoenBook';
 import GreatShrineBook from './GreatShrineBook';
 import PrayerGifts from './PrayerGifts';
 import Settings from './Settings';
+import { Cloud } from '../../../hooks/useCloud';
 import './Profile.css';
 
 export type ProfileView = 'chronicle' | 'goen' | 'great' | 'settings';
 
 interface ProfileProps {
   game: ShrineGame;
+  cloud: Cloud;
   shrineName: string;
   view: ProfileView;
   onChangeView: (view: ProfileView) => void;
@@ -48,6 +50,7 @@ const VIEWS: Array<{ id: ProfileView; label: string }> = [
 
 const Profile: React.FC<ProfileProps> = ({
   game,
+  cloud,
   shrineName,
   view,
   onChangeView,
@@ -153,7 +156,7 @@ const Profile: React.FC<ProfileProps> = ({
       {view === 'goen' && <GoenBook visits={state.visits} onOpenGoen={setGoen} />}
       {view === 'great' && <GreatShrineBook visits={state.visits} onOpenShrine={onOpenShrine} />}
       {view === 'settings' && (
-        <Settings game={game} shrineName={shrineName} onRename={onRename} onRestoreName={onRestoreName} />
+        <Settings game={game} cloud={cloud} shrineName={shrineName} onRename={onRename} onRestoreName={onRestoreName} />
       )}
 
       {isUjigamiOpen && (
