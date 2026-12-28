@@ -24,6 +24,41 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'site'), OUT, { recursive: true });
 SHARED.forEach(name => fs.copyFileSync(path.join(ROOT, 'public', name), path.join(OUT, name)));
 
+// 紹介サイトの規約ページにだけ、使い方とFAQへの導線を足す。アプリの public/ は変えない
+const SITE_NAV = `<nav class="site-nav" aria-label="サイト内">
+        <a href="./">トップ</a>
+        <a href="guide.html">使い方</a>
+        <a href="faq.html">よくある質問</a>
+        <a href="contact.html">お問い合わせ</a>
+        <a href="privacy.html">プライバシーポリシー</a>
+        <a href="terms.html">利用規約</a>
+      </nav>`;
+const SITE_NAV_STYLE = `<style>
+      .site-nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 8px 0 24px; font-size: 14px; }
+      .site-nav a { display: inline-block; padding: 8px 0; }
+      @media (max-width: 699px) {
+        .site-nav, main > footer { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+      }
+    </style>`;
+['terms.html', 'privacy.html', 'contact.html'].forEach(name => {
+  const file = path.join(OUT, name);
+  const html = fs.readFileSync(file, 'utf8')
+    .replace('</head>', `    ${SITE_NAV_STYLE}\n  </head>`)
+    .replace('<p><a href="./">8000000 に戻る</a></p>', `<p><a href="./">8000000 に戻る</a></p>\n      ${SITE_NAV}`)
+    .replace(
+      /<footer>[\s\S]*?<\/footer>/,
+      `<footer>
+        <a href="./">トップ</a>
+        <a href="guide.html">使い方</a>
+        <a href="faq.html">よくある質問</a>
+        <a href="contact.html">お問い合わせ</a>
+        <a href="privacy.html">プライバシーポリシー</a>
+        <a href="terms.html">利用規約</a>
+      </footer>`
+    );
+  fs.writeFileSync(file, html);
+});
+
 const page = path.join(OUT, 'index.html');
 const list = `<ul class="stores">${STORES.map(storeItem).join('')}</ul>`;
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replaceAll('<!-- stores -->', list));
