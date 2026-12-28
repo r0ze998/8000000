@@ -140,12 +140,14 @@ describe('上下の帯', () => {
     mockSetColor.mockResolvedValue(undefined);
   });
 
-  test('古い WebView では、帯を夜の色に塗ってから字を白くし、ページを移るときに戻す', async () => {
+  test('古い WebView では、字を白くしてから帯を夜の色に塗り、ページを移るときに戻す', async () => {
     use(133);
     setBarsForSky('night', '#0c1533');
     await flush();
     expect(mockSetColor).toHaveBeenLastCalledWith({ color: '#0c1533' });
     expect(setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
+    // 字を替えると帯が元の色に戻るので、塗るのはあと
+    expect(setStyle.mock.invocationCallOrder[0]).toBeLessThan(mockSetColor.mock.invocationCallOrder[0] ?? 0);
     resetBars();
     await flush();
     expect(mockSetColor).toHaveBeenLastCalledWith({ color: '#c6e8ee' });

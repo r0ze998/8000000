@@ -54,17 +54,16 @@ const showsWindow = (): boolean => {
   return version !== undefined && Number(version) < 140;
 };
 
+/** Android では、字の色を替えるたびに SystemBars が帯を元の色に塗り直すので、字、帯の順に替える */
 const paintBars = async (color: string, style: SystemBarsStyle): Promise<void> => {
-  let readable = style;
-  if (showsWindow()) {
-    try {
-      await Bars.setColor({ color });
-    } catch {
-      // 帯は明るいままなので、字は濃くしておく
-      readable = SystemBarsStyle.Light;
-    }
+  await SystemBars.setStyle({ style });
+  if (!showsWindow()) return;
+  try {
+    await Bars.setColor({ color });
+  } catch {
+    // 帯は明るいままなので、字を濃くしておく
+    await SystemBars.setStyle({ style: SystemBarsStyle.Light });
   }
-  await SystemBars.setStyle({ style: readable });
 };
 
 /** 画面の上下の帯を空の色に合わせ、時計などを読めるようにする */

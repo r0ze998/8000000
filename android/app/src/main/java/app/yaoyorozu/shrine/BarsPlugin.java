@@ -1,7 +1,8 @@
 package app.yaoyorozu.shrine;
 
+import android.content.res.Configuration;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
+import android.view.View;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -11,18 +12,33 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "ShrineBars")
 public class BarsPlugin extends Plugin {
 
+    private Integer color;
+
     @PluginMethod
     public void setColor(PluginCall call) {
-        int color;
+        int next;
         try {
-            color = Color.parseColor(call.getString("color", ""));
+            next = Color.parseColor(call.getString("color", ""));
         } catch (IllegalArgumentException | StringIndexOutOfBoundsException error) {
             call.reject("Invalid color", error);
             return;
         }
         getBridge().executeOnMainThread(() -> {
-            getActivity().getWindow().setBackgroundDrawable(new ColorDrawable(color));
+            color = next;
+            view().setBackgroundColor(next);
             call.resolve();
         });
+    }
+
+    /** 向きや明暗が変わると、Capacitor の SystemBars が次の順番で元の色に塗り直す。そのあとに塗る */
+    @Override
+    protected void handleOnConfigurationChanged(Configuration newConfig) {
+        super.handleOnConfigurationChanged(newConfig);
+        if (color == null) return;
+        view().post(() -> view().post(() -> view().setBackgroundColor(color)));
+    }
+
+    private View view() {
+        return getActivity().getWindow().getDecorView();
     }
 }

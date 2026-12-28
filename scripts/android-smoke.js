@@ -19,6 +19,14 @@ const check = (name, ok, detail = '') => {
 const shot = name => {
   fs.writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
 };
+/** 画面の上と下の帯が、どちらも暗いか */
+const hasDarkBars = () => {
+  const raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1e8 });
+  const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)];
+  const start = raw.length - width * height * 4;
+  const isDark = (x, y) => [0, 1, 2].every(k => raw[start + (y * width + x) * 4 + k] < 110);
+  return isDark(width >> 1, 8) && isDark(20, height - 8);
+};
 
 // 模擬端末のホーム画面などが固まると、その警告が操作を奪う。ほかのアプリの警告だけを閉じる
 const clearOtherAnr = async () => {
@@ -185,6 +193,13 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     await page.locator('.profile-row', { hasText: '空の色' }).locator('select').selectOption('night');
     await sleep(1000);
     shot('04-settings-night');
+    check('夜は、画面の上下の帯も夜の色になる', hasDarkBars());
+    // 端末の明暗が変わっても、元の色に戻らない
+    adb('shell', 'cmd', 'uimode', 'night', 'yes');
+    await sleep(1500);
+    adb('shell', 'cmd', 'uimode', 'night', 'no');
+    await sleep(1500);
+    check('端末の明暗を替えたあとも、帯は夜の色のまま', hasDarkBars());
     await page.locator('.profile-row', { hasText: '空の色' }).locator('select').selectOption('auto');
   });
 
