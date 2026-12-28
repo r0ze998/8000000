@@ -1,4 +1,4 @@
-# 紹介ページの書体を、使っている字だけに絞る。site/index.html の文を変えたら動かす
+# 紹介ページの書体を、使っている字だけに絞る。site/ の文を変えたら動かす
 # 使い方: pip install fonttools brotli のあとで python3 scripts/site-fonts.py
 
 import glob
@@ -11,9 +11,10 @@ from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-text = re.sub(r'<svg.*?</svg>|<[^>]+>', '', open(f'{ROOT}/site/index.html', encoding='utf-8').read(), flags=re.S)
+pages = ['index.html', 'guide.html', 'faq.html']
+text = ''.join(re.sub(r'<svg.*?</svg>|<[^>]+>', '', open(f'{ROOT}/site/{name}', encoding='utf-8').read(), flags=re.S) for name in pages)
 script = open(f'{ROOT}/site/site.js', encoding='utf-8').read()
-CHARS = {ord(c) for c in text + 'iPhone Android App Store Google Play' + ''.join(re.findall(r"'([^'\n]*[ぁ-ん][^'\n]*)'", script)) if not c.isspace()} | {0x20}
+CHARS = {ord(c) for c in text + 'iPhone Android App Store Google Play FAQ iOS' + ''.join(re.findall(r"'([^'\n]*[ぁ-ん][^'\n]*)'", script)) if not c.isspace()} | {0x20}
 
 for family, weight, name in [
     ('zen-antique-soft', 400, 'heading'),
