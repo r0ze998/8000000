@@ -2,13 +2,12 @@
 
 import { registerPlugin } from '@capacitor/core';
 import { GameState, PlacedPart, Season, Sky } from '../types';
-import { nextTurn, turnStart } from './away';
 import { getPresentGuests, PresentGuest } from './guests';
 import { countVisitedShrines, dayKey } from './shrineGame';
 import { getFestival, getKou } from './koyomi';
 import { isMourning } from './mourning';
 import { isNative, listenUrl } from './native';
-import { getSky } from './skyUtils';
+import { getSky, nextTurn, turnStart } from './skyUtils';
 
 /** ウィジェットを押したときに届く。端末側にも同じものを書いてある */
 const WIDGET_URL = 'yaoyorozu://pray';

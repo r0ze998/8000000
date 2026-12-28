@@ -23,6 +23,8 @@ const FINDS: Record<GuestId, Find> = {
   'guest-turtle': { name: 'ぬれた石', note: 'さっきまで、甲羅を干していた' },
   'guest-crane': { name: '長く白い羽', note: '松の枝の下に落ちていた' },
   'guest-fox': { name: '一列の足あと', note: '前足の跡に後ろ足を重ねて、まっすぐ歩く' },
+  'guest-redstart': { name: '橙色の尾羽', note: '尾をふるわせて鳴くうちに、一枚' },
+  'guest-musasabi': { name: '丸い穴のあいた葉', note: '真ん中だけ、かじってある' },
   'guest-deer': { name: '二つに割れた蹄の跡', note: '社の前で、しばらく立ち止まっていた' },
   'guest-crow': { name: 'つやのある黒い羽', note: '行く先を示すように落ちていた' },
   'guest-rabbit': { name: '前に大きく二つの足あと', note: '跳ぶと、後ろ足が前足より前に着く' },

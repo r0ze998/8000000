@@ -169,6 +169,8 @@ export type GuestId =
   | 'guest-turtle'
   | 'guest-crane'
   | 'guest-fox'
+  | 'guest-redstart'
+  | 'guest-musasabi'
   | 'guest-deer'
   | 'guest-crow'
   | 'guest-rabbit'

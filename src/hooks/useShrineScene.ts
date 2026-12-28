@@ -68,6 +68,8 @@ interface ShrineSceneOptions {
   guests?: PresentGuest[];
   /** 近くに寄って見せる来客 */
   focusGuest?: GuestId | null;
+  /** 来客を迎える置き方がそろったマス。光らせる */
+  readyCells?: Cell[];
   /** 留守の間に来た生きものが残したもの */
   traces?: Trace[];
   focusTrace?: GuestId | null;
@@ -213,6 +215,7 @@ export function useShrineScene({
   onCellTap,
   guests = NO_GUESTS,
   focusGuest = null,
+  readyCells = NO_CELLS,
   traces = NO_TRACES,
   focusTrace = null,
   avatar = null,
@@ -235,6 +238,7 @@ export function useShrineScene({
   const guestsRef = useRef(new Map<GuestId, THREE.Group>());
   const tracesRef = useRef(new Map<GuestId, THREE.Group>());
   const markersRef = useRef<THREE.Group | null>(null);
+  const readyRef = useRef<THREE.Group | null>(null);
   const focusRef = useRef<THREE.Mesh | null>(null);
   const signRef = useRef<THREE.Group | null>(null);
   const onCellTapRef = useRef(onCellTap);
@@ -330,6 +334,19 @@ export function useShrineScene({
           glint.position.y = 0.55 + Math.sin(elapsed * 2 + object.position.x) * 0.06;
           glint.rotation.y = elapsed * 1.6;
           glint.scale.setScalar(1 + Math.sin(elapsed * 3.1 + object.position.z) * 0.14);
+        });
+      }
+      const ready = readyRef.current;
+      if (ready && !stage.calm) {
+        const age = (ready.userData.age = (ready.userData.age as number) + delta);
+        ready.children.forEach((object, i) => {
+          const t = THREE.MathUtils.smootherstep(age - i * 0.12, 0.1, 0.7);
+          if (object.userData.isRing) object.scale.setScalar(0.4 + t * 0.6);
+          else {
+            object.position.y = (object.userData.y as number) - (1 - t) * 0.5 + Math.sin(elapsed * 2 + i) * 0.05;
+            object.rotation.y = elapsed * 1.6;
+            object.scale.setScalar(Math.max(0.001, t * 1.5));
+          }
         });
       }
       parts.forEach(({ object, item }) => {
@@ -790,6 +807,38 @@ export function useShrineScene({
       material.dispose();
     };
   }, [openCells]);
+
+  // 来客を迎える置き方がそろった印。輪と、物の上に浮かぶ光
+  const readyKey = JSON.stringify(readyCells);
+  useEffect(() => {
+    const stage = stageRef.current;
+    const cells = JSON.parse(readyKey) as Cell[];
+    if (!stage || !cells.length) return undefined;
+    const group = new THREE.Group();
+    group.userData.age = 0;
+    const geometry = new THREE.RingGeometry(0.44, 0.52, 40);
+    const material = new THREE.MeshBasicMaterial({ color: '#ffd75e', side: THREE.DoubleSide, depthWrite: false, transparent: true, opacity: 0.95 });
+    cells.forEach(cell => {
+      const ring = new THREE.Mesh(geometry, material);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(cell.x, 0.1, cell.y);
+      ring.userData.isRing = true;
+      const part = partsRef.current.get(cellKey(cell))?.object;
+      const top = part ? new THREE.Box3().setFromObject(part).max.y : 0;
+      const glint = stage.createObject(buildGlint(), false);
+      glint.userData.y = top + 0.3;
+      glint.position.set(cell.x, top + 0.3, cell.y);
+      glint.scale.setScalar(1.5);
+      group.add(ring, glint);
+    });
+    readyRef.current = group;
+    stage.root.add(group);
+    return () => {
+      readyRef.current = null;
+      stage.root.remove(group);
+      disposeObject(group);
+    };
+  }, [readyKey]);
 
   useEffect(() => {
     const focus = focusRef.current;

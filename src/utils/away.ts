@@ -6,9 +6,8 @@ import { AwayPhoto, GameState, GuestId, PhotoPose, Trace } from '../types';
 import { getPresentGuests, PresentGuest } from './guests';
 import { hash } from './hash';
 import { getLandStage } from './shrineGame';
+import { nextTurn, TURNS, turnStart } from './skyUtils';
 
-/** 空が変わる時刻。この間は、来客の顔ぶれが変わらない */
-const TURNS = [0, 5, 8, 16, 18];
 /** これより前のことは、さかのぼらない */
 const MAX_DAYS = 14;
 /** これだけ空けて帰ると、写真が必ず1枚ある */
@@ -22,22 +21,6 @@ export const MAX_TRACES = 3;
 export const MAX_PHOTOS = 200;
 /** 写真に写す、来客のまわりのマス */
 const PHOTO_REACH = 3;
-
-/** いまの顔ぶれが揃った時刻 */
-export const turnStart = (time: number): number => {
-  const date = new Date(time);
-  const hour = [...TURNS].reverse().find(turn => date.getHours() >= turn) ?? 0;
-  return date.setHours(hour, 0, 0, 0);
-};
-
-/** 次に顔ぶれが変わる時刻 */
-export const nextTurn = (start: number): number => {
-  const date = new Date(start);
-  const hour = TURNS.find(turn => turn > date.getHours());
-  if (hour !== undefined) return date.setHours(hour, 0, 0, 0);
-  date.setDate(date.getDate() + 1);
-  return date.setHours(0, 0, 0, 0);
-};
 
 /** 最後に見てから今までに、まるごと過ぎた時間帯の始まり。古い順 */
 export const listMissedTurns = (seenAt: number, now: number): number[] => {
@@ -61,7 +44,7 @@ const listSightings = (state: GameState, turns: number[]): Sighting[] =>
   });
 
 /** 飛ぶもの、枝にいるもの、泳ぐものは、跳ねた姿を写さない */
-const STILL: GuestId[] = ['guest-owl', 'guest-mejiro', 'guest-butterfly', 'guest-firefly', 'guest-dragonfly', 'guest-duck', 'guest-turtle', 'guest-snake'];
+const STILL: GuestId[] = ['guest-owl', 'guest-mejiro', 'guest-butterfly', 'guest-firefly', 'guest-dragonfly', 'guest-duck', 'guest-turtle', 'guest-snake', 'guest-redstart', 'guest-musasabi'];
 
 /** その相手でまだ見ていない写り方を、先に選ぶ */
 const pickPose = (state: GameState, { id, at }: Sighting, mate: GuestId | undefined): PhotoPose => {

@@ -54,7 +54,7 @@
 }
 
 /* まだ会っていない相手は、影絵で見せる */
-.guest-book li:not(.met) .part-thumb {
+.guest-book li:not(.met) > .part-thumb {
   filter: brightness(0);
   opacity: 0.28;
 }
@@ -87,7 +87,7 @@
   font-weight: 700;
 }
 
-.app[data-sky='night'] .guest-book li:not(.met) .part-thumb {
+.app[data-sky='night'] .guest-book li:not(.met) > .part-thumb {
   filter: brightness(0) invert(1);
   opacity: 0.3;
 }
@@ -121,11 +121,6 @@
   gap: 6px;
   margin-top: 4px;
   font-size: 13px;
-}
-
-.guest-book li:not(.met) .guest-book-find .part-thumb {
-  filter: none;
-  opacity: 1;
 }
 
 .guest-book ul.photo-album {
@@ -196,4 +191,92 @@
 
 .photo-album-empty {
   margin-top: 16px;
+}
+
+/* 来る置き方。部品の絵を並べて見せる */
+.guest-book .guest-recipe ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.guest-book .guest-recipe li {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: 2px 6px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.guest-recipe li > i {
+  color: var(--surface-sub);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.guest-recipe li > span {
+  position: relative;
+  display: block;
+  grid-column: 2;
+  border: 1.5px dashed transparent;
+  border-radius: 12px;
+  background: var(--surface);
+  line-height: 0;
+}
+
+.guest-recipe li > span:not(.placed) {
+  border-color: var(--surface-sub);
+}
+
+.guest-recipe li > span .icon,
+.guest-recipe li > span > svg {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #2b1d08;
+}
+
+.guest-recipe li > small {
+  grid-column: 2;
+  max-width: 88px;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.guest-book .guest-recipe .guest-recipe-time {
+  display: block;
+  align-self: center;
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.guest-recipe-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.guest-recipe-next button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
 }

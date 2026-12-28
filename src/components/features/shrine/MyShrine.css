@@ -258,6 +258,16 @@
   font-style: normal;
 }
 
+/* 来客を迎える場所が整った札。会っていない相手は、影絵で見せる */
+.my-shrine-guide .unknown .part-thumb {
+  filter: brightness(0);
+  opacity: 0.32;
+}
+
+.app[data-sky='night'] .my-shrine-guide .unknown .part-thumb {
+  filter: brightness(0) invert(1);
+}
+
 .my-shrine-tray {
   display: flex;
   gap: 8px;

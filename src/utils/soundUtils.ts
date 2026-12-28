@@ -15,10 +15,10 @@ export const unlockSound = () => {
 
 const getContext = () => (context?.state === 'running' ? context : null);
 
-const ring = (partials: Array<[number, number, number]>) => {
+const ring = (partials: Array<[number, number, number]>, wait = 0) => {
   const audio = getContext();
   if (!audio) return;
-  const start = audio.currentTime + 0.02;
+  const start = audio.currentTime + 0.02 + wait;
   partials.forEach(([frequency, volume, seconds]) => {
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
@@ -47,6 +47,14 @@ export const playPlace = () =>
     [196, 0.2, 0.16],
     [392, 0.08, 0.1]
   ]);
+
+/** 来客を迎える場所が整った合図。置いた音のあとに、遠くで鳴る小さな鈴 */
+export const playReady = () =>
+  ring([
+    [880, 0.06, 1.8],
+    [1318, 0.035, 1.5],
+    [2640, 0.012, 0.8]
+  ], 0.16);
 
 /** 息をひとつ終えるごとに、1段ずつ高くなる小さな鈴。雅楽の音階にならう */
 export const playBreath = (count: number) => {

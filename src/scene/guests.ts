@@ -14,6 +14,8 @@ interface GuestModel {
   /** 境内に置くときの大きさ */
   scale: number;
   motion: GuestMotion;
+  /** 部品のマスから見た、決まった止まり場所 */
+  seat?: Vec3;
 }
 
 const INK = '#2e2a30';
@@ -212,6 +214,37 @@ const duck: Draw = b => {
   b.ball(0.09, INK, { at: [0, 0.2, -0.4], size: [0.8, 0.7, 1.2] }, 8);
 };
 
+/** じょうびたきの雄。銀の頭に黒い顔、橙の腹、翼に白い斑 */
+const redstart: Draw = b => {
+  smallBird(b, { body: '#4a4446', belly: '#e8853c', cap: '#cfd2d4', wing: '#3b3638', beak: INK });
+  b.ball(0.15, INK, { at: [0, 0.545, 0.2], size: [1.18, 0.86, 1] });
+  eyes(b, 0.135, 0.62, 0.285, 0.03);
+  [-1, 1].forEach(s => b.box(0.02, 0.07, 0.11, WHITE, { at: [s * 0.306, 0.4, -0.05], turn: [0.25, 0, 0] }));
+  b.box(0.15, 0.035, 0.27, '#d9702b', { at: [0, 0.4, -0.42], turn: [0.35, 0, 0] });
+};
+
+/** 飛膜を広げ、木に取りついたところのむささび。膜の形が見えるよう、体を起こす */
+const musasabi: Draw = b => {
+  const fur = '#8b5e3c';
+  const cream = '#f6e8d0';
+  b.ball(0.36, '#9c6b45', { at: [0, 0.36, -0.03], size: [1.05, 0.92, 0.16] }, 20);
+  b.ball(0.33, cream, { at: [0, 0.36, 0.005], size: [1.03, 0.9, 0.14] }, 20);
+  b.ball(0.17, cream, { at: [0, 0.36, 0.02], size: [0.95, 1.5, 0.6] });
+  [-1, 1].forEach(s => {
+    b.limb([s * 0.12, 0.52, 0.02], [s * 0.35, 0.62, 0.03], 0.05, 0.036, fur);
+    b.limb([s * 0.11, 0.2, 0.02], [s * 0.33, 0.1, 0.03], 0.055, 0.04, fur);
+    [0.63, 0.09].forEach(y => b.ball(0.042, '#f0b9a0', { at: [s * 0.365, y, 0.045] }, 8));
+    b.ball(0.06, fur, { at: [s * 0.13, 0.88, 0.06], size: [0.9, 1, 0.55] }, 9);
+    b.ball(0.034, '#e8b49c', { at: [s * 0.132, 0.88, 0.088], size: [0.9, 1, 0.5] }, 8);
+  });
+  b.ball(0.19, fur, { at: [0, 0.74, 0.08], size: [1.1, 0.92, 0.9] });
+  [-1, 1].forEach(s => b.ball(0.075, WHITE, { at: [s * 0.135, 0.695, 0.165], size: [0.75, 1.25, 0.7], turn: [0, 0, s * 0.35] }, 10));
+  b.ball(0.078, '#ecd3b0', { at: [0, 0.695, 0.215], size: [1.15, 0.75, 0.7] }, 10);
+  b.ball(0.022, INK, { at: [0, 0.725, 0.268], size: [1.2, 0.8, 0.8] }, 7);
+  eyes(b, 0.085, 0.77, 0.222, 0.04);
+  tailCurve(b, [[[0.02, 0.05, -0.05], 0.07, fur], [[0.05, -0.05, -0.04], 0.085, '#7a5033'], [[0.1, -0.15, -0.02], 0.09, fur], [[0.17, -0.23, 0], 0.08, '#7a5033'], [[0.25, -0.28, 0.02], 0.058, '#5c3b26']]);
+};
+
 const MODELS: Record<GuestId, GuestModel> = {
   'guest-sparrow': { draw: sparrow, scale: 0.51, motion: 'hop' },
   'guest-cat': { draw: cat, scale: 0.69, motion: 'rest' },
@@ -227,6 +260,8 @@ const MODELS: Record<GuestId, GuestModel> = {
   'guest-turtle': { draw: drawAnimal('turtle'), scale: 0.63, motion: 'rest' },
   'guest-crane': { draw: drawAnimal('crane'), scale: 0.99, motion: 'rest' },
   'guest-fox': { draw: fox, scale: 0.72, motion: 'rest' },
+  'guest-redstart': { draw: redstart, scale: 0.5, motion: 'perch', seat: [0, 1.2, 0] },
+  'guest-musasabi': { draw: musasabi, scale: 0.72, motion: 'perch', seat: [0.2, 0.62, 0.42] },
   'guest-deer': { draw: drawAnimal('deer'), scale: 0.93, motion: 'rest' },
   'guest-crow': { draw: drawAnimal('crow'), scale: 0.69, motion: 'hop' },
   'guest-rabbit': { draw: drawAnimal('rabbit'), scale: 0.66, motion: 'hop' },
@@ -253,10 +288,11 @@ const SPOTS: Record<GuestMotion, Vec3> = {
   swim: [0, -0.07, 0]
 };
 
-/** 境内に置くときの大きさと、地面からの高さ */
+/** 境内に置くときの大きさと、地面からの高さ。isOnTop は、部品のてっぺんにとまる相手 */
 export const getGuestPlace = (id: GuestId) => {
-  const { scale, motion } = MODELS[id];
-  return { scale, motion, height: SPOTS[motion][1] };
+  const { scale, motion, seat } = MODELS[id];
+  const [x, height, z] = seat ?? SPOTS[motion];
+  return { scale, motion, height, isOnTop: motion === 'perch' && x === 0 && z === 0 };
 };
 
 type IsOpen = (x: number, y: number) => boolean;
@@ -280,8 +316,8 @@ const findOpenSpot = (x: number, y: number, isOpen: IsOpen): [number, number] | 
 };
 
 export const placeGuest = (object: THREE.Object3D, id: GuestId, x: number, y: number, isOpen: IsOpen) => {
-  const { scale, motion } = MODELS[id];
-  const [dx, dy, dz] = SPOTS[motion];
+  const { scale, motion, seat } = MODELS[id];
+  const [dx, dy, dz] = seat ?? SPOTS[motion];
   const open = motion === 'hop' || motion === 'rest' ? findOpenSpot(x, y, isOpen) : null;
   if (open) object.position.set(open[0], dy, open[1]);
   else object.position.set(x + dx, dy, y + dz);

@@ -183,6 +183,13 @@ const shed: Draw = b => {
   b.ball(0.055, '#f3eee0', { at: [x - 0.03, y + 0.005, z], size: [1.35, 0.7, 1], ground: true }, 10);
 };
 
+/** 折り重ねてかじるので、真ん中に丸い穴のあく葉 */
+const bitten: Draw = b => {
+  leaf('#6f9d4a', '#55793a', 0.3, 0.17)(b);
+  b.ball(1, '#c9b58c', { at: [0.03, 0.128, 0], size: [0.085, 0.012, 0.062], ground: true }, 12);
+  b.ball(1, '#4d3a28', { at: [0.03, 0.134, 0], size: [0.066, 0.012, 0.046], ground: true }, 12);
+};
+
 const FINDS: Record<GuestId, Draw> = {
   'guest-sparrow': feather('#a8774a', { band: '#5f412a', length: 0.46, width: 0.08 }),
   'guest-cat': prints(paw(0.95)),
@@ -198,6 +205,8 @@ const FINDS: Record<GuestId, Draw> = {
   'guest-turtle': wetStone,
   'guest-crane': feather('#fbf8f0', { length: 0.8, width: 0.1, tip: '#3a3a42' }),
   'guest-fox': straight,
+  'guest-redstart': feather('#e8853c', { length: 0.44, width: 0.07, tip: '#5a4038' }),
+  'guest-musasabi': bitten,
   'guest-deer': prints(hoof, 0.09),
   'guest-crow': feather('#34343f', { band: '#4b4f68', width: 0.1 }),
   'guest-rabbit': hops,

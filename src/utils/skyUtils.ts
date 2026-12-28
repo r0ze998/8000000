@@ -17,3 +17,22 @@ export const getSeason = (now: Date = new Date()): Season => {
   if (month >= 9 && month <= 11) return 'autumn';
   return 'winter';
 };
+
+/** 空が変わる時刻。この間は、来客の顔ぶれが変わらない */
+export const TURNS = [0, 5, 8, 16, 18];
+
+/** いまの顔ぶれが揃った時刻 */
+export const turnStart = (time: number): number => {
+  const date = new Date(time);
+  const hour = [...TURNS].reverse().find(turn => date.getHours() >= turn) ?? 0;
+  return date.setHours(hour, 0, 0, 0);
+};
+
+/** 次に顔ぶれが変わる時刻 */
+export const nextTurn = (start: number): number => {
+  const date = new Date(start);
+  const hour = TURNS.find(turn => turn > date.getHours());
+  if (hour !== undefined) return date.setHours(hour, 0, 0, 0);
+  date.setDate(date.getDate() + 1);
+  return date.setHours(0, 0, 0, 0);
+};

@@ -1,9 +1,9 @@
-import { FAMILIAR_DAYS, getGuestShrines, GUESTS } from '../constants/guests';
+import { FAMILIAR_DAYS, getGuest, getGuestShrines, GUESTS } from '../constants/guests';
 import { toYashiroId } from '../constants/greatShrines';
 import { isKnownFeature } from '../scene/shrineFeatures';
 import { GameState, GuestId, PartId, PlacedPart } from '../types';
 import { parseGameState } from './gameStorage';
-import { getGuestCapacity, getPresentGuests, isFamiliar, isFirstMeeting, meetGuests } from './guests';
+import { describeTime, findReady, getGuestCapacity, getPresentGuests, getRecipe, isFamiliar, isFirstMeeting, meetGuests } from './guests';
 import { createInitialState } from './shrineGame';
 
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).getTime();
@@ -98,4 +98,66 @@ test('来客帳のない前の記録も読め、壊れた行だけを落とす',
   expect(
     parseGameState({ ...old, guests: { 'guest-cat': record, 'guest-x': record, 'guest-owl': { days: 1 }, 'guest-duck': { ...record, days: 0 } } })?.guests
   ).toEqual({ 'guest-cat': record });
+});
+
+describe('来る置き方', () => {
+  const crane: Array<[number, number, PartId]> = [[1, 0, 'pine-2'], [1, 1, 'water-1']];
+
+  test('そろえた一手でだけ知らせ、離して置いたときと、もうそろっているときは知らせない', () => {
+    const lone = put([1, 0, 'cedar-1']);
+    const near = put([1, 0, 'cedar-1'], [2, 1, 'lantern-stone']);
+    expect(findReady([], lone)).toEqual([]);
+    expect(findReady(lone, near)).toEqual([{ id: 'guest-tanuki', cells: [{ x: 1, y: 0 }, { x: 2, y: 1 }] }]);
+    expect(findReady(lone, put([1, 0, 'cedar-1'], [3, 0, 'lantern-stone']))).toEqual([]);
+    expect(findReady(near, [...near, ...put([0, 1, 'lantern-stone'])])).toEqual([]);
+    // 季節と時刻が合わなくても、場所が整えば知らせる
+    expect(findReady([], put([1, 0, 'bamboo-1'])).map(({ id }) => id)).toEqual(['guest-sparrow']);
+  });
+
+  test('祈って増えた枠には、まだ会っていない相手が先に来て、会っても帰らない', () => {
+    const known: GuestId[] = ['guest-cat', 'guest-sparrow', 'guest-squirrel', 'guest-duck', 'guest-redstart'];
+    for (let day = 2; day <= 28; day += 1) {
+      let state = withParts(...crane, [0, 1, 'path-1'], [-1, 0, 'bamboo-1'], [0, 2, 'torii-1']);
+      state = pray(meetGuests(state, known, at(1, 1)), 180, at(1, day, 9));
+      const seen = ids(state, at(1, day, 9));
+      expect(seen).toHaveLength(2);
+      expect(seen).toContain('guest-crane');
+      state = meetGuests(state, seen, at(1, day, 9));
+      expect(ids(state, at(1, day, 15))).toEqual(seen);
+    }
+  });
+
+  test('はじめに持つ物だけで、冬の朝と昼に2種、木を2本並べれば夜にも2種来る', () => {
+    const met = (hour: number, ...items: Array<[number, number, PartId]>) =>
+      new Set(Array.from({ length: 28 }, (_, i) => ids(withParts([0, 1, 'path-1'], [0, 2, 'torii-1'], ...items), at(1, i + 1, hour))).flat());
+    expect(met(7)).toEqual(new Set(['guest-cat', 'guest-redstart']));
+    expect(met(22, [1, 1, 'sakura-1'], [1, 2, 'maple-1'])).toEqual(new Set(['guest-cat', 'guest-musasabi']));
+    // 1本だけや、竹のそばでは飛び移れない
+    expect(met(22, [1, 1, 'sakura-1'], [1, 2, 'bamboo-1'])).toEqual(new Set(['guest-cat']));
+  });
+
+  test('季節と時刻を、手がかりの言葉と同じ言い方にする', () => {
+    expect(describeTime({})).toBe('いつでも');
+    GUESTS.filter(guest => !guest.feature && (guest.seasons || guest.hours)).forEach(guest => expect(guest.hint).toContain(describeTime(guest)));
+  });
+
+  test('手がかりに、置いてある物と手もとの物を見せる', () => {
+    const now = at(1, 10, 9);
+    const recipe = (items: Array<[number, number, PartId]>, inventory: GameState['inventory'], id: GuestId = 'guest-crane') =>
+      getRecipe({ ...withParts(...items), inventory }, getGuest(id), now);
+    expect(recipe([], {})?.parts).toEqual([
+      { partId: 'pine-2', name: '松の大木', isPlaced: false, owned: null },
+      { partId: 'water-1', name: '水辺', isPlaced: false, owned: null }
+    ]);
+    expect(recipe([[1, 0, 'pine-2']], { 'water-1': 1 })).toMatchObject({ isReady: false, isNow: true, parts: [{ isPlaced: true }, { owned: 'water-1' }] });
+    expect(recipe([[1, 0, 'pine-2'], [4, 0, 'water-1']], {})).toMatchObject({ isReady: false, parts: [{ isPlaced: true }, { isPlaced: true }] });
+    expect(recipe(crane, {})).toMatchObject({ isReady: true });
+    // 同じ木を2本使う相手では、1本を2度数えない
+    expect(recipe([[1, 0, 'pine-1']], { 'sakura-1': 1 }, 'guest-musasabi')?.parts).toEqual([
+      { partId: 'pine-1', name: '木', isPlaced: true, owned: null },
+      { partId: 'sakura-1', name: '木', isPlaced: false, owned: 'sakura-1' }
+    ]);
+    expect(recipe([], {}, 'guest-tanuki')?.parts.map(({ name }) => name)).toEqual(['杉', '提灯か石灯籠']);
+    expect(recipe([], {}, 'guest-deer')).toBeNull();
+  });
 });

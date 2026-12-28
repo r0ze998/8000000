@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toAvatarPicture } from '../../../constants/avatar';
 import { BIRTHDAY, STARS } from '../../../constants/birth';
 import { getGreatShrine, GREAT_SHRINES, toYashiroId } from '../../../constants/greatShrines';
@@ -22,7 +22,7 @@ import { Arrival, AwayPhoto, GoenId, GuestId, IslandId, PartId, Season, Sky, Tra
 import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
 import { getBirthdayWait, getBirthKou, getBirthStar, getBirthTurn, getOwnFestival, hasNewTurn, isBirthday } from '../../../utils/birth';
 import { getFestival, getKou } from '../../../utils/koyomi';
-import { getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting } from '../../../utils/guests';
+import { describeTime, findReady, getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting, ReadyGuest } from '../../../utils/guests';
 import { getMonthLook, getOwnMatsuri, hasNewRope, hasRenewed, isUjigamiFestival } from '../../../utils/matsuri';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
 import { isNative, tapLightly } from '../../../utils/native';
@@ -32,7 +32,7 @@ import { STORAGE_KEYS } from '../../../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from '../../../utils';
 import OmikujiModal from '../omikuji/OmikujiModal';
 import Modal from '../../common/Modal';
-import { playPlace, unlockSound } from '../../../utils/soundUtils';
+import { playPlace, playReady, unlockSound } from '../../../utils/soundUtils';
 import type { Act } from '../../../utils/stroll';
 import { loadSnapshot } from '../../../utils/billing';
 import { countThreads, getShownAvatar, listTailorable } from '../../../utils/wear';
@@ -191,6 +191,10 @@ const MyShrine: React.FC<MyShrineProps> = ({
   /** 近づいて見ている跡と、拾ったばかりの跡 */
   const [focusTrace, setFocusTrace] = useState<GuestId | null>(null);
   const [picked, setPicked] = useState<GuestId | null>(null);
+  /** 置いたことで、来られるようになった相手。次に何かに触れるまで見せる */
+  const [ready, setReady] = useState<ReadyGuest | null>(null);
+  /** 並べ直すたびに繰り返さないよう、知らせた相手を覚えておく */
+  const announced = useRef(new Set<GuestId>());
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [book, setBook] = useState<GuestBookView | null>(null);
   const [isUjigamiOpen, setIsUjigamiOpen] = useState(false);
@@ -291,10 +295,14 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const shownTrace = traces.find(({ guestId }) => guestId === focusTrace);
   const unopened = state.photos.filter(photo => !photo.isOpened);
   const openedPhoto = state.photos.find(({ id }) => id === photoId);
+  /** 来られるようになった相手が、もう来ている */
+  const isReadyHere = ready !== null && guests.some(({ id }) => id === ready.id);
+  const isReadyKnown = ready !== null && (isReadyHere || Boolean(state.guests[ready.id]));
   const clearVisitors = () => {
     setFocusGuest(null);
     setFocusTrace(null);
     setPicked(null);
+    setReady(null);
     setIsAvatarFocused(false);
   };
 
@@ -319,9 +327,15 @@ const MyShrine: React.FC<MyShrineProps> = ({
   }, [sound]);
   const placeAt = useCallback(
     (cell: Cell) => {
-      if (activePart && game.placePart(activePart, cell.x, cell.y)) respondToPlace();
+      if (!activePart || !game.placePart(activePart, cell.x, cell.y)) return;
+      respondToPlace();
+      const found = findReady(state.placed, [...state.placed, { partId: activePart, ...cell, rotation: 0 }]).filter(({ id }) => !announced.current.has(id));
+      found.forEach(({ id }) => announced.current.add(id));
+      // いくつもそろったら、まだ会っていない相手を先に知らせる
+      setReady(found.find(({ id }) => !state.guests[id]) ?? found[0] ?? null);
+      if (found.length && sound) playReady();
     },
-    [activePart, game, respondToPlace]
+    [activePart, game, respondToPlace, sound, state.placed, state.guests]
   );
 
   const islands = useMemo(
@@ -337,6 +351,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const isDecorating = (isTrayOpen || isWide) && !islandId;
   const closeTray = () => {
     setIsTrayOpen(false);
+    setReady(null);
     onSelectPart(null);
     setFocusCell(null);
   };
@@ -432,6 +447,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     onCellTap: isViewing ? undefined : handleCellTap,
     guests,
     focusGuest: shownGuest?.id ?? null,
+    readyCells: ready?.cells,
     traces,
     focusTrace: shownTrace?.guestId ?? null,
     avatar,
@@ -742,7 +758,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   const goal = findGoal();
   const isAway = unopened.length > 0 || traces.length > 0;
   // 触れた物の札を出しているあいだと、部品を置いているあいだは、知らせを引っ込める
-  const isTouching = isAvatarFocused || shownGuest || shownTrace || picked || focused;
+  const isTouching = ready || isAvatarFocused || shownGuest || shownTrace || picked || focused;
   const isNoticeShown = isWide ? !shownTrace && !picked : !isTouching && !isDecorating;
   const isGoalShown = !isAway && goal && isNoticeShown;
   /** 社の中に、まだ見ていない品がある。来客は島に見えているので、印を出さない */
@@ -852,7 +868,34 @@ const MyShrine: React.FC<MyShrineProps> = ({
           />
         ) : (
           <>
-        {activePart ? (
+        {ready ? (
+          <div className="my-shrine-guide ready" role="status">
+            <span className={isReadyKnown ? '' : 'unknown'}>
+              <PartThumb id={ready.id} size={44} />
+            </span>
+            <p>
+              <b>
+                {isReadyHere
+                  ? `${getGuest(ready.id).name}が来ました`
+                  : `${isReadyKnown ? getGuest(ready.id).name : '誰か'}が来られる場所になりました`}
+              </b>
+              <span className="my-shrine-note">{isReadyHere ? getGuest(ready.id).note : `${describeTime(getGuest(ready.id))}、訪れます`}</span>
+            </p>
+            {isReadyHere && (
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => {
+                  closeTray();
+                  clearVisitors();
+                  setFocusGuest(ready.id);
+                }}
+              >
+                近づく
+              </button>
+            )}
+          </div>
+        ) : activePart ? (
           <div className="my-shrine-guide">
             <p>
               <b>{nameOf(activePart)}</b>
@@ -1172,6 +1215,12 @@ const MyShrine: React.FC<MyShrineProps> = ({
         <GuestBook
           game={game}
           present={guests.map(({ id }) => id)}
+          now={time}
+          onPlace={id => {
+            setBook(null);
+            clearVisitors();
+            placeFromCard(id);
+          }}
           onOpenShrine={onOpenShrine}
           initialView={book}
           onClose={() => setBook(null)}

@@ -153,7 +153,7 @@ const compose = (target: Stage, photo: AwayPhoto, sky: Sky): THREE.PerspectiveCa
   const { guestId, mateId, pose, radius, parts, at } = photo;
   const season = getSeason(new Date(at));
   const seed = hash(photo.id);
-  const { motion } = getGuestPlace(guestId);
+  const { motion, isOnTop } = getGuestPlace(guestId);
   const addGuest = (id: GuestId, size = 1) => {
     const place = getGuestPlace(id);
     const object = target.createObject(buildGuest(id));
@@ -183,7 +183,7 @@ const compose = (target: Stage, photo: AwayPhoto, sky: Sky): THREE.PerspectiveCa
   // 木にいるものは、茂みの外の枝先に出す
   const home = parts.find(part => part.x === x && part.y === y);
   const base = new THREE.Vector3(x, 0, y);
-  if (home && motion !== 'swim') {
+  if (home && motion !== 'swim' && !(isOnTop && !mate)) {
     const object = createPlaced(target, home, season);
     const reach = reachOut(object, toward, [box.min.y, middle.y, box.max.y]) + size.z * 0.4;
     disposeObject(object);
