@@ -8,7 +8,8 @@ const path = require('path');
 
 const PKG = 'app.yaoyorozu.shrine';
 const [apk, out] = process.argv.slice(2);
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8 });
+// 模擬端末が返事をしなくなることがある。待ち続けず、何を頼んだときかを残して終える
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8, timeout: args[0] === 'install' ? 240000 : 90000 });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 let failures = 0;
@@ -17,11 +18,11 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
 const shot = name => {
-  fs.writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+  fs.writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8, timeout: 90000 }));
 };
 /** 画面の上と下の帯が、どちらも暗いか */
 const hasDarkBars = () => {
-  const raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1e8 });
+  const raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1e8, timeout: 90000 });
   const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)];
   const start = raw.length - width * height * 4;
   const isDark = (x, y) => [0, 1, 2].every(k => raw[start + (y * width + x) * 4 + k] < 110);
@@ -41,6 +42,16 @@ const clearOtherAnr = async () => {
     });
     await sleep(2000);
   }
+};
+
+/** 始まりのどこで止まったかがわかるように、名前を出してから待つ */
+const within = (name, ms, task) => {
+  console.log(`     ${name}`);
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${name}: ${ms / 1000}秒待っても終わらない`)), ms);
+  });
+  return Promise.race([task(), limit]).finally(() => clearTimeout(timer));
 };
 
 const step = async (name, run) => {
@@ -77,10 +88,11 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
+  console.log('     アプリを入れる');
   adb('install', '-r', '-g', apk);
   adb('shell', 'pm', 'revoke', PKG, 'android.permission.POST_NOTIFICATIONS');
 
-  const [device] = await _android.devices();
+  const [device] = await within('端末につなぐ', 120000, () => _android.devices());
   device.setDefaultTimeout(60000);
   const open = async (...intent) => {
     adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`, ...intent);
@@ -90,7 +102,7 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
     return page;
   };
 
-  let page = await open();
+  let page = await within('アプリを開く', 180000, () => open());
   await step('はじめる', async () => {
     const breath = page.locator('.breath-touch');
     await breath.waitFor();
@@ -365,6 +377,13 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
   process.exit(failures ? 1 : 0);
 })().catch(error => {
   console.error(error);
-  shot('fail');
+  // 端末が返事をしなくても、取れるものだけ残す
+  for (const save of [() => shot('fail'), () => fs.writeFileSync(path.join(out, 'logcat.txt'), adb('logcat', '-d', '-b', 'main,system,crash,events'))]) {
+    try {
+      save();
+    } catch (failure) {
+      console.error(String(failure.message).split('\n')[0]);
+    }
+  }
   process.exit(1);
 });
