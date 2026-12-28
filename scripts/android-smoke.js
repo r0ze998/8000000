@@ -345,6 +345,14 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
   const crashes = adb('logcat', '-d', '-b', 'crash');
   check('落ちた記録がない', !crashes.includes(PKG), crashes.split('\n').find(line => line.includes(PKG)) || '');
   const anr = [...adb('logcat', '-d', '-b', 'system', '-s', 'ActivityManager:E').matchAll(/ANR in ([\w.]+)/g)].map(match => match[1]);
+  if (anr.includes(PKG)) {
+    // 何を待って固まったかを、あとから調べられるように残す
+    const report = adb('shell', 'dumpsys', 'dropbox', '--print', 'data_app_anr');
+    fs.writeFileSync(path.join(out, 'anr.txt'), report);
+    console.log(report.split('\n').filter(line => /^(\d{4}-|Subject:|Process:|Reason:)/.test(line)).join('\n'));
+    const main = report.indexOf('"main" prio');
+    if (main >= 0) console.log(report.slice(main, main + 4000));
+  }
   check('固まった記録がない', !anr.includes(PKG), anr.length ? `ほかのアプリ: ${[...new Set(anr)].filter(name => name !== PKG).join('、')}` : '');
   // 固まった理由と、アプリが終わらされた理由は、写真では分からない。失敗したときは端末の記録も残す
   if (failures) {
