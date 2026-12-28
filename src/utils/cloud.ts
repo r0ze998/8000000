@@ -82,11 +82,15 @@ export const signIn = async (provider: LoginProvider): Promise<void> => {
   if (isNative() && data.url) await Browser.open({ url: data.url });
 };
 
-/** 戻ってきたアドレスから引きかえの番号を取り出す。ログインのものでなければ null、やめたか失敗なら code が空 */
-export const readCallback = (url: string): { code: string | null } | null =>
-  url.startsWith(`${LOGIN_CALLBACK}?`) || url.startsWith(`${LOGIN_CALLBACK}#`)
-    ? { code: new URLSearchParams(url.slice(LOGIN_CALLBACK.length + 1).split('#')[0]).get('code') }
-    : null;
+/**
+ * 戻ってきたアドレスから引きかえの番号を取り出す。ログインのものでなければ null、やめたか失敗なら code が空。
+ * Supabase は「login」のうしろに斜線を足して返すことがある
+ */
+export const readCallback = (url: string): { code: string | null } | null => {
+  if (!url.startsWith(LOGIN_CALLBACK)) return null;
+  const rest = /^\/?[?#]([^#]*)/.exec(url.slice(LOGIN_CALLBACK.length));
+  return rest && { code: new URLSearchParams(rest[1]).get('code') };
+};
 
 /** アプリに戻ってきたら、ログインを仕上げる */
 export const listenLogin = (onFail: () => void): (() => void) => {
