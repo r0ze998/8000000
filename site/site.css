@@ -1056,7 +1056,7 @@ html:not(.js) .track { display: none; }
   gap: 18px;
 }
 
-.doc-figure.pair img:first-child {
+.doc-figure.pair.mixed img:first-child {
   width: min(100%, 320px);
   border-radius: 0;
 }
@@ -1066,6 +1066,35 @@ html:not(.js) .track { display: none; }
   color: var(--sub);
   font-size: 15px;
   text-align: center;
+}
+
+.doc-steps .doc-figure {
+  margin-top: 18px;
+}
+
+.doc-figure.pair img {
+  width: min(100%, 280px);
+}
+
+.doc-figure.widgets .widget-shots {
+  display: grid;
+  gap: 22px;
+  justify-items: center;
+}
+
+.doc-figure.widgets img {
+  width: min(100%, 300px);
+  margin: 0;
+}
+
+.doc-figure.widgets .widget-home-large {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.doc-figure.widgets .widget-home-sizes {
+  width: min(100%, 320px);
+  border-radius: 28px;
 }
 
 .doc-faq h2 {
@@ -1116,6 +1145,19 @@ html:not(.js) .track { display: none; }
 
   .doc-figure.pair figcaption {
     grid-column: 1 / -1;
+  }
+
+  .doc-figure.widgets .widget-shots {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+
+  .doc-figure.widgets img {
+    width: min(100%, 320px);
+  }
+
+  .doc-figure.widgets .widget-home-sizes {
+    width: min(100%, 360px);
   }
 }
 
