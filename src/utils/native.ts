@@ -15,6 +15,25 @@ export const quietly = (task: Promise<unknown>): void => {
   task.catch(error => console.warn('端末の機能を使えませんでした:', error));
 };
 
+const urlHandlers = new Set<(url: string) => void>();
+let isUrlListening = false;
+
+/**
+ * アプリを開いたアドレスを受け取る。端末は、起動したときのアドレスを最初に待ちはじめた1つにしか渡さない。
+ * 別々に待つと片方に届かないので、ここで1度だけ待って、みなに配る
+ */
+export const listenUrl = (handler: (url: string) => void): (() => void) => {
+  if (!isNative()) return () => undefined;
+  urlHandlers.add(handler);
+  if (!isUrlListening) {
+    isUrlListening = true;
+    quietly(App.addListener('appUrlOpen', ({ url }) => [...urlHandlers].forEach(handle => handle(url))));
+  }
+  return () => {
+    urlHandlers.delete(handler);
+  };
+};
+
 // localStorage は端末の空きが減ると消されることがあるので、消されない場所にも同じものを置く
 
 export const mirrorToDevice = (key: string, value: string): void => {

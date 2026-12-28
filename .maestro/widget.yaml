@@ -5,6 +5,17 @@ appId: com.apple.springboard
 - retry:
     maxRetries: 3
     commands:
+      # 編集が先に終わると、隣のWatchが開いて問いかけてくる。答えないとホームへ戻れない
+      - runFlow:
+          when:
+            visible: "Don.t Allow|許可しない"
+          commands:
+            - tapOn: "Don.t Allow|許可しない"
+      - runFlow:
+          when:
+            visible: "Simulator Not Paired"
+          commands:
+            - tapOn: "OK"
       - pressKey: home
       - waitForAnimationToEnd:
           timeout: 5000

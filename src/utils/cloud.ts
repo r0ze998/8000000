@@ -9,7 +9,7 @@ import { GameState } from '../types';
 import { createSecret, sha256 } from './canonical';
 import { hash } from './hash';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
-import { isNative, quietly } from './native';
+import { isNative, listenUrl, quietly } from './native';
 import { SeedMasks } from './snapshot';
 
 export type LoginProvider = 'google' | 'apple';
@@ -109,10 +109,10 @@ export const listenLogin = (onFail: () => void): (() => void) => {
     if (error && !isLaunch) onFail();
   };
   const run = (url: string, isLaunch: boolean) => finish(url, isLaunch).catch(() => onFail());
-  const listener = App.addListener('appUrlOpen', ({ url }) => run(url, false));
+  const stop = listenUrl(url => run(url, false));
   // ログインのあいだにアプリが終わっていた
   quietly(App.getLaunchUrl().then(launch => (launch?.url ? run(launch.url, true) : undefined)));
-  return () => quietly(listener.then(handle => handle.remove()));
+  return stop;
 };
 
 export const signOut = async (): Promise<void> => {

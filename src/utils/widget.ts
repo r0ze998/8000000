@@ -1,6 +1,5 @@
 // ホーム画面のウィジェットに渡すもの。何を出すかはここで決め、端末側は時刻に合うものを選んで並べるだけにする
 
-import { App } from '@capacitor/app';
 import { registerPlugin } from '@capacitor/core';
 import { GameState, PlacedPart, Season, Sky } from '../types';
 import { nextTurn, turnStart } from './away';
@@ -8,7 +7,7 @@ import { getPresentGuests, PresentGuest } from './guests';
 import { countVisitedShrines, dayKey } from './shrineGame';
 import { getFestival, getKou } from './koyomi';
 import { isMourning } from './mourning';
-import { isNative, quietly } from './native';
+import { isNative, listenUrl } from './native';
 import { getSky } from './skyUtils';
 
 /** ウィジェットを押したときに届く。端末側にも同じものを書いてある */
@@ -176,10 +175,7 @@ export const WIDGET_GUIDE = 'ホーム画面の何もない所を長く押し、
 /** ホーム画面に置くかを端末に尋ねてもらう。端末が対応していなければ false */
 export const pinWidget = async (): Promise<boolean> => (await Widget.pin()).isSupported;
 
-export const listenWidget = (onPray: () => void): (() => void) => {
-  if (!isNative()) return () => undefined;
-  const listener = App.addListener('appUrlOpen', ({ url }) => {
+export const listenWidget = (onPray: () => void): (() => void) =>
+  listenUrl(url => {
     if (url.startsWith(WIDGET_URL)) onPray();
   });
-  return () => quietly(listener.then(handle => handle.remove()));
-};
