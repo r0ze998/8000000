@@ -1,0 +1,51 @@
+/* 部屋を舞台にした場面。いまの灯り、思い出、昼 */
+.set.room .veil2,.set.keep .veil2{position:absolute;inset:0;pointer-events:none}
+.mood-warm .pic{filter:brightness(1.02) saturate(1.02)}
+.mood-warm .veil2{background:radial-gradient(ellipse 60% 62% at 50% 34%,rgba(255,176,92,.26),transparent 70%),linear-gradient(transparent 48%,rgba(8,3,8,.86));mix-blend-mode:normal}
+.mood-memory .pic{filter:sepia(.72) saturate(.72) brightness(1.3) contrast(.9)}
+.mood-memory .veil2{background:radial-gradient(ellipse 74% 72% at 50% 44%,rgba(255,226,180,.16) 30%,rgba(62,36,16,.55) 100%),linear-gradient(transparent 52%,rgba(22,11,5,.86))}
+.set.mood-memory{animation:memin 1.5s ease-out both}@keyframes memin{0%{opacity:0;filter:brightness(2.6) blur(14px)}100%{opacity:1;filter:none}}
+.mood-day .pic{filter:brightness(1.04)}
+.mood-day .veil2{background:radial-gradient(ellipse 62% 70% at 4% 22%,rgba(255,240,206,.34),transparent 72%),linear-gradient(transparent 56%,rgba(40,20,14,.72))}
+.set.room.shoes .veil2{background:linear-gradient(rgba(20,8,8,.72),transparent 42%)}
+.prologue[data-mood=memory] .talker{filter:sepia(.42) saturate(.8) brightness(1.03)}
+.prologue[data-mood=warm] .talker{filter:drop-shadow(-12px 0 26px rgba(255,170,84,.28))}
+.set.keep .veil2{background:radial-gradient(ellipse 76% 74% at 50% 42%,transparent 45%,rgba(5,2,6,.8)),linear-gradient(transparent 60%,rgba(5,2,6,.84))}
+.set.keep{animation-duration:.9s}
+
+/* 寝ずの番 */
+.vigil{position:absolute;inset:0;overflow:hidden;background:#0a0408}
+.vigil>.pic{position:absolute;inset:-20px;background-size:cover;background-position:50% 40%;filter:brightness(.5) saturate(.8) blur(5px)}
+.vigil:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 90% 80% at 50% 45%,transparent 50%,rgba(4,1,5,.8))}
+.vigil>*{z-index:1}
+.vigil header{position:absolute;left:150px;top:44px;color:#fff3dc;text-shadow:0 2px 6px #000}
+.vigil h2{font-family:var(--brush);font-weight:400;font-size:78px;line-height:1.1;letter-spacing:.08em}
+.vigil header p{font-family:var(--mincho);font-weight:800;font-size:28px;margin-top:8px}
+.vigil .stick{position:absolute;left:72px;top:48px;width:44px;height:240px}
+.vigil .stick:before{content:'';position:absolute;left:0;right:0;bottom:0;height:34px;border-radius:6px 6px 16px 16px;background:linear-gradient(#e8bd6a,#7a4b16);box-shadow:0 8px 16px rgba(0,0,0,.6)}
+.vigil .stick i{position:absolute;left:19px;bottom:26px;width:6px;background:linear-gradient(90deg,#3c5a2c,#7c9a56,#2f4622);border-radius:2px;transition:height 1.6s ease-in-out}
+.vigil .stick b{position:absolute;left:-2px;top:-6px;width:10px;height:10px;border-radius:50%;background:#ff7a30;box-shadow:0 0 18px 5px rgba(255,100,40,.7);animation:flick 2.7s steps(4) infinite}
+.sitters{position:absolute;left:60px;right:60px;top:226px;height:500px;display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.sitter{position:relative;overflow:hidden;padding:0;text-align:left;color:#fff6e4;background:#12070c;box-shadow:0 0 0 2px #7a4b16,0 0 0 4px #160a11,0 0 0 5.5px #d9a94a,0 20px 40px rgba(0,0,0,.6);cursor:pointer;animation:sitin .6s var(--out) both;transition:translate .25s var(--out),filter .3s}
+@keyframes sitin{from{opacity:0;transform:translateY(40px)}}
+.sitter .bg{position:absolute;inset:0;background-size:auto 128%;background-position:50% 30%;filter:brightness(.8)}
+.sitter .portrait{position:absolute!important;left:50%;top:26px;height:560px;margin-left:-230px;transition:scale .35s var(--out);transform-origin:50% 60%}
+.sitter:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 42%,rgba(10,3,7,.94) 78%);pointer-events:none}
+.sitter .tx{position:absolute;z-index:2;left:18px;right:14px;bottom:20px;display:flex;flex-direction:column;gap:3px;height:112px}
+.sitter .tx b{font-family:var(--mincho);font-weight:800;font-size:34px;line-height:1.15}.sitter .tx small{font-size:17px;font-weight:700;color:#e7c78c}.sitter .tx em{font-style:normal;font-family:var(--mincho);font-weight:800;font-size:21px;line-height:1.35;text-wrap:balance}
+.sitter .pips{position:absolute;z-index:2;right:16px;bottom:102px;display:flex;gap:7px}.sitter .pips i{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 2px #d9a94a}.sitter .pips i.on{background:radial-gradient(circle at 35% 30%,#ff8a7a,#a80d1e 60%)}
+.sitter u{position:absolute;z-index:2;right:12px;top:12px;padding:3px 10px;text-decoration:none;font-weight:900;font-size:16px;background:var(--shu);color:#fff6e4}
+.sitter kbd{position:absolute;z-index:2;left:12px;top:12px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-family:var(--dela);font-size:16px;background:#160b0e;color:#ffe9bd;box-shadow:0 0 0 2px var(--g)}
+.sitter:not(.shut):hover,.sitter:not(.shut):focus-visible{translate:0 -12px;filter:brightness(1.14);outline:0}.sitter:not(.shut):hover .portrait{scale:1.05}
+.sitter.shut{cursor:default;filter:brightness(.5) saturate(.6)}.sitter.shut.bond{filter:none;box-shadow:0 0 0 2px #7a4b16,0 0 0 5px #ffcf7a,0 0 36px rgba(255,180,90,.45)}
+.vigil .aside{position:absolute;left:64px;bottom:62px;max-width:940px;font-family:var(--mincho);font-weight:800;font-size:25px;line-height:1.5;color:#e9ddcd;text-shadow:0 2px 6px #000}
+.vigil .go{position:absolute;right:64px;bottom:52px}
+.vigil .gift{position:absolute;right:340px;top:16px;padding:16px 34px 18px;text-align:right;font-family:var(--mincho);font-weight:800;font-size:29px;color:#1a0f15;background:linear-gradient(100deg,rgba(255,250,238,.55),transparent 50%),var(--washi) center/480px;box-shadow:0 0 0 2px #7a4b16,0 0 0 5px #160a11,0 0 0 6.5px #d9a94a,0 16px 34px rgba(0,0,0,.6);animation:giftin .7s var(--out) both}.vigil .gift b{color:#a80d1e}.vigil .gift small{display:block;margin-top:2px;font-family:inherit;font-size:19px;color:#5a3a34}
+@keyframes giftin{from{opacity:0;transform:translateX(90px)}}
+
+/* 評決での縁 */
+.vote .en{position:absolute;z-index:3;left:6px;top:6px;padding:2px 9px 3px;font-style:normal;font-family:var(--mincho);font-weight:800;font-size:20px;color:#1a0f15;background:#ffd98c;box-shadow:0 0 0 2px #7a4b16}
+.vote q{position:absolute;z-index:4;left:8px;right:8px;top:222px;padding:8px 8px 9px;quotes:none;text-align:center;font-family:var(--mincho);font-weight:800;font-size:18px;line-height:1.35;color:#1a0f15;background:var(--washi) center/400px;box-shadow:0 0 0 2px #7a4b16,0 8px 18px rgba(0,0,0,.6);animation:setin .4s both;text-wrap:balance}
+html[lang=en] .vigil h2{font-size:66px;letter-spacing:0}html[lang=en] .sitter .tx b{font-size:30px}html[lang=en] .sitter .tx em{font-size:20px}html[lang=en] .vote .en{font-size:14px}html[lang=en] .vote q{font-size:16px}
+html[lang=ja] :is(.vigil .aside,.sitter em,.vote q){word-break:auto-phrase}
+.calm .sitter,.calm .vigil .gift,.calm .set.mood-memory{animation:none}.calm .vigil .stick b{animation:none}
