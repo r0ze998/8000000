@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GuestId } from '../types';
-import { ModelBuilder } from './modelBuilder';
+import { Chunk, ModelBuilder } from './modelBuilder';
+import { ActId, chooseAct, getActSeconds, getHabit, GuestPose, POSE_KEYS, poseAt, STILL_POSE } from './guestActs';
 import { drawAnimal } from './shrineFeatures';
 
 type Vec3 = [number, number, number];
@@ -279,6 +280,81 @@ export const buildGuest = (id: GuestId): ModelBuilder => {
   return builder;
 };
 
+/** 体から分けて動かす部分。どこで分かれ、どの形が入るか */
+interface Joint {
+  at: Vec3;
+  has: (x: number, y: number, z: number) => boolean;
+}
+
+interface Joints {
+  head?: Joint;
+  tail?: Joint;
+}
+
+const BIRD: Joints = { head: { at: [0, 0.48, 0.08], has: (_, y) => y > 0.48 }, tail: { at: [0, 0.38, -0.26], has: (_, y, z) => y < 0.45 && z < -0.3 } };
+const neck = (y: number, z: number, from: number): Joint => ({ at: [0, y, z], has: (_, cy, cz) => cy > from && cz > -0.25 });
+
+const JOINTS: Partial<Record<GuestId, Joints>> = {
+  'guest-sparrow': BIRD,
+  'guest-mejiro': BIRD,
+  'guest-redstart': BIRD,
+  'guest-cat': { head: neck(0.55, 0.05, 0.56), tail: { at: [0.1, 0.07, -0.3], has: (x, y) => x > 0.11 && y < 0.08 } },
+  'guest-tanuki': { head: neck(0.55, 0.05, 0.56), tail: { at: [0, 0.14, -0.3], has: (_, __, z) => z < -0.33 } },
+  'guest-fox': { head: neck(0.55, 0.05, 0.56), tail: { at: [0, 0.14, -0.28], has: (_, __, z) => z < -0.3 } },
+  'guest-squirrel': { head: neck(0.55, 0.05, 0.56), tail: { at: [0, 0.14, -0.28], has: (_, __, z) => z < -0.25 } },
+  'guest-owl': { head: neck(0.55, 0, 0.6) },
+  'guest-duck': { head: neck(0.36, 0.24, 0.42) },
+  'guest-frog': { head: neck(0.26, 0.04, 0.3) },
+  'guest-turtle': { head: { at: [0, 0.16, 0.28], has: (_, __, z) => z > 0.35 } },
+  'guest-crane': { head: neck(0.63, 0.12, 0.7) },
+  'guest-musasabi': { head: neck(0.62, 0.02, 0.68), tail: { at: [0, 0.08, -0.04], has: (_, y) => y < 0.07 } },
+  'guest-deer': { head: neck(0.52, 0.17, 0.6) },
+  'guest-crow': { head: { at: [0, 0.6, 0.12], has: (x, y) => y > 0.65 && Math.abs(x) < 0.2 } },
+  'guest-rabbit': { head: neck(0.32, 0.08, 0.35) },
+  'guest-monkey': { head: neck(0.42, 0.02, 0.45) },
+  'guest-cock': { head: { at: [0, 0.48, 0.12], has: (_, y, z) => y > 0.55 && z > 0.1 } },
+  // つがいの2羽を、別々に動かす
+  'guest-dove': { head: { at: [-0.2, 0, 0.05], has: x => x < 0 }, tail: { at: [0.22, 0, -0.06], has: x => x >= 0 } },
+  'guest-boar': { head: { at: [0, 0.36, 0.2], has: (_, y, z) => y > 0.28 && z > 0.22 } },
+  'guest-snake': { head: neck(0.42, 0.02, 0.48) },
+  'guest-horse': { head: { at: [0, 0.58, 0.19], has: (_, y, z) => y > 0.66 && z > 0.15 }, tail: { at: [0, 0.56, -0.32], has: (_, y, z) => y < 0.5 && z < -0.35 } }
+};
+
+const findMiddle = ({ geometry, at }: Chunk): Vec3 => {
+  geometry.computeBoundingBox();
+  const { x, y, z } = (geometry.boundingBox as THREE.Box3).getCenter(new THREE.Vector3());
+  return [x + at[0], y + at[1], z + at[2]];
+};
+
+/** 頭と尾を体から分けて組み立てた、動く来客 */
+export const createGuest = (stage: { createObject: (builder: ModelBuilder) => THREE.Group }, id: GuestId): THREE.Group => {
+  const whole = buildGuest(id);
+  const { head, tail } = JOINTS[id] ?? {};
+  const body = whole.fresh();
+  const pieces = { head: whole.fresh(), tail: whole.fresh() };
+  whole.lights.forEach(light => body.lights.push(light));
+  whole.chunks.forEach(chunk => {
+    const middle = findMiddle(chunk);
+    const joint = tail?.has(...middle) ? tail : head?.has(...middle) ? head : null;
+    if (!joint) {
+      body.chunks.push(chunk);
+      return;
+    }
+    const [x, y, z] = chunk.at;
+    pieces[joint === tail ? 'tail' : 'head'].chunks.push({ ...chunk, at: [x - joint.at[0], y - joint.at[1], z - joint.at[2]] });
+  });
+  const object = stage.createObject(body);
+  ([['head', head], ['tail', tail]] as const).forEach(([name, joint]) => {
+    if (!joint) return;
+    const piece = stage.createObject(pieces[name]);
+    piece.position.set(...joint.at);
+    piece.userData.at = new THREE.Vector3(...joint.at);
+    object.add(piece);
+    object.userData[name] = piece;
+  });
+  return object;
+};
+
 /** 部品のマスから見た位置。hop と rest は、近くに空きがあればそこに立つ */
 const SPOTS: Record<GuestMotion, Vec3> = {
   hop: [0.3, 0, 0.42],
@@ -323,7 +399,7 @@ export const placeGuest = (object: THREE.Object3D, id: GuestId, x: number, y: nu
   else object.position.set(x + dx, dy, y + dz);
   object.scale.setScalar(scale);
   object.rotation.y = 0.35;
-  Object.assign(object.userData, { cell: open ?? [x, y], id, motion, home: object.position.clone(), scale, turn: object.rotation.y, phase: Math.abs(x * 2.3 + y * 1.7) + id.length });
+  Object.assign(object.userData, { cell: open ?? [x, y], id, motion, home: object.position.clone(), scale, turn: object.rotation.y, phase: Math.abs(x * 2.3 + y * 1.7) + id.length, seat: [dx, dy, dz] });
 };
 
 /** 残していったもの。来客と同じく、近くの空いたマスに置く */
@@ -335,30 +411,177 @@ export const placeTrace = (object: THREE.Object3D, x: number, y: number, isOpen:
   Object.assign(object.userData, { cell: open ?? [x, y], home: object.position.clone() });
 };
 
-/** ときどき跳ね、息をし、宙を舞う */
-export const moveGuest = (object: THREE.Object3D, elapsed: number) => {
-  const { motion, home, scale, turn, phase } = object.userData as {
-    motion: GuestMotion; home: THREE.Vector3; scale: number; turn: number; phase: number;
-  };
+/** そばにあるもの。どれも境内での場所 */
+export interface Surroundings {
+  /** 好きなもの。y は、そのてっぺん */
+  fond?: THREE.Vector3;
+  /** 羽を休める所や、飛び移る先 */
+  far?: THREE.Vector3;
+}
+
+export const setSurroundings = (object: THREE.Object3D, { fond, far }: Surroundings) => Object.assign(object.userData, { fond, far });
+
+/** 隣の木の、とまる所 */
+export const seatAt = (object: THREE.Object3D, x: number, y: number): THREE.Vector3 => {
+  const [dx, dy, dz] = object.userData.seat as Vec3;
+  return new THREE.Vector3(x + dx, dy, y + dz);
+};
+
+/** 触れられたときに、その生きものらしいしぐさを見せる。好きなもののそばなら、とっておきを */
+export const callGuest = (object: THREE.Object3D, act?: ActId) => {
+  const { sign, fond } = getHabit(object.userData.id as GuestId);
+  object.userData.call = act ?? (object.userData.fond ? fond : sign);
+  object.userData.calledAt = null;
+};
+
+/** 気づく近さ。なじみの相手は、遠くからでも気づく */
+const NOTICE = 1.35;
+const NOTICE_FAMILIAR = 2.4;
+/** 縁のある組は、離れていても互いを見る */
+const PAIR_RANGE = 5;
+const NEAR_RANGE = 2.3;
+
+/** 分身か、近くの来客のうち、目を向ける相手を決める。なじみの相手は、分身が近づくとあいさつする */
+export const noticeOthers = (guests: Map<GuestId, THREE.Object3D>, avatar: THREE.Vector3 | null, isFamiliar: (id: GuestId) => boolean, isPair: (a: GuestId, b: GuestId) => boolean) =>
+  guests.forEach((object, id) => {
+    const { data, home } = { data: object.userData, home: object.userData.home as THREE.Vector3 };
+    const far = avatar ? Math.hypot(avatar.x - home.x, avatar.z - home.z) : Infinity;
+    const known = isFamiliar(id);
+    // 出たり入ったりで繰り返さないよう、離れたと見なす距離は少し遠くする
+    const isNear = far < (known ? NOTICE_FAMILIAR : NOTICE) + (data.isNear ? 0.4 : 0);
+    if (isNear && !data.isNear && known && data.motion !== 'hover' && data.motion !== 'swim') callGuest(object, 'nod');
+    data.isNear = isNear;
+    if (isNear) {
+      data.glance = avatar;
+      return;
+    }
+    let [best, least]: [THREE.Vector3 | null, number] = [null, Infinity];
+    guests.forEach((other, otherId) => {
+      if (other === object) return;
+      const away = (other.userData.home as THREE.Vector3).distanceTo(home);
+      if (away < (isPair(id, otherId) ? PAIR_RANGE : NEAR_RANGE) && away < least) [best, least] = [other.position, away];
+    });
+    data.glance = best;
+  });
+
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const limit = (value: number, most: number) => Math.max(-most, Math.min(most, value));
+/** 首だけで向ける角度。これより横なら、体ごと向く */
+const HEAD_TURN = 0.8;
+const TURN_ORDER = 'YXZ';
+
+interface GuestData {
+  id: GuestId;
+  motion: GuestMotion;
+  home: THREE.Vector3;
+  scale: number;
+  turn: number;
+  phase: number;
+  head?: THREE.Object3D;
+  tail?: THREE.Object3D;
+  pose?: GuestPose;
+  facing?: number;
+  headTurn?: number;
+  glance?: THREE.Vector3 | null;
+  fond?: THREE.Vector3;
+  far?: THREE.Vector3;
+  call?: ActId | null;
+  calledAt?: number | null;
+}
+
+/** 蛍は、2秒おきにそろって明滅する */
+const blink = (object: THREE.Object3D, t: number) => {
+  const light = 0.25 + 0.75 * THREE.MathUtils.smoothstep(Math.sin((t / 2) * Math.PI * 2), -0.5, 0.6);
+  object.children.forEach(child => {
+    if (child instanceof THREE.Sprite) child.scale.setScalar(1.1 * light);
+    else if (child instanceof THREE.Mesh && child.geometry instanceof THREE.PlaneGeometry) child.scale.setScalar(light);
+  });
+};
+
+/** いま見せるしぐさ。呼ばれていれば、順番より先に */
+const findPose = (data: GuestData, elapsed: number, t: number): { target: GuestPose; isFond: boolean } => {
+  if (data.call) {
+    data.calledAt = data.calledAt ?? elapsed;
+    const s = elapsed - data.calledAt;
+    if (s < getActSeconds(data.call)) return { target: poseAt(data.call, s), isFond: Boolean(data.fond) && data.call === getHabit(data.id).fond };
+    data.call = null;
+  }
+  const { act, s } = chooseAct(data.id, t, Boolean(data.fond));
+  // 飛び移る先が無ければ、その場にいる
+  if (act === 'glide' && !data.far) return { target: STILL_POSE, isFond: false };
+  return { target: poseAt(act, s), isFond: Boolean(data.fond) && act === getHabit(data.id).fond && s > 0 && s < getActSeconds(act) };
+};
+
+/** 息をし、しぐさを見せ、近くの相手に目を向ける。宙と水面のものは、めぐりながら動く */
+export const moveGuest = (object: THREE.Object3D, elapsed: number, delta: number) => {
+  const data = object.userData as GuestData;
+  const { id, motion, home, scale, turn, phase, far, head, tail } = data;
   const t = elapsed + phase;
+  const { target, isFond } = findPose(data, elapsed, t);
+  const pose = (data.pose = data.pose ?? { ...STILL_POSE });
+  const ease = 1 - Math.exp(-delta * 26);
+  POSE_KEYS.forEach(key => {
+    pose[key] += (target[key] - pose[key]) * ease;
+  });
+  const travel = far ? pose.travel : 0;
+
   const breath = 1 + Math.sin(t * 2.2) * 0.018;
-  object.scale.set(scale * (2 - breath), scale * breath, scale * (2 - breath));
+  object.scale.set(scale * (2 - breath) * (1 + pose.squash * 0.5), scale * breath * (1 - pose.squash), scale * (2 - breath) * (1 + pose.squash * 0.5));
+  object.rotation.order = TURN_ORDER;
 
   if (motion === 'hover') {
-    object.position.set(home.x + Math.sin(t * 0.7) * 0.26, home.y + Math.sin(t * 1.3) * 0.12, home.z + Math.sin(t * 1.1) * 0.16);
-    object.rotation.y = turn + Math.sin(t * 0.5) * 0.9;
-    // 羽ばたき。体ごと幅を縮めて、羽を閉じたように見せる
-    if (object.userData.id === 'guest-butterfly') object.scale.x = scale * (0.35 + Math.abs(Math.sin(t * 5)) * 0.65);
+    const flying = 1 - travel;
+    object.position.set(home.x + Math.sin(t * 0.7) * 0.26 * flying, home.y + Math.sin(t * 1.3) * 0.12 * flying, home.z + Math.sin(t * 1.1) * 0.16 * flying);
+    if (far) object.position.lerp(far, travel);
+    object.rotation.y = turn + Math.sin(t * 0.5) * 0.9 * flying;
+    // 羽ばたき。体ごと幅を縮めて、羽を閉じたように見せる。とまっている間は、ゆっくり開いて閉じる
+    if (id === 'guest-butterfly') object.scale.x = scale * (0.35 + 0.65 * THREE.MathUtils.lerp(Math.abs(Math.sin(t * 5)), 0.5 + Math.sin(t * 1.4) * 0.5, travel));
+    if (id === 'guest-firefly') blink(object, t);
     return;
   }
   if (motion === 'swim') {
-    object.position.set(home.x + Math.sin(t * 0.4) * 0.2, home.y + Math.sin(t * 1.8) * 0.008, home.z + Math.cos(t * 0.4) * 0.16);
-    object.rotation.y = t * 0.4 + Math.PI / 2;
+    object.position.set(home.x + Math.sin(t * 0.4) * 0.2, home.y + Math.sin(t * 1.8) * 0.008 + pose.lift, home.z + Math.cos(t * 0.4) * 0.16);
+    object.rotation.set(pose.pitch, t * 0.4 + Math.PI / 2 + pose.yaw, pose.roll);
+    head?.rotation.set(pose.headPitch, pose.headYaw, pose.headRoll, TURN_ORDER);
     return;
   }
-  // 6秒に1度、ちょんちょんと2回跳ねる
-  const beat = t % 6;
-  const hop = motion === 'hop' && beat < 0.7 ? Math.abs(Math.sin((beat / 0.35) * Math.PI)) * 0.1 : 0;
-  object.position.y = home.y + hop;
-  object.rotation.y = turn + Math.sin(t * 0.55) * (motion === 'rest' ? 0.12 : 0.35);
+
+  // 目を向ける相手。首で足りなければ、体ごと向く
+  const facing = data.facing ?? turn;
+  const target3 = (isFond ? data.fond : null) ?? data.glance ?? null;
+  const toward = target3 ? wrap(Math.atan2(target3.x - home.x, target3.z - home.z) - facing) : 0;
+  const slow = 1 - Math.exp(-delta * 3.2);
+  // 木に取りついているものは、向きを変えない
+  const isFixed = id === 'guest-musasabi';
+  const goal = target3 ? (Math.abs(toward) > HEAD_TURN ? toward - Math.sign(toward) * HEAD_TURN * 0.6 : 0) : wrap(turn - facing);
+  data.facing = isFixed ? turn : facing + goal * slow;
+  const isBusy = Math.abs(target.headYaw) + Math.abs(target.headPitch) > 0.01;
+  data.headTurn = (data.headTurn ?? 0) + ((target3 && !isBusy ? limit(toward, HEAD_TURN) : 0) - (data.headTurn ?? 0)) * slow;
+
+  // 跳ねるものは、しぐさの合間に、ちょんちょんと2回跳ねる
+  const since = t % 9;
+  const hop = motion === 'hop' && since < 0.7 ? Math.abs(Math.sin((since / 0.35) * Math.PI)) * 0.1 : 0;
+  object.position.copy(home);
+  if (far && travel > 0.001) {
+    object.position.lerp(far, travel);
+    object.position.y += Math.sin(travel * Math.PI) * 0.16;
+  }
+  object.position.y += hop + pose.lift;
+  // 飛んでいる間は腹を下にして、行く先を向く
+  const way = far && Math.abs(pose.flight) > 0.01 ? wrap(Math.atan2((far.x - home.x) * Math.sign(pose.flight), (far.z - home.z) * Math.sign(pose.flight)) - data.facing) : 0;
+  const idle = Math.sin(t * 0.55) * (target3 ? 0.05 : motion === 'rest' ? 0.12 : isFixed ? 0.04 : 0.3);
+  object.rotation.set(pose.pitch + Math.abs(pose.flight) * 1.3, data.facing + idle + pose.yaw + way * Math.abs(pose.flight), pose.roll);
+
+  if (head) {
+    const at = head.userData.at as THREE.Vector3;
+    if (id === 'guest-dove') {
+      // 2羽が、かわるがわる
+      head.rotation.set(pose.headPitch * 0.55, data.headTurn + pose.headYaw * 0.4, pose.headRoll * 0.4, TURN_ORDER);
+      tail?.rotation.set(Math.max(0, 0.27 * Math.sign(pose.headPitch) - pose.headPitch * 0.55) * (pose.headPitch > 0.02 ? 1 : 0), data.headTurn - pose.headYaw * 0.4, pose.headRoll * -0.4, TURN_ORDER);
+      return;
+    }
+    head.rotation.set(pose.headPitch, pose.headYaw + data.headTurn, pose.headRoll, TURN_ORDER);
+    head.position.set(at.x, at.y + pose.headReach * 0.5, at.z + pose.headReach);
+  }
+  tail?.rotation.set(pose.tailPitch, pose.tailYaw + Math.sin(t * 0.9) * 0.06, 0, TURN_ORDER);
 };

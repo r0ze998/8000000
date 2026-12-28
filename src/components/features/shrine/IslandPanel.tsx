@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { canEnshrine, getIsland, ISLAND_NAME_LENGTH, ISLANDS, toIslandPicture } from '../../../constants/islands';
 import { getGuest } from '../../../constants/guests';
+import { describeGuest } from '../../../utils/guests';
 import { getPart } from '../../../constants/shrineParts';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GuestId, IslandId, PartId } from '../../../types';
@@ -89,7 +90,7 @@ const IslandPanel: React.FC<IslandPanelProps> = ({
           <PartThumb id={guest} size={52} />
           <p>
             <b>{getGuest(guest).name}</b>
-            {getGuest(guest).note}
+            {describeGuest(game.state, guest, [], Date.now())}
           </p>
         </div>
       ) : chosen ? (

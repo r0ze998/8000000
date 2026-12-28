@@ -10,19 +10,20 @@ import { canEnshrine, Island, ISLANDS, toIslandPicture } from '../../../constant
 import { toRoomPicture } from '../../../constants/room';
 import { THREADS_PER_WEAR } from '../../../constants/wear';
 import { CHARM_IDS, isCharmId } from '../../../constants/charms';
-import { getPart, PARTS } from '../../../constants/shrineParts';
+import { LAND_STAGES, getPart, PARTS } from '../../../constants/shrineParts';
 import { getNextTreeStage, getStageLabel, getTreeStage, getVariety, isGreatTree, isTreeId, parseTree, TreeLook } from '../../../constants/trees';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { usePhotoImage } from '../../../hooks/usePhotoImage';
 import type { PictureId } from '../../../hooks/usePartThumbnails';
 import { Cell, useShrineScene } from '../../../hooks/useShrineScene';
+import { useSoundscape } from '../../../hooks/useSoundscape';
 import type { SignId } from '../../../scene/signs';
 import { Arrival, AwayPhoto, GoenId, GuestId, IslandId, PartId, Season, Sky, Trace, TreeId } from '../../../types';
 import { formatDate, formatMoment, formatTurn } from '../../../utils/formatUtils';
 import { getBirthdayWait, getBirthKou, getBirthStar, getBirthTurn, getOwnFestival, hasNewTurn, isBirthday } from '../../../utils/birth';
 import { getFestival, getKou } from '../../../utils/koyomi';
-import { describeTime, findReady, getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting, ReadyGuest } from '../../../utils/guests';
+import { describeGuest, describeTime, findReady, getGuestMood, getIslandGuests, getPresentGuests, isFamiliar, isFirstMeeting, ReadyGuest } from '../../../utils/guests';
 import { getMonthLook, getOwnMatsuri, hasNewRope, hasRenewed, isUjigamiFestival } from '../../../utils/matsuri';
 import { getOwnGestures, isMourning } from '../../../utils/mourning';
 import { isNative, tapLightly } from '../../../utils/native';
@@ -32,6 +33,7 @@ import { STORAGE_KEYS } from '../../../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from '../../../utils';
 import OmikujiModal from '../omikuji/OmikujiModal';
 import Modal from '../../common/Modal';
+import { getSoundLayers } from '../../../utils/soundscape';
 import { playPlace, playReady, unlockSound } from '../../../utils/soundUtils';
 import type { Act } from '../../../utils/stroll';
 import { loadSnapshot } from '../../../utils/billing';
@@ -289,6 +291,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
   useEffect(() => {
     if (islandId && !document.hidden) meetGuests(islandGuests.filter(guest => guest.islandId === islandId).map(({ id }) => id));
   }, [islandId, islandGuests, meetGuests]);
+  const moods = useMemo(() => guests.map(guest => getGuestMood(state, guest)), [guests, state]);
   const isNew = (id: GuestId) => isFirstMeeting(state.guests[id], time);
   const shownGuest = focusGuest && guests.some(guest => guest.id === focusGuest) ? getGuest(focusGuest) : null;
   const { traces } = state.away;
@@ -402,6 +405,8 @@ const MyShrine: React.FC<MyShrineProps> = ({
     setIsAvatarFocused(isFocused);
   };
 
+  useSoundscape(isViewing && sound, getSoundLayers(LAND_STAGES.indexOf(stage), season, sky, isResting));
+
   const { containerRef, status } = useShrineScene({
     radius: stage.radius,
     placed: state.placed,
@@ -446,6 +451,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
     // 眺めている間は、触れても何も選ばない
     onCellTap: isViewing ? undefined : handleCellTap,
     guests,
+    moods,
     focusGuest: shownGuest?.id ?? null,
     readyCells: ready?.cells,
     traces,
@@ -879,7 +885,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
                   ? `${getGuest(ready.id).name}が来ました`
                   : `${isReadyKnown ? getGuest(ready.id).name : '誰か'}が来られる場所になりました`}
               </b>
-              <span className="my-shrine-note">{isReadyHere ? getGuest(ready.id).note : `${describeTime(getGuest(ready.id))}、訪れます`}</span>
+              <span className="my-shrine-note">{isReadyHere ? describeGuest(state, ready.id, guests, time) : `${describeTime(getGuest(ready.id))}、訪れます`}</span>
             </p>
             {isReadyHere && (
               <button
@@ -932,7 +938,7 @@ const MyShrine: React.FC<MyShrineProps> = ({
                 {isNew(shownGuest.id) && <em>はじめて</em>}
                 {isFamiliar(state.guests[shownGuest.id]) && <em>なじみ</em>}
               </b>
-              {shownGuest.note}
+              {describeGuest(state, shownGuest.id, guests, time)}
             </p>
             <button type="button" className="button button-small" onClick={() => setBook('guests')}>
               来客帳

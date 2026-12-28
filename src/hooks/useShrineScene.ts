@@ -4,7 +4,7 @@ import { isTreeId } from '../constants/trees';
 import { TIE_STAGES } from '../constants/ujigami';
 import { buildFind, buildGlint } from '../scene/finds';
 import { createFoundingLight, setHondenRise } from '../scene/founding';
-import { buildGuest, moveGuest, placeGuest, placeTrace } from '../scene/guests';
+import { callGuest, createGuest, moveGuest, noticeOthers, placeGuest, placeTrace, seatAt, setSurroundings } from '../scene/guests';
 import { getAir } from '../scene/air';
 import { buildBirthLamps } from '../scene/lamps';
 import { buildNewRope, buildOwnMatsuri } from '../scene/matsuri';
@@ -17,7 +17,8 @@ import { buildUjigami } from '../scene/ujigami';
 import { Gesture } from '../constants/manner';
 import { Avatar, GuestId, IslandId, PartId, PlacedPart, Season, Sky, Trace, Ujigami } from '../types';
 import { IslandField, IslandHit, IslandView } from '../scene/islandField';
-import { PresentGuest } from '../utils/guests';
+import { isGuestPair } from '../constants/guestLines';
+import { GuestMood, PresentGuest } from '../utils/guests';
 import { Act, Plan, Spot } from '../utils/stroll';
 
 export interface Cell {
@@ -66,6 +67,8 @@ interface ShrineSceneOptions {
   isArranging?: boolean;
   onCellTap?: (cell: Cell, partCell: Cell | null, guest: GuestId | null, trace: GuestId | null) => void;
   guests?: PresentGuest[];
+  /** 来客のなじみ具合と、そばにある好きなもの */
+  moods?: GuestMood[];
   /** 近くに寄って見せる来客 */
   focusGuest?: GuestId | null;
   /** 来客を迎える置き方がそろったマス。光らせる */
@@ -115,6 +118,7 @@ const UJIGAMI_TO = { at: [0.1, 0.16, -1.62], scale: 0.3 } as const;
 const NO_HUNG: Partial<Record<PartId, number>> = {};
 const NO_CELLS: Cell[] = [];
 const NO_GUESTS: PresentGuest[] = [];
+const NO_MOODS: GuestMood[] = [];
 const NO_TRACES: Trace[] = [];
 const NO_GESTURES: Gesture[] = [];
 /** 分身を押せる範囲の半径と、その中心の高さ */
@@ -214,6 +218,7 @@ export function useShrineScene({
   isArranging = false,
   onCellTap,
   guests = NO_GUESTS,
+  moods = NO_MOODS,
   focusGuest = null,
   readyCells = NO_CELLS,
   traces = NO_TRACES,
@@ -236,6 +241,8 @@ export function useShrineScene({
   const landRef = useRef<THREE.Group | null>(null);
   const partsRef = useRef(new Map<string, { object: THREE.Group; item: PlacedPart }>());
   const guestsRef = useRef(new Map<GuestId, THREE.Group>());
+  const moodsRef = useRef(moods);
+  moodsRef.current = moods;
   const tracesRef = useRef(new Map<GuestId, THREE.Group>());
   const markersRef = useRef<THREE.Group | null>(null);
   const readyRef = useRef<THREE.Group | null>(null);
@@ -327,7 +334,11 @@ export function useShrineScene({
       if (home && !stage.calm) home.position.y = (home.userData.y as number) + Math.sin(elapsed * 0.5 + 2) * 0.06;
       fieldRef.current?.update(elapsed, delta);
       walkRef.current?.update(elapsed, delta);
-      if (!stage.calm) visitors.forEach(object => moveGuest(object, elapsed));
+      if (!stage.calm) {
+        const walker = walkRef.current?.root;
+        noticeOthers(visitors, walker?.visible ? walker.position : null, id => moodsRef.current.some(mood => mood.id === id && mood.isFamiliar), isGuestPair);
+        visitors.forEach(object => moveGuest(object, elapsed, delta));
+      }
       if (!stage.calm) {
         finds.forEach(object => {
           const glint = object.userData.glint as THREE.Object3D;
@@ -674,7 +685,7 @@ export function useShrineScene({
     next.forEach(({ id, x, y }) => {
       let object = visitors.get(id);
       if (!object) {
-        object = stage.createObject(buildGuest(id));
+        object = createGuest(stage, id);
         stage.root.add(object);
         visitors.set(id, object);
       }
@@ -708,6 +719,29 @@ export function useShrineScene({
       occupied.add(cellKey({ x: cx, y: cy }));
     });
   }, [guestKey, traceKey, groundKey, radius]);
+
+  // 来客のそばの、好きなもの、羽を休める所、飛び移る先
+  const moodKey = JSON.stringify(moods.map(({ id, fond, mate }) => ({ id, fond, mate })));
+  useEffect(() => {
+    /** 部品のてっぺん */
+    const topOf = (cell: Cell | undefined) => {
+      const part = cell && partsRef.current.get(cellKey(cell))?.object;
+      return part && cell ? new THREE.Vector3(cell.x, new THREE.Box3().setFromObject(part).max.y, cell.y) : undefined;
+    };
+    (JSON.parse(moodKey) as GuestMood[]).forEach(({ id, fond, mate }) => {
+      const object = guestsRef.current.get(id);
+      if (!object) return;
+      const [x, y] = object.userData.cell as [number, number];
+      const liked = topOf(fond);
+      const isHovering = object.userData.motion === 'hover';
+      const far =
+        id === 'guest-musasabi' ? mate && seatAt(object, mate.x, mate.y)
+        : isHovering ? liked ?? topOf({ x, y })
+        : id === 'guest-mejiro' || id === 'guest-sparrow' ? liked
+        : undefined;
+      setSurroundings(object, { fond: liked, far });
+    });
+  }, [moodKey, guestKey, groundKey]);
 
   // 分身。姿が変わったら、同じ場所で作り直す
   const avatarKey = JSON.stringify(avatar);
@@ -784,7 +818,10 @@ export function useShrineScene({
     const object = (focusGuest && guestsRef.current.get(focusGuest)) || (focusTrace && tracesRef.current.get(focusTrace));
     const walk = isAvatarFocused ? walkRef.current : null;
     if (walk) stageRef.current?.follow(walk.root);
-    else if (object) stageRef.current?.focus(object.userData.home as THREE.Vector3);
+    else if (object) {
+      stageRef.current?.focus(object.userData.home as THREE.Vector3);
+      if (focusGuest) callGuest(object);
+    }
     else if (wasFocused.current) stageRef.current?.focus(null);
     wasFocused.current = Boolean(walk || object);
   }, [focusGuest, focusTrace, isAvatarFocused, avatarKey, isTraveling]);

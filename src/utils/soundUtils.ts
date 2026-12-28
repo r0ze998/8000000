@@ -201,3 +201,134 @@ export const playAfterglow = () =>
     [587.3, 0.022, 4.4],
     [882, 0.008, 3]
   ]);
+
+/** 離れた所から届く音。左右のどこかで、やわらかく鳴る */
+const placeFar = (audio: AudioContext, volume: number): AudioNode => {
+  const gain = audio.createGain();
+  gain.gain.value = volume;
+  if (!audio.createStereoPanner) {
+    gain.connect(audio.destination);
+    return gain;
+  }
+  const pan = audio.createStereoPanner();
+  pan.pan.value = Math.random() * 1.4 - 0.7;
+  gain.connect(pan).connect(audio.destination);
+  return gain;
+};
+
+/** 電話の小さなスピーカーでも聞こえ、祈りの鈴よりは控えめな大きさ */
+const VOICE_LEVEL = 2.2;
+
+/** 声の一節。高さは from から to へ滑り、長さのうちに現れて消える */
+interface Note {
+  at: number;
+  from: number;
+  to: number;
+  seconds: number;
+  level?: number;
+  /** ふるえの速さ。虫の音に使う */
+  tremble?: number;
+}
+
+const sing = (notes: Note[], volume: number) => {
+  const audio = getContext();
+  if (!audio) return;
+  const out = placeFar(audio, volume * VOICE_LEVEL);
+  notes.forEach(({ at, from, to, seconds, level = 1, tremble }) => {
+    const start = audio.currentTime + 0.03 + at;
+    const oscillator = audio.createOscillator();
+    oscillator.frequency.setValueAtTime(from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(to, start + seconds);
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(level, start + seconds * 0.25);
+    gain.gain.setValueAtTime(level, start + seconds * 0.6);
+    gain.gain.linearRampToValueAtTime(0, start + seconds);
+    oscillator.connect(gain);
+    if (tremble) {
+      const shape = audio.createGain();
+      shape.gain.value = 0.5;
+      const beat = audio.createOscillator();
+      const depth = audio.createGain();
+      beat.frequency.value = tremble;
+      depth.gain.value = 0.5;
+      beat.connect(depth).connect(shape.gain);
+      gain.connect(shape).connect(out);
+      beat.start(start);
+      beat.stop(start + seconds);
+    } else gain.connect(out);
+    oscillator.start(start);
+    oscillator.stop(start + seconds);
+  });
+};
+
+/** 葉ずれ。寄せて、返す */
+export const playRustle = () => {
+  const seconds = 2.6 + Math.random() * 1.6;
+  hiss({ from: 2300, to: 3400, sharpness: 0.5, volume: 0.045 + Math.random() * 0.03, rise: seconds * 0.45, seconds });
+};
+
+/** 小鳥の地鳴き。2声から4声 */
+export const playChirps = () => {
+  const pitch = 3600 + Math.random() * 900;
+  const count = 2 + Math.floor(Math.random() * 3);
+  sing(Array.from({ length: count }, (_, i) => ({ at: i * 0.17, from: pitch * 1.12, to: pitch * 0.86, seconds: 0.075 })), 0.022);
+};
+
+/** 鶯。長くのばして、ほけきょ */
+export const playWarbler = () =>
+  sing([
+    { at: 0, from: 1480, to: 1500, seconds: 1.05, level: 0.8 },
+    { at: 1.12, from: 2350, to: 2900, seconds: 0.12 },
+    { at: 1.27, from: 3300, to: 2300, seconds: 0.15 },
+    { at: 1.44, from: 1900, to: 1650, seconds: 0.2, level: 0.8 }
+  ], 0.03);
+
+/** 蜩。しだいに速く、低く遠ざかる */
+export const playCicada = () =>
+  sing(Array.from({ length: 16 }, (_, i) => ({ at: i * 0.15 - i * i * 0.0016, from: 3900 - i * 26, to: 3650 - i * 30, seconds: 0.13, level: 1 - Math.abs(i - 5) / 14 })), 0.016);
+
+/** 鈴虫。ふるえながら、ふくらんで消える */
+export const playCricket = () => sing([0, 1.15, 2.3].map(at => ({ at, from: 4250, to: 4200, seconds: 1, tremble: 27 })), 0.011);
+
+/** 蛙。遠くの水辺で、短く鳴きかわす */
+export const playFrogs = () => {
+  const pitch = 720 + Math.random() * 160;
+  sing(Array.from({ length: 5 }, (_, i) => ({ at: i * 0.24, from: pitch, to: pitch * 1.08, seconds: 0.16, tremble: 46 })), 0.024);
+};
+
+/** 梟。ひと声おいて、低く続ける */
+export const playOwl = () =>
+  sing([
+    { at: 0, from: 340, to: 325, seconds: 0.4 },
+    { at: 0.95, from: 335, to: 340, seconds: 0.18, level: 0.7 },
+    { at: 1.2, from: 345, to: 312, seconds: 0.6 }
+  ], 0.05);
+
+/** 風に揺れる、遠い鈴 */
+export const playFarBell = () => {
+  const pitch = [1174.7, 1318.5, 1568, 1760][Math.floor(Math.random() * 4)] as number;
+  ring([[pitch, 0.026, 3.2], [pitch * 2.02, 0.011, 2], [pitch * 2.98, 0.005, 1.1]]);
+};
+
+/** 笙のような和音。息のように、ゆっくり満ちて引く */
+export const playSho = () => {
+  const audio = getContext();
+  if (!audio) return;
+  const start = audio.currentTime + 0.05;
+  const seconds = 11;
+  [440, 493.9, 587.3, 659.3, 880].forEach((pitch, i) => {
+    [0, 1.6].forEach(detune => {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = 'triangle';
+      oscillator.frequency.value = pitch + detune;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.008 - i * 0.0009, start + seconds * 0.45);
+      gain.gain.linearRampToValueAtTime(0, start + seconds);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + seconds);
+    });
+  });
+};

@@ -1,7 +1,8 @@
 // 境内の来客を決める規則。画面にも保存にも触れない
 // 乱数を使わず、日付と時間帯と境内の姿だけから決めるので、開き直しても同じ顔ぶれになる
 
-import { FAMILIAR_DAYS, getGuestShrines, Guest, GUESTS, LONG_PRAYER } from '../constants/guests';
+import { GUEST_LINES, GUEST_PAIRS } from '../constants/guestLines';
+import { FAMILIAR_DAYS, getGuest, getGuestShrines, Guest, GUESTS, LONG_PRAYER } from '../constants/guests';
 import { toYashiroId } from '../constants/greatShrines';
 import { parseGoenPart } from '../constants/goen';
 import { ISLANDS } from '../constants/islands';
@@ -18,6 +19,16 @@ export interface PresentGuest {
   id: GuestId;
   x: number;
   y: number;
+}
+
+/** 来客のそばにあって、しぐさに関わるもの */
+export interface GuestMood {
+  id: GuestId;
+  isFamiliar: boolean;
+  /** 隣に置いてある、好きなもの */
+  fond?: { x: number; y: number };
+  /** 来る条件になった、隣の部品 */
+  mate?: { x: number; y: number };
 }
 
 /** その部品のそばに来るか。社なら、ゆかりがあるか */
@@ -46,7 +57,7 @@ const findSpots = (guest: Guest, placed: PlacedPart[]): PlacedPart[] =>
   placed.filter(item => isHomeOf(guest, item.partId) && findMate(guest, item, placed) !== null);
 
 /** 季節と時刻が、いま合うか */
-const isInTime = ({ seasons, hours }: Guest, season: Season, hour: Sky): boolean =>
+const isInTime = ({ seasons, hours }: Pick<Guest, 'seasons' | 'hours'>, season: Season, hour: Sky): boolean =>
   (seasons?.includes(season) ?? true) && (hours?.includes(hour) ?? true);
 
 /** 自分の神社の例祭に、多く集まる数 */
@@ -222,4 +233,60 @@ export const getRecipe = (state: GameState, guest: Guest, now: number): Recipe |
   });
   const date = new Date(now);
   return { parts, isReady: findSpots(guest, state.placed).length > 0, isNow: isInTime(guest, getSeason(date), getSky('auto', date)) };
+};
+
+/** 隣に置いてある、好きなもの */
+const findFond = ({ id, x, y }: PresentGuest, placed: PlacedPart[]): PlacedPart | undefined =>
+  placed.find(item => getPartKind(item.partId) === GUEST_LINES[id].fond.part && Math.abs(item.x - x) <= 1 && Math.abs(item.y - y) <= 1);
+
+const toCell = (item: PlacedPart | null | undefined) => (item ? { x: item.x, y: item.y } : undefined);
+
+export const getGuestMood = (state: GameState, present: PresentGuest): GuestMood => {
+  const home = state.placed.find(({ x, y }) => x === present.x && y === present.y);
+  return {
+    id: present.id,
+    isFamiliar: isFamiliar(state.guests[present.id]),
+    fond: toCell(findFond(present, state.placed)),
+    mate: home && toCell(findMate(getGuest(present.id), home, state.placed))
+  };
+};
+
+/**
+ * いまの様子のひとこと。はじめて会った日は紹介を、好きなもののそばと、縁のある組がそろった日はその様子を見せる。
+ * ほかは時間帯ごとに替わる
+ */
+export const describeGuest = (state: GameState, id: GuestId, present: PresentGuest[], now: number): string => {
+  const { note } = getGuest(id);
+  const { usual, when, close, fond } = GUEST_LINES[id];
+  const record = state.guests[id];
+  if (isFirstMeeting(record, now)) return note;
+  const here = present.find(guest => guest.id === id);
+  if (here && findFond(here, state.placed)) return fond.text;
+  const pair = here && GUEST_PAIRS.find(({ ids }) => ids.includes(id) && ids.every(other => present.some(guest => guest.id === other)));
+  if (pair) return pair.text;
+  // なじみになった日は、まずその様子を見せる
+  if (record?.days === FAMILIAR_DAYS) return close;
+  const date = new Date(now);
+  const [season, hour] = [getSeason(date), getSky('auto', date)];
+  const lines = [usual, ...(isInTime(when, season, hour) ? [when.text] : []), ...(isFamiliar(record) ? [close] : []), note];
+  return lines[hash(`${dayKey(now)}/${hour}/${id}/ひとこと`) % lines.length] as string;
+};
+
+/** なじみになると分かる、好きなもの */
+export interface Favorite {
+  partId: PartId;
+  name: string;
+  isPlaced: boolean;
+  owned: PartId | null;
+}
+
+export const getFavorite = (state: GameState, id: GuestId): Favorite | null => {
+  if (!isFamiliar(state.guests[id])) return null;
+  const { part } = GUEST_LINES[id].fond;
+  return {
+    partId: part,
+    name: getPart(part).name,
+    isPlaced: state.placed.some(({ partId }) => getPartKind(partId) === part),
+    owned: (state.inventory[part] ?? 0) > 0 ? part : null
+  };
 };

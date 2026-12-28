@@ -5,7 +5,8 @@ import { FAMILIAR_DAYS, getGuestShrines, Guest, GUESTS } from '../../../constant
 import { ShrineGame } from '../../../hooks/useShrineGame';
 import { GameState, GuestId, PartId } from '../../../types';
 import { formatDate } from '../../../utils/formatUtils';
-import { describeTime, getRecipe, isFamiliar } from '../../../utils/guests';
+import { GUEST_LINES } from '../../../constants/guestLines';
+import { describeTime, getFavorite, getRecipe, isFamiliar } from '../../../utils/guests';
 import Icon from '../../common/Icon';
 import Modal from '../../common/Modal';
 import { PartThumb } from '../../common/PartList';
@@ -80,6 +81,27 @@ const RecipeView: React.FC<RecipeViewProps> = ({ state, guest, now, isMet, onPla
   );
 };
 
+/** なじみになると分かる、好きなもの。頼まれごとではないので、持っていないときは何もすすめない */
+const FavoriteView: React.FC<Pick<RecipeViewProps, 'state' | 'onPlace'> & { id: GuestId }> = ({ state, id, onPlace }) => {
+  const favorite = getFavorite(state, id);
+  if (!favorite) return null;
+  const { partId, name, isPlaced, owned } = favorite;
+  return (
+    <div className="guest-favorite">
+      <PartThumb id={partId} size={40} />
+      <p>
+        <span>好きなもの: {name}</span>
+        <small>隣にあると、とっておきのしぐさを見せます</small>
+      </p>
+      {owned && !isPlaced && (
+        <button type="button" onClick={() => onPlace(owned)} aria-label={`${name}を置く`}>
+          置く
+        </button>
+      )}
+    </div>
+  );
+};
+
 /** 来客の一覧。会っていないものは影絵と手がかりを見せる */
 const GuestBook: React.FC<GuestBookProps> = ({ game, present, now, initialView = 'guests', onPlace, onOpenShrine, onClose }) => {
   const [view, setView] = useState(initialView);
@@ -105,7 +127,7 @@ const GuestBook: React.FC<GuestBookProps> = ({ game, present, now, initialView =
         {view === 'guests' && <>
         <p>
           置いた物や季節、時刻に合わせて、境内に生きものが訪れます。祈った日は来客が増え、まだ会っていない相手が先に来ます。
-          {FAMILIAR_DAYS}日会うと、なじみになります。留守の間に来た相手は、跡を残していくことがあります。
+          {FAMILIAR_DAYS}日会うとなじみになり、好きなものが分かります。留守の間に来た相手は、跡を残していくことがあります。
         </p>
         {SECTIONS.map(section => (
           <section key={section.title}>
@@ -130,6 +152,8 @@ const GuestBook: React.FC<GuestBookProps> = ({ game, present, now, initialView =
                       </b>
                       {describe(guest) && <p>{describe(guest)}</p>}
                       <RecipeView state={game.state} guest={guest} now={now} isMet={Boolean(record)} onPlace={onPlace} />
+                      {isFamiliar(record) && <p>{GUEST_LINES[guest.id].close}</p>}
+                      <FavoriteView state={game.state} id={guest.id} onPlace={onPlace} />
                       {record && <small>{formatDate(record.first)}に出会う・これまで{record.days}日</small>}
                       {finds[guest.id] && (
                         <div className="guest-book-find">

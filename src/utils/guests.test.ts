@@ -1,9 +1,11 @@
-import { FAMILIAR_DAYS, getGuest, getGuestShrines, GUESTS } from '../constants/guests';
+import { GUEST_LINES, GUEST_PAIRS } from '../constants/guestLines';
+import { FAMILIAR_DAYS, getGuest, getGuestShrines, Guest, GUESTS } from '../constants/guests';
+import { PARTS } from '../constants/shrineParts';
 import { toYashiroId } from '../constants/greatShrines';
 import { isKnownFeature } from '../scene/shrineFeatures';
 import { GameState, GuestId, PartId, PlacedPart } from '../types';
 import { parseGameState } from './gameStorage';
-import { describeTime, findReady, getGuestCapacity, getPresentGuests, getRecipe, isFamiliar, isFirstMeeting, meetGuests } from './guests';
+import { describeGuest, describeTime, findReady, getFavorite, getGuestCapacity, getGuestMood, getPresentGuests, getRecipe, isFamiliar, isFirstMeeting, meetGuests, PresentGuest } from './guests';
 import { createInitialState } from './shrineGame';
 
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).getTime();
@@ -159,5 +161,66 @@ describe('来る置き方', () => {
     ]);
     expect(recipe([], {}, 'guest-tanuki')?.parts.map(({ name }) => name)).toEqual(['杉', '提灯か石灯籠']);
     expect(recipe([], {}, 'guest-deer')).toBeNull();
+  });
+});
+
+describe('来客の様子', () => {
+  const cat = [{ id: 'guest-cat' as GuestId, x: 1, y: 0 }];
+  const met = (state: ReturnType<typeof put>, id: GuestId, days: number) => ({ guests: { [id]: { first: at(1, 1), last: at(1, 9), days } }, placed: state });
+  const withRecord = (placed: PlacedPart[], id: GuestId, days: number): GameState => ({ ...createInitialState(), ...met(placed, id, days) });
+
+  test('どの来客にも、ひとことと好きなものがあり、好きなものは来る条件と重ならない', () => {
+    GUESTS.forEach(({ id, at: homes, beside = [] }) => {
+      const { usual, when, close, fond } = GUEST_LINES[id];
+      [usual, when.text, close, fond.text].forEach(text => expect(text.length).toBeLessThanOrEqual(24));
+      expect(PARTS.some(part => part.id === fond.part)).toBe(true);
+      expect([...homes, ...beside]).not.toContain(fond.part);
+    });
+  });
+
+  test('その季節や時刻のひとことは、来る季節と時刻の中にある', () => {
+    const overlaps = (own?: string[], line?: string[]) => !own || !line || line.some(item => own.includes(item));
+    const wrong = GUESTS.filter(({ id, seasons, hours }) => !overlaps(seasons, GUEST_LINES[id].when.seasons) || !overlaps(hours, GUEST_LINES[id].when.hours));
+    expect(wrong).toEqual([]);
+  });
+
+  test('はじめて会った日は紹介を、好きなもののそばではその様子を見せる', () => {
+    const now = at(1, 10);
+    const path = put([1, 0, 'path-1']);
+    expect(describeGuest({ ...createInitialState(), placed: path }, 'guest-cat', cat, now)).toBe(getGuest('guest-cat').note);
+    const beside = [...path, ...put([2, 1, 'rock-1'])];
+    expect(describeGuest(withRecord(beside, 'guest-cat', 2), 'guest-cat', cat, now)).toBe(GUEST_LINES['guest-cat'].fond.text);
+    const apart = [...path, ...put([3, 0, 'rock-1'])];
+    expect(describeGuest(withRecord(apart, 'guest-cat', 2), 'guest-cat', cat, now)).not.toBe(GUEST_LINES['guest-cat'].fond.text);
+  });
+
+  test('なじみになるまで、なじみのひとことは出ない。その間も、日によって替わる', () => {
+    const lines = (days: number) => new Set(Array.from({ length: 40 }, (_, i) => describeGuest(withRecord([], 'guest-cat', days), 'guest-cat', cat, at(2, 1 + i))));
+    expect(lines(2).has(GUEST_LINES['guest-cat'].close)).toBe(false);
+    expect(lines(2).size).toBe(2);
+    expect(lines(8).has(GUEST_LINES['guest-cat'].close)).toBe(true);
+  });
+
+  test('縁のある組がそろうと、どちらも同じ様子を見せる', () => {
+    const both: PresentGuest[] = [...cat, { id: 'guest-sparrow', x: 2, y: 0 }];
+    const record = { first: at(1, 1), last: at(1, 9), days: 2 };
+    const state = { ...createInitialState(), guests: { 'guest-cat': record, 'guest-sparrow': record } };
+    const [a, b] = both.map(({ id }) => describeGuest(state, id, both, at(1, 10)));
+    expect(a).toBe(b);
+    GUEST_PAIRS.forEach(({ ids }) => {
+      const [one, other] = ids.map(getGuest) as [Guest, Guest];
+      const shares = (x?: string[], y?: string[]) => !x || !y || x.some(item => y.includes(item));
+      expect(shares(one.seasons, other.seasons) && shares(one.hours, other.hours)).toBe(true);
+    });
+  });
+
+  test('好きなものは、なじみになってから分かる', () => {
+    expect(getFavorite(withRecord([], 'guest-cat', FAMILIAR_DAYS - 1), 'guest-cat')).toBeNull();
+    expect(getFavorite(withRecord(put([0, 2, 'rock-1']), 'guest-cat', FAMILIAR_DAYS), 'guest-cat')).toMatchObject({ name: '庭石', isPlaced: true });
+  });
+
+  test('隣の木を、飛び移る先として返す', () => {
+    const placed = put([2, 1, 'cedar-1'], [2, 2, 'maple-1']);
+    expect(getGuestMood({ ...createInitialState(), placed }, { id: 'guest-musasabi', x: 2, y: 1 }).mate).toEqual({ x: 2, y: 2 });
   });
 });

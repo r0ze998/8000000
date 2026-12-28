@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { getIsland, ISLANDS } from '../constants/islands';
 import { GuestId, IslandId, IslandShrine, PartId, Season } from '../types';
 import { IslandGuest } from '../utils/guests';
-import { buildGuest, moveGuest, placeGuest } from './guests';
+import { callGuest, createGuest, moveGuest, placeGuest } from './guests';
 import { buildIsland, createFall } from './islands';
 import { buildPart } from './models';
 import { disposeObject, Stage } from './stage';
@@ -155,7 +155,7 @@ export class IslandField {
       model.guest = null;
     }
     if (!guest) return;
-    const object = this.stage.createObject(buildGuest(guest.id));
+    const object = createGuest(this.stage, guest.id);
     placeGuest(object, guest.id, guest.x, guest.z, () => false);
     // 枝に止まるものも、根元に下りてくる
     if (object.userData.motion !== 'hover') {
@@ -174,7 +174,7 @@ export class IslandField {
       if (!calm) {
         group.position.y = height + Math.sin(elapsed * 0.5 + phase) * 0.05;
         fall?.update(elapsed);
-        if (guest) moveGuest(guest.object, elapsed);
+        if (guest) moveGuest(guest.object, elapsed, delta);
       }
       shrines.forEach(({ object }) => {
         const age = (object.userData.age = (object.userData.age as number) + delta);
@@ -227,7 +227,10 @@ export class IslandField {
     const hit = new THREE.Vector3();
     if (model.guest) {
       const { x, y, z } = model.guest.object.position;
-      if (ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(x, y + 0.2, z), 0.34), hit)) return { id, slot: null, guest: model.view.guest?.id ?? null };
+      if (ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(x, y + 0.2, z), 0.34), hit)) {
+        callGuest(model.guest.object);
+        return { id, slot: null, guest: model.view.guest?.id ?? null };
+      }
     }
     let found: number | null = null;
     let nearest = Infinity;

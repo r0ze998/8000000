@@ -271,7 +271,8 @@
   margin-top: 6px;
 }
 
-.guest-recipe-next button {
+.guest-recipe-next button,
+.guest-favorite button {
   min-height: 44px;
   padding: 0 18px;
   border-radius: 22px;
@@ -279,4 +280,23 @@
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* なじみになると分かる、好きなもの */
+.guest-favorite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.guest-favorite p {
+  flex: 1;
+  min-width: 0;
+}
+
+.guest-favorite small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
 }
