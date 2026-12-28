@@ -1,7 +1,7 @@
 // スマホアプリとして動いているときの、端末とのやりとり。ブラウザでは、振動のほかは何もしない
 
 import { App } from '@capacitor/app';
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -13,6 +13,25 @@ export const isNative = (): boolean => Capacitor.isNativePlatform();
 /** 端末側の失敗で遊べなくなることはないので、記録だけして続ける */
 export const quietly = (task: Promise<unknown>): void => {
   task.catch(error => console.warn('端末の機能を使えませんでした:', error));
+};
+
+const urlHandlers = new Set<(url: string) => void>();
+let isUrlListening = false;
+
+/**
+ * アプリを開いたアドレスを受け取る。端末は、起動したときのアドレスを最初に待ちはじめた1つにしか渡さない。
+ * 別々に待つと片方に届かないので、ここで1度だけ待って、みなに配る
+ */
+export const listenUrl = (handler: (url: string) => void): (() => void) => {
+  if (!isNative()) return () => undefined;
+  urlHandlers.add(handler);
+  if (!isUrlListening) {
+    isUrlListening = true;
+    quietly(App.addListener('appUrlOpen', ({ url }) => [...urlHandlers].forEach(handle => handle(url))));
+  }
+  return () => {
+    urlHandlers.delete(handler);
+  };
 };
 
 // localStorage は端末の空きが減ると消されることがあるので、消されない場所にも同じものを置く
@@ -43,23 +62,38 @@ export const hideSplash = (): void => {
   if (isNative()) quietly(SplashScreen.hide());
 };
 
-/** 古い WebView では画面が上下の帯の下まで広がらず、帯はいつも明るい空の色になる */
-const hasPaleBars = (): boolean => {
+const Bars = registerPlugin<{ setColor(options: { color: string }): Promise<void> }>('ShrineBars');
+
+/** 規約などのページの上下に出す色。android の styles.xml の sky と同じ */
+const PALE = '#c6e8ee';
+
+/** 古い WebView では画面が上下の帯の下まで広がらず、帯に窓の地の色が見える */
+const showsWindow = (): boolean => {
   const version = /Android.*Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
   return version !== undefined && Number(version) < 140;
 };
 
-/** 画面上部の時計などを、空の色の上でも読めるようにする */
-export const setBarsForSky = (sky: Sky): void => {
+/** Android では、字の色を替えるたびに SystemBars が帯を元の色に塗り直すので、字、帯の順に替える */
+const paintBars = async (color: string, style: SystemBarsStyle): Promise<void> => {
+  await SystemBars.setStyle({ style });
+  if (!showsWindow()) return;
+  try {
+    await Bars.setColor({ color });
+  } catch {
+    // 帯は明るいままなので、字を濃くしておく
+    await SystemBars.setStyle({ style: SystemBarsStyle.Light });
+  }
+};
+
+/** 画面の上下の帯を空の色に合わせ、時計などを読めるようにする */
+export const setBarsForSky = (sky: Sky, color: string): void => {
   if (!isNative()) return;
-  const isDark = (sky === 'dusk' || sky === 'night') && !hasPaleBars();
-  const style = isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
-  quietly(SystemBars.setStyle({ style }));
+  quietly(paintBars(color, sky === 'dusk' || sky === 'night' ? SystemBarsStyle.Dark : SystemBarsStyle.Light));
 };
 
 /** 規約などのページへ移るときは、端末の明暗の設定に合わせる */
 export const resetBars = (): void => {
-  if (isNative()) quietly(SystemBars.setStyle({ style: hasPaleBars() ? SystemBarsStyle.Light : SystemBarsStyle.Default }));
+  if (isNative()) quietly(paintBars(PALE, showsWindow() ? SystemBarsStyle.Light : SystemBarsStyle.Default));
 };
 
 /** 振動できる端末か。指で使わない端末では、設定も出さない */

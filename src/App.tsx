@@ -180,7 +180,7 @@ const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.dataset.sky = sky;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[sky]);
-    setBarsForSky(sky);
+    setBarsForSky(sky, THEME_COLORS[sky]);
   }, [sky]);
 
   useEffect(() => {

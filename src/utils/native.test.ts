@@ -1,12 +1,18 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import { STORAGE_KEYS } from '../constants';
 import { loadFromLocalStorage, saveToLocalStorage } from './index';
-import { canVibrate, restoreFromDevice, setHaptics, tapFirmly, touchSoftly } from './native';
+import { canVibrate, resetBars, restoreFromDevice, setBarsForSky, setHaptics, tapFirmly, touchSoftly } from './native';
 import { loadReminder, notifyPrayerEnd, setReminder, syncReminder } from './reminders';
 import { createInitialState } from './shrineGame';
 
+const mockSetColor = jest.fn();
+jest.mock('@capacitor/core', () => ({
+  ...jest.requireActual('@capacitor/core'),
+  registerPlugin: () => ({ setColor: (options: unknown) => mockSetColor(options) }),
+  SystemBars: { setStyle: jest.fn() }
+}));
 jest.mock('@capacitor/preferences', () => ({ Preferences: { get: jest.fn(), set: jest.fn() } }));
 jest.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
@@ -123,6 +129,46 @@ test('祈りの途中でやめたら、終わりのお知らせを取り消す',
   stop();
   await flush();
   expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id: 1 }] });
+});
+
+describe('上下の帯', () => {
+  const setStyle = SystemBars.setStyle as jest.Mock;
+  const use = (version: number) =>
+    jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 (Linux; Android 15) Chrome/${version}.0.0.0`);
+  beforeEach(() => {
+    setStyle.mockResolvedValue(undefined);
+    mockSetColor.mockResolvedValue(undefined);
+  });
+
+  test('古い WebView では、字を白くしてから帯を夜の色に塗り、ページを移るときに戻す', async () => {
+    use(133);
+    setBarsForSky('night', '#0c1533');
+    await flush();
+    expect(mockSetColor).toHaveBeenLastCalledWith({ color: '#0c1533' });
+    expect(setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
+    // 字を替えると帯が元の色に戻るので、塗るのはあと
+    expect(setStyle.mock.invocationCallOrder[0]).toBeLessThan(mockSetColor.mock.invocationCallOrder[0] ?? 0);
+    resetBars();
+    await flush();
+    expect(mockSetColor).toHaveBeenLastCalledWith({ color: '#c6e8ee' });
+    expect(setStyle).toHaveBeenLastCalledWith({ style: 'LIGHT' });
+  });
+
+  test('新しい WebView では、画面が帯の下まで広がるので塗らない', async () => {
+    use(140);
+    setBarsForSky('night', '#0c1533');
+    await flush();
+    expect(mockSetColor).not.toHaveBeenCalled();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
+  });
+
+  test('塗れなかったときは、明るい帯の上で読めるように字を濃くする', async () => {
+    use(133);
+    mockSetColor.mockRejectedValue(new Error('使えない'));
+    setBarsForSky('night', '#0c1533');
+    await flush();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: 'LIGHT' });
+  });
 });
 
 describe('振動', () => {

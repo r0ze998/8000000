@@ -25,10 +25,16 @@ appId: app.yaoyorozu.shrine
     visible: "胸にしまう"
     timeout: 60000
 - takeScreenshot: 15-pray-ask
-- tapOn: "胸にしまう"
-- extendedWaitUntil:
-    visible: "押さえて、息を吸う"
-    timeout: 60000
+# 端末が重いと、押したことが届かない回がある。変わらなければ、もう一度押す
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          text: "胸にしまう"
+          optional: true
+      - extendedWaitUntil:
+          visible: "押さえて、息を吸う"
+          timeout: 30000
 # 3回の息で、納められるようになる
 - repeat:
     times: 5

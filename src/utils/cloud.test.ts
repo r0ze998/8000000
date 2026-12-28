@@ -115,6 +115,10 @@ test('用意のできたログインだけを出す', () => {
 test('ログインから戻る先だけを読み、端末の設定とそろっている', () => {
   expect(readCallback(`${LOGIN_CALLBACK}?code=abc`)).toEqual({ code: 'abc' });
   expect(readCallback(`${LOGIN_CALLBACK}?error=access_denied#error=x`)).toEqual({ code: null });
+  // Supabase が実際に返した形
+  expect(readCallback(`${LOGIN_CALLBACK}/?code=abc`)).toEqual({ code: 'abc' });
+  expect(readCallback(`${LOGIN_CALLBACK}/?error=access_denied&error_description=cancel#error=access_denied&sb=`)).toEqual({ code: null });
+  expect(readCallback(`${LOGIN_CALLBACK}/other?code=abc`)).toBeNull();
   expect(readCallback('yaoyorozu://pray')).toBeNull();
   expect(readCallback(`${LOGIN_CALLBACK}.evil?code=abc`)).toBeNull();
   const scheme = LOGIN_CALLBACK.split(':')[0];
