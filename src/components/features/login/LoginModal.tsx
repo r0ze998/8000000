@@ -87,8 +87,8 @@ const LoginModal: React.FC<LoginModalProps> = ({ cloud, shrineName, onClose }) =
   return (
     <Modal title="ログイン" onClose={onClose}>
       <div className="modal-form login">
-        <h2>{shrineName === null ? '預けた島に戻る' : 'この島を、預けておきませんか'}</h2>
-        {shrineName !== null && <p>端末を替えても、なくしても、同じ島に戻れます。</p>}
+        <h2>{shrineName === null ? '預けた島に戻る' : <>この島を、<br />預けておきませんか</>}</h2>
+        {shrineName !== null && <p>端末を替えても、なくしても、<br />同じ島に戻れます。</p>}
         {LOGIN_METHODS.includes('google') && (
           <button type="button" className="login-button" onClick={() => cloud.signIn('google')}>
             <GoogleMark />
