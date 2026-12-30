@@ -146,6 +146,13 @@ const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(Math.round(x)), St
   await step('参拝を記録する', async () => {
     adb('emu', 'geo', 'fix', '139.6993', '35.6764');
     await page.getByRole('button', { name: '参拝', exact: true }).click();
+    // 開いただけで、近くの神社が距離つきで並ぶ
+    for (let i = 0; i < 6 && !(await page.locator('.explore-list b').first().isVisible()); i += 1) {
+      adb('emu', 'geo', 'fix', '139.6993', '35.6764');
+      await sleep(3000);
+    }
+    await sleep(3000);
+    shot('03-nearby');
     await page.locator('.explore-search-input').first().fill('明治神宮');
     await page.locator('button', { hasText: '明治神宮' }).first().click();
     const visit = page.getByRole('button', { name: '着きました' });

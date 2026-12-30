@@ -5,11 +5,12 @@ import { useDebounce } from '../../../hooks/useDebounce';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useShrineDirectory } from '../../../hooks/useShrineDirectory';
 import { ShrineGame } from '../../../hooks/useShrineGame';
-import { useShrineMap } from '../../../hooks/useShrineMap';
+import { MapView, useShrineMap } from '../../../hooks/useShrineMap';
 import { GoenId, Shrine } from '../../../types';
 import { ArrivalReading } from '../../../types/ledger';
 import { formatDistance } from '../../../utils/formatUtils';
-import { getDistance, requestLocation, UserLocation } from '../../../utils/geoUtils';
+import { getDistance, locateNow, locateQuietly, UserLocation } from '../../../utils/geoUtils';
+import { findHomeShrine, getNearbyArea } from '../../../utils/nearby';
 import { countGoen } from '../../../utils/shrineGame';
 import Icon from '../../common/Icon';
 import { PartThumb } from '../../common/PartList';
@@ -17,6 +18,13 @@ import ShrineDetail from './ShrineDetail';
 import './Explore.css';
 
 const LIST_LENGTH = 40;
+/** これより近ければ、測り直しても地図を動かさない (m) */
+const SAME_PLACE = 300;
+const MEMORY_LIFE = 60 * 60 * 1000;
+
+/** 開き直したときにすぐ出せるよう、アプリを閉じるまで覚えておく位置。端末には残さない */
+let lastLocation: { location: UserLocation; at: number } | null = null;
+const recallLocation = () => (lastLocation && Date.now() - lastLocation.at < MEMORY_LIFE ? lastLocation.location : null);
 
 interface ExploreProps {
   game: ShrineGame;
@@ -49,13 +57,19 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
   const [searchQuery, setSearchQuery] = useState('');
   const query = normalize(useDebounce(searchQuery, 180));
   const [selected, setSelected] = useState<Shrine | null>(null);
-  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(recallLocation);
   const [message, setMessage] = useState<string | null>(null);
   /** 現在地を使えなかった。地名から探す道を添える */
   const [isLost, setIsLost] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [isSearching, setIsSearching] = useState(false);
-  const [isLocating, setIsLocating] = useState(false);
+  // 開くとすぐに調べはじめる
+  const [isLocating, setIsLocating] = useState(true);
+  const [view, setView] = useState<MapView>(null);
+  /** 位置が分かったら、そこへ地図を寄せるか。先に自分で動かした人の地図は、動かさない */
+  const shouldMoveRef = useRef(!focusShrineId);
+  const centerRef = useRef<UserLocation | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const isWide = useMediaQuery('(min-width: 900px)');
 
   const { visits, bookmarks } = game.state;
@@ -71,12 +85,14 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
     [allShrines, filter, tied, marked]
   );
 
+  const target = useMemo(() => {
+    const great = focusShrineId ? findGreatShrine(focusShrineId) : undefined;
+    const ids = great ? [great.id, ...great.branches] : [focusShrineId];
+    return ids.map(id => allShrines.find(shrine => shrine.id === id)).find(Boolean) ?? null;
+  }, [focusShrineId, allShrines]);
   const isFocusedRef = useRef(false);
   useEffect(() => {
     if (isFocusedRef.current) return;
-    const great = focusShrineId ? findGreatShrine(focusShrineId) : undefined;
-    const ids = great ? [great.id, ...great.branches] : [focusShrineId];
-    const target = ids.map(id => allShrines.find(shrine => shrine.id === id)).find(Boolean);
     if (target) {
       isFocusedRef.current = true;
       setSelected(target);
@@ -90,12 +106,21 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
           : 'この神社は、いまの地図にありません。参拝帳の記録は残っています'
       );
     }
-  }, [focusShrineId, allShrines, listStatus, bookmarks, toggleBookmark]);
+  }, [focusShrineId, target, listStatus, bookmarks, toggleBookmark]);
 
   const visitedIds = useMemo(
     () => new Set(game.state.visits.map(visit => visit.shrineId)),
     [game.state.visits]
   );
+
+  /** 近い神社の入る範囲。国外など、近くに1社も無ければ null */
+  const nearbyArea = useMemo(() => userLocation && getNearbyArea(userLocation, allShrines), [userLocation, allShrines]);
+  const origin = nearbyArea ? userLocation : null;
+
+  const { ujigami } = game.state;
+  const home = useMemo(() => findHomeShrine(visits, ujigami, allShrines), [visits, ujigami, allShrines]);
+  /** 今いる場所が分からないあいだは、この社のまわりを並べる */
+  const around = !origin && !query && !filter ? home : null;
 
   const searchable = useMemo(
     () =>
@@ -112,12 +137,36 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
     const matched = query
       ? searchable.filter(item => item.text.includes(query)).map(item => item.shrine)
       : shrines;
-    if (!userLocation) return matched.slice(0, length).map(shrine => ({ shrine, distance: null }));
+    const from = origin ?? around?.location;
+    if (!from) return matched.slice(0, length).map(shrine => ({ shrine, distance: null }));
     return matched
-      .map(shrine => ({ shrine, distance: getDistance(userLocation, shrine.location) }))
+      .map(shrine => ({ shrine, distance: getDistance(from, shrine.location) }))
       .sort((a, b) => a.distance - b.distance)
-      .slice(0, length);
-  }, [query, searchable, shrines, userLocation, filter]);
+      .slice(0, length)
+      .map(({ shrine, distance }) => ({ shrine, distance: origin ? distance : null }));
+  }, [query, searchable, shrines, origin, around, filter]);
+
+  // 位置が分かったら、近くの神社が入るように寄せる
+  useEffect(() => {
+    if (!userLocation || !allShrines.length) return;
+    if (!nearbyArea) {
+      setMessage('近くに神社が見つかりませんでした。名前や地名で探せます');
+      return;
+    }
+    const isSame = centerRef.current !== null && getDistance(centerRef.current, userLocation) < SAME_PLACE;
+    const shouldMove = shouldMoveRef.current && !isSame;
+    if (shouldMove) centerRef.current = userLocation;
+    setView(current => (shouldMove || !current ? nearbyArea : current));
+  }, [userLocation, nearbyArea, allShrines]);
+
+  // それまでは、選んだ社か、縁のある社のまわりを出す。どちらも無ければ、位置が分かるのを待つ
+  const anchor = selected ?? target ?? home;
+  useEffect(() => {
+    if (listStatus === 'loading') return;
+    const area = anchor && getNearbyArea(anchor.location, allShrines);
+    if (area) setView(current => current ?? area);
+    else if (!isLocating || listStatus === 'error') setView(current => current ?? 'japan');
+  }, [listStatus, anchor, allShrines, isLocating]);
 
   const { containerRef, status: mapStatus } = useShrineMap(
     shrines,
@@ -125,25 +174,34 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
     selected,
     setSelected,
     userLocation,
-    isWide ? { bottom: 0, left: 420 } : { bottom: 330, left: 0 }
+    view,
+    panelRef,
+    isWide
   );
 
-  const locate = useCallback(async () => {
-    setIsLocating(true);
-    setMessage(null);
-    try {
-      const location = await requestLocation();
-      setUserLocation(location);
-      setIsLost(false);
-      return location;
-    } catch (error) {
-      setMessage((error as Error).message);
-      setIsLost(true);
-      return null;
-    } finally {
-      setIsLocating(false);
-    }
+  const keepLocation = useCallback((location: UserLocation) => {
+    lastLocation = { location, at: Date.now() };
+    setUserLocation(location);
+    setIsLost(false);
   }, []);
+
+  useEffect(() => {
+    let isGone = false;
+    locateQuietly(!focusShrineId).then(location => {
+      if (isGone) return;
+      if (location) keepLocation(location);
+      setIsLocating(false);
+    });
+    return () => {
+      isGone = true;
+    };
+    // 開いたときに1度だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const holdMap = () => {
+    shouldMoveRef.current = false;
+  };
 
   // 検索の途中は、キーボードに結果が隠れないよう一覧を上まで広げる。選ぶか確定するまで畳まない
   const handleSearchKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -157,7 +215,19 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
   const handleLocate = async () => {
     setSelected(null);
     setIsSearching(false);
-    await locate();
+    shouldMoveRef.current = true;
+    centerRef.current = null;
+    if (isLocating) return;
+    setIsLocating(true);
+    setMessage(null);
+    try {
+      keepLocation(await locateNow());
+    } catch (error) {
+      setMessage((error as Error).message);
+      setIsLost(true);
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const filters: Array<{ id: Filter; label: string }> = [
@@ -173,7 +243,17 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
 
   return (
     <div className="explore">
-      <div ref={containerRef} className="explore-map" aria-label="神社の地図" onPointerDown={() => setIsSearching(false)} />
+      <div
+        ref={containerRef}
+        className="explore-map"
+        aria-label="神社の地図"
+        onPointerDown={() => {
+          holdMap();
+          setIsSearching(false);
+        }}
+        onWheel={holdMap}
+        onKeyDown={holdMap}
+      />
 
       {mapStatus === 'loading' && (
         <p className="explore-map-loading" role="status">
@@ -182,7 +262,7 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
         </p>
       )}
 
-      <div className={`explore-panel ${isSearching && !selected ? 'searching' : ''} ${listStatus === 'loading' && !selected ? 'loading' : ''}`}>
+      <div ref={panelRef} className={`explore-panel ${isSearching && !selected ? 'searching' : ''} ${listStatus === 'loading' && !selected ? 'loading' : ''}`}>
         {selected ? (
           <ShrineDetail
             key={selected.id}
@@ -207,7 +287,10 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
                 placeholder="神社の名前や地名"
                 aria-label="神社を検索"
                 enterKeyHint="search"
-                onFocus={() => setIsSearching(true)}
+                onFocus={() => {
+                  holdMap();
+                  setIsSearching(true);
+                }}
                 onKeyDown={handleSearchKey}
                 value={searchQuery}
                 onChange={event => setSearchQuery(event.target.value)}
@@ -221,7 +304,10 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
             </div>
             <div className="explore-filters" role="group" aria-label="絞り込み">
               {filters.map(({ id, label }) => (
-                <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(filter === id ? null : id)}>
+                <button key={id} type="button" aria-pressed={filter === id} onClick={() => {
+                    holdMap();
+                    setFilter(filter === id ? null : id);
+                  }}>
                   {label}
                 </button>
               ))}
@@ -258,37 +344,41 @@ const Explore: React.FC<ExploreProps> = ({ game, focusShrineId, onArrived, onRet
             ) : listStatus === 'loading' ? (
               <p className="explore-empty" role="status">神社の一覧を読み込んでいます…</p>
             ) : (
-              <ul className="explore-list" onTouchMove={closeKeyboard}>
-                {results.map(({ shrine, distance }) => {
-                  const great = findGreatShrine(shrine.id);
-                  const goen = findGoen(shrine.name);
-                  return (
-                    <li key={shrine.id}>
-                      <button
-                        type="button"
-                        className={great ? 'great' : ''}
-                        onClick={() => {
-                          setIsSearching(false);
-                          setSelected(shrine);
-                        }}
-                      >
-                        {great && <PartThumb id={toYashiroId(great)} size={56} />}
-                        <span className="explore-name">
-                          {shrine.name}
-                          {visitedIds.has(shrine.id) && <em>参拝済み</em>}
-                        </span>
-                        <span className="explore-address">
-                          {[goen && goen.id !== 'local' && goen.name, shrine.location.address].filter(Boolean).join(' ・ ')}
-                        </span>
-                        {distance !== null && <b>{formatDistance(distance)}</b>}
-                      </button>
-                    </li>
-                  );
-                })}
-                {results.length === 0 && (
-                  <li className="explore-none">「{searchQuery}」は見つかりませんでした。別の書き方や、地名でも探せます</li>
-                )}
-              </ul>
+              <>
+                {around && <p className="explore-around">「{around.name}」のまわりの神社</p>}
+                <ul className="explore-list" onTouchMove={closeKeyboard}>
+                  {results.map(({ shrine, distance }) => {
+                    const great = findGreatShrine(shrine.id);
+                    const goen = findGoen(shrine.name);
+                    return (
+                      <li key={shrine.id}>
+                        <button
+                          type="button"
+                          className={great ? 'great' : ''}
+                          onClick={() => {
+                            holdMap();
+                            setIsSearching(false);
+                            setSelected(shrine);
+                          }}
+                        >
+                          {great && <PartThumb id={toYashiroId(great)} size={56} />}
+                          <span className="explore-name">
+                            {shrine.name}
+                            {visitedIds.has(shrine.id) && <em>参拝済み</em>}
+                          </span>
+                          <span className="explore-address">
+                            {[goen && goen.id !== 'local' && goen.name, shrine.location.address].filter(Boolean).join(' ・ ')}
+                          </span>
+                          {distance !== null && <b>{formatDistance(distance)}</b>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {results.length === 0 && (
+                    <li className="explore-none">「{searchQuery}」は見つかりませんでした。別の書き方や、地名でも探せます</li>
+                  )}
+                </ul>
+              </>
             )}
           </>
         )}

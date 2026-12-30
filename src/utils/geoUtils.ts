@@ -56,6 +56,8 @@ export const readArrival = (location: UserLocation, shrine: { lat: number; lng: 
 });
 
 const OPTIONS = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
+/** 近くを探すときは、少し前の位置でも足りるので、早く返るほうを選ぶ */
+const NEARBY_OPTIONS = { enableHighAccuracy: true, timeout: 10000, maximumAge: 5 * 60 * 1000 };
 const NOT_FOUND = '現在地を取得できませんでした。空の見える場所でもう一度お試しください';
 
 /** 端末の機能が返す、失敗の理由の番号 */
@@ -65,9 +67,9 @@ const NATIVE_ERRORS: Record<string, string> = {
   'OS-PLUG-GLOC-0009': '端末の位置情報がオフになっています。設定でオンにすると使えます'
 };
 
-const requestNativeLocation = async (): Promise<UserLocation> => {
+const requestNativeLocation = async (options: PositionOptions): Promise<UserLocation> => {
   try {
-    const { coords } = await Geolocation.getCurrentPosition(OPTIONS);
+    const { coords } = await Geolocation.getCurrentPosition(options);
     return { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy };
   } catch (error) {
     throw new Error(NATIVE_ERRORS[(error as { code?: string }).code ?? ''] ?? NOT_FOUND);
@@ -75,8 +77,8 @@ const requestNativeLocation = async (): Promise<UserLocation> => {
 };
 
 /** 今の位置を1度だけ調べる。失敗の理由は、そのまま画面に出せる文で返す */
-export const requestLocation = (): Promise<UserLocation> => {
-  if (isNative()) return requestNativeLocation();
+export const requestLocation = (options: PositionOptions = OPTIONS): Promise<UserLocation> => {
+  if (isNative()) return requestNativeLocation(options);
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error('この端末では現在地を使えません'));
@@ -93,7 +95,49 @@ export const requestLocation = (): Promise<UserLocation> => {
               : NOT_FOUND
           )
         ),
-      OPTIONS
+      options
     );
   });
 };
+
+/** おおよその位置だけの許可は coarse。1度でも断られていたら denied */
+type Permission = 'granted' | 'coarse' | 'prompt' | 'denied';
+
+const toPermission = ({ location, coarseLocation }: { location: string; coarseLocation: string }): Permission => {
+  if (location === 'granted') return 'granted';
+  if (coarseLocation === 'granted') return 'coarse';
+  return location === 'prompt' ? 'prompt' : 'denied';
+};
+
+/** 端末の位置情報がオフのときは、確かめるだけで失敗が返る */
+const readPermission = async (): Promise<Permission> => {
+  try {
+    if (isNative()) return toPermission(await Geolocation.checkPermissions());
+    return (await navigator.permissions.query({ name: 'geolocation' })).state;
+  } catch {
+    return 'denied';
+  }
+};
+
+/**
+ * 地図を開いたときに、今の位置を静かに調べる。分からなければ null。
+ * まだ聞いていなければ許可を求めるが、1度断った人には、もう自分からは聞かない
+ */
+export const locateQuietly = async (canAsk: boolean): Promise<UserLocation | null> => {
+  let permission = await readPermission();
+  if (permission === 'prompt' && !canAsk) return null;
+  try {
+    if (permission === 'prompt' && isNative()) {
+      permission = toPermission(await Geolocation.requestPermissions({ permissions: ['location'] }));
+    }
+    if (permission === 'denied') return null;
+    // おおよその位置だけを許した人に精密な位置を求めると、開くたびに許可の画面が出てしまう
+    return await requestLocation({ ...NEARBY_OPTIONS, enableHighAccuracy: permission !== 'coarse' });
+  } catch {
+    return null;
+  }
+};
+
+/** 「近くの神社」を押したとき。断られたら、理由を返す */
+export const locateNow = async (): Promise<UserLocation> =>
+  requestLocation({ ...OPTIONS, enableHighAccuracy: (await readPermission()) !== 'coarse' });

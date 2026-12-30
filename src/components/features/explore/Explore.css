@@ -172,6 +172,12 @@
   background: var(--surface);
 }
 
+.explore-around {
+  padding: 6px 20px 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .explore-notice,
 .explore-empty {
   padding: 8px 20px;
