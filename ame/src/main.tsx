@@ -2,4 +2,6 @@ import { createRoot } from 'react-dom/client';
 import { App } from './view/App';
 import './style.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+// 看板や提灯の字は絵として描くので、書体が届くのを少しだけ待つ
+const ready = document.fonts.load("700 40px 'Shippori Mincho'", '生飴細工祭御神燈射的金魚').catch(() => undefined);
+void Promise.race([ready, new Promise((r) => setTimeout(r, 2000))]).then(() => createRoot(document.getElementById('root')!).render(<App />));

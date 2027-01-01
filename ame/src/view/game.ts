@@ -42,7 +42,7 @@ export class Game {
   guests: Alive[] = [];
 
   /* ---- 手を動かす ---- */
-  private show() { this.dirty = false; geometryOf(skinOf(this.candy, this.grip ? this.rough : 0.055), this.mesh.geometry); for (const e of this.eyes) e.root.removeFromParent(); this.eyes = this.candy.eyes.map((e) => { const k = new Eye(v3(e.p), v3(e.n), e.on < 0 ? 0.27 : 0.2); this.holder.add(k.root); return k; }); this.stick.position.y = -3.2 - bodyOf(this.candy) * 0.5; }
+  private show() { this.dirty = false; const t0 = performance.now(); geometryOf(skinOf(this.candy, this.grip ? this.rough : 0.055), this.mesh.geometry); /* 引いている間は指に遅れないことを優先し、かかった時間を見て網の細かさを変える。録画では変えない */ if (this.grip && !this.busy) { const ms = performance.now() - t0; this.rough = clamp(this.rough * (ms > 11 ? 1.06 : ms < 6 ? 0.98 : 1), 0.08, 0.14); } for (const e of this.eyes) e.root.removeFromParent(); this.eyes = this.candy.eyes.map((e) => { const k = new Eye(v3(e.p), v3(e.n), e.on < 0 ? 0.27 : 0.2); this.holder.add(k.root); return k; }); this.stick.position.y = -3.2 - bodyOf(this.candy) * 0.5; }
   redraw() { this.dirty = true; }
   local(p: V3): V3 { return arr(this.holder.worldToLocal(v3(p))); }
   aim(x: number, y: number) { this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera); const h = this.stage === 'craft' ? this.ray.intersectObject(this.mesh, false)[0] : undefined; return h ? { p: arr(this.holder.worldToLocal(h.point.clone())), n: arr(h.normal ?? h.face!.normal), world: h.point } : null; }
