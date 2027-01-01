@@ -89,7 +89,7 @@ describe('先代の掛け', () => {
     const was = costOf(s, 'gold'), t = run(s, { c: 'pay' }, { c: 'pay' }, { c: 'pay' }); expect(t.debt).toHaveLength(0); expect(costOf(t, 'gold')).toBeLessThan(was); fails(t, { c: 'pay' });
   });
   it('足りなければ質に入れられ、あとで一割増しで請け出せる', () => {
-    let s = night(1700); s.upgrades = ['andon']; s = run(s, { c: 'pawn', upgrade: 'andon' }); expect(s.yen).toBe(1700 + loanOn('andon')); expect(s.upgrades).toEqual([]); fails(s, { c: 'upgrade', id: 'andon' });
+    const short = DEBTS[0]!.yen - loanOn('andon'); let s = night(short); s.upgrades = ['andon']; fails(s, { c: 'pay' }); s = run(s, { c: 'pawn', upgrade: 'andon' }); expect(s.yen).toBe(DEBTS[0]!.yen); expect(s.upgrades).toEqual([]); fails(s, { c: 'upgrade', id: 'andon' });
     s = run(s, { c: 'pay' }); s.yen = 20000; const p = s.pawned[0]!; expect(redeemOf(s, p.loan)).toBeGreaterThan(p.loan); s = run(s, { c: 'redeem', id: p.id }); expect(s.upgrades).toEqual(['andon']); expect(s.pawned).toEqual([]); expect(loanOn('andon')).toBeLessThan(UPGRADES.andon.price);
   });
   it('待ってもらえば、評判が落ちて次に乗る。黙って灯りを消しても、店はつぶれない', () => {

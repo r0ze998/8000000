@@ -21,7 +21,7 @@ const WEIGHT: Record<StepId, Craft> = {
   toku: { clean: 0.4, precise: 0.3, patina: 0.3 }, hagi: { clean: 0.2, precise: 0.4, patina: 0.6 }, katame: { clean: 0, precise: 0.3, patina: 0.5 }, tome: { clean: 0, precise: 0.5, patina: 0.2 }, koku: { clean: 0.2, precise: 0.5, patina: 0.2 }, care: { clean: 0.3, precise: 0.3, patina: 0.3 },
 };
 /** 名工の目は、S を94点から、A を82点からしか認めない */
-const STRICT: Record<Grade, number> = { S: 4, A: 5, B: 0, C: 0 };
+export const STRICT: Record<Grade, number> = { S: 4, A: 5, B: 0, C: 0 };
 export const gradeOf = (total: number, hand: Level = 'usual'): Grade => GRADE_AT.find(([g, at]) => total >= at + (hand === 'hard' ? STRICT[g] : 0))![0];
 /** 出来の値打ち。S の中でも差が付く */
 export const worthOf = (g: Grade, total: number) => GRADE_VALUE[g] + (g === 'S' ? Math.max(0, total - 90) * FINE : 0);

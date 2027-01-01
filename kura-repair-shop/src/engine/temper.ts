@@ -41,7 +41,7 @@ export const RUNGS = 4;
 /** どの段まで呑むか。来たときに決まっていて、粘っても動かない。人柄と懐で見当は付くが、言い切れはしない（百人のうち何人か） */
 const LIMIT: readonly (readonly number[])[] = [[55, 27, 12, 5, 1], [40, 27, 18, 11, 4], [27, 23, 20, 17, 13], [15, 15, 20, 25, 25], [7, 10, 18, 27, 38]];
 /** あと何段残っているかで、しぐさの出やすさが変わる（手を離さない・勘定する・戸口を見る）。親しい人ほど、顔に出る */
-const TELL: readonly (readonly number[])[] = [[4, 26, 70], [15, 65, 20], [60, 36, 4], [82, 17, 1]];
+const TELL: readonly (readonly number[])[] = [[3, 20, 77], [12, 70, 18], [64, 33, 3], [86, 13, 1]];
 const TELL_NEAR: readonly (readonly number[])[] = [[1, 11, 88], [7, 84, 9], [76, 22, 2], [93, 7, 0]];
 const WAYS: readonly Manner[] = ['hold', 'count', 'door'];
 /** 気心の知れた客か */

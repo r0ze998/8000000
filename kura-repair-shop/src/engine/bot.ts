@@ -1,7 +1,7 @@
 /** 自動の店主。釣り合いの確認とテストに使う。出来の数字は、手の丁寧さに応じて直接決める。賭けどころごとに、方針を変えられる */
 import { FINISHES, FRAIL, FORMS, HEIR, heirAsks, isHeir, ORIGIN_RATE, bidRate, READS, ROWS, TIERS, UPGRADES, VOWS, apply, canRush, canTag, caseOf, costOf, createGame, daysToDry, dueTonight, eyedBy, feeOf, finishValue, gather, handsOf, itemOf, kindOf, kuraReady, loanOn, nowOf, onShelf, owedOf, proofOf, redeemOf, nerveOf, rungPrice, SAYS, shelfSize, stirOf, wantsBright, willOf, workable, worthOf, type Command, type Visit, type Craft, type FinishId, type GameState, type Grace, type Item, type Kind, type Offer, type Order, type Origin, type Temper, type Tier, type UpgradeId, type Vow, type Way } from './index';
 import { int, type HasRng } from './rng';
-import { RARE_RATE } from './score';
+import { RARE_RATE, STRICT } from './score';
 
 export type Hand = 'careful' | 'plain' | 'rough' | 'idle';
 /** 賭けどころごとの方針。smart は、そのつど見えている手がかりから選ぶ */
@@ -25,6 +25,8 @@ const STAKE: readonly Tier[] = ['fair', 'bold', 'collector'];
 export function playRun(seed: number, how: Hand | Plan): { state: GameState; commands: Command[]; log: { grade: Record<string, number>; vows: Record<Vow, number>; kept: number; deals: number; won: number; late: number; pawn: number; heir: string; clear: number } } {
   const p: Plan = typeof how === 'object' ? how : how === 'idle' ? PLANS.rough : PLANS[how], idle = how === 'idle', wise = p.read >= 1;
   let s = createGame(seed, p.temper);
+  /** S と A に届く線。名工の構えでは高くなる */
+  const S_AT = 90 + (p.temper?.hand === 'hard' ? STRICT.S : 0), A_AT = 77 + (p.temper?.hand === 'hard' ? STRICT.A : 0);
   const commands: Command[] = [], r: HasRng = { rng: seed * 7 + 3 }, log = { grade: { S: 0, A: 0, B: 0, C: 0 } as Record<string, number>, vows: { safe: 0, usual: 0, neat: 0, vow: 0 }, kept: 0, deals: 0, won: 0, late: 0, pawn: 0, heir: 'none', clear: 0 };
   const send = (c: Command) => { const o = apply(s, c); if (!o.error) { s = o.state; commands.push(c); for (const e of o.events) { if (e.t === 'finished') { const i = itemOf(s, e.item); if (i && !i.home) log.grade[i.result!.grade]!++; } } } return !o.error; };
   const cap = (n: number) => Math.max(0, Math.min(100, n)), sees = () => int(r, 0, 99) < p.read * 100;
@@ -57,11 +59,11 @@ export function playRun(seed: number, how: Hand | Plan): { state: GameState; com
   };
   /** 乾きに要る日数。二度目は、半ば乾いた所から始まる */
   const wait = (i: Item) => { const a = daysToDry({ form: i.form, dry: 0 }, s.day); return kindOf(i.form) === 'ceramic' ? a + daysToDry({ form: i.form, dry: 1 }, s.day + a) : a; };
-  const vowOf = (o: Order, i: Item): Vow => { if (p.vow !== 'smart') return p.vow; const t = hope(i, !!o.story), pS = odds(t, 90, 1.6), pA = odds(t, 77, 1.6) - pS, pB = Math.max(0, 1 - pS - pA), ev = (v: Vow) => pS * feeOf({ fee: 1000, vow: v }, 'S', 0, Math.max(90, t)) + pA * feeOf({ fee: 1000, vow: v }, 'A') + pB * feeOf({ fee: 1000, vow: v }, t < 60 ? 'C' : 'B'); const fame = (v: Vow) => 12 * (pS * VOWS[v].rep.S + pA * VOWS[v].rep.A + pB * VOWS[v].rep[t < 60 ? 'C' : 'B']); return SAYS.reduce((a, v) => (ev(v) + fame(v) > ev(a) + fame(a) ? v : a)); };
+  const vowOf = (o: Order, i: Item): Vow => { if (p.vow !== 'smart') return p.vow; const t = hope(i, !!o.story), pS = odds(t, S_AT, 1.6), pA = odds(t, A_AT, 1.6) - pS, pB = Math.max(0, 1 - pS - pA), ev = (v: Vow) => pS * feeOf({ fee: 1000, vow: v }, 'S', 0, Math.max(90, t)) + pA * feeOf({ fee: 1000, vow: v }, 'A') + pB * feeOf({ fee: 1000, vow: v }, t < 60 ? 'C' : 'B'); const fame = (v: Vow) => 12 * (pS * VOWS[v].rep.S + pA * VOWS[v].rep.A + pB * VOWS[v].rep[t < 60 ? 'C' : 'B']); return SAYS.reduce((a, v) => (ev(v) + fame(v) > ev(a) + fame(a) ? v : a)); };
   const pickFinish = (i: Item, o: Order | undefined, best: Way | null): FinishId => {
     const all = FINISHES[kindOf(i.form)], free = all.find((f) => !costOf(s, f))!; let w: FinishId = free;
     if (best && best !== 'leave' && sees()) w = best; else if (o) w = sees() ? o.want : all[int(r, 0, all.length - 1)]!; else if (p.finish === 'suits') w = FORMS[i.form].suits; else if (p.finish !== 'smart') w = all.includes(p.finish) ? p.finish : FORMS[i.form].suits;
-    else { const gain = (f: FinishId) => { const t = hope(i, false) - (f === FORMS[i.form].suits ? 0 : 3.5), pS = odds(t, 90, 1.6), pA = odds(t, 77, 1.6) - pS; return FORMS[i.form].value * (f === 'tomo' ? 1.07 : 1) * (i.truth.origin === 'true' ? 1 : f === 'yobi' ? 0.7 : 0.45) * (pS * worthOf('S', t) * finishValue(f, 'S') + pA * worthOf('A', t) * finishValue(f, 'A') + (1 - pS - pA) * worthOf('B', t) * finishValue(f, 'B')) - costOf(s, f); }; w = all.reduce((a, f) => (gain(f) > gain(a) ? f : a)); }
+    else { const gain = (f: FinishId) => { const t = hope(i, false) - (f === FORMS[i.form].suits ? 0 : 3.5), pS = odds(t, S_AT, 1.6), pA = odds(t, A_AT, 1.6) - pS; return FORMS[i.form].value * (f === 'tomo' ? 1.07 : 1) * (i.truth.origin === 'true' ? 1 : f === 'yobi' ? 0.7 : 0.45) * (pS * worthOf('S', t) * finishValue(f, 'S') + pA * worthOf('A', t) * finishValue(f, 'A') + (1 - pS - pA) * worthOf('B', t) * finishValue(f, 'B')) - costOf(s, f); }; w = all.reduce((a, f) => (gain(f) > gain(a) ? f : a)); }
     return costOf(s, w) <= s.yen ? w : free;
   };
   const retag = () => {
@@ -95,12 +97,14 @@ export function playRun(seed: number, how: Hand | Plan): { state: GameState; com
     if (d && dueTonight(s)) { if (p.debt !== 'wait') { for (let n = 0; n < 6 && s.yen < owedOf(s, d); n++) { const lack = owedOf(s, d) - s.yen, u = [...s.upgrades].sort((a, b) => loanOn(a) - loanOn(b)), x = u.find((k) => loanOn(k) >= lack) ?? u.at(-1); if (x) { log.pawn++; send({ c: 'pawn', upgrade: x }); } else if (s.vault[0]) { log.pawn++; send({ c: 'pawn', piece: s.vault[0].id }); } else break; } send({ c: 'pay' }); } if (s.debt[0] === d) { log.late++; send({ c: 'wait' }); } }
     else if (d && p.debt === 'early' && s.yen > owedOf(s, d) + 9000) send({ c: 'pay' });
     for (const x of [...s.pawned]) if (s.yen > redeemOf(s, x.loan) + 4000) send({ c: 'redeem', id: x.id });
-    const u = (Array.isArray(p.up) ? p.up as UpgradeId[] : WISH).find((k) => !s.upgrades.includes(k) && !s.pawned.some((q) => q.upgrade === k)); if (p.up && u && s.day < 8 && s.yen - spare() > UPGRADES[u].price + 7000) send({ c: 'upgrade', id: u });
+    const u = (Array.isArray(p.up) ? p.up as UpgradeId[] : WISH).find((k) => !s.upgrades.includes(k) && !s.pawned.some((q) => q.upgrade === k)); // 次の払いの日までに入りそうな額を足しても、払いに届かなくなる買い物はしない
+    const next = s.debt[0], ahead = !next || s.yen + (next.day - s.day) * (p.skill >= 86 ? 5000 : p.skill >= 78 ? 2600 : 1200) > owedOf(s, next) + (u ? UPGRADES[u].price : 0) + 3000;
+    if (p.up && u && ahead && s.day < 8 && s.yen - spare() > UPGRADES[u].price + (WISH.indexOf(u) < 3 ? 7000 : 13000)) send({ c: 'upgrade', id: u });
   };
   for (let guard = 0; guard < 400 && !kuraReady(s); guard++) {
     if (!idle) {
       if (!log.clear && !s.debt.length) log.clear = s.day;
-      if (s.phase === 'morning' && heirAsks(s) && p.heir !== 'never') { const t = (100 - (101 - p.skill - knack.ceramic) * FRAIL.frail.bite) * 0.704 + 17.6 + (40 + 60 * p.read) * 0.12, pS = odds(t, 90, 1.6), pA = odds(t, 77, 1.6) - pS; if ((p.heir === 'always' || pS * HEIR.worth.S + pA * HEIR.worth.A + (1 - pS - pA) * HEIR.worth.B > HEIR.down + HEIR.rest + (p.skill >= 86 ? 22000 : 12000)) && send({ c: 'heir', as: 'buy' })) log.heir = 'bought'; }
+      if (s.phase === 'morning' && heirAsks(s) && p.heir !== 'never') { const t = (100 - (101 - p.skill - knack.ceramic) * FRAIL.frail.bite) * 0.704 + 17.6 + (40 + 60 * p.read) * 0.12, pS = odds(t, S_AT, 1.6), pA = odds(t, A_AT, 1.6) - pS; if ((p.heir === 'always' || pS * HEIR.worth.S + pA * HEIR.worth.A + (1 - pS - pA) * HEIR.worth.B > HEIR.down + HEIR.rest + (p.skill >= 86 ? 22000 : 12000)) && send({ c: 'heir', as: 'buy' })) log.heir = 'bought'; }
       if (s.phase === 'morning') shop();
       if (s.phase === 'noon') {
         for (const o of [...s.orders]) if (o.state === 'waiting') { const i = itemOf(s, o.item)!, w = i.worn; if (o.back !== null) send({ c: 'greet', order: o.id, as: p.read === 0 || w === 'use' || (w === 'tarnish' && !wantsBright(o.client)) ? 'leave' : 'care' }); else { const vow = vowOf(o, i), slack = o.due - 1 - s.day - wait(i); log.vows[vow]++; send({ c: 'answer', order: o.id, yes: true, vow, rush: (p.rush === 'smart' ? slack >= 0 && s.hands > 0 : p.rush) && canRush(o, i.form, s.day) }); } }

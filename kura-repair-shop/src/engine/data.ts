@@ -48,7 +48,7 @@ export const FINISH_COST: Record<FinishId, number> = { gold: 700, silver: 250, r
 /** 売るときの値打ち。金は上がり、跡を隠した品は打ち明けて売るぶん下がる */
 export const FINISH_VALUE: Record<FinishId, number> = { gold: 1.05, silver: 1, red: 0.94, tomo: 0.88, yobi: 0.85, bone: 1, ebony: 1, vermilion: 1, tannin: 1, oil: 1, leaf: 1, toned: 1, scar: 1 };
 /** 仕上げは賭け金でもある。金は良い継ぎも悪い継ぎも目立たせ、朱や共直しは、しくじりを静かに収める */
-const SWING: Partial<Record<FinishId, Record<Grade, number>>> = { gold: { S: 1.24, A: 1, B: 0.76, C: 0.55 }, red: { S: 0.96, A: 1.02, B: 1.2, C: 1.4 }, tomo: { S: 0.96, A: 1.08, B: 1.24, C: 1.4 } };
+const SWING: Partial<Record<FinishId, Record<Grade, number>>> = { gold: { S: 1.24, A: 0.98, B: 0.7, C: 0.5 }, red: { S: 0.96, A: 1.02, B: 1.2, C: 1.4 }, tomo: { S: 0.96, A: 1.08, B: 1.24, C: 1.4 } };
 export const finishValue = (f: FinishId, g: Grade) => FINISH_VALUE[f] * (SWING[f]?.[g] ?? 1);
 /** その直し方が手放すもの。選ぶ前に見せる */
 export const FINISH_GIVES: Record<FinishId, L> = {
@@ -156,7 +156,7 @@ export const GRADE_FEE: Record<Grade, number> = { S: 1.1, A: 1, B: 0.72, C: 0.4 
 export const GRADE_REP: Record<Grade, number> = { S: 6, A: 4, B: 1, C: -5 };
 /** 見積もりの言い方。請け合うほど、最上の出来に大きく払われ、届かなければ失う */
 export const VOWS: Record<Vow, { label: L; note: L; fee: Record<Grade, number>; rep: Record<Grade, number> }> = {
-  safe: { label: l('堅く見積もる', 'Promise little'), note: l('出来に左右されにくい。大きくは貰えない', 'The fee barely moves with the work. It never grows large'), fee: { S: 0.95, A: 0.95, B: 0.9, C: 0.6 }, rep: { S: 4, A: 3, B: 1, C: -2 } },
+  safe: { label: l('堅く見積もる', 'Promise little'), note: l('出来に左右されにくい。大きくは貰えない', 'The fee barely moves with the work. It never grows large'), fee: { S: 0.95, A: 0.95, B: 0.95, C: 0.75 }, rep: { S: 4, A: 3, B: 2, C: -1 } },
   usual: { label: l('いつもどおり', 'The usual terms'), note: l('出来に応じて貰う', 'Paid according to the work'), fee: GRADE_FEE, rep: GRADE_REP },
   neat: { label: l('きれいに直すと請け合う', 'Promise clean work'), note: l('A なら多めに貰う。届かなければ半分で、評判も落ちる', 'An A pays well. Anything less pays half, and your name suffers'), fee: { S: 1.25, A: 1.25, B: 0.5, C: 0.2 }, rep: { S: 6, A: 5, B: -3, C: -6 } },
   vow: { label: l('最上に直すと請け合う', 'Swear to your finest'), note: l('S なら大きく貰う。届かなければ半分以下で、評判も落ちる', 'An S pays handsomely. Anything less pays half at most, and your name suffers'), fee: { S: 1.75, A: 0.5, B: 0.4, C: 0 }, rep: { S: 9, A: -4, B: -6, C: -8 } },
@@ -180,8 +180,8 @@ export const UPGRADES: Record<UpgradeId, { name: L; note: L; price: number }> = 
   loupe: { name: l('高倍率ルーペ', 'High-power Loupe'), note: l('隠れた銘が近づくだけで光り、朝の見極めが2回増える', 'Hidden marks glint as you come near, and you can judge two more things each morning'), price: 1900 },
   gold: { name: l('24K 本金粉', '24K Gold Powder'), note: l('金の色が深まり、金仕上げの価値が2割上がる', 'Richer gold; gilded work is worth 20% more'), price: 3400 },
   shelf: { name: l('陳列棚の拡張', 'Extended Shelves'), note: l('並べられる品が3点から6点に', 'Display six pieces instead of three'), price: 2800 },
-  andon: { name: l('行灯の照明', 'Andon Lanterns'), note: l('夜なべができる。一日の修理が1回増える', 'Work by lamplight: one more repair a day'), price: 3200 },
-  furin: { name: l('ガラスの風鈴', 'Glass Wind Chime'), note: l('音に誘われ、夕方の客が1人増える', 'Its sound draws one more evening visitor'), price: 1500 },
+  andon: { name: l('行灯の照明', 'Andon Lanterns'), note: l('夜なべができる。一日の修理が1回増える', 'Work by lamplight: one more repair a day'), price: 2800 },
+  furin: { name: l('ガラスの風鈴', 'Glass Wind Chime'), note: l('音に誘われ、夕方の客が1人増える', 'Its sound draws one more evening visitor'), price: 1200 },
   furo: { name: l('漆風呂の増し棚', 'Second Shelf for the Curing Cupboard'), note: l('一度に乾かせる漆の品が、3点から6点に', 'Cure six lacquered pieces at once instead of three'), price: 2400 },
 };
 /** 良い金粉で、値打ちがどれだけ上がるか */

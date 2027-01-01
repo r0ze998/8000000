@@ -7,7 +7,7 @@ const l = (ja: string, en: string): L => ({ ja, en });
 export const DEBTS: readonly Debt[] = [{ day: 3, yen: 3500 }, { day: 7, yen: 12000 }, { day: 10, yen: 18000 }];
 export const LENDER = l('材料屋の伊勢仙', 'Isesen, the materials merchant');
 /** 帳場の厳しさ。払いの率・待ってもらうときの上乗せ・請け出しの率 */
-export const TILL: Record<Level, { rate: number; late: number; redeem: number }> = { easy: { rate: 0.6, late: 1, redeem: 1.1 }, usual: { rate: 1, late: 1.15, redeem: 1.1 }, hard: { rate: 1.3, late: 1.15, redeem: 1.2 } };
+export const TILL: Record<Level, { rate: number; late: number; redeem: number }> = { easy: { rate: 0.6, late: 1, redeem: 1.1 }, usual: { rate: 1, late: 1.15, redeem: 1.1 }, hard: { rate: 1.25, late: 1.15, redeem: 1.2 } };
 export const LATE_REP = 6;
 /** 期日より早く払えば、少し引いてくれる */
 export const EARLY = 0.94;
