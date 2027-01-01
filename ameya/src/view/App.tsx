@@ -1,7 +1,6 @@
 /** 枠。舞台を一つ動かし、その上に画面を重ねる */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { purseOf } from '../core/shop';
-import { LETTER, SKY } from '../core/words';
+import { dateOf, dayOf, titleOf } from '../core/calendar';
 import { CraftHud } from './CraftHud';
 import { Due, ShopHud } from './ShopHud';
 import { Icon, Sheet, yen } from './bits';
@@ -12,7 +11,7 @@ import { store } from './store';
 import { World } from './world';
 
 declare global { interface Window { __a?: { w: World; stage: Stage; store: typeof store; ms: number[] } } }
-function Title({ open }: { open: () => void }) { const had = store.saved; return <div className="title"><div><h1>路地の飴屋</h1><p>切ると、自分の柄が出る。</p></div><div className="row">{had && <button className="go" data-go="resume" onClick={() => { wake(); store.resume(); }}>つづきから<small>{LETTER[had.state.day - 1]!.title}　{yen(had.state.cash)}</small></button>}<button className={had ? '' : 'go'} data-go="start" onClick={() => { wake(); if (had) open(); else store.begin(seedOf()); }}>はじめから</button></div><small className="era">昭和三十九年、春の京都</small></div>; }
+function Title({ open }: { open: () => void }) { const had = store.saved; return <div className="title"><div><h1>路地の飴屋</h1><p>切ると、自分の柄が出る。</p></div><div className="row">{had && <button className="go" data-go="resume" onClick={() => { wake(); store.resume(); }}>つづきから<small>{titleOf(had.state.day)}　{yen(had.state.cash)}</small></button>}<button className={had ? '' : 'go'} data-go="start" onClick={() => { wake(); if (had) open(); else store.begin(seedOf()); }}>はじめから</button></div><small className="era">昭和三十九年、春の京都</small></div>; }
 const seedOf = () => Number(new URLSearchParams(location.search).get('seed')) || undefined;
 const Switch = ({ on, name, does, set, id }: { on: boolean; name: string; does: string; set: (v: boolean) => void; id: string }) => <button className="switch" role="switch" data-opt={id} aria-checked={on} onClick={() => set(!on)}><span><b>{name}</b><small>{does}</small></span><i /></button>;
 function Menu({ home, ask }: { home: () => void; ask: () => void }) {
@@ -29,6 +28,6 @@ export function App() {
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); const out = () => { if (on < 0) a.up(); }; c.addEventListener('pointerleave', out); return () => { cancelAnimationFrame(id); removeEventListener('resize', fit); c.removeEventListener('pointerdown', down); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('pointerleave', out); a.dispose(); st.dispose(); delete window.__a; };
   }, []); void low;
   const g = w?.craft; return (<main><canvas ref={ref} className="stage" />{bad && <p className="sorry">この端末では立体の絵を出せませんでした。別のブラウザでお試しください。</p>}
-    {!bad && w && !s && <Title open={() => setSure(true)} />}{w && s && <>{!g && store.sheet !== 'letter' && <header><h1>{LETTER[s.day - 1]!.title.replace('四月', '')}<small>{SKY[s.day - 1]}</small></h1><div className="money"><strong key={s.cash}>{yen(s.cash)}</strong>{s.phase === 'morning' && <Due s={s} />}</div>{purseOf(s.day) !== 0 && ['morning', 'open'].includes(s.phase) && <p className={`mood ${purseOf(s.day) > 0 ? 'loose' : 'tight'}`}>{purseOf(s.day) > 0 ? '財布がゆるい日' : '財布がかたい日'}</p>}<nav><button data-go="book" aria-label="柄帳" title="柄帳" onClick={() => store.open(store.sheet === 'book' ? 'none' : 'book')}><Icon k="book" /></button><button data-go="menu" aria-label="設定" title="設定" onClick={() => store.open(store.sheet === 'menu' ? 'none' : 'menu')}><Icon k="gear" /></button></nav></header>}{g ? <CraftHud g={g} s={s} /> : <ShopHud s={s} w={w} />}{store.sheet === 'menu' && <Menu home={() => { store.sheet = 'none'; store.s = null; store.poke(); }} ask={() => setSure(true)} />}</>}
+    {!bad && w && !s && <Title open={() => setSure(true)} />}{w && s && <>{!g && store.sheet !== 'letter' && <header><h1>{dateOf(s.day).date}<small>{dateOf(s.day).month}・{dayOf(s.day).sky}</small></h1><div className="money"><strong key={s.cash}>{yen(s.cash)}</strong>{s.phase === 'morning' && <Due s={s} />}</div>{dayOf(s.day).purse !== 0 && ['morning', 'open'].includes(s.phase) && <p className={`mood ${dayOf(s.day).purse > 0 ? 'loose' : 'tight'}`}>{dayOf(s.day).purse > 0 ? '財布がゆるい日' : '財布がかたい日'}</p>}<nav><button data-go="book" aria-label="柄帳" title="柄帳" onClick={() => store.open(store.sheet === 'book' ? 'none' : 'book')}><Icon k="book" /></button><button data-go="menu" aria-label="設定" title="設定" onClick={() => store.open(store.sheet === 'menu' ? 'none' : 'menu')}><Icon k="gear" /></button></nav></header>}{g ? <CraftHud g={g} s={s} /> : <ShopHud s={s} w={w} />}{store.sheet === 'menu' && <Menu home={() => { store.sheet = 'none'; store.s = null; store.poke(); }} ask={() => setSure(true)} />}</>}
     {sure && <Sheet title="はじめから" close={() => setSure(false)} foot={<button className="go" data-go="sure" onClick={() => { setSure(false); store.begin(seedOf()); }}>新しい店を始める</button>}><p>いまの店と柄帳は消える。残したいときは、先に設定から控えを書き出してほしい。</p></Sheet>}</main>);
 }
