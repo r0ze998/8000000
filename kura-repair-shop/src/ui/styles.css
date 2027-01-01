@@ -173,3 +173,4 @@ button.furo { border: 0; color: inherit; cursor: pointer; } button.furo:hover, b
 @media (max-aspect-ratio: 1/1) { .sheet.talk:has(.estimate, .haggle) { max-height: 72dvh !important; } }
 .tiers .stirs span { font: inherit; } .lot .row { position: sticky; bottom: -1.4rem; margin: 1.1rem -1.5rem -1.4rem; padding: .7rem 1.5rem; background: #efe6d2f5; } @media (max-width: 760px) { .lot .row { bottom: -1.1rem; margin: .8rem -1.1rem -1.1rem; padding: .6rem 1.1rem; } }
 @media (max-width: 760px) { .top { gap: .5rem; } .slip.day, .day .date { min-width: 0; } .slip.purse { flex: none; } .date small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .sheet footer .go { min-width: 0; white-space: normal; text-wrap: balance; } }
+@media (max-width: 760px) { .date small::before { display: inline-block; margin-right: .35rem; vertical-align: middle; } }
