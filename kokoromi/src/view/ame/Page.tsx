@@ -1,0 +1,26 @@
+import { useEffect, useRef } from 'react';
+import { HEAT_SEC, INKS, PIECES, SEG, STIFF, THIN, fits, neat, placeOf, thick, uneven, warp, type Wish } from '../../core/kumi';
+import { TEHON } from '../../core/tehon';
+import { Scene, yen, type PageProps } from '../App';
+import { Ame } from './ame';
+import { HUE, INKNAME } from './room';
+import { draw } from './section';
+
+const WORD: Record<Wish, [string, [string, string, string], string, string]> = {
+  sun: ['夏祭りの朝みたいな、お日さまの飴をください。', ['真ん中が黄色', 'まわりに赤か桃', '左右がそろう'], 'わあ、ほんとにお日さまだ。お祭りの子みんなに見せてくる。', 'お日さま……かな。でも、甘いからいいや。'],
+  sea: ['海を見たことのない孫に、海の飴を一つ。', ['青をたっぷり', '白い波も残す', '小さな彩りを一つ'], 'ああ、波の音がしそうや。孫に、こう持たせてやろう。', '海に見えるかは、わしの話しだいやな。'],
+  face: ['門出の子に、笑った顔の飴を持たせたいんです。', ['黒い目が二つ', '赤か桃の口や頬', '左右がそろう'], 'まあ、いい顔。これなら、つらい日にも笑えますね。', '少し泣き顔ですけど、それも思い出ですね。'],
+}, NAME = { sun: 'お日さま', sea: '海', face: '顔', hana: '花' } as const;
+const mean = (f: (p: number) => number) => Array.from({ length: PIECES }, (_, k) => f(placeOf(k))).reduce((a, b) => a + b, 0) / PIECES, keep = (g: Ame) => 1 - mean((p) => warp(g.rod, p)), size = (g: Ame) => mean((p) => uneven(g.rod, p));
+function Live({ g }: { g: Ame }) { const r = useRef<HTMLCanvasElement>(null), n = Math.round(thick(g.rod) * 400), c = Math.round(g.rod.cracks * 4), sag = Math.round(g.rod.sag[SEG >> 1]! * 60); useEffect(() => { const q = r.current?.getContext('2d'); if (q) draw(q, 120, g.design, g.rod, 0.5); }, [g, n, c, sag]); return <figure><canvas ref={r} width={120} height={120} /><figcaption>いまの断面</figcaption></figure>; }
+function Hud({ g, again, leave }: { g: Ame } & Omit<PageProps, 'seed'>) {
+  const [line, needs, good, soso] = WORD[g.wish], f = fits(g.design, g.wish);
+  if (g.phase === 'ask') return (<footer><p className="hint speech">「{line}」</p><button className="go big" data-go="build" onClick={() => g.begin()}>柄を組む</button></footer>);
+  if (g.phase === 'build') return (<><aside><div className="notes"><b>頼まれた飴</b>{needs.map((w, i) => <span key={w} className={f.ok[i] ? 'done' : ''}>{f.ok[i] ? '済　' : '　　'}{w}</span>)}</div></aside><footer><div className="inks" role="group" aria-label="飴の色">{INKS.map((k) => <button key={k} data-ink={k} aria-label={INKNAME[k]} aria-pressed={g.ink === k} style={{ background: HUE[k] }} onClick={() => { g.ink = k; g.changed(); }} />)}</div>
+    <div className="tools"><button aria-pressed={g.pair} onClick={() => { g.pair = !g.pair; g.changed(); }}>左右そろえる</button><button disabled={!g.canUndo} onClick={() => g.undo()}>一手戻す</button><button onClick={() => g.setRim(g.ink)}>外側をこの色に</button></div><div className="tools"><span className="lab">手本</span>{(['sun', 'sea', 'face', 'hana'] as const).map((k) => <button key={k} data-tehon={k} onClick={() => g.use(TEHON[k])}>{NAME[k]}</button>)}<button className="go" data-go="pull" onClick={() => g.toPull()}>巻いて伸ばす</button></div></footer></>);
+  if (g.phase === 'pull') { const c = g.rod, cold = c.heat <= STIFF, t = (1 - thick(c)) / (1 - THIN); return (<><aside className="right"><Live g={g} /></aside><footer><p className="hint">{cold ? '冷めて固まった。無理に引くと割れる。' : g.pull > 1.6 ? '速すぎる。柔らかい所だけが細くなる。' : g.pull > 0.25 && g.roll < 1.2 ? '回す手が足りない。自分の重みでつぶれる。' : g.pull > 0.3 ? 'その調子。' : '指で円を描く。縦の動きで回り、横の動きで伸びる。'}</p><div className="bars"><label>熱さ<i><b style={{ transform: `scaleX(${c.heat})`, background: cold ? '#7d9bd0' : '#ff9a3c' }} /></i></label><label>伸び<i><b style={{ transform: `scaleX(${Math.min(1, t)})` }} /></i></label><label>引く速さ<i className="zone"><b style={{ transform: `scaleX(${Math.min(1, g.pull / 2.6)})`, background: g.pull > 1.35 ? '#e8553c' : '#ffd79a' }} /></i></label></div>{cold && <button className="go" data-go="enough" onClick={() => g.enough()}>ここまでにして切る</button>}<p className="sub">およそ{HEAT_SEC}秒で冷める</p></footer></>); }
+  if (g.phase === 'chop') return (<footer>{g.cuts < PIECES ? <><p className="hint">{g.cuts ? `${g.cuts}粒` : '台をとんとん叩いて切る。押したままでも切れる。'}</p><button className="go big" data-go="chop" onClick={() => g.chop()}>とん</button></> : <><p className="hint">{keep(g) > 0.8 ? (size(g) > 0.14 ? '柄はきれいに出た。ただ、粒の大きさがばらついた。' : 'どこを切っても、同じ柄が出た。') : keep(g) > 0.5 ? '少し歪んだが、柄は残っている。' : '柄がずいぶん流れてしまった。'}</p><button className="go big" data-go="give" onClick={() => g.give()}>一粒渡す</button></>}</footer>);
+  if (g.phase === 'give') return <footer><p className="hint speech">「{g.sold.glad > 0.6 ? good : soso}」</p></footer>;
+  const e = g.sold; return (<section className="end"><h2>{e.good}粒が売り物になった</h2><p className="quote">「{e.glad > 0.6 ? good : soso}」</p><table><tbody><tr><th>頼まれた言葉</th><td>{f.ok.filter(Boolean).length} / 3</td></tr><tr><th>柄の保ち</th><td>{Math.round(keep(g) * 100)}％</td></tr><tr><th>粒の大きさのむら</th><td>{Math.round(size(g) * 100)}％</td></tr>{g.rod.cracks > 0.3 && <tr><th>ひび</th><td>入った</td></tr>}<tr><th>一粒の値</th><td>{yen(e.price)}</td></tr><tr><th>売り上げ</th><td>{yen(e.yen)}</td></tr></tbody></table><p>{keep(g) < 0.8 ? '回す手を止めずに引くと、柄はもっと保てる。' : neat(g.rod) < 0.85 ? '急がず、同じ速さで引くと、粒の大きさがそろう。' : f.rate < 1 ? '腕は確か。あとは、頼まれた言葉に柄を近づけたい。' : 'この柄は、店の定番にできそうだ。'}</p><div className="tools"><button className="go" data-go="again" onClick={again}>次のお客を迎える</button><button onClick={leave}>三つの入口へ</button></div></section>);
+}
+export default function Page({ seed, again, leave }: PageProps) { return <Scene make={(s) => new Ame(s, seed)} hud={(g) => <Hud g={g} again={again} leave={leave} />} />; }
