@@ -52,5 +52,6 @@ describe('釣り合い', () => {
   const rate = (k: keyof typeof PLANS, n = 120) => { const a = Array.from({ length: n }, (_, i) => playWeek(i + 1, PLANS[k])); return { end: a.filter((s) => s.phase === 'end').length / n, clean: a.filter((s) => s.phase === 'end' && s.grace).length / n, yen: a.reduce((x, s) => x + s.log.reduce((y, l) => y + l.yen, 0), 0) / n }; };
   it('手本の色替えだけで、九割は払い切る', () => expect(rate('dye').end).toBeGreaterThanOrEqual(0.9));
   it('自分の柄は一割から四割の得', () => { const k = rate('read').yen / rate('dye').yen; expect(k).toBeGreaterThan(1.1); expect(k).toBeLessThan(1.4); });
+  it('値を一つに決めきるより、日と柄を読むほうが得', () => { const take = (tier: 'read' | 0 | 1 | 2) => Array.from({ length: 120 }, (_, i) => playWeek(i + 1, { ...PLANS.read, tier })).reduce((a, s) => a + s.log.reduce((y, l) => y + l.yen, 0), 0), best = take('read'); for (const t of [0, 1, 2] as const) expect(take(t) / best, String(t)).toBeLessThan(0.96); });
   it('考えないと、三割から五割はつぶれる', () => { const e = 1 - rate('careless').end; expect(e).toBeGreaterThanOrEqual(0.3); expect(e).toBeLessThanOrEqual(0.5); });
 });

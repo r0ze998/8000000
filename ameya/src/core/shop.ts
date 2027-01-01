@@ -8,7 +8,7 @@ import { ASKS, DEAR, EMPTY, GLAD, HUM, LIKE, NAMES, ROUGH, SKY, TIRED, WANT, WHO
 
 export const VERSION = 1, DAYS = 7, FAIR = 7;
 /** 作った数（円） */
-export const YEN = { price: [24, 34, 46], pot: 75, start: 300, supply: 260, living: 110, rent: 1800, late: 1.1, gift: 300, scrap: 3 } as const;
+export const YEN = { price: [24, 34, 46], pot: 75, start: 300, supply: 180, living: 110, rent: 1800, late: 1.1, gift: 300, scrap: 3 } as const;
 export const PRICE_NAME = ['控えめ', 'ふつう', '強気'] as const;
 export type Tier = 0 | 1 | 2;
 export type Tool = 'shelf' | 'brazier' | 'paper';
@@ -65,9 +65,13 @@ export function callers(s: State): Caller[] {
 }
 /** 表の二つの色が違うと、足を止める人が増える */
 export function match(s: State): boolean { const [a, b] = [0, 1].map((i) => patOf(s, batchOf(s, s.shelf[i]?.batch)?.pat)); if (!a || !b) return false; const x = traitsOf(a.design), y = traitsOf(b.design); return Math.abs(x.warm - y.warm) + Math.abs(x.cool - y.cool) + Math.abs(x.sweet - y.sweet) > 0.9; }
+/** その日の財布。-1 かたい、1 ゆるい。朝の一言と見出しに出る */
+export const purseOf = (day: number): -1 | 0 | 1 => ([0, -1, 0, 1, 1, -1, 0] as const)[day - 1] ?? 0;
+/** 出たばかりの自分の柄は、珍しがられる。八袋売れるころには、ふつうの柄になる */
+export const rare = (p: Pattern) => own(p.design) > 0 && p.sold < 8;
 /** 買う見込み */
 export function odds(s: State, c: Caller, slot: number): { p: number; like: number; own: number } {
-  const x = s.shelf[slot], b = batchOf(s, x?.batch), pt = patOf(s, b?.pat); if (!x || !b || !pt || b.bags < 1) return { p: 0, like: 0, own: 0 }; const like = liking(c.kind, pt.design), o = own(pt.design), cost = [0.26 - like * 0.2, 0, -0.66 + like * 0.53][x.tier]! + FOLK[c.kind].purse * x.tier * 0.5 + (s.day === FAIR ? 0.07 : 0);
+  const x = s.shelf[slot], b = batchOf(s, x?.batch), pt = patOf(s, b?.pat); if (!x || !b || !pt || b.bags < 1) return { p: 0, like: 0, own: 0 }; const like = liking(c.kind, pt.design), o = own(pt.design), purse = purseOf(s.day), cost = [0.2 - like * 0.14 + (purse < 0 ? 0.12 : 0) + pt.tired * 0.35, purse < 0 ? -0.19 : 0, -0.68 + like * 0.42 + purse * 0.3 + (rare(pt) ? 0.24 : 0)][x.tier]! + FOLK[c.kind].purse * x.tier * 0.5 + (s.day === FAIR ? 0.07 : 0);
   const p = 0.1 + 0.72 * like * (0.35 + 0.65 * b.q) + o * 0.045 * (1 - pt.tired) + cost - pt.tired * 0.34 + (front(slot) ? 0.1 : 0) + (match(s) ? 0.07 : 0) + (c.who ? 0.12 + s.love[c.who] * 0.06 : 0) - (1 - b.q) * 0.12; return { p: clamp(p, 0.02, 0.96), like, own: o };
 }
 const pick = <T>(a: readonly T[], u: number) => a[Math.min(a.length - 1, Math.floor(u * a.length))]!;

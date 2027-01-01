@@ -1,6 +1,6 @@
 /** 店の画面。瓶や客に、じかに触れる。下には、次の一手だけを大きく置く */
 import { useEffect, useRef, useState } from 'react';
-import { DAYS, FAIR, NEED, PRICE_NAME, TOOLS, YEN, again, batchOf, billsOf, buy, callers, askOf, due, front, hand, match, openShop, owed, patOf, place, price, scrapOf, shutEarly, sleep, staple, type Pattern, type State, type Tier, type Tool } from '../core/shop';
+import { DAYS, FAIR, NEED, PRICE_NAME, TOOLS, YEN, again, batchOf, billsOf, buy, callers, askOf, due, front, hand, match, openShop, owed, patOf, place, price, rare, scrapOf, shutEarly, sleep, staple, type Pattern, type State, type Tier, type Tool } from '../core/shop';
 import { KINDS, KIND_NAME, TRAIT_NAME } from '../core/taste';
 import { TEHON, TEHON_IDS, TEHON_NAME, chance } from '../core/tehon';
 import { LETTER, SKY, WHO, hiOf } from '../core/words';
@@ -24,7 +24,7 @@ function Pots({ s }: { s: State }) {
 }
 /** 触った瓶の値と中身。舞台は見えたまま */
 function Jar({ s, i }: { s: State; i: number }) {
-  const x = s.shelf[i], b = batchOf(s, x?.batch), p = patOf(s, b?.pat), give = due(s) && b && b.bags >= NEED; return (<section className="dock" aria-label="瓶"><div className="about">{p && b ? <><b>{p.name}</b><span>{b.bags}袋</span><Fans s={s} d={p.design} />{worn(p) && <em>{worn(p)}</em>}</> : <b>空いた瓶</b>}<button className="x" data-go="shelved" aria-label="とじる" onClick={() => store.touch(-1)}><svg className="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+  const x = s.shelf[i], b = batchOf(s, x?.batch), p = patOf(s, b?.pat), give = due(s) && b && b.bags >= NEED; return (<section className="dock" aria-label="瓶"><div className="about">{p && b ? <><b>{p.name}</b><span>{b.bags}袋</span><Fans s={s} d={p.design} />{worn(p) ? <em>{worn(p)}</em> : rare(p) && <em className="rare">珍しがられている</em>}</> : <b>空いた瓶</b>}<button className="x" data-go="shelved" aria-label="とじる" onClick={() => store.touch(-1)}><svg className="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
     {x && p && <div className="tags" role="group" aria-label="値">{([0, 1, 2] as const).map((t) => <button key={t} data-tier={t} aria-pressed={x.tier === t} onClick={() => { sfx.tap(); store.set(price(s, i, t as Tier)); }}><b>{YEN.price[t]}円</b><small>{PRICE_NAME[t]}</small></button>)}</div>}
     <div className="swap" role="group" aria-label="中身を替える">{s.stock.map((q) => { const t = patOf(s, q.pat)!; return <button key={q.id} data-batch={q.id} aria-pressed={q.id === b?.id} aria-label={`${t.name} ${q.bags}袋`} onClick={() => { sfx.tap(); store.set(place(s, i, q.id)); }}><Disc d={t.design} size={50} /><small>{q.bags}袋</small></button>; })}</div>
     {give && <button className="gift" data-go="give" onClick={() => { const r = hand(s, b.id); sfx.coin(); store.note = `「${r.order.hits === 3 ? askOf(s).good : askOf(s).soso}」`; store.slot = -1; store.set(r); }}><Icon k="note" />この飴を{NEED}袋、お園さんへ<Ask3 n={askOf(s).test(p!.design).filter(Boolean).length} /></button>}{front(i) && !match(s) && s.stock.length > 1 && <p className="tip">段の上の二つは、人目につく。違う色を並べるとよい。</p>}</section>);
