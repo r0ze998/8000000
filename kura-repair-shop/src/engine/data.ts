@@ -48,7 +48,7 @@ export const FINISH_COST: Record<FinishId, number> = { gold: 700, silver: 250, r
 /** 売るときの値打ち。金は上がり、跡を隠した品は打ち明けて売るぶん下がる */
 export const FINISH_VALUE: Record<FinishId, number> = { gold: 1.05, silver: 1, red: 0.94, tomo: 0.88, yobi: 0.85, bone: 1, ebony: 1, vermilion: 1, tannin: 1, oil: 1, leaf: 1, toned: 1, scar: 1 };
 /** 仕上げは賭け金でもある。金は良い継ぎも悪い継ぎも目立たせ、朱や共直しは、しくじりを静かに収める */
-const SWING: Partial<Record<FinishId, Record<Grade, number>>> = { gold: { S: 1.24, A: 1, B: 0.76, C: 0.55 }, red: { S: 0.96, A: 1.02, B: 1.2, C: 1.4 }, tomo: { S: 0.97, A: 1.03, B: 1.18, C: 1.35 } };
+const SWING: Partial<Record<FinishId, Record<Grade, number>>> = { gold: { S: 1.24, A: 1, B: 0.76, C: 0.55 }, red: { S: 0.96, A: 1.02, B: 1.2, C: 1.4 }, tomo: { S: 0.96, A: 1.08, B: 1.24, C: 1.4 } };
 export const finishValue = (f: FinishId, g: Grade) => FINISH_VALUE[f] * (SWING[f]?.[g] ?? 1);
 /** その直し方が手放すもの。選ぶ前に見せる */
 export const FINISH_GIVES: Record<FinishId, L> = {

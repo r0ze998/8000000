@@ -59,7 +59,7 @@ export function playRun(seed: number, how: Hand | Plan): { state: GameState; com
   const pickFinish = (i: Item, o: Order | undefined, best: Way | null): FinishId => {
     const all = FINISHES[kindOf(i.form)], free = all.find((f) => !costOf(s, f))!; let w: FinishId = free;
     if (best && best !== 'leave' && sees()) w = best; else if (o) w = sees() ? o.want : all[int(r, 0, all.length - 1)]!; else if (p.finish === 'suits') w = FORMS[i.form].suits; else if (p.finish !== 'smart') w = all.includes(p.finish) ? p.finish : FORMS[i.form].suits;
-    else { const gain = (f: FinishId) => { const t = hope(i, false) - (f === FORMS[i.form].suits ? 0 : 3.5), pS = odds(t, 90, 1.6), pA = odds(t, 77, 1.6) - pS; return FORMS[i.form].value * (i.truth.origin === 'true' ? 1 : f === 'yobi' ? 0.7 : 0.45) * (pS * worthOf('S', t) * finishValue(f, 'S') + pA * worthOf('A', t) * finishValue(f, 'A') + (1 - pS - pA) * worthOf('B', t) * finishValue(f, 'B')) - costOf(s, f); }; w = all.reduce((a, f) => (gain(f) > gain(a) ? f : a)); }
+    else { const gain = (f: FinishId) => { const t = hope(i, false) - (f === FORMS[i.form].suits ? 0 : 3.5), pS = odds(t, 90, 1.6), pA = odds(t, 77, 1.6) - pS; return FORMS[i.form].value * (f === 'tomo' ? 1.07 : 1) * (i.truth.origin === 'true' ? 1 : f === 'yobi' ? 0.7 : 0.45) * (pS * worthOf('S', t) * finishValue(f, 'S') + pA * worthOf('A', t) * finishValue(f, 'A') + (1 - pS - pA) * worthOf('B', t) * finishValue(f, 'B')) - costOf(s, f); }; w = all.reduce((a, f) => (gain(f) > gain(a) ? f : a)); }
     return costOf(s, w) <= s.yen ? w : free;
   };
   const retag = () => {
