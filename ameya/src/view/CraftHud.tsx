@@ -1,7 +1,7 @@
 /** 手の仕事の画面。組む・伸ばす・切る・名付ける */
 import { useState } from 'react';
 import { INKS, PIECES, STIFF, THIN, FAT, CUT, bagsOf, goodOf, thick, uneven, warp, placeOf } from '../core/kumi';
-import { askOf, findSame, staple, type State } from '../core/shop';
+import { askOf, craftOf, findSame, staple, type State } from '../core/shop';
 import { PART_IDS, PART_NAME, TEHON, TEHON_IDS, TEHON_NAME, chance, dye, own } from '../core/tehon';
 import { HASTE } from '../core/pull';
 import { Disc, Looks, nameFor } from './bits';
@@ -35,7 +35,7 @@ function Pull({ g }: { g: Craft }) {
 function Name({ g, s }: { g: Craft; s: State }) {
   const same = findSame(s, g.design), [n, setN] = useState(0), used = s.book.map((p) => p.name), [name, setName] = useState(() => same?.name ?? nameFor(g.design, used, 0)), keep = 1 - mean((p) => warp(g.rod, p)), big = mean((p) => uneven(g.rod, p)), good = goodOf(g.rod), bags = bagsOf(g.rod);
   return (<section className="named paper"><h2>{bags}袋できた</h2><p>{good < 4 ? '柄が流れた。くず飴として、安い棚なら売れる。' : g.rod.cracks > 0.3 ? 'ひびが入った。冷めきる前に、火鉢で温めるとよい。' : keep < 0.8 ? '少しねじれたが、柄は残っている。急がず回すと、もっと保てる。' : big > 0.1 ? 'どこを切っても同じ柄。粒の大きさが少しばらついた。' : 'どこを切っても、同じ柄が出た。'}</p>
-    {same ? <p className="was"><Disc d={g.design} size={44} />柄帳の「{same.name}」。{staple(same) ? '店の定番だ。' : 'もう一度よく出来れば、定番になる。'}</p> : <label className="name">柄の名<span><input data-go="name" maxLength={12} value={name} onChange={(e) => setName(e.target.value)} /><button data-go="rename" onClick={() => { setName(nameFor(g.design, used, n + 1)); setN(n + 1); }}>別の案</button></span></label>}
+    {same ? <p className="was"><Disc d={g.design} size={44} />柄帳の「{same.name}」。{staple(same) ? '店の定番だ。' : craftOf(g.rod) < 0.8 ? 'よく出来た鍋が二度あれば、定番になる。' : same.well ? '二度よく出来た。これで店の定番になる。' : 'あと一度よく出来れば、定番になる。'}</p> : <label className="name">柄の名<span><input data-go="name" maxLength={12} value={name} onChange={(e) => setName(e.target.value)} /><button data-go="rename" onClick={() => { setName(nameFor(g.design, used, n + 1)); setN(n + 1); }}>別の案</button></span></label>}
     <button className="go big" data-go="finish" onClick={() => store.finish(g.design, g.rod, name)}>棚へ運ぶ</button></section>);
 }
 export function CraftHud({ g, s }: { g: Craft; s: State }) {
