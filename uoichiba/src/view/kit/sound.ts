@@ -1,0 +1,16 @@
+/** 音。すべてその場で合成する。最初に指が触れるまでは鳴らさない */
+let ctx: AudioContext | null = null, out: GainNode | null = null, quiet = false;
+let held = false;
+export const hush = (q: boolean) => { quiet = q; if (out) out.gain.value = q ? 0 : 0.5; };
+export function wake() { if (!ctx) { try { ctx = new AudioContext(); } catch { return; } out = ctx.createGain(); out.gain.value = quiet ? 0 : 0.5; out.connect(ctx.destination); } void ctx.resume(); }
+function tone(f: number, sec: number, g = 0.2, type: OscillatorType = 'sine', wait = 0, to = f) { if (!ctx || !out || held) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), a = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + sec); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t + sec); o.connect(a).connect(out); o.start(t); o.stop(t + sec + 0.02); }
+function hiss(sec: number, f: number, g = 0.2, q = 1, wait = 0, to = f) { if (!ctx || !out || held) return; const n = Math.ceil(ctx.sampleRate * sec), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const t = ctx.currentTime + wait, s = ctx.createBufferSource(), l = ctx.createBiquadFilter(), a = ctx.createGain(); s.buffer = b; l.type = 'bandpass'; l.Q.value = q; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(to, t + sec); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + sec); s.connect(l).connect(a).connect(out); s.start(t); }
+const all = {
+  tap: () => tone(520, 0.07, 0.08, 'triangle'), call: () => { tone(190, 0.16, 0.16, 'sawtooth', 0, 240); tone(95, 0.16, 0.1, 'square'); }, bell: () => { for (let i = 0; i < 7; i++) { tone(1480, 0.5, 0.12, 'sine', i * 0.11); tone(3120, 0.25, 0.05, 'sine', i * 0.11); } }, drop: () => tone(330, 0.2, 0.1, 'triangle', 0, 180),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, 0.13, 'triangle', i * 0.09)), lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.4, 0.1, 'triangle', i * 0.14)), coin: () => { tone(1900, 0.12, 0.09); tone(2500, 0.3, 0.09, 'sine', 0.07); },
+  slice: () => hiss(0.22, 2600, 0.14, 0.9, 0, 900), chop: () => { tone(1250, 0.05, 0.16, 'square', 0, 500); hiss(0.05, 3800, 0.22, 1.2); tone(160, 0.08, 0.2, 'sine', 0, 90); }, wet: () => hiss(0.3, 500, 0.18, 0.7, 0, 1400), crack: () => { hiss(0.08, 5200, 0.3, 0.8); tone(2100, 0.05, 0.12, 'square', 0, 900); },
+  sweep: () => hiss(0.26, 3200, 0.07, 0.6, 0, 1800), water: () => hiss(1.4, 900, 0.1, 0.6, 0, 1700), hit: () => { tone(240, 0.1, 0.24, 'triangle', 0, 120); hiss(0.04, 1800, 0.14, 1); }, lamp: () => { tone(880, 0.7, 0.07); tone(1320, 0.9, 0.05, 'sine', 0.05); }, suzu: () => { for (let i = 0; i < 9; i++) hiss(0.07, 5200 + (i % 3) * 700, 0.13, 7, i * 0.055); }, reveal: () => { hiss(0.5, 700, 0.12, 0.6, 0, 3200); [392, 587, 880].forEach((f, i) => tone(f, 0.9, 0.09, 'sine', 0.12 + i * 0.07)); },
+  fue: () => [880, 1046, 1174, 1046, 880, 784, 880].forEach((f, i) => tone(f, 0.42, 0.07, 'triangle', i * 0.3)), taiko: () => [0, 0.45, 0.68, 1.1].forEach((w) => tone(130, 0.3, 0.3, 'sine', w, 62)),
+};
+/** mute は、早送りで立ち上げ直す間だけ音を止める */
+export const sfx = { ...all, mute: (q: boolean) => { held = q; } };
