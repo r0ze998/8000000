@@ -22,7 +22,7 @@ export type Part = (typeof PART_IDS)[number];
 export const PART_NAME: Record<Part, string> = { dot: '丸', petal: '花びら', eyes: '目', wave: '波', leaf: '葉', ring: '輪', band: '帯', star: '星' };
 const IN: Record<Part, (x: number, y: number, cx: number, cy: number) => boolean> = {
   dot: (x, y) => Math.hypot(x, y) < 0.2,
-  petal: (x, y, cx, cy) => { const l = Math.hypot(cx, cy) || 1, u = l < 0.1 ? 0 : cx / l, v = l < 0.1 ? 1 : cy / l; return ((x * u + y * v) / 0.34) ** 2 + ((x * v - y * u) / 0.19) ** 2 < 1; },
+  petal: (x, y, cx, cy) => { const l = Math.hypot(cx, cy), u = l < 0.1 ? 0 : cx / l, v = l < 0.1 ? 1 : cy / l; return ((x * u + y * v) / 0.34) ** 2 + ((x * v - y * u) / 0.19) ** 2 < 1; },
   eyes: (x, y, cx) => Math.hypot(Math.abs(x + cx) - 0.36, y) < 0.12,
   wave: (x, y, cx) => Math.abs(y - Math.sin((x + cx) * 7) * 0.12) < 0.11,
   leaf: (x, y) => Math.abs(x - y) / 0.17 + Math.abs(x + y) / 0.62 < 1,

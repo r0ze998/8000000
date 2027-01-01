@@ -18,7 +18,7 @@ sh scripts/both.sh week     # 七日間を、画面の操作だけで通す
 sh scripts/both.sh shut     # 店じまいから、柄帳を持ってやり直す
 sh scripts/both.sh resume   # どの場面で閉じても続く。控えの書き出しと読み込み
 ```
-横1280×720と縦390×844を同時に通し、撮った画を `shots/` に並べる。途中の日の画だけを見るときは、`scripts/hikae.ts` で控えを作ってから `late5`・`late7`。
+横1280×720と縦390×844を同時に通し、撮った画を `shots/` に並べる。途中の日の画だけを見るときは、`scripts/hikae.ts` で控えを作ってから `late5`・`late7`。ふつうの画質で見るときは `scripts/fine.mjs`・`fine2.mjs`（通しは軽い画質なので、光のにじみなどはこちらで見る）。
 `?seed=5` で同じ一週間、`?low` で軽い描画。
 
 ## 作り
