@@ -75,8 +75,8 @@ export function price(s: State, slot: number, tier: Tier): State { s = copy(s); 
 
 /* ---- 昼：客 ---- */
 /** 段の上の二つが、どれだけ人の足を止めるか。珍しさ、細工、色の取り合わせで増え、見飽きられると減る */
-export function pull(s: State): number { const mix: readonly Kind[] = MIX[dayOf(s.day).mix]; let v = match(s) ? 1.6 : 0; for (const i of [0, 1]) { const p = patOf(s, batchOf(s, s.shelf[i]?.batch)?.pat); if (!p) { v -= 0.3; continue; } v += 0.1 + mix.reduce((a, k) => a + liking(k, p.design), 0) / mix.length * 3.4 + own(p.design) * 0.2 + (rare(p) ? 1 : 0) + traitsOf(p.design).fine * 0.8 - p.tired * 2.4; } return Math.max(-1, v); }
-const crowdOf = (s: State) => { const d = dayOf(s.day), base = d.crowd + (d.sky === '雨' && s.tools.includes('eaves') ? 5 : 0) + Math.min(3.5 + 0.5 * weekOf(s.day), s.fame * 0.22) + (s.tools.includes('paper') ? 3 : 0); return Math.max(4, Math.round(base * (0.58 + 0.065 * pull(s)))); };
+export function pull(s: State): number { const mix: readonly Kind[] = MIX[dayOf(s.day).mix]; let v = match(s) ? 2.6 : 0; for (const i of [0, 1]) { const p = patOf(s, batchOf(s, s.shelf[i]?.batch)?.pat); if (!p) { v -= 0.3; continue; } v += 0.1 + mix.reduce((a, k) => a + liking(k, p.design), 0) / mix.length * 3.4 + own(p.design) * 0.2 + (rare(p) ? 1 : 0) + traitsOf(p.design).fine * 0.8 - p.tired * 2.4; } return Math.max(-1, v); }
+const crowdOf = (s: State) => { const d = dayOf(s.day), base = d.crowd + (d.sky === '雨' && s.tools.includes('eaves') ? 5 : 0) + Math.min(3.5 + 0.5 * weekOf(s.day), s.fame * 0.22) + (s.tools.includes('paper') ? 3 : 0); return Math.max(4, Math.round(base * (0.47 + 0.073 * pull(s)))); };
 /** いまの棚で、足を止めそうな人の数 */
 export const expected = (s: State) => (s.phase === 'open' ? s.crowd : crowdOf(s));
 /** その日に来る人 */
