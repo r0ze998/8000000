@@ -1,0 +1,18 @@
+:root { color-scheme: dark; font-family: 'Zen Kaku Gothic New', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; color: #fff1d8; }
+* { box-sizing: border-box; margin: 0; }
+html, body, #root, main { height: 100%; background: #0b0a16; overflow: hidden; }
+.stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+header { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 20px; pointer-events: none; text-shadow: 0 1px 8px #000a; }
+h1 { font: 700 26px/1.2 'Shippori Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif; }
+header p { font-size: 13px; margin-top: 4px; max-width: 46vw; line-height: 1.5; word-break: auto-phrase; text-wrap: balance; }
+nav { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; gap: 8px; }
+button { font: inherit; font-size: 15px; color: inherit; background: #1c1110d9; border: 1px solid #ffffff2b; border-radius: 8px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+button:hover { background: #33201bd9; } button:focus-visible { outline: 2px solid #ffc46b; outline-offset: 2px; }
+button[aria-pressed='true'] { background: #ffd79a; color: #2a120a; border-color: #ffd79a; }
+footer { position: fixed; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px; pointer-events: none; } footer > * { pointer-events: auto; }
+.hint { font-size: 15px; text-align: center; text-shadow: 0 1px 6px #000, 0 0 14px #000; pointer-events: none; }
+.tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tints { display: flex; gap: 8px; } .tints button { width: 44px; min-height: 44px; border-radius: 50%; padding: 0; } .tints button[aria-pressed='true'] { outline: 3px solid #fff; outline-offset: 2px; }
+.heat { display: flex; align-items: center; gap: 10px; font-size: 13px; text-shadow: 0 1px 6px #000; } .heat i { width: min(30vw, 190px); height: 8px; border-radius: 4px; background: #0009; overflow: hidden; } .heat b { display: block; height: 100%; background: linear-gradient(90deg, #6a86c8, #ffb04a 45%, #ff5a1e); transform-origin: 0 50%; } .heat button { min-height: 44px; }
+.go { background: #ffd79a; color: #2a120a; font-weight: 700; padding: 0 26px; } .go:hover { background: #ffe6bd; }
+@media (max-width: 560px) { header p { font-size: 12px; } button { padding: 0 10px; font-size: 14px; } }
