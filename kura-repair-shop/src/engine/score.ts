@@ -1,8 +1,8 @@
 /** 出来ばえの採点。工程ごとの数字と見立てを、鑑定書の五つの軸にまとめる */
-import { FINISH_VALUE, FORMS, GRADE_AT, GRADE_VALUE, MARK_BONUS, STEPS, kindOf } from './data';
+import { FINE, FORMS, GRADE_AT, GRADE_VALUE, MARK_BONUS, STEPS, finishValue, kindOf } from './data';
 import { ORIGIN_RATE, insightOf } from './clues';
 import { EXTRAS, FLAW_COST, flawsOf } from './route';
-import type { Craft, FinishId, FormId, Grade, Item, Result, StepId } from './types';
+import type { Craft, FinishId, FormId, Grade, Item, Level, Result, StepId } from './types';
 
 /** 名のある品の値 */
 export const RARE_RATE = 2.8;
@@ -20,7 +20,13 @@ const WEIGHT: Record<StepId, Craft> = {
   haku: { clean: 0.4, precise: 1.4, patina: 0.6 },
   toku: { clean: 0.4, precise: 0.3, patina: 0.3 }, hagi: { clean: 0.2, precise: 0.4, patina: 0.6 }, katame: { clean: 0, precise: 0.3, patina: 0.5 }, tome: { clean: 0, precise: 0.5, patina: 0.2 }, koku: { clean: 0.2, precise: 0.5, patina: 0.2 }, care: { clean: 0.3, precise: 0.3, patina: 0.3 },
 };
-export const gradeOf = (total: number): Grade => GRADE_AT.find(([, at]) => total >= at)![0];
+/** 名工の目は、S を94点から、A を82点からしか認めない */
+const STRICT: Record<Grade, number> = { S: 4, A: 5, B: 0, C: 0 };
+export const gradeOf = (total: number, hand: Level = 'usual'): Grade => GRADE_AT.find(([g, at]) => total >= at + (hand === 'hard' ? STRICT[g] : 0))![0];
+/** 出来の値打ち。S の中でも差が付く */
+export const worthOf = (g: Grade, total: number) => GRADE_VALUE[g] + (g === 'S' ? Math.max(0, total - 90) * FINE : 0);
+/** 手の許し。穏やかなら、しくじりの三割を見逃す */
+export const pardon = (c: Craft, hand: Level): Craft => { if (hand !== 'easy') return c; const f = (v: number) => 100 - (100 - v) * 0.7; return { clean: f(c.clean), precise: f(c.precise), patina: f(c.patina) }; };
 
 export function gather(form: FormId, marks: Item['marks']): Craft {
   const sum = { clean: 0, precise: 0, patina: 0 }, w = { clean: 0, precise: 0, patina: 0 };
@@ -33,7 +39,7 @@ export function gather(form: FormId, marks: Item['marks']): Craft {
   return { clean: of('clean'), precise: of('precise'), patina: of('patina') };
 }
 
-export interface Judge { /** 物語の依頼では、直し方ごとの近さを直に渡す */ taste?: number; /** 見立てを点に入れるか。稽古では入れない */ read?: boolean; want: FinishId | null; weigh: keyof Craft | null; richGold: boolean }
+export interface Judge { /** 物語の依頼では、直し方ごとの近さを直に渡す */ taste?: number; /** 見立てを点に入れるか。稽古では入れない */ read?: boolean; want: FinishId | null; weigh: keyof Craft | null; richGold: boolean; hand?: Level }
 /** 客の好みとの一致。依頼品は望みの仕上げ、店の品は器に合う仕上げで見る */
 export function tasteOf(form: FormId, finish: FinishId, c: Craft, j: Judge): number {
   const fit = j.taste !== undefined ? j.taste : j.want ? (finish === j.want ? 100 : finish === FORMS[form].suits ? 62 : 38) : finish === FORMS[form].suits ? 100 : 80;
@@ -48,7 +54,7 @@ export function appraise(it: Pick<Item, 'form' | 'marks' | 'found'> & Partial<Pi
   const taste = tasteOf(it.form, finish, c, j);
   const insight = j.read && it.truth && it.read ? insightOf({ truth: it.truth, read: it.read }) : null, hand = c.clean * 0.27 + c.precise * 0.28 + c.patina * 0.25 + taste * 0.2;
   const total = Math.round(insight === null ? hand : hand * 0.88 + insight * 0.12);
-  const grade = gradeOf(total);
-  const value = FORMS[it.form].value * (it.rare ? RARE_RATE : 1) * GRADE_VALUE[grade] * (it.truth ? originRate(it.truth.origin, finish) : 1) * FINISH_VALUE[finish] * (flaws.includes('soft') ? SOFT_VALUE : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? 1.15 : 1);
+  const grade = gradeOf(total, j.hand);
+  const value = FORMS[it.form].value * (it.rare ? RARE_RATE : 1) * worthOf(grade, total) * (it.truth ? originRate(it.truth.origin, finish) : 1) * finishValue(finish, grade) * (flaws.includes('soft') ? SOFT_VALUE : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? 1.15 : 1);
   return { ...c, insight, taste, total, grade, finish, value: Math.round(value / 50) * 50, flaws };
 }

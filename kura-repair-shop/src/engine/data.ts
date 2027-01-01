@@ -1,5 +1,5 @@
 /** 品物・客・値段の一覧。数値の調整はここで行う */
-import type { ClientId, FinishId, FormId, Grade, Kind, L, StepId, Tier, UpgradeId } from './types';
+import type { ClientId, FinishId, FormId, Grade, Kind, L, StepId, Tier, UpgradeId, Vow } from './types';
 
 const l = (ja: string, en: string): L => ({ ja, en });
 
@@ -46,11 +46,14 @@ export const bareLine = (f: FinishId | null | undefined) => f === 'red';
 /** 仕上げの材料代。払うのは、置いたその時 */
 export const FINISH_COST: Record<FinishId, number> = { gold: 700, silver: 250, red: 0, tomo: 0, yobi: 350, bone: 200, ebony: 250, vermilion: 0, tannin: 0, oil: 0, leaf: 900, toned: 500, scar: 0 };
 /** 売るときの値打ち。金は上がり、跡を隠した品は打ち明けて売るぶん下がる */
-export const FINISH_VALUE: Record<FinishId, number> = { gold: 1.15, silver: 1, red: 0.92, tomo: 0.85, yobi: 0.85, bone: 1, ebony: 1, vermilion: 1, tannin: 1, oil: 1, leaf: 1, toned: 1, scar: 1 };
+export const FINISH_VALUE: Record<FinishId, number> = { gold: 1.05, silver: 1, red: 0.94, tomo: 0.88, yobi: 0.85, bone: 1, ebony: 1, vermilion: 1, tannin: 1, oil: 1, leaf: 1, toned: 1, scar: 1 };
+/** 仕上げは賭け金でもある。金は良い継ぎも悪い継ぎも目立たせ、朱や共直しは、しくじりを静かに収める */
+const SWING: Partial<Record<FinishId, Record<Grade, number>>> = { gold: { S: 1.24, A: 1, B: 0.76, C: 0.55 }, red: { S: 0.96, A: 1.02, B: 1.2, C: 1.4 }, tomo: { S: 0.97, A: 1.03, B: 1.18, C: 1.35 } };
+export const finishValue = (f: FinishId, g: Grade) => FINISH_VALUE[f] * (SWING[f]?.[g] ?? 1);
 /** その直し方が手放すもの。選ぶ前に見せる */
 export const FINISH_GIVES: Record<FinishId, L> = {
-  gold: l('値は上がる。普段使いには、立派すぎる', 'Worth more. Too grand for everyday use'), silver: l('いずれ燻む。磨くか、そのままかを問われる', 'It will tarnish. Someone must choose whether to polish it'), red: l('線がはっきり残る。値は少し下がる', 'The line stays plain to see. Worth a little less'),
-  tomo: l('売りやすい。跡は残らず、値は下がる', 'Sells easily. The story is lost, and so is some value'), yobi: l('元の姿には戻らない。写しや偽物も、別の器になる', 'Never the same again. Even a copy becomes its own vessel'),
+  gold: l('ええ継ぎも、あかん継ぎも、よう見せる', 'Shows off a fine seam, and a poor one just as plainly'), silver: l('いずれ燻む。磨くか、そのままかを問われる', 'It will tarnish. Someone must choose whether to polish it'), red: l('大きくは化けない。しくじっても、値が落ちにくい', 'Never dazzles. But a flawed seam costs you less'),
+  tomo: l('誰にでも勧めやすく、しくじりも隠れる。話は残らない', 'Easy to sell, and it hides a slip. The story is lost'), yobi: l('元の姿には戻らない。写しや偽物も、別の器になる', 'Never the same again. Even a copy becomes its own vessel'),
   bone: l('軽く見える。汚れは目に付く', 'Looks light. Shows the dirt'), ebony: l('静かになる。祭の華やぎは出ない', 'Quiet. No festival cheer'), vermilion: l('華やぐ。絵より先に、目に入る', 'Festive. Catches the eye before the picture'),
   tannin: l('古びて見える。若さは消える', 'Looks older. Its youth is gone'), oil: l('若く見える。沈んだ色は出ない', 'Looks younger. No depth of age'),
   leaf: l('華やかになる。焦げの話は、下に隠れる', 'Splendid. The story of the burns goes under'), toned: l('両方を立てる。どちらも、半分ずつ', 'Serves both sides, each by half'), scar: l('そのまま伝わる。見栄えは、しない', 'Tells everything. Not much to look at'),
@@ -142,24 +145,34 @@ const WISH: Partial<Record<ClientId, Partial<Record<Kind, FinishId>>>> = {
 };
 
 export const TIERS: Record<Tier, { label: L; rate: number; draw: number; note: L }> = {
-  fair: { label: l('適正', 'Fair'), rate: 1, draw: 0.78, note: l('相場どおり。よく売れる', 'Market price. Sells readily') },
+  fair: { label: l('適正', 'Fair'), rate: 1, draw: 0.78, note: l('相場どおり', 'Market price') },
   bold: { label: l('強気', 'Bold'), rate: 1.35, draw: 0.45, note: l('腕と評判があれば通る', 'Needs skill and reputation') },
   collector: { label: l('コレクター', 'Collector'), rate: 1.95, draw: 0.13, note: l('銘のある品を、最上に仕上げたときだけ', 'Only for signed work, superbly finished') },
 };
 export const GRADE_AT: readonly [Grade, number][] = [['S', 90], ['A', 77], ['B', 60], ['C', 0]];
 export const GRADE_VALUE: Record<Grade, number> = { S: 1.15, A: 0.92, B: 0.66, C: 0.36 };
 /** 修理代に掛ける率 */
-export const GRADE_FEE: Record<Grade, number> = { S: 1.25, A: 1, B: 0.75, C: 0.4 };
+export const GRADE_FEE: Record<Grade, number> = { S: 1.1, A: 1, B: 0.72, C: 0.4 };
 export const GRADE_REP: Record<Grade, number> = { S: 6, A: 4, B: 1, C: -5 };
+/** 見積もりの言い方。請け合うほど、最上の出来に大きく払われ、届かなければ失う */
+export const VOWS: Record<Vow, { label: L; note: L; fee: Record<Grade, number>; rep: Record<Grade, number> }> = {
+  safe: { label: l('堅く見積もる', 'Promise little'), note: l('出来に左右されにくい。大きくは貰えない', 'The fee barely moves with the work. It never grows large'), fee: { S: 0.95, A: 0.95, B: 0.9, C: 0.6 }, rep: { S: 4, A: 3, B: 1, C: -2 } },
+  usual: { label: l('いつもどおり', 'The usual terms'), note: l('出来に応じて貰う', 'Paid according to the work'), fee: GRADE_FEE, rep: GRADE_REP },
+  vow: { label: l('最上に直すと請け合う', 'Swear to your finest'), note: l('S なら大きく貰う。届かなければ六割以下で、評判も落ちる', 'An S pays handsomely. Anything less pays six tenths at most, and your name suffers'), fee: { S: 1.8, A: 0.6, B: 0.4, C: 0 }, rep: { S: 9, A: -4, B: -6, C: -8 } },
+};
+/** 急ぎで引き受けるときの上乗せ */
+export const RUSH_RATE = 1.2;
+/** S の中でも、上へ行くほど値が付く。一点ごとの伸び */
+export const FINE = 0.022;
 
 export const UPGRADES: Record<UpgradeId, { name: L; note: L; price: number }> = {
-  fude: { name: l('極細の面相筆', 'Hairline Menso Brush'), note: l('線が細く、割れ目に吸い付く', 'Finer lines that cling to the crack'), price: 5800 },
-  brush: { name: l('上毛の馬毛刷毛', 'Fine Horsehair Brush'), note: l('ひと掃きで落ちる幅が広がる', 'Each stroke clears a wider path'), price: 3600 },
-  loupe: { name: l('高倍率ルーペ', 'High-power Loupe'), note: l('隠れた銘が、近づくだけで光る', 'Hidden marks glint as you come near'), price: 4800 },
-  gold: { name: l('24K 本金粉', '24K Gold Powder'), note: l('金の色が深まり、金仕上げの価値が15%上がる', 'Richer gold; gilded work is worth 15% more'), price: 14000 },
-  shelf: { name: l('陳列棚の拡張', 'Extended Shelves'), note: l('並べられる品が3点から6点に', 'Display six pieces instead of three'), price: 8500 },
-  andon: { name: l('行灯の照明', 'Andon Lanterns'), note: l('夜なべができる。一日の修理が1回増える', 'Work by lamplight: one more repair a day'), price: 11000 },
-  furin: { name: l('ガラスの風鈴', 'Glass Wind Chime'), note: l('音に誘われ、夕方の客が1人増える', 'Its sound draws one more evening visitor'), price: 2800 },
-  furo: { name: l('漆風呂の増し棚', 'Second Shelf for the Curing Cupboard'), note: l('一度に乾かせる漆の品が、3点から6点に', 'Cure six lacquered pieces at once instead of three'), price: 6800 },
+  fude: { name: l('極細の面相筆', 'Hairline Menso Brush'), note: l('線が細く、割れ目に吸い付く', 'Finer lines that cling to the crack'), price: 2600 },
+  brush: { name: l('上毛の馬毛刷毛', 'Fine Horsehair Brush'), note: l('ひと掃きで落ちる幅が広がる', 'Each stroke clears a wider path'), price: 1800 },
+  loupe: { name: l('高倍率ルーペ', 'High-power Loupe'), note: l('隠れた銘が近づくだけで光り、朝の見極めが2回増える', 'Hidden marks glint as you come near, and you can judge two more things each morning'), price: 1900 },
+  gold: { name: l('24K 本金粉', '24K Gold Powder'), note: l('金の色が深まり、金仕上げの価値が15%上がる', 'Richer gold; gilded work is worth 15% more'), price: 4200 },
+  shelf: { name: l('陳列棚の拡張', 'Extended Shelves'), note: l('並べられる品が3点から6点に', 'Display six pieces instead of three'), price: 2800 },
+  andon: { name: l('行灯の照明', 'Andon Lanterns'), note: l('夜なべができる。一日の修理が1回増える', 'Work by lamplight: one more repair a day'), price: 4200 },
+  furin: { name: l('ガラスの風鈴', 'Glass Wind Chime'), note: l('音に誘われ、夕方の客が1人増える', 'Its sound draws one more evening visitor'), price: 1500 },
+  furo: { name: l('漆風呂の増し棚', 'Second Shelf for the Curing Cupboard'), note: l('一度に乾かせる漆の品が、3点から6点に', 'Cure six lacquered pieces at once instead of three'), price: 2400 },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];

@@ -96,7 +96,7 @@ describe('蔵', () => {
     const high = structuredClone(low); itemOf(high, 701)!.result!.value = 999999; const yen = high.yen, r = run(high, { c: 'store', item: 701 }); expect(r.vault).toHaveLength(1); expect(r.vault[0]!.value).toBe(999999); expect(r.yen).toBeGreaterThan(yen);
   });
   it('並ぶほど格が上がり、修理代が増える。最後の段は、全部の形で届く', () => {
-    expect(vaultRank(0)).toBe(0); expect(vaultRank(GOODS.length)).toBe(VAULT_STEPS.length); expect(VAULT_STEPS.at(-1)!.at).toBe(GOODS.length); const o = { fee: 2000, story: null, back: null } as never; expect(feeOf(o, 'S', GOODS.length)).toBeGreaterThan(feeOf(o, 'S', 0));
+    expect(vaultRank(0)).toBe(0); expect(vaultRank(GOODS.length)).toBe(VAULT_STEPS.length); expect(VAULT_STEPS.at(-1)!.at).toBe(GOODS.length); const o = { fee: 2000, vow: 'usual', story: null, back: null } as never; expect(feeOf(o, 'S', GOODS.length)).toBeGreaterThan(feeOf(o, 'S', 0));
   });
   it('仕上げは、どの種類にも二つ以上ある', () => { for (const f of FORM_IDS) { expect(FINISHES[kindOf(f)].length).toBeGreaterThan(1); expect(FORMS[f].value).toBeGreaterThan(0); } });
   it('夜をまたいでも、昼まで日が送れる', () => { const s = nextNoon(shop('raku')); expect(s.phase).toBe('noon'); expect(s.day).toBe(2); });

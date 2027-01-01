@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLIENTS, FINISHES, FINISH_COST, FORMS, FORM_IDS, LAST_DAY, apply, createGame, itemOf, kindOf, kuraReady, nowOf, onShelf, priceOf, saleOdds, wantOf, workable, type FinishId, type Origin } from '../src/engine';
+import { CLIENTS, FINISHES, FINISH_COST, FORMS, FORM_IDS, LAST_DAY, apply, createGame, itemOf, kindOf, kuraReady, nowOf, onShelf, canTag, priceOf, stirOf, willOf, wantOf, workable, type FinishId, type Origin } from '../src/engine';
 import { playRun } from '../src/engine/bot';
 import { bought, good, mend, run } from './play';
 
@@ -50,7 +50,7 @@ describe('一日の流れ', () => {
     expect(s.yen).toBeGreaterThan(yen); expect(s.rep).toBe(6); expect(itemOf(s, o.item)).toBeUndefined();
   });
   it('期日を過ぎた依頼は失われ、評判が下がる', () => {
-    let s = run(createGame(2), { c: 'next' }); s.rep = 20; s = run(s, { c: 'answer', order: s.orders[0]!.id, yes: true });
+    let s = run(createGame(2), { c: 'next' }); s.rep = 20; s.debt = []; s = run(s, { c: 'answer', order: s.orders[0]!.id, yes: true });
     for (let i = 0; i < 18; i++) s = run(s, { c: 'next' });
     expect(s.orders[0]!.state).toBe('failed'); expect(s.rep).toBe(12);
   });
@@ -73,10 +73,11 @@ describe('一日の流れ', () => {
   it('高い値札ほど売れにくく、評判と出来で通りやすくなる', () => {
     let s = createGame(5); s.yen = 20000; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); s = mend(s, bought(s).id);
     const it = bought(s);
-    expect(saleOdds(s, it, 'fair')).toBeGreaterThan(saleOdds(s, it, 'bold')); expect(saleOdds(s, it, 'bold')).toBeGreaterThan(saleOdds(s, it, 'collector'));
-    it.found = true; it.result!.grade = 'S'; const low = saleOdds(s, it, 'collector'); s.rep = 80; expect(saleOdds(s, it, 'collector')).toBeGreaterThan(low);
+    const g = { client: 'okami', mood: 'idle' } as const, rank = (t: 'fair' | 'bold' | 'collector') => ['buy', 'torn', 'far'].indexOf(stirOf(willOf(s.rep, g, it), t));
+    expect(rank('fair')).toBeLessThanOrEqual(rank('bold')); expect(rank('bold')).toBeLessThanOrEqual(rank('collector')); expect(rank('fair')).toBeLessThan(rank('collector'));
+    it.found = true; it.result!.grade = 'S'; const low = willOf(s.rep, g, it); s.rep = 80; expect(willOf(s.rep, g, it)).toBeGreaterThan(low);
     // 銘も名もない品、最上に届かない品に、コレクターの札は通らない
-    it.found = false; it.rare = false; expect(saleOdds(s, it, 'collector')).toBeLessThan(0.1); it.found = true; it.result!.grade = 'A'; expect(saleOdds(s, it, 'collector')).toBeLessThan(0.1); it.result!.grade = 'B'; expect(saleOdds(s, it, 'bold')).toBeLessThan(0.1);
+    it.found = false; it.rare = false; expect(canTag(it, 'collector')).toBe(false); it.found = true; expect(canTag(it, 'collector')).toBe(true); it.result!.grade = 'A'; expect(canTag(it, 'collector')).toBe(false); it.result!.grade = 'B'; expect(canTag(it, 'bold')).toBe(false); expect(canTag(it, 'fair')).toBe(true);
   });
   it('直し方は、材料代・値打ち・元の姿のどれかを手放す', () => {
     let s = createGame(5); s.yen = 20000; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); const id = bought(s).id; const at = (finish: FinishId, origin: Origin = 'true') => { const q = structuredClone(s); itemOf(q, id)!.truth.origin = origin; const d = mend(q, id, { finish }); return { value: itemOf(d, id)!.result!.value, yen: d.yen }; };

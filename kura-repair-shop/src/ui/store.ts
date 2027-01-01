@@ -2,12 +2,13 @@
 import { useSyncExternalStore } from 'react';
 import {
   CASES, FINISHES, caseOf, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, bareLine, revive, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, furoSize, inFuro, restAfter,
-  MEETS, TOO_SOON, canEnd,
-  type Say, type Stone, type WalkId, type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId,
+  MEETS, TOO_SOON, canEnd, type Temper,
+  type Deal, type Say, type Stone, type WalkId, type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId,
 } from '../engine';
 import { pack } from '../craft/codec';
 import { toolsOf, type Session } from '../craft/session';
-import { say, t, tDays } from './i18n';
+import { jot } from './hand';
+import { say, t, tDays, yen } from './i18n';
 import { SPOTS, stroller } from './scene/stroll';
 import { openSession } from './scene/textures';
 import { settings } from './settings';
@@ -111,11 +112,11 @@ class Store {
   private clear() { this.trip = null; this.modal = null; this.item = null; this.session = null; this.view = 'shop'; this.offer = null; this.loupe = false; this.photo = null; this.hud = true; this.finish = null; this.toasts = []; this.thanks = null; this.early = null; this.letter = null; this.pages = []; this.page = 0; rubStop(); }
   /** 空模様と囃子の遠さを、音に伝える */
   private air() { setHour(this.phase); setScene({ rain: this.today.weather === 'rain', day: this.dayNo, open: this.view === 'street' || this.view === 'market' || this.view === 'walk', fair: this.view === 'market' || this.view === 'walk' }); }
-  start(seed: number) { this.clear(); this.mode = 'play'; this.game = createGame(seed); this.taught.clear(); this.air(); this.save(); this.tell('intro', () => sfx.door()); this.poke(); }
+  start(seed: number, temper?: Temper) { this.clear(); this.mode = 'play'; this.game = createGame(seed, temper); this.taught.clear(); this.air(); this.save(); this.tell('intro', () => sfx.door()); this.poke(); }
   resume() {
     const s = this.saved(); if (!s) return;
     this.clear(); this.mode = 'play'; this.game = s; if (s.day > 1) ['market', 'guest', 'bench', 'work'].forEach((k) => this.taught.add(k));
-    if (s.phase === 'evening') { this.visit = s.visits.length; this.modal = 'evening'; } if (kuraReady(s)) this.toYoiyama(); if (s.phase === 'night') this.modal = 'ledger'; if (s.phase === 'morning') this.post(); else if (!kuraReady(s)) this.view = s.phase === 'noon' ? 'shop' : s.phase === 'evening' ? 'shelf' : 'counter';
+    if (s.phase === 'evening') { this.visit = Math.max(0, s.visits.length - 1); this.modal = 'evening'; } if (kuraReady(s)) this.toYoiyama(); if (s.phase === 'night') this.modal = 'ledger'; if (s.phase === 'morning') this.post(); else if (!kuraReady(s)) this.view = s.phase === 'noon' ? 'shop' : s.phase === 'evening' ? 'shelf' : 'counter';
     this.air(); sfx.door(); this.poke();
   }
   toTitle() { this.stash(); this.clear(); this.mode = 'title'; this.game = null; this.air(); this.poke(); }
@@ -182,7 +183,11 @@ class Store {
   private react(e: GameEvent) {
     switch (e.t) {
       case 'found': sfx.glint(); this.toast(e.what === 'mark' ? `${t('found')}：${say(FORMS[e.form].mark)}` : `${t('clue')}：${say(ROW_NAME[e.what])}`, 'good'); break;
-      case 'haggled': if (e.won) sfx.soroban(); else sfx.no(); this.toast(`${t(e.won ? 'hagWon' : 'hagLost')}　¥${e.price.toLocaleString()}`, e.won ? 'good' : 'bad'); break;
+      case 'haggled': { const o = this.lot, soft = o?.talk === 'soft'; if (e.won) sfx.soroban(); else sfx.no(); this.toast(e.won ? `${t(soft ? 'hagSoft' : 'hagWon')}　${yen(e.price)}` : t('hagLost'), e.won ? 'good' : 'bad'); if (o && !soft) jot({ k: 'claim', day: this.game!.day, eyes: o.seen.includes('origin') && o.tried.includes('origin') ? 2 : 1, won: e.won }); break; }
+      case 'dealt': if (e.won) sfx.pay(); else sfx.no(); break;
+      case 'paid': sfx.pay(); this.toast(t(e.clear ? 'paidAll' : 'paidOne'), 'good'); break;
+      case 'pawned': sfx.soroban(); this.toast(`${t('pawnGot')}　${yen(e.yen)}`); break;
+      case 'finished': { const i = itemOf(this.game!, e.item), r = i?.result; if (!i || !r || i.home) break; const o = orderOf(this.game!, i.order); jot({ k: 'work', day: this.game!.day, form: i.form, finish: r.finish, clean: r.clean, precise: r.precise, patina: r.patina, insight: r.insight, total: r.total, grade: r.grade, vow: o?.vow ?? null, rush: !!o?.rush }); break; }
       case 'bought': sfx.pay(); break;
       case 'delivered': { sfx.pay(); const o = this.game!.orders.find((x) => x.id === e.order)!; this.thanks = { client: o.client, line: e.line, fee: e.fee, rep: e.rep, bond: e.bond, way: e.way, secret: null }; break; }
       case 'tested': this.sound(e.row); break;
@@ -211,13 +216,18 @@ class Store {
   turnPage() { sfx.page(); if (this.page < this.pages.length - 1) { this.page++; this.view = this.pages[this.page]!.scene === 'shop' ? 'counter' : 'street'; this.air(); this.poke(); } else { this.view = 'street'; this.modal = 'kura'; this.poke(); } }
   /** 七月を締めくくり、夜の勘定へ */
   closeJuly() { this.send({ c: 'openKura' }); this.next(); }
+  /** 言い値に返事をする */
+  answerBid(how: Deal) { const n = this.visit; if (!this.send({ c: 'bargain', visit: n, how })) return; const v = this.game!.visits[n]; if (v) jot({ k: 'deal', day: this.game!.day, how, won: v.bought }); this.poke(); }
   private welcome() { sfx.guest(); if (this.game!.visits[this.visit]?.bought) window.setTimeout(() => { if (this.game?.phase === 'evening') sfx.pay(); }, 1900); }
-  nextVisit() { this.visit++; if (this.visit < this.game!.visits.length) this.welcome(); else sfx.page(); this.poke(); }
+  /** 次の客を呼ぶ。もう誰も来なければ、今夕のまとめへ */
+  nextVisit() { const g = this.game!, was = g.visits.length, tier = (id: number) => itemOf(g, id)?.shelf?.tier; if (!this.send({ c: 'guest' })) return; const now = this.game!.visits; if (now.length > was) { this.visit = was; const v = now[was]!, k = tier(v.item); if (k) jot({ k: 'sale', day: this.game!.day, tier: k, sold: v.bought }); this.welcome(); } else { this.visit = was; sfx.page(); } this.poke(); }
 
   /* ---- 古物市 ---- */
-  look(id: number | null) { this.offer = id; this.loupe = false; if (id !== null) { sfx.pick(); this.teach('market'); } this.poke(); }
+  private tired = false;
+  look(id: number | null) { this.offer = id; this.tired = false; this.loupe = false; if (id !== null) { sfx.pick(); this.teach('market'); } this.poke(); }
   toggleLoupe() { this.loupe = !this.loupe; sfx.pick(); this.poke(); }
-  spot(what: Spot) { if (this.offer !== null) this.send({ c: 'find', offer: this.offer, what }); else if (this.item && this.mode === 'play') this.send({ c: 'discover', item: this.item.id, what }); else if (what !== 'mark') { if (this.item && !this.item.seen.includes(what)) { this.item = { ...this.item, seen: [...this.item.seen, what] }; this.react({ t: 'found', form: this.item.form, what }); this.poke(); } } else if (this.item && this.item.mark && !this.item.found) { this.item = { ...this.item, found: true }; this.react({ t: 'found', form: this.item.form, what: 'mark' }); this.poke(); } }
+  /** ルーペが跡を捉えた。市では目を一つ使う。目が尽きていたら、一度だけ断る */
+  spot(what: Spot): boolean { if (this.offer !== null) { if (this.game && this.game.eyes <= 0) { if (!this.tired) { this.tired = true; sfx.no(); this.toast(t('eyesOut'), 'bad'); } return false; } return this.send({ c: 'find', offer: this.offer, what }); } if (this.item && this.mode === 'play') this.send({ c: 'discover', item: this.item.id, what }); else if (what !== 'mark') { if (this.item && !this.item.seen.includes(what)) { this.item = { ...this.item, seen: [...this.item.seen, what] }; this.react({ t: 'found', form: this.item.form, what }); this.poke(); } } else if (this.item && this.item.mark && !this.item.found) { this.item = { ...this.item, found: true }; this.react({ t: 'found', form: this.item.form, what: 'mark' }); this.poke(); } return true; }
 
   /** 手や耳や水で試す。市では、手に取るだけ */
   test(row: Row) { if (this.offer !== null) { this.send({ c: 'test', offer: this.offer, row }); return; } const i = this.item; if (!i) return; if (this.mode === 'play') this.send({ c: 'test', item: i.id, row }); else if (!i.tried.includes(row)) { this.item = { ...i, tried: [...i.tried, row] }; this.sound(row); } this.poke(); }
@@ -247,7 +257,7 @@ class Store {
   }
   /** 乾きを待たずに進める */
   hurry() { const i = this.early; if (i) void this.work(i); }
-  try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], tried: [], rare: false, read: {}, did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
+  try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], tried: [], rare: false, read: {}, did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, cap: null, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
   private enter() { const s = this.session!; this.tool = this.kit[0] ?? 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1, thick: 0 };
     // 漆を引いてから断らない。始める前に、漆風呂の空きを伝える
     if (this.mode === 'play' && this.game && this.item && s.now && restAfter(s.now, this.finish) === 'urushi' && inFuro(this.game).filter((q) => q.id !== this.item!.id).length >= furoSize(this.game)) this.toast(t('furoFull'), 'bad');

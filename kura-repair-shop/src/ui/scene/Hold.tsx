@@ -218,7 +218,7 @@ export function Hold({ place, table, item, session, scale }: { place: P3; /** å
     const lens = loupe && hand.inside, known = (w: Spot) => (w === 'mark' ? found : seenRows.includes(w)); let warm = 0, here: (typeof spots)[number] | null = null;
     if (lens) { const h = act.hit(hand.x, hand.y - (hand.touch ? 90 : 0)); if (h && h.object === parts.body) { const l = act.local(h.point, h.object); let best = 1.25; for (const s of spots) { if (known(s.what)) continue; const d = l.distanceTo(s.at) / s.size; if (s.what === 'mark' && d < 2.4) warm = 1; if (d < best) { best = d; here = s; } } } }
     if (here && here.what === tmp.last) dwell.current += dt; else { dwell.current = 0; tmp.last = here?.what ?? null; }
-    if (here && dwell.current > 0.5) { dwell.current = 0; tmp.last = null; store.spot(here.what); emit('spark', tmp.p.copy(here.at).applyMatrix4(inner.matrixWorld), null, 34, 0.06); }
+    if (here && dwell.current > 0.5) { dwell.current = 0; tmp.last = null; if (store.spot(here.what)) emit('spark', tmp.p.copy(here.at).applyMatrix4(inner.matrixWorld), null, 34, 0.06); }
     u.uMarkOn.value = found ? 0.5 : 0; lensMark.on = marked ? (found ? 0.95 : fine || warm ? 0.9 : 0.42) : 0; lensMark.clue = fine ? 1.3 : 0.85;
     (u.uClueSeen.value as THREE.Vector3).set(...(ROWS.map((r: Row) => (known(r) ? 1 : 0)) as [number, number, number])); if (session) { const past = session.now ? 1 : 0; (u.uClueOn.value as THREE.Vector3).set(1, past, past); }
 

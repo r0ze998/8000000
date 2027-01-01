@@ -54,7 +54,7 @@ describe('見立てと値切り', () => {
   it('手がかりを見つけるまでは、書けず、言い出せない', () => {
     const s = createGame(2), o = s.offers[3]!; expect(o.truth.origin).toBe('fake'); expect(apply(s, { c: 'haggle', offer: o.id, claim: 'fake' }).error).toBeDefined();
     const t = run(s, { c: 'find', offer: o.id, what: 'origin' }); expect(run(t, { c: 'haggle', offer: o.id, claim: 'fake' }).offers[3]!.price).toBeLessThan(o.price * 0.25);
-    const wrong = run(t, { c: 'haggle', offer: o.id, claim: 'copy' }); expect(wrong.offers[3]!.price).toBeGreaterThan(o.price); expect(apply(wrong, { c: 'haggle', offer: o.id, claim: 'fake' }).error).toBeDefined();
+    const wrong = run(t, { c: 'haggle', offer: o.id, claim: 'copy' }); expect(wrong.offers[3]!.talk).toBe('lost'); expect(apply({ ...wrong, yen: 99999 }, { c: 'buy', offer: o.id }).error).toBeDefined(); expect(apply(wrong, { c: 'haggle', offer: o.id, claim: 'fake' }).error).toBeDefined();
   });
   it('偽物は、どれだけ上手に直しても値にならない', () => {
     const v = (i: number) => { let s = createGame(2); s.yen = 99999; const o = s.offers[i]!; s = run(s, { c: 'buy', offer: o.id }, { c: 'next' }); const it = bought(s); s = mend(s, it.id, { finish: FORMS[it.form].suits }); return itemOf(s, it.id)!.result!.value / FORMS[it.form].value; };
@@ -64,7 +64,7 @@ describe('見立てと値切り', () => {
   it('手がかりの文は、答えの名を口にしない', () => { for (const k of ['ceramic', 'scroll', 'lacquer', 'metal', 'screen'] as const) for (const row of ROWS) for (const v of READS[row]) { const t = signOf(k, row, { origin: 'true', cause: 'blow', past: 'none', [row]: v } as never, 3).ja; expect(t).toBeTruthy(); expect(t).not.toMatch(/偽物|写し|時代の品|接着剤|落とした/); } });
   it('手の届く客の言い値を呑むと、その値で売れる', () => {
     for (let seed = 1; seed < 200; seed++) { let s = createGame(seed); s.yen = 99999; s = run(s, { c: 'buy', offer: s.offers[0]!.id }, { c: 'next' }); const it = bought(s); s = mend(s, it.id, { finish: FORMS[it.form].suits }); itemOf(s, it.id)!.found = true; s = run(s, { c: 'shelve', item: it.id, tier: 'collector' }, { c: 'next' });
-      const n = s.visits.findIndex((v) => v.bid); if (n < 0) continue; const yen = s.yen, bid = s.visits[n]!.bid!; s = run(s, { c: 'bargain', visit: n }); expect(s.yen).toBe(yen + bid); expect(s.stats.sold).toBe(1); return; }
+      const n = s.visits.findIndex((v) => v.bid); if (n < 0) continue; const yen = s.yen, bid = s.visits[n]!.bid!; s = run(s, { c: 'bargain', visit: n, how: 'take' }); expect(s.yen).toBe(yen + bid); expect(s.stats.sold).toBe(1); return; }
     throw new Error('言い値を出す客が現れない');
   });
   it('日英どちらの文も揃っている', () => { for (const f of FORM_IDS) expect(titleOf({ form: f, name: 0 }).en).toBeTruthy(); const walk = (o: unknown): void => { if (!o || typeof o !== 'object') return; const r = o as Record<string, unknown>; if ('ja' in r && 'en' in r) expect(!!r.ja).toBe(!!r.en); else Object.values(r).forEach(walk); }; walk(CASES); walk(CLIENTS); walk(FORMS); });

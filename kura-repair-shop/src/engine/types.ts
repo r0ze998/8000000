@@ -80,17 +80,34 @@ export interface Item extends Relic {
   worn: 'open' | 'tarnish' | 'use' | null;
   result: Result | null;
   shelf: { tier: Tier; since: number } | null;
+  /** 高い札で見送られた品が、もう越えられない札 */
+  cap: Tier | null;
 }
-export interface Offer extends Relic { /** 値の交渉。済んだら、結果を残す */ talk: 'won' | 'lost' | null; id: number; form: FormId; seed: number; name: number; mark: boolean; found: boolean; price: number; sold: boolean }
-export interface Order { /** 帰ってきた品なら、控えの番号 */ back: number | null; /** 物語の依頼なら、その名 */ story: CaseId | null; /** 尋ねたこと */ asked: number[]; id: number; client: ClientId; item: number; want: FinishId; fee: number; due: number; state: 'waiting' | 'open' | 'done' | 'failed' | 'declined' }
-export interface Visit { client: ClientId; item: number; ask: number; bought: boolean; line: L; /** 高すぎると言う客の、言い値 */ bid: number | null }
+export interface Offer extends Relic { /** 値の交渉。済んだら、結果を残す。lost なら店主が品を引っ込めた。soft は、少し負けてもらった */ talk: 'won' | 'lost' | 'soft' | null; id: number; form: FormId; seed: number; name: number; mark: boolean; found: boolean; price: number; sold: boolean }
+/** 見積もりの言い方。堅く言う・いつもどおり・請け合う */
+export type Vow = 'safe' | 'usual' | 'vow';
+export interface Order { vow: Vow; /** 急ぎで引き受けた */ rush: boolean; /** 帰ってきた品なら、控えの番号 */ back: number | null; /** 物語の依頼なら、その名 */ story: CaseId | null; /** 尋ねたこと */ asked: number[]; id: number; client: ClientId; item: number; want: FinishId; fee: number; due: number; state: 'waiting' | 'open' | 'done' | 'failed' | 'declined' }
+/** 客の懐の具合と、言い値を出したときのしぐさ */
+export type Mood = 'flush' | 'gift' | 'idle' | 'lean';
+export type Manner = 'hold' | 'count' | 'door';
+/** 今夕来る人。known でない人は、来るまで分からない */
+export interface Caller { client: ClientId; mood: Mood; known: boolean }
+/** 譲る・もう一声・値札どおり */
+export type Deal = 'take' | 'push' | 'hold';
+export interface Visit { client: ClientId; mood: Mood; item: number; ask: number; bought: boolean; line: L; /** 高すぎると言う客の、言い値 */ bid: number | null; /** しぐさ。言い値を出した客だけ */ manner: Manner | null; /** しぐさの言い回し */ say: number; /** 粘って帰られた */ left: boolean }
+export interface Debt { day: number; yen: number }
+/** 質に入れた物。設備か、蔵の品 */
+export interface Pawn { id: number; upgrade: UpgradeId | null; piece: Stored | null; loan: number }
+/** 難易度。手の許し・目の余裕・帳場の厳しさ */
+export type Level = 'easy' | 'usual' | 'hard';
+export interface Temper { hand: Level; eye: Level; till: Level }
 /** 納めた品の控え。のちの便りと、宵山に使う */
 export interface Keep { story: CaseId; way: Way; grade: Grade | null; day: number; told: boolean; form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null; trace: string }
 /** 納めた品と、蔵に残した品の写し */
 export interface Copy { id: number; form: FormId; seed: number; name: number; step: number; mask: string | null; finish: FinishId; trace: string; grade: Grade; day: number }
 export interface Sent extends Copy { story: CaseId | null; client: ClientId; flaws: Flaw[]; truth: Truth; did: StepId[]; old: Item['old']; result: Result; back: boolean }
 export interface Stored extends Copy { found: boolean; rare: boolean; origin: Origin; value: number }
-export type Entry = { kind: 'buy' | 'sale' | 'fee' | 'upgrade' | 'rent' | 'penalty'; label: L; yen: number };
+export type Entry = { kind: 'buy' | 'sale' | 'fee' | 'upgrade' | 'rent' | 'penalty' | 'debt' | 'pawn'; label: L; yen: number };
 
 export type Phase = 'morning' | 'noon' | 'evening' | 'night';
 export interface GameState {
@@ -103,6 +120,16 @@ export interface GameState {
   rep: number;
   /** 今日あと何回、修理の仕上げまでできるか */
   hands: number;
+  /** 今朝あと何回、品を見極められるか */
+  eyes: number;
+  temper: Temper;
+  /** 先代の掛け。早い順 */
+  debt: Debt[];
+  pawned: Pawn[];
+  /** 今夕来る人 */
+  coming: Caller[];
+  /** 粘って帰した客と品。もう一度は見てくれない */
+  spurned: { client: ClientId; item: number }[];
   items: Item[];
   offers: Offer[];
   orders: Order[];
@@ -130,6 +157,7 @@ export interface GameState {
 export type Command =
   | { c: 'find'; offer: number; what: Spot }
   | { c: 'haggle'; offer: number; claim: 'copy' | 'fake' }
+  | { c: 'plead'; offer: number }
   | { c: 'buy'; offer: number }
   | { c: 'discover'; item: number; what: Spot }
   | { c: 'read'; item: number; row: Row; as: Origin | Cause | Past }
@@ -140,8 +168,15 @@ export type Command =
   | { c: 'leave'; order: number }
   | { c: 'told'; story: CaseId }
   | { c: 'walk'; id: WalkId }
-  | { c: 'bargain'; visit: number }
-  | { c: 'answer'; order: number; yes: boolean }
+  | { c: 'bargain'; visit: number; how?: Deal }
+  /** 次の客を迎える */
+  | { c: 'guest' }
+  | { c: 'pay' }
+  | { c: 'wait' }
+  | { c: 'pawn'; upgrade?: UpgradeId; piece?: number }
+  | { c: 'redeem'; id: number }
+  | { c: 'temper'; set: Partial<Temper> }
+  | { c: 'answer'; order: number; yes: boolean; vow?: Vow; rush?: boolean }
   | { c: 'touch'; item: number; step: StepId }
   | { c: 'work'; item: number; step: StepId; marks: Craft; finish?: FinishId; mask: string }
   | { c: 'stash'; item: number; mask: string }
@@ -156,6 +191,9 @@ export type Command =
 export type GameEvent =
   | { t: 'found'; form: FormId; what: Spot }
   | { t: 'haggled'; won: boolean; price: number }
+  | { t: 'dealt'; visit: number; won: boolean }
+  | { t: 'paid'; yen: number; clear: boolean }
+  | { t: 'pawned'; yen: number }
   | { t: 'bought'; item: number }
   | { t: 'finished'; item: number }
   | { t: 'delivered'; order: number; fee: number; rep: number; bond: number; line: L; way: Way }

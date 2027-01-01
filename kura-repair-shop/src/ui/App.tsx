@@ -19,7 +19,7 @@ class Guard extends Component<{ children: ReactNode }, { bad: boolean }> { state
 const NoGl = () => <div className="nogl"><h1>{t('title')}</h1><p>{t('noGl')}</p><LangButton /></div>;
 
 function Title() {
-  const st = useStore(), save = useMemo(() => st.saved(), [st]); const fresh = () => { if (save) st.open('wipe'); else st.start(1 + Math.floor(Math.random() * 1e6)); };
+  const st = useStore(), save = useMemo(() => st.saved(), [st]); const fresh = () => st.open('wipe');
   return (
     <main className="title">
       <div className="title-name"><h1 lang="ja">蔵の修理屋</h1><p>KURA REPAIR SHOP</p></div>
