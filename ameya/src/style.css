@@ -47,3 +47,6 @@ footer { position: fixed; inset: auto 0 max(22px, env(safe-area-inset-bottom)); 
 }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 .gallery.reel { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; scrollbar-width: thin; } .gallery.reel > div { flex: 0 0 84px; scroll-snap-align: start; } .gallery.reel > .free { order: -1; }
+
+.offer { white-space: nowrap; }
+@media (max-width: 640px) { .offer:has(.dots i:nth-child(5)) { padding-inline: 16px; gap: 8px; } .offer:has(.dots i:nth-child(5)) .dots { gap: 3px; } }

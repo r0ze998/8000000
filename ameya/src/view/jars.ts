@@ -22,7 +22,7 @@ export class Jars {
   }
   /** 触った瓶。無ければ -1 */
   pick(ray: THREE.Raycaster) { const h = ray.intersectObjects(this.hits.filter((m) => m.userData.on), false)[0]; return h ? this.hits.indexOf(h.object as THREE.Mesh) : -1; }
-  spot(s: State, i: number): [number, number, number, number] { const n = slotsOf(s) - 2; return i < 2 ? [(i ? 1 : -1) * (this.tall ? 2.55 : 3.7), TOP + 0.8, 0.4, 0.95] : [(i - 2 - (n - 1) / 2) * (this.tall ? (n > 3 ? 1.35 : 1.5) : n > 3 ? 1.45 : 1.75), TOP, 3.3, 0.8]; }
+  spot(s: State, i: number): [number, number, number, number] { const n = slotsOf(s) - 2; return i < 2 ? [(i ? 1 : -1) * (this.tall ? 2.55 : 3.7), TOP + 0.8, 0.4, 0.95] : [(i - 2 - (n - 1) / 2) * (this.tall ? (n > 3 ? 1.24 : 1.5) : n > 3 ? 1.5 : 1.75), TOP, n > 3 ? (this.tall ? 6.7 : 3.7) : 3.3, n > 3 ? (this.tall ? 0.6 : 0.68) : 0.8]; }
   show(s: State) {
     this.step.scale.x = this.tall ? 0.8 : 1; this.desk.visible = !this.tall;
     this.js.forEach((j, i) => {
