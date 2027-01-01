@@ -11,7 +11,7 @@ export const WHO: Record<Rival, string> = { old: '老舗の旦那', sushi: '鮨�
 export const MANNER: Record<Rival, string> = { old: '身焼けを見る目がある。口は控えめ', sushi: '脂には鋭い。身焼けは見ない。口は大きい', rookie: '老舗のあとを追う。口は正直' };
 export const SHOP: Record<Shop, [string, string]> = { sushi: ['鮨処', '脂ののった腹。身焼けは許さない'], kappo: ['割烹', '鮮やかな赤身。脂は控えめ'], shokudo: ['食堂', '煮ても焼いても。難は気にしない'], shidashi: ['仕出し屋', '色と脂の釣り合い。数がいる'] };
 export const PART: Record<Part, string> = { back: '背', belly: '腹' };
-export const fatW = (x: number) => (x < 0.35 ? '脂が薄い' : x < 0.55 ? '脂はほどほど' : x < 0.72 ? '脂がよくのる' : '脂がたっぷり'), hueW = (x: number) => (x < 0.45 ? '色がくすむ' : x < 0.66 ? '色は並' : '色が鮮やか'), burnW = (x: number) => (x < 0.2 ? '身焼けなし' : x < 0.42 ? '身焼けが少し' : '身焼けがひどい');
+export const fatW = (x: number) => (x < 0.35 ? '脂が薄い' : x < 0.55 ? '脂はほどほど' : x < 0.72 ? '脂がよくのる' : '脂がたっぷり'), hueW = (x: number) => (x < 0.45 ? '色がくすむ' : x < 0.66 ? '色は並' : '色が鮮やか'), burnW = (x: number) => (x < 0.2 ? '身焼けなし' : x < 0.6 ? '身焼けが少し' : '身焼けがひどい');
 export const say = (t: Partial<Truth>) => [t.fat !== undefined && fatW(t.fat), t.hue !== undefined && hueW(t.hue), t.burn !== undefined && burnW(t.burn)].filter(Boolean).join('、');
 export const plumpW = (x: number) => (x > 0.66 ? 'よく太っている' : x > 0.42 ? '並の体つき' : 'やや細い');
 export const man = (n: number) => `${(Math.round(Math.abs(n) / 1000) / 10).toLocaleString('ja-JP')}万円`, yen = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(Math.round(n)).toLocaleString('ja-JP')}円`, r50 = (x: number) => (Math.round(Math.max(0, x) / 50) * 50).toLocaleString('ja-JP');
@@ -39,7 +39,7 @@ export const DAWN: readonly [title: string, text: string][] = [
 export const TRICK: Record<Trick, [name: string, sign: string, text: string]> = { ice: ['氷の効いた尾', '尾まで氷がよく効いている', '冷えた尾は、色がよく見える。芯が焼けていても、尾は赤いまま'], soft: ['日のたった腹', '揚がって三日', '身がゆるんで、腹が厚く見える。脂の厚みではない'], patch: ['旋網のまだら焼け', '旋網の魚', '焼けがまだらに入る。一か所削いで赤くても、ほかが白いことがある'] };
 /** 損や得の訳を、一行の言葉に */
 export function reason(l: Line): [head: string, text: string] {
-  const k = l.key ? KEY[l.key] : '', good = l.yen >= 0; if (good) return [l.cause === 'luck' ? '読みより良かった' : l.cause === 'blind' ? '見ていない所が良かった' : 'うまく運んだ', `${k}が、思っていたより上だった。`];
+  const k = l.key ? KEY[l.key] : '', good = l.yen >= 0; if (good && l.cause === 'hand') return l.hid ? ['焼けを黙って売った', '店が知らずに払った分。あとで知れるかもしれない。'] : ['売り先がよかった', '店の選び方で増えた分。']; if (good) return [l.cause === 'luck' ? '読みより良かった' : l.cause === 'blind' ? '見ていない所が良かった' : 'うまく運んだ', l.key === 'burn' ? '身焼けは、思っていたより軽かった。' : `${k}が、思っていたより上だった。`];
   if (l.cause === 'tricked') { const t = TRICK[l.at === 'tail' ? 'ice' : l.at === 'belly' ? 'soft' : 'patch']; return ['手がかりに騙された', `${t[0]}。${t[2]}。`]; }
   if (l.cause === 'people') return l.who ? ['人の動きを読み落とした', l.key === 'burn' ? `${WHO[l.who]}が先に降りたのは、要らないからではなく、身焼けに気づいていたから。` : `${WHO[l.who]}が先に降りたのは、脂が足りないと見ていたから。`] : ['読みより高く追った', '自分の読みで引き合う値を越えて、手を上げていた。'];
   if (l.cause === 'hand') return ['切り方と売り先', '包丁の狂いと、売る店の選び方で減った分。'];

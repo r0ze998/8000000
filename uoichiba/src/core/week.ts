@@ -63,11 +63,14 @@ export const toSell = (w: Week): Week => (w.phase === 'open' ? { ...w, phase: 's
 /* ---- 売る ---- */
 /** これより焼けていれば、店に言うか黙るかを選ぶ */
 export const BURNT = 0.2;
+/** これより焼けていれば、切り口を見れば誰にでも分かる。黙っていても通らない */
+export const PLAIN = 0.6;
+export const canHide = (t: Truth) => t.burn >= BURNT && t.burn < PLAIN;
 export const told = (t: Truth, hid: boolean): Truth => (hid ? { ...t, burn: 0.03 } : t);
 export const left = (w: Week): Part[] => { const a: Part[] = ['back', 'back', 'belly', 'belly']; for (const s of w.sales) a.splice(a.indexOf(s.part), 1); return a; };
-export const quote = (w: Week, p: Part, s: Shop, hid: boolean) => { const f = wonFish(w)!; return price(s, p, told(f.truth, hid), f.kg, w.sales, w.orders, w.trust, skill(w)); };
+export const quote = (w: Week, p: Part, s: Shop, hid: boolean) => { const f = wonFish(w)!; return price(s, p, told(f.truth, hid && canHide(f.truth)), f.kg, w.sales, w.orders, w.trust, skill(w)); };
 export function sell(w: Week, p: Part, s: Shop, hide = false): Week {
-  const f = wonFish(w); if (w.phase !== 'sell' || !f || !left(w).includes(p)) return w; const hid = hide && f.truth.burn >= BURNT, yen = quote(w, p, s, hid), k = w.orders.findIndex((o) => o.taken && !o.done && o.shop === s && o.part === p && meets(o, told(f.truth, hid)));
+  const f = wonFish(w); if (w.phase !== 'sell' || !f || !left(w).includes(p)) return w; const hid = hide && canHide(f.truth), yen = quote(w, p, s, hid), k = w.orders.findIndex((o) => o.taken && !o.done && o.shop === s && o.part === p && meets(o, told(f.truth, hid)));
   const n: Week = { ...w, orders: w.orders.map((o, i) => (i === k ? { ...o, done: true } : o)), sales: [...w.sales, { part: p, shop: s, yen, hid, kept: k >= 0 }], hidden: hid && !w.hidden.includes(s) ? [...w.hidden, s] : w.hidden }; return left(n).length ? n : settle(n);
 }
 /* ---- 締め ---- */

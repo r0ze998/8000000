@@ -21,7 +21,7 @@ export const mid = (d: readonly Dream[]): Truth => { const o: Truth = { fat: 0, 
 export function span(d: readonly Dream[], lo = 0.1, hi = 0.9): [number, number] { const s = [...d].sort((a, b) => a.v - b.v), all = s.reduce((a, x) => a + x.w, 0); let c = 0, x = s[0]!.v, y = s.at(-1)!.v, got = false; for (const e of s) { c += e.w; if (!got && c >= all * lo) { x = e.v; got = true; } if (c >= all * hi) { y = e.v; break; } } return [x, y]; }
 
 /* ---- 人を読む。ここから下は、試算の遊び手だけが使う ---- */
-const SD: Record<Rival, number> = { old: 0.15, sushi: 0.12, rookie: 0.17 };
+const SD: Record<Rival, number> = { old: 0.22, sushi: 0.22, rookie: 0.22 };
 /** その人の目には、この中身がどう映るか */
 export const through = (r: Rival, t: Truth): Truth => { const e = EYE[r]; return { fat: e.fat === undefined ? COMMON.fat : t.fat, hue: e.hue === undefined ? COMMON.hue : t.hue, burn: r === 'rookie' ? t.burn * 0.5 + COMMON.burn * 0.5 : e.burn === undefined ? COMMON.burn : t.burn }; };
 const tail = (z: number) => 1 / (1 + Math.exp(1.7 * z));

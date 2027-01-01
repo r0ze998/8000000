@@ -5,7 +5,7 @@ import { LAST, dayOf } from '../../core/days';
 import { KEYS, LOOKS, TRICKS, type Fish, type Truth } from '../../core/fish';
 import { RIVALS, type Rival } from '../../core/rivals';
 import { SHOPS, type Shop } from '../../core/shops';
-import { BURNT, CUTS, PURSE, begin, left, mindsOf, power, quote, skill, tomorrow, wonFish, type Week } from '../../core/week';
+import { CUTS, PLAIN, PURSE, begin, canHide, left, mindsOf, power, quote, skill, tomorrow, wonFish, type Week } from '../../core/week';
 import { ASK, DAWN, GEAR, KEY, LOOK, MANNER, NEED, NEWS, NO, PART, SEA, SHOP, TALK, TRICK, WHO, WHOM, burnW, fatW, heart, hueW, man, order, plumpW, r50, reason, say, yen } from '../words';
 import { COST, IDLE } from '../../core/fish';
 import { Uo } from './uo';
@@ -35,12 +35,12 @@ function Dawn({ g }: { g: Uo }) {
 /** 読みと、切って分かった中身を、並べて見せる */
 function Gap({ guess, truth }: { guess: Truth; truth: Truth }) { const W = { fat: fatW, hue: hueW, burn: burnW }; return <div className="gap">{KEYS.map((k) => <div key={k}><b>{KEY[k]}</b><i><u style={{ left: `${guess[k] * 100}%` }} /><s style={{ left: `${truth[k] * 100}%` }} /></i><span>{W[k](truth[k])}</span></div>)}<p><u />競ったときの読み<s />切って分かった中身</p></div>; }
 function Why({ g, next }: Props) {
-  const w = g.w, p = w.past.at(-1)!, f = wonFish(w), a = p.account, m = mindsOf(w), bad = p.yen < 0;
+  const w = g.w, p = w.past.at(-1)!, f = wonFish(w), a = p.account, m = mindsOf(w), bad = p.yen < 0, lost = a ? a.lines.reduce((x, l) => x + l.yen, 0) : 0;
   return <section className="end" data-why><h2>{f ? (bad ? `${man(p.yen)}の損` : `${man(p.yen)}のもうけ`) : '今朝は、買わずに帰る'}</h2>
-    {f && a && <><p className="verdict">{bad ? (a.sound ? '分かっていた事から見れば、買ってよい値だった。それでも外れる朝はある。' : '分かっていた事から見ても、高い買い物だった。') : a.sound ? '読みどおりの買い物だった。' : '高く買ったが、中身に助けられた。'}</p><Gap guess={a.guess} truth={f.truth} />
+    {f && a && <><p className="verdict">{bad ? (a.sound ? '分かっていた事から見れば、買ってよい値だった。それでも外れる朝はある。' : '分かっていた事から見ても、高い買い物だった。') : a.sound ? (lost < -50000 ? '読みは外れた。それでも、安く買えていたから助かった。' : '読みの内の、よい買い物だった。') : '高く買ったが、中身に助けられた。'}</p><Gap guess={a.guess} truth={f.truth} />
       <h3>{bad ? 'なぜ外れたか' : '読みとの差'}</h3>{a.lines.length ? <ul className="why">{a.lines.slice(0, 4).map((l, i) => { const [h, t] = reason(l); return <li key={i} className={l.yen < 0 ? 'minus' : 'plus'} data-cause={l.cause}><b>{h}</b><em>{l.yen < 0 ? '−' : '＋'}{man(l.yen)}</em><span>{t}</span></li>; })}</ul> : <p>読みと中身は、ほぼ同じだった。</p>}{a.trick && <p className="learn">目利き帳に「{TRICK[a.trick][0]}」を書いた。次からは、見立てに入る。</p>}</>}
     <h3>勘定</h3><table><tbody>{w.sales.map((s, i) => <tr key={i}><th>{PART[s.part]}を{SHOP[s.shop][0]}へ{s.kept ? '（注文）' : ''}{s.hid ? '（焼けを黙って）' : ''}</th><td>{yen(s.yen)}</td></tr>)}{f && <tr><th>競り値（{f.kg}キロ）</th><td>{yen(-w.paid)}</td></tr>}<tr><th>{f ? '氷・運び・場所代' : '場所代'}</th><td>{yen(f ? -COST : -IDLE)}</td></tr><tr className="sum"><th>手元</th><td>{yen(w.cash)}</td></tr></tbody></table>{f && skill(w) < 0.985 && <p>包丁の狂いで減った身は{Math.round((1 - skill(w)) * 100)}％。</p>}
-    <h3>ほかの魚と、相手の胸の内</h3><ul className="rest">{w.fish.filter((x) => x !== f).map((x) => { const t = w.taken[x.id]; return <li key={x.id}><b>{NO[x.id]}</b>{say(x.truth)}<small>{t ? (t.who === 'none' ? '買い手なし' : `${WHOM[t.who]}が1キロ${t.price.toLocaleString('ja-JP')}円で買った`) : ''}</small></li>; })}{RIVALS.map((r) => <li key={r}><b>{WHO[r]}</b>今朝の欲しさは「{NEED[m[r].need]}」だった</li>)}</ul>
+    <h3>ほかの魚と、相手の胸の内</h3><ul className="rest">{w.fish.filter((x) => x !== f).map((x) => { const t = w.taken[x.id]; return <li key={x.id}><b>{NO[x.id]}</b>{say(x.truth)}<small>{t ? (t.who === 'none' ? '買い手なし' : `${WHOM[t.who]}が1キロ${t.price.toLocaleString('ja-JP')}円で買った`) : ''}</small></li>; })}{RIVALS.map((r) => <li key={r}><b>{WHO[r]}</b>今朝の欲しさ：{NEED[m[r].need]}</li>)}</ul>
     <div className="tools"><button className="go" data-go="next" onClick={() => next(tomorrow(w))}>{w.day >= LAST ? '七日を終える' : '翌朝へ'}</button></div></section>;
 }
 function End({ g, next, leave }: Props) {
@@ -68,8 +68,8 @@ function Hud(p: Props) {
   if (g.shown === 'cut') return <>{top}<footer><p className="count">包丁 {Math.min(CUTS, w.off.length + 1)} / {CUTS}</p><p className="hint">{['金の線をなぞって、頭を落とす', '脇腹の真ん中を、尾まで一息に引く', '腹に包丁を入れて、身を起こす'][Math.min(CUTS - 1, w.off.length)]}</p><p className="sub">ゆっくりでいい。線を外れるほど、売れる身が減る。</p></footer></>;
   if (g.shown === 'open') return <>{top}<footer><p className="hint">{g.note === 'seen' ? say(wonFish(w)!.truth) : ' '}</p>{g.note === 'seen' && <button className="go" data-go="sell" onClick={() => g.toSell()}>得意先を呼ぶ</button>}</footer></>;
   if (g.shown === 'sell') {
-    const x = wonFish(w)!, rest = left(w), burnt = x.truth.burn >= BURNT, n = (q: 'back' | 'belly') => rest.filter((r) => r === q).length;
-    const ord = (s: Shop) => w.orders.find((o) => o.shop === s && o.taken); return <>{top}<footer><p className="hint">{rest.length ? `どこへ売る？ 背が${n('back')}丁、腹が${n('belly')}丁。同じ店に重ねると、値は下がる。` : '今朝の身は、すべて売れた'}</p>{burnt && rest.length > 0 && <div className="tools"><span className="sub">{burnW(x.truth.burn)}。店には、</span><button data-go="tell" aria-pressed={!hide} onClick={() => setHide(false)}>正直に言う</button><button data-go="hide" aria-pressed={hide} onClick={() => setHide(true)}>黙っておく</button></div>}
+    const x = wonFish(w)!, rest = left(w), burnt = canHide(x.truth), plain = x.truth.burn >= PLAIN, n = (q: 'back' | 'belly') => rest.filter((r) => r === q).length;
+    const ord = (s: Shop) => w.orders.find((o) => o.shop === s && o.taken); return <>{top}<footer><p className="hint">{rest.length ? `どこへ売る？ 背が${n('back')}丁、腹が${n('belly')}丁。同じ店に重ねると、値は下がる。` : '今朝の身は、すべて売れた'}</p>{plain && rest.length > 0 && <p className="sub">焼けがひどく、切り口を見れば誰にでも分かる。隠せない。</p>}{burnt && rest.length > 0 && <div className="tools honest"><span className="sub">{burnW(x.truth.burn)}。店には、</span><button data-go="tell" aria-pressed={!hide} onClick={() => setHide(false)}>正直に言う</button><button data-go="hide" aria-pressed={hide} onClick={() => setHide(true)}>黙っておく</button></div>}
       <div className="shops">{SHOPS.map((s) => { const o = ord(s); return <div key={s}><b>{SHOP[s][0]}<small>{heart(w.trust[s])}</small></b><span>{o ? <em className={o.done ? 'done' : ''}>{o.done ? '注文を果たした' : `注文：${order(o)}`}</em> : SHOP[s][1]}</span><div>{(['back', 'belly'] as const).map((q) => <button key={q} data-sell={`${q}-${s}`} disabled={!n(q) || g.busy} onClick={() => g.sell(q, s, hide)}>{PART[q]}<small>{n(q) ? man(quote(w, q, s, hide && burnt)) : '—'}</small></button>)}</div></div>; })}</div></footer></>;
   }
   if (g.shown === 'why') return <Why {...p} />; return null;

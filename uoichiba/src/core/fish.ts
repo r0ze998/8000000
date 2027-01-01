@@ -42,7 +42,7 @@ export function landing(seed: number, day: number): Fish[] {
   });
 }
 /** 手がかりの、いつもの狂い */
-export const BLUR: Record<Look, Partial<Record<Key, number>>> = { tail: { fat: 0.3, hue: 0.16 }, belly: { fat: 0.16 }, dig: { burn: 0.16 } };
+export const BLUR: Record<Look, Partial<Record<Key, number>>> = { tail: { fat: 0.18, hue: 0.12 }, belly: { fat: 0.09 }, dig: { burn: 0.09 } };
 /** 騙される条件の下で、その中身が平均どう見えるか */
 export function shows(at: Look, key: Key, t: Truth, tag: Tag, patchy: boolean): number {
   if (at === 'tail' && key === 'hue' && tag.iced) return clamp(t.hue + t.burn * 0.3 + 0.24);

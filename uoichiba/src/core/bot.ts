@@ -5,12 +5,12 @@ import { LOOKS, TRICKS, suspect, type Fish, type Look } from './fish';
 import { dream, fits, logWorth, mean, nodFits, odds, type Dream, type Odds } from './belief';
 import { NEEDS, RIVALS, type Rival } from './rivals';
 import { KEEN, SORRY, bestSale } from './shops';
-import { BURNT, begin, bid, cut, inspect, left, mindsOf, onward, sell, setCap, take, talk, toBid, toLook, toSell, told, tomorrow, watch, wonFish, type Week } from './week';
+import { begin, bid, canHide, cut, inspect, left, mindsOf, onward, sell, setCap, take, talk, toBid, toLook, toSell, told, tomorrow, watch, wonFish, type Week } from './week';
 import { price, SHOPS } from './shops';
 
 export interface Plan { /** 魚を見る */ eyes: boolean; /** 人を読む */ people: boolean; /** 騙される条件を知っている */ wise: boolean; /** 人に使う刻 */ spend: number; /** いつも同じ順で押す */ fixed?: boolean; /** 影を追うだけ。老舗が降りた値の何倍まで */ shadow?: number; /** 何でも買う */ greedy?: boolean; /** 中身を全部知っている */ all?: boolean; /** 次の魚を待つ値打ち。円 */ wait: number; /** 注文を受ける */ orders: boolean; /** 焼けを黙って売る */ hide?: boolean; /** 人がその場でできる目分量。目利き帳に書けた騙し方だけを知っている。thumb は人の様子で値を上げ下げし、band は画面の目安だけに従う */ hand?: 'thumb' | 'band' }
 export const PLANS = {
-  both: { eyes: true, people: true, wise: true, spend: 2, wait: 20000, orders: true }, eyes: { eyes: true, people: false, wise: true, spend: 0, wait: 20000, orders: true }, people: { eyes: false, people: true, wise: true, spend: 6, wait: 20000, orders: true },
+  both: { eyes: true, people: true, wise: true, spend: 1, wait: 20000, orders: true }, eyes: { eyes: true, people: false, wise: true, spend: 0, wait: 20000, orders: true }, people: { eyes: false, people: true, wise: true, spend: 6, wait: 20000, orders: true },
   fixed: { eyes: true, people: false, wise: false, spend: 0, fixed: true, wait: 20000, orders: true }, shadow: { eyes: false, people: false, wise: false, spend: 0, shadow: 1.1, wait: 0, orders: true }, tags: { eyes: false, people: false, wise: true, spend: 0, wait: 20000, orders: true }, greedy: { eyes: false, people: false, wise: false, spend: 0, greedy: true, wait: 0, orders: true }, all: { eyes: false, people: false, wise: true, spend: 0, all: true, wait: 20000, orders: true },
   thumb: { eyes: true, people: true, wise: false, spend: 2, hand: 'thumb', wait: 20000, orders: true }, band: { eyes: true, people: false, wise: false, spend: 0, hand: 'band', wait: 20000, orders: true }, liar: { eyes: true, people: true, wise: true, spend: 2, wait: 20000, orders: true, hide: true },
 } satisfies Record<string, Plan>;
@@ -43,7 +43,7 @@ export function auctions(w: Week, p: Plan): Week {
   return w;
 }
 function market(w: Week, p: Plan): Week {
-  const f = wonFish(w)!; while (w.phase === 'sell') { let b = -1, go: Parameters<typeof sell> = [w, 'back', 'shokudo']; for (const q of new Set(left(w))) for (const s of SHOPS) for (const h of p.hide && f.truth.burn >= BURNT ? [false, true] : [false]) { const y = price(s, q, told(f.truth, h), f.kg, w.sales, w.orders, w.trust) * (h ? 1 - KEEN[s] * SORRY : 1); if (y > b) { b = y; go = [w, q, s, h]; } } w = sell(...go); } return w;
+  const f = wonFish(w)!; while (w.phase === 'sell') { let b = -1, go: Parameters<typeof sell> = [w, 'back', 'shokudo']; for (const q of new Set(left(w))) for (const s of SHOPS) for (const h of p.hide && canHide(f.truth) ? [false, true] : [false]) { const y = price(s, q, told(f.truth, h), f.kg, w.sales, w.orders, w.trust) * (h ? 1 - KEEN[s] * SORRY : 1); if (y > b) { b = y; go = [w, q, s, h]; } } w = sell(...go); } return w;
 }
 /** 一日を遊ぶ。締めの画面まで */
 export function playDay(w: Week, p: Plan, off = 0.2): Week { if (w.phase === 'order') { w.orders.forEach((_, i) => { w = take(w, i, p.orders); }); w = toLook(w); } w = scout(w, p); w = auctions(w, p); while (w.phase === 'cut') w = cut(w, off); w = toSell(w); return market2(w, p); }
