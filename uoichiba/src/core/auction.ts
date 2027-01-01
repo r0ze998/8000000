@@ -5,7 +5,7 @@ import { RIVALS, type Rival } from './rivals';
 export interface Lot { price: number; /** 手を上げている相手 */ up: Rival[]; limit: Record<Rival, number>; me: boolean; calls: number; over: null | 'me' | Rival | 'none'; /** 誰がいくらで降りたか */ drops: Partial<Record<Rival, number>> }
 const round = (x: number) => Math.round(x / 50) * 50;
 export function open(f: Fish, limit: Record<Rival, number>, storm: boolean): Lot { const price = round((900 + 900 * f.plump) * (storm ? 1.25 : 1)), up = RIVALS.filter((r) => limit[r] >= price); return { price, up, limit, me: false, calls: 0, over: null, drops: Object.fromEntries(RIVALS.filter((r) => !up.includes(r)).map((r) => [r, price])) }; }
-export const next = (p: number) => p + Math.max(50, round(p * 0.045));
+export const next = (p: number) => p + Math.max(50, round(p * 0.06));
 /** 次の一声。手を上げている人がいる間だけ値が上がる */
 export function call(l: Lot, me: boolean): Lot {
   if (l.over) return l; l = { ...l, me, calls: l.calls + 1 }; const n = l.up.length + (me ? 1 : 0);

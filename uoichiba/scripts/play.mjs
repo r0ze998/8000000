@@ -1,14 +1,14 @@
-/** 実ブラウザで、画面の操作だけで七日を通す。node scripts/play.mjs 1280 720 ／ 途中で閉じて続きから、買わない日、何でも買う日も通る。DAYS=2 で短く */
+/** 実ブラウザで、画面の操作だけで二十一日を通す。node scripts/play.mjs 1280 720 ／ 途中で閉じて続きから、買わない日、何でも買う日も通る。TO=2 で短く、TAG=札のファイル で途中の朝から、NAME で画の名 */
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const W = Number(process.argv[2] ?? 1280), H = Number(process.argv[3] ?? 720), seed = process.env.SEED ?? '3', DAYS = Number(process.env.DAYS ?? 7);
+const W = Number(process.argv[2] ?? 1280), H = Number(process.argv[3] ?? 720), seed = process.env.SEED ?? '3', TO = Number(process.env.TO ?? 21), NAME = process.env.NAME ?? '';
 const dir = 'shots', base = process.env.BASE ?? 'http://127.0.0.1:4361/', Q = `?low&every=${process.env.EVERY ?? 10}&seed=${seed}`;
 mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const c = await b.newContext({ viewport: { width: W, height: H }, hasTouch: W < 600 }), bad = [];
-let p, reopened = false;
+let p; const once = new Set(), first = (k) => !once.has(k) && !!once.add(k);
 const fresh = async () => {
   p = await c.newPage(); p.on('pageerror', (e) => bad.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/favicon|fonts|ERR_/.test(m.text())) bad.push(m.text()); });
@@ -20,77 +20,66 @@ const px = ([x, y]) => [((x + 1) / 2) * W, ((1 - y) / 2) * H], ok = (n, v) => { 
 const look = () => {
   const o = []; if (document.documentElement.scrollWidth > innerWidth) o.push('横にはみ出す');
   for (const e of document.querySelectorAll('button')) {
-    const q = e.getBoundingClientRect(), box = e.closest('.end,.sheet,.title'); if (q.height < 39) o.push(`低い釦 ${e.textContent} ${q.height}`);
-    if (!box && (q.left < -1 || q.right > innerWidth + 1 || q.top < -1 || q.bottom > innerHeight + 1)) o.push(`外の釦 ${e.textContent}`); if (e.scrollWidth > e.clientWidth + 2) o.push(`字が切れる ${e.textContent}`);
+    const q = e.getBoundingClientRect(), box = e.closest('.end,.sheet,.title'); if (q.height && q.height < 39) o.push(`低い釦 ${e.textContent} ${q.height}`);
+    if (q.height && !box && (q.left < -1 || q.right > innerWidth + 1 || q.top < -1 || q.bottom > innerHeight + 1)) o.push(`外の釦 ${e.textContent}`); if (e.scrollWidth > e.clientWidth + 2) o.push(`字が切れる ${e.textContent}`);
   }
+  const bs = [...document.querySelectorAll('button')].filter((e) => e.offsetParent && !e.closest('.end,.sheet')).map((e) => [e, e.getBoundingClientRect()]);
+  for (let i = 0; i < bs.length; i++) for (let j = 0; j < i; j++) { const [x, a] = bs[i], [y, b] = bs[j]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) o.push(`釦が重なる ${x.textContent}・${y.textContent}`); }
+  for (const e of document.querySelectorAll('.bars3 span, .worth strong, .cap strong')) { const q = e.getBoundingClientRect(), c = e.closest('.notes,.end'); if (c && q.width && q.left + e.scrollWidth > c.getBoundingClientRect().right + 1) o.push(`札からはみ出す ${e.textContent}`); }
+  for (const e of document.querySelectorAll('.notes *, .tale *, .stalls *, .rivals *')) if (parseFloat(getComputedStyle(e).fontSize) < 13) o.push(`小さい字 ${e.textContent.slice(0, 12)}`);
   const a = document.querySelector('aside')?.getBoundingClientRect(), f = document.querySelector('footer')?.getBoundingClientRect();
-  if (a && f && a.bottom > f.top && a.right > innerWidth * 0.4) o.push(`札と下の欄が重なる ${Math.round(a.bottom - f.top)}`); return o;
+  if (a && f && a.bottom > f.top && true) o.push(`札と下の欄が重なる ${Math.round(a.bottom - f.top)}`); return o;
 };
-const shot = async (n) => { await get(() => window.__k?.stage.render()); await p.screenshot({ path: `${dir}/${W}_${n}.png` }); for (const x of await get(look)) { console.log('見た目', n, x); bad.push(`${n}: ${x}`); } };
-const click = (s) => p.click(s, { timeout: 20000 }), on = () => get(() => window.__k.act.shown), money = () => get(() => window.__k.act.w.cash);
+const shot = async (n) => { await get(() => window.__k?.stage.render()); await p.screenshot({ path: `${dir}/${NAME}${W}_${n}.png` }); for (const x of await get(look)) { console.log('見た目', n, x); bad.push(`${n}: ${x}`); } };
+const click = (s) => p.click(s, { timeout: 20000 }), on = () => get(() => window.__k.act.shown);
 const trace = async (pts, ms = 22) => { const q = pts.map(px); await p.mouse.move(...q[0]); await p.mouse.down(); for (const k of q.slice(1)) { await p.mouse.move(...k, { steps: 2 }); await wait(ms); } await wait(60); await p.mouse.up(); };
 
-async function reopen() {
-  reopened = true; await until(() => window.__k.act.w.lot?.calls >= 4 || window.__k.act.busy); const was = await get(() => JSON.stringify(window.__k.act.w));
-  await p.close(); await fresh(); ok('閉じても「つづきから」が出る', await p.isVisible('[data-go=resume]')); await shot('4r_title'); await click('[data-go=resume]'); await until(() => window.__k);
-  ok('競りの途中から、同じ値で続く', await get((s) => { const a = JSON.parse(s), n = window.__k.act.w; return a.day === n.day && a.at === n.at && n.lot.price >= a.lot.price && n.cash === a.cash; }, was));
-  if (!(await get(() => window.__k.act.w.lot?.over))) await click('[data-go=hand]').catch(() => {});
-}
+/** 途中で閉じて、続きから */
+async function again(why) { const was = await get(() => JSON.stringify(window.__k.act.w)); await p.close(); await fresh(); ok(`${why}：「つづきから」が出る`, await p.isVisible('[data-go=resume]')); await shot(`r_${why}`); await click('[data-go=resume]'); await until(() => window.__k); ok(`${why}：同じ所から続く`, await get((s) => { const a = JSON.parse(s), n = window.__k.act.w; return a.day === n.day && a.cash === n.cash && a.at === n.at && a.items.length === n.items.length && (!a.lot || !n.lot || n.lot.price >= a.lot.price); }, was)); await wait(700); await shot(`r_${why}2`); }
 /** target 番から先の魚に、cap 円まで手を上げる。null なら全部見送る */
 async function bidding(target, cap, d) {
-  for (let guard = 0; guard < 6; guard++) {
+  for (let guard = 0; guard < 8; guard++) {
     await until(() => window.__k.act.shown !== 'bid' || (!window.__k.act.busy && !window.__k.act.w.lot.over)); if ((await on()) !== 'bid') return;
-    const at = await get(() => window.__k.act.w.at), moved = `window.__k.act.shown !== 'bid' || window.__k.act.w.at !== ${at}`;
-    if (target === null || at < target) { await click('[data-go=skip]'); await until(moved); continue; }
-    await click('[data-go=hand]'); if (d === 1) { await wait(900); await shot('1e_bid'); } if (d === 4 && !reopened) await reopen();
-    await until(`window.__k.act.busy || window.__k.act.shown !== 'bid' || window.__k.act.w.lot.price > ${cap}`, 90000);
-    if (!(await get(() => window.__k.act.busy)) && (await on()) === 'bid') { await shot(`${d}f_over`); await click('[data-go=hand]').catch(() => {}); }
-    await until(moved, 90000);
+    const at = await get(() => window.__k.act.w.at), moved = `window.__k.act.shown !== 'bid' || window.__k.act.w.at !== ${at}`; if (first('bid')) { await wait(500); await shot(`${d}e_bid0`); }
+    if (target === null || at < target || !(await p.isEnabled('[data-go=hand]'))) { await click('[data-go=skip]'); await until(moved); continue; }
+    await click('[data-go=hand]'); const t = Date.now(); if (d === 4 && first('again')) { await until(() => window.__k.act.w.lot?.calls >= 4 || window.__k.act.busy); await again('競り'); if ((await on()) === 'bid' && !(await get(() => window.__k.act.w.lot?.over || window.__k.act.hand))) await click('[data-go=hand]').catch(() => {}); }
+    await until(`window.__k.act.busy || window.__k.act.shown !== 'bid' || window.__k.act.w.at !== ${at} || window.__k.act.w.lot.price > ${cap}`, 90000);
+    if ((await on()) === 'bid' && !(await get(() => window.__k.act.busy)) && (await get(() => window.__k.act.w.at)) === at) { if (first('over')) await shot(`${d}f_over`); if (await get(() => window.__k.act.hand)) await click('[data-go=hand]').catch(() => {}); } await until(moved, 90000); console.log(`  競り ${((Date.now() - t) / 1000).toFixed(0)}秒`);
   }
 }
 async function knife(d) {
-  await wait(700); await shot(`${d}g_cut`);
-  for (let i = 0; i < 3; i++) {
-    await until(`window.__k.act.shown === 'cut' && !window.__k.act.busy && window.__k.act.w.off.length === ${i} && window.__k.act.marks().length > 5`); await wait(500); await trace(await get(() => window.__k.act.marks()));
-    if (i === 1 && d === 3) { await until(() => window.__k.act.w.off.length === 2); await p.close(); await fresh(); await click('[data-go=resume]'); await until(() => window.__k); ok('包丁の途中から続く', await get(() => window.__k.act.w.off.length === 2 && window.__k.act.shown === 'cut')); await wait(500); await shot('3g_resume'); }
+  for (let m = 0; m < 2; m++) {
+    await wait(500); if (first(`cut${m}`)) await shot(`${d}g_cut${m}`);
+    for (let i = 0; i < 3; i++) { await until(`window.__k.act.shown === 'cut' && !window.__k.act.busy && window.__k.act.w.haul[window.__k.act.w.cur].off.length === ${i} && window.__k.act.marks().length > 5`); await wait(450); await trace(await get(() => window.__k.act.marks())); if (i === 1 && d === 3) { await until(() => window.__k.act.w.haul[0].off.length === 2); await again('包丁'); } }
+    await until(() => window.__k.act.shown === 'open' && window.__k.act.note === 'seen'); await wait(900); if (first(`open${m}`)) await shot(`${d}h_open${m}`); await click('[data-go=sell]'); await until(() => window.__k.act.shown !== 'open'); if ((await on()) !== 'cut') return;
   }
-  await until(() => window.__k.act.shown === 'open' && window.__k.act.note === 'seen'); await wait(1300); await shot(`${d}h_open`);
 }
+/** 骨切り。一定の拍で押す */
+async function bones(d, sloppy) { await click('[data-go=bone]'); await wait(700); if (first('bone')) await shot(`${d}k_bone0`); await p.focus('[data-go=chop]'); for (let i = 0; i < 27 && (await get(() => window.__k.act.bones && window.__k.act.bones.u < 1)); i++) { await p.keyboard.press('Space'); await wait(sloppy ? 120 + (i % 4) * 260 : 290); if (i === 12 && first('bone1')) await shot(`${d}k_bone1`); } await p.waitForSelector('[data-go=bone-done]', { timeout: 20000 }); if (first('bone2')) await shot(`${d}k_bone2`); await click('[data-go=bone-done]'); await wait(300); }
 async function selling(d) {
-  await click('[data-go=sell]'); await wait(1900); if (d >= 5 && (await p.isVisible('[data-go=hide]'))) await click('[data-go=hide]'); await shot(`${d}i_sell`);
-  for (let k = 0; k < 4; k++) {
-    await until(() => !window.__k.act.busy);
-    const s = await get(() => { let best = null, y = -1; for (const e of document.querySelectorAll('[data-sell]')) if (!e.disabled) { const v = parseFloat(e.querySelector('small').textContent); if (v > y) { y = v; best = e.dataset.sell; } } return best; });
-    await click(`[data-sell="${s}"]`); await wait(350);
+  await wait(1300); if (first(`sell${Math.min(d, 9)}`)) await shot(`${d}i_sell`); if (await p.isVisible('[data-go=bone]')) { if (await p.isVisible('[data-go=bone-more]')) await click('[data-go=bone-more]'); await bones(d, d % 2); await shot(`${d}i_sell_hamo`); } if (d === 9) await again('売り場');
+  let kept = 0; for (let k = 0; k < 24 && (await on()) === 'sell' && !(await get(() => window.__k.act.w.phase === 'why')); k++) {
+    await until(() => !window.__k.act.busy); if (await p.isVisible('[data-go=shut]')) { await click('[data-go=shut]'); break; } if (!kept && (await p.isVisible('[data-go=keep]')) && (await p.isEnabled('[data-go=keep]'))) { kept++; await click('[data-go=keep]'); await wait(300); if (first('kept')) await shot(`${d}i_kept`); continue; }
+    if (d % 3 === 2 && (await p.isVisible('[data-go=hide]'))) { await click('[data-go=hide]'); if (first('hide')) await shot(`${d}i_hide`); } await click('[data-sell].best'); await wait(250);
   }
 }
 async function scout(d) {
-  if (d >= 2) {
-    await click('[data-go=people]'); await wait(500); if (d === 2) await shot('2c_people'); await click('[data-watch=old]'); await wait(d === 2 ? 2600 : 600); if (d === 2) await shot('2c_watch');
-    if (d !== 4) { await click('[data-talk=sushi]'); await wait(1500); if (d === 2) await shot('2c_talk'); }
-  }
-  const n = await get(() => window.__k.act.w.fish.length), id = d === 5 ? 1 : Math.min(d % 2, n - 1); await click(`[data-fish="${id}"]`); await wait(d === 1 ? 1500 : 500); if (d === 1) await shot('1c_near');
-  for (const k of d === 1 ? ['tail', 'dig'] : ['dig', 'belly', 'tail']) if (await p.isEnabled(`[data-look=${k}]`)) { await click(`[data-look=${k}]`); await wait(d < 3 ? 1500 : 500); if (d < 3) await shot(`${d}d_${k}`); }
-  await click('[data-cap=up]'); await shot(`${d}d_card`); if (d === 2) { await click('[data-go=book]'); await shot('2d_book'); await click('[data-go=close]'); } return id;
+  if (await p.isVisible('[data-go=hamo]')) { await click('[data-go=hamo]'); for (let i = 0; i < 2 && (await p.isEnabled('[data-go=hamo-more]')); i++) await click('[data-go=hamo-more]'); if (first('hamo')) await shot(`${d}c_hamo`); }
+  if (d >= 2) { await click('[data-go=people]'); await wait(400); if (first('people')) await shot(`${d}c_people`); await click('[data-watch=old]'); await wait(d === 2 ? 2200 : 300); if (first('old')) await shot(`${d}c_old`); if (d !== 4) { await click('[data-watch=sushi]'); await wait(first('sushi') ? 1500 : 200); if (d === 2) await shot(`${d}c_sushi`); } }
+  const n = await get(() => window.__k.act.w.fish.length), id = Math.min(d % 2, n - 1); await click(`[data-fish="${id}"]`); await wait(d < 3 ? 1300 : 300); if (first('near')) await shot(`${d}d_near`);
+  for (const k of d === 1 ? ['tail', 'dig'] : ['dig', 'belly', 'tail']) if (await p.isEnabled(`[data-look=${k}]`)) { await click(`[data-look=${k}]`); await wait(d < 3 ? 1300 : 300); if (first(k)) await shot(`${d}d_${k}`); }
+  if (await p.isVisible('[data-cap=up]')) await click('[data-cap=up]'); await shot(`${d}d_card`); if (first('book')) { await click('[data-go=book]'); await shot(`${d}d_book`); await click('[data-go=close]'); } return id;
 }
 async function day(d) {
-  await until(() => window.__k); await wait(900); ok(`${d}日目が始まる`, (await get(() => window.__k.act.w.day)) === d); await shot(`${d}a_dawn`);
-  const news = await get(() => window.__k.act.w.news.map((n) => n.kind).join()); if (news) console.log('便り', news);
-  for (const o of await p.$$('[data-order]')) if (d !== 6) await o.click();
-  await click('[data-go=market]'); await wait(700); if (d <= 2 || d === 7) await shot(`${d}b_hall`);
-  const id = await scout(d), before = await money(); await click('[data-go=bid]'); await bidding(d === 6 ? null : d === 2 ? 0 : id, d === 2 || d === 5 || d === 7 ? 1e9 : 3600, d);
-  if ((await on()) === 'cut') { await knife(d); await selling(d); }
-  await until(() => window.__k.act.shown === 'why'); await wait(500); await shot(`${d}j_why`); if (W < 600 || d === 2) { await get(() => document.querySelector('.end').scrollTo(0, 9999)); await shot(`${d}j_why2`); }
-  const r = await get(() => { const w = window.__k.act.w, l = w.past.at(-1); return { yen: l.yen, bought: l.bought, main: l.account?.main ?? '-', cash: w.cash }; });
-  console.log(`${d}日目`, JSON.stringify(r)); ok('手元の金が、もうけの分だけ動く', r.cash - before === r.yen); await click('[data-go=next]'); await wait(300);
+  await until(() => window.__k?.act.shown === 'order'); await wait(600); ok(`${d}日目が始まる`, (await get(() => window.__k.act.w.day)) === d); await shot(`${d}a_dawn`); for (const o of await p.$$('[data-order]')) if (d % 6) await o.click(); await click('[data-go=market]'); await wait(500); if (d === 1 || d === 7) await shot(`${d}b_hall`);
+  const before = await get(() => window.__k.act.w.past.length && window.__k.act.w.cash), id = await scout(d); void before; await click('[data-go=bid]'); await bidding(d % 6 === 0 ? null : d === 2 ? 0 : id, d % 5 === 2 ? 1e9 : 3600, d); if ((await on()) === 'cut') await knife(d); if ((await on()) === 'sell') await selling(d);
+  await until(() => window.__k.act.shown === 'why'); await wait(400); await shot(`${d}j_why`); const r = await get(() => { const w = window.__k.act.w, l = w.past.at(-1), a = w.haul.map((h) => h.account), sum = a.every((x) => x.hoped + x.lines.reduce((p, k) => p + k.yen, 0) === x.real); return { yen: l.yen, real: l.result, main: l.main, cash: w.cash, owed: w.owed, haul: a.length, sum }; }); console.log(`${d}日目`, JSON.stringify(r)); ok('内訳を足すと、儲けに合う', r.sum); if (first('tab') && r.haul > 1) { await click('[data-tab="1"]'); await shot(`${d}j_tab`); } if (first(`low${r.real < 0}`)) { await get(() => { document.querySelectorAll('details').forEach((x) => { x.open = true; }); document.querySelector('.end').scrollTo(0, 9999); }); await wait(100); await shot(`${d}j_why2`); } await click('[data-go=next]');
+  if (d >= 7) { await until(() => window.__k?.act.shown === 'shop'); await wait(900); await shot(`${d}m_eve`); if (d < 21) { if (await p.isVisible('[data-go=repay]') && (await p.isEnabled('[data-go=repay]'))) await click('[data-go=repay]'); const v = ['sushi', 'kappo', 'shokudo', 'shidashi'][d % 4]; await click(`[data-visit=${v}]`); for (const u of ['cold', 'tank', 'helper', 'second']) if (await p.isEnabled(`[data-up=${u}]`)) { await click(`[data-up=${u}]`); await wait(700); await shot(`${d}m_${u}`); break; } } await click('[data-go=dawn]'); }
 }
 const t0 = Date.now();
 try {
-  await fresh(); await wait(800); await shot('0_title'); await click('[data-go=new]'); for (let d = 1; d <= DAYS; d++) await day(d);
-  if (DAYS === 7) {
-    await until(() => window.__k?.act.shown === 'end'); await wait(600); await shot('8_end'); ok('七日を終えた画面', (await p.textContent('.end')).includes('七日を終えて'));
-    await p.reload(); await p.waitForSelector('[data-go=new]'); ok('終わった週は、続きに出ない', !(await p.isVisible('[data-go=resume]')));
-  }
+  await fresh(); await wait(600); await shot('0_title'); let start = 1; if (process.env.TAG) { await click('[data-go=tag]'); await p.fill('#tag', readFileSync(process.env.TAG, 'utf8')); await click('[data-go=tag-open]'); await until(() => window.__k); start = await get(() => window.__k.act.w.day); } else await click('[data-go=new]'); for (let d = start; d <= TO; d++) await day(d);
+  if (TO === 21) { await until(() => window.__k?.act.shown === 'end'); await wait(500); await shot('z_end'); ok('夏を終えた画面', (await p.textContent('.end')).includes('二十一日を終えて')); await p.reload(); await p.waitForSelector('[data-go=new]'); ok('終わった夏は、続きに出ない', !(await p.isVisible('[data-go=resume]'))); }
 } catch (e) { bad.push(String(e).slice(0, 400)); await shot('error').catch(() => {}); }
-console.log(`${Math.round((Date.now() - t0) / 1000)}秒`, bad.length ? `問題 ${bad.length}: ${[...new Set(bad)].join(' | ')}` : '問題なし');
+console.log(`${Math.round((Date.now() - t0) / 1000)}秒`, bad.length ? `問題 ${bad.length}: ${[...new Set(bad)].slice(0, 30).join(' | ')}` : '問題なし');
 await b.close(); process.exit(bad.length ? 1 : 0);

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { begin, type Week } from '../core/week';
 import { load, revive, shelf, store } from '../core/save';
 import { Page } from './uo/Page';
-import { DAWN } from './words';
+import { DAWN, date } from './words';
 import { hush, wake } from './kit/sound';
 import { Stage, type Act } from './kit/stage';
 
@@ -28,9 +28,10 @@ const seedOf = () => Number(new URLSearchParams(location.search).get('seed')) ||
 export function App() {
   const [box] = useState(shelf), [kept, setKept] = useState(() => load(box)), [week, setWeek] = useState<Week | null>(null), [mute, setMute] = useState(false), [tag, setTag] = useState(false), [text, setText] = useState(''), [msg, setMsg] = useState(''), [sure, setSure] = useState(false), live = useRef<Week | null>(null);
   useEffect(() => hush(mute), [mute]); const keep = (w: Week) => { live.current = w; store(box, w); }, go = (w: Week) => { wake(); keep(w); setSure(false); setTag(false); setWeek(w); }, leave = () => { setKept(live.current); setWeek(null); };
-  if (!week) return (<main className="title"><div className="art" /><div className="intro"><h1>魚市場の仲卸</h1><p className="lead">切るまで、分からない。</p><p>京の魚市場で、店を継いだばかりの仲卸になる。マグロを見立て、競り相手の胸の内を読み、競り落とし、切って、得意先へ売る。まずは七日間。</p>
-    <div className="doors">{kept && kept.phase !== 'end' && <button className="go big" data-go="resume" onClick={() => go(kept)}>つづきから<small>{kept.day}日目　{DAWN[kept.day - 1]![0]}</small></button>}{sure ? <><p className="warn">いまの続きは消えます。</p><button className="go" data-go="new-sure" onClick={() => go(begin(seedOf()))}>消して、はじめから</button><button onClick={() => setSure(false)}>やめる</button></> : <button className={kept && kept.phase !== 'end' ? '' : 'go big'} data-go="new" onClick={() => (kept && kept.phase !== 'end' ? setSure(true) : go(begin(seedOf())))}>はじめから</button>}<button data-go="tag" onClick={() => { setTag(!tag); setText(kept ? pack(kept) : ''); setMsg(''); }}>続きの札</button></div>
+  if (!week) return (<main className="title"><div className="art" /><div className="intro"><h1>魚市場の仲卸</h1><p className="lead">切るまで、分からない。</p><p>京の魚市場で、店を継いだばかりの仲卸になる。マグロを見立て、競り相手の胸の内を読み、競り落とし、切って、得意先へ売る。七月の二十一日間。</p>
+    <div className="doors">{kept && kept.phase !== 'end' && <button className="go big" data-go="resume" onClick={() => go(kept)}>つづきから<small>{date(kept.day)}　{DAWN[kept.day - 1]![0]}</small></button>}{sure ? <><p className="warn">いまの続きは消えます。</p><button className="go" data-go="new-sure" onClick={() => go(begin(seedOf()))}>消して、はじめから</button><button onClick={() => setSure(false)}>やめる</button></> : <button className={kept && kept.phase !== 'end' ? '' : 'go big'} data-go="new" onClick={() => (kept && kept.phase !== 'end' ? setSure(true) : go(begin(seedOf())))}>はじめから</button>}<button data-go="tag" onClick={() => { setTag(!tag); setText(kept ? pack(kept) : ''); setMsg(''); }}>続きの札</button></div>
     {tag && <div className="tag"><p>続きは、このブラウザに一手ごとに残ります。消えるのが心配なら、下の文字を控えてください。別の場所で貼り付ければ、続きから始まります。</p><textarea id="tag" aria-label="続きの札の文字" value={text} onChange={(e) => setText(e.target.value)} rows={4} spellCheck={false} /><div className="tools"><button onClick={() => { navigator.clipboard.writeText(text).then(() => setMsg('写しました。'), () => setMsg('写せませんでした。文字を選んで写してください。')); }}>文字を写す</button><button data-go="tag-open" onClick={() => { const w = unpack(text); if (w) go(w); else setMsg('この文字からは、続きを開けませんでした。'); }}>この札で始める</button></div>{msg && <p role="status">{msg}</p>}</div>}
     {!box && <p className="warn">この場所では続きを残せません。「続きの札」で控えてください。</p>}</div></main>);
-  return (<main><Scene key={`${week.seed}-${week.day}-${week.phase === 'end'}`} make={(s) => new Page.Act(s, week, keep)} hud={(g) => <Page g={g} next={(w) => { keep(w); setWeek(w); }} leave={leave} />} /><nav><button onClick={() => setMute(!mute)} aria-pressed={mute}>{mute ? '音を出す' : '音を消す'}</button><button data-go="menu" onClick={leave}>表紙へ</button></nav></main>);
+  const key = `${week.seed}-${week.day}-${week.phase === 'end' ? 'end' : week.phase === 'shop' ? 'eve' : 'day'}`, next = (w: Week) => { keep(w); setWeek(w); };
+  return (<main>{week.phase === 'shop' ? <Scene key={key} make={(s) => new Page.Machi(s, week, keep)} hud={(g) => <Page.Evening g={g} next={next} leave={leave} />} /> : <Scene key={key} make={(s) => new Page.Uo(s, week, keep)} hud={(g) => <Page.Hud g={g} next={next} leave={leave} />} />}<nav><button onClick={() => setMute(!mute)} aria-pressed={mute}>{mute ? '音を出す' : '音を消す'}</button><button data-go="menu" onClick={leave}>表紙へ</button></nav></main>);
 }

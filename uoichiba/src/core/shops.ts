@@ -21,19 +21,21 @@ export interface Order { shop: Shop; part: Part; key: 'fat' | 'hue' | 'sound'; m
 export const BONUS = 1.35;
 export const meets = (o: Order, t: Truth) => (o.key === 'fat' ? t.fat >= o.min && t.burn < 0.3 : o.key === 'hue' ? t.hue >= o.min && t.burn < 0.3 : t.burn < o.min);
 export function ordersOf(seed: number, day: number, trust: Trust): Order[] {
-  const r = dice(seed * 401 + day * 59 + 7), all: Order[] = [{ shop: 'sushi', part: 'belly', key: 'fat', min: 0.5, taken: false, done: false }, { shop: 'kappo', part: 'back', key: 'hue', min: 0.58, taken: false, done: false }, { shop: 'shidashi', part: day === 7 ? 'belly' : 'back', key: 'sound', min: 0.25, taken: false, done: false }];
-  return all.map((o) => ({ o, k: r() + trust[o.shop] * 0.12 + (day === 7 && o.shop === 'shidashi' ? 9 : 0) })).sort((a, b) => b.k - a.k).slice(0, dayOf(day).orders).map((x) => x.o);
+  const r = dice(seed * 401 + day * 59 + 7), all: Order[] = [{ shop: 'sushi', part: 'belly', key: 'fat', min: 0.5, taken: false, done: false }, { shop: 'kappo', part: 'back', key: 'hue', min: 0.58, taken: false, done: false }, { shop: 'shidashi', part: day % 7 === 0 ? 'belly' : 'back', key: 'sound', min: 0.25, taken: false, done: false }];
+  return all.map((o) => ({ o, k: r() + trust[o.shop] * 0.12 + (day % 7 === 0 && o.shop === 'shidashi' ? 9 : day === 19 && o.shop === 'kappo' ? 9 : 0) })).sort((a, b) => b.k - a.k).slice(0, dayOf(day).orders).map((x) => x.o);
 }
 export const warm = (trust: number) => 0.92 + 0.04 * trust;
 /** 同じ店に重ねて売ると、二丁目からは値が下がる */
 export const MORE = [1, 0.85, 0.7, 0.55] as const;
-/** 売った一丁 */
-export interface Sale { part: Part; shop: Shop; yen: number; /** 焼けを黙って売った */ hid: boolean; /** 注文を果たした */ kept: boolean }
-/** いまその店に一丁出すと、いくらになるか。told は、店に伝える中身 */
-export function price(s: Shop, p: Part, told: Truth, kg: number, before: readonly { shop: Shop }[], orders: readonly Order[], trust: Trust, skill = 1): number {
-  const o = orders.find((x) => x.taken && !x.done && x.shop === s && x.part === p && meets(x, told)), n = before.filter((x) => x.shop === s).length;
-  return Math.round((offer(s, p, told) * loin(kg, p, skill) * warm(trust[s]) * MORE[n]! * (o ? BONUS : 1)) / 100) * 100;
+/** 売った一つ */
+export interface Sale { part: Part | 'hamo'; shop: Shop; yen: number; /** 焼けを黙って売った */ hid: boolean; /** 注文を果たした */ kept: boolean; /** その朝の何番の魚か */ fish: number }
+/** いまその店に出すと、いくらになるか。told は、店に伝える中身、kg は身の重さ */
+export function priceKg(s: Shop, p: Part, told: Truth, kg: number, before: readonly { shop: Shop; part?: Part | 'hamo' }[], orders: readonly Order[], trust: Trust): number {
+  const o = orders.find((x) => x.taken && !x.done && x.shop === s && x.part === p && meets(x, told)), n = before.filter((x) => x.shop === s && x.part !== 'hamo').length;
+  return Math.round((offer(s, p, told) * kg * warm(trust[s]) * (MORE[n] ?? 0.4) * (o ? BONUS : 1)) / 100) * 100;
 }
+/** 魚の重さから見積もるとき */
+export const price = (s: Shop, p: Part, told: Truth, kg: number, before: readonly { shop: Shop }[], orders: readonly Order[], trust: Trust, skill = 1) => priceKg(s, p, told, loin(kg, p, skill), before, orders, trust);
 /** 四丁を正直に一番よく売ったときの合計と、その売り先 */
 export function bestSale(t: Truth, kg: number, orders: readonly Order[], trust: Trust, skill = 1, left: readonly Part[] = ['back', 'back', 'belly', 'belly'], sold: readonly { shop: Shop }[] = []): { yen: number; way: { part: Part; shop: Shop }[] } {
   // 一丁ずつ、いま一番高い先へ。注文は一つずつしか効かない

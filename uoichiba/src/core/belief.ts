@@ -2,16 +2,19 @@
 import { dayOf } from './days';
 import { BLUR, COST, KEYS, LOOKS, TRICK_OF, draw, shows, suspect, type Fish, type Trick, type Truth } from './fish';
 import { dice } from './rng';
-import { COMMON, PUSH, TALK, EYE, nods, type Need, type Rival } from './rivals';
+import { COMMON, PUSH, TALK, EYE, EDGE, type Need, type Nod, type Rival } from './rivals';
 import { bestYen, worth, type Order, type Trust } from './shops';
 
+/** 眺めて知った、その魚への様子 */
+export interface Sight { who: Rival; nod: Nod }
 export interface Dream { t: Truth; patchy: boolean; w: number; /** 丸のまま一キロ、もうけ無しで出せる値 */ v: number }
 /** 手がかりのどれかが、条件どおり人を騙しているか。known に無い騙し方は、知らないので素直に受け取る */
-export function dream(f: Fish, day: number, orders: readonly Order[], trust: Trust, known: readonly Trick[], n = 300): Dream[] {
+export function dream(f: Fish, day: number, orders: readonly Order[], trust: Trust, known: readonly Trick[], n = 300, sights: readonly Sight[] = []): Dream[] {
   const d = dayOf(day), r = dice(f.kg * 31 + f.id * 7 + day * 101 + 9);
   return Array.from({ length: n }, () => {
     const { truth: t, patchy } = draw(f, d.heat, r); let w = 1;
     for (const at of LOOKS) { const s = f.seen[at]; if (!s) continue; const k = TRICK_OF[at], aware = known.includes(k.trick); for (const key of KEYS) { const got = s[key]; if (got === undefined) continue; const want = k.key === key && suspect(f, k.trick) && !aware ? t[key] : shows(at, key, t, f, patchy), z = (got - want) / (BLUR[at][key]! * 0.41 + 0.015); w *= Math.exp(-0.5 * z * z) + 1e-5; } }
+    for (const x of sights) w *= nodFits(x.who, t, x.nod) + 0.02;
     return { t, patchy, w, v: (bestYen(t, f.kg, orders, trust, 0.97) - COST) / f.kg };
   });
 }
@@ -20,14 +23,18 @@ export const mid = (d: readonly Dream[]): Truth => { const o: Truth = { fat: 0, 
 /** 引き合う値の幅。八割がた、この中に収まる */
 export function span(d: readonly Dream[], lo = 0.1, hi = 0.9): [number, number] { const s = [...d].sort((a, b) => a.v - b.v), all = s.reduce((a, x) => a + x.w, 0); let c = 0, x = s[0]!.v, y = s.at(-1)!.v, got = false; for (const e of s) { c += e.w; if (!got && c >= all * lo) { x = e.v; got = true; } if (c >= all * hi) { y = e.v; break; } } return [x, y]; }
 
-/* ---- 人を読む。ここから下は、試算の遊び手だけが使う ---- */
-const SD: Record<Rival, number> = { old: 0.22, sushi: 0.22, rookie: 0.22 };
+/** 中身の一つについて、ありそうな幅 */
+export function range(d: readonly Dream[], k: 'fat' | 'hue' | 'burn', lo = 0.12, hi = 0.88): [number, number] { const s = [...d].sort((a, b) => a.t[k] - b.t[k]), all = s.reduce((a, x) => a + x.w, 0); let c = 0, x = 0, y = 1, got = false; for (const e of s) { c += e.w; if (!got && c >= all * lo) { x = e.t[k]; got = true; } if (c >= all * hi) { y = e.t[k]; break; } } return [x, y]; }
+
+/* ---- 人を読む。眺めた様子は画面の見立てにも入る。競りの降り方を読むのは、遊ぶ人と、試算の遊び手だけ ---- */
+const SD: Record<Rival, number> = { old: 0.28, sushi: 0.28, rookie: 0.28 };
 /** その人の目には、この中身がどう映るか */
 export const through = (r: Rival, t: Truth): Truth => { const e = EYE[r]; return { fat: e.fat === undefined ? COMMON.fat : t.fat, hue: e.hue === undefined ? COMMON.hue : t.hue, burn: r === 'rookie' ? t.burn * 0.5 + COMMON.burn * 0.5 : e.burn === undefined ? COMMON.burn : t.burn }; };
 const tail = (z: number) => 1 / (1 + Math.exp(1.7 * z));
 export type Odds = Record<Need, number>;
-export const odds = (r: Rival, says: Need | null, storm: boolean): Odds => { const p = storm ? [0, 0.3, 0.7] : [0.34, 0.38, 0.28], o = p.map((x, i) => x * (says === null ? 1 : TALK[r][i]![says]!)), s = o[0]! + o[1]! + o[2]!; return { 0: o[0]! / s, 1: o[1]! / s, 2: o[2]! / s }; };
+export const odds = (r: Rival, says: Need | null, sky: { storm: boolean; lull: boolean }): Odds => { const p = sky.storm ? [0, 0.3, 0.7] : sky.lull ? [0.6, 0.32, 0.08] : [0.34, 0.38, 0.28], o = p.map((x, i) => x * (says === null ? 1 : TALK[r][i]![says]!)), s = o[0]! + o[1]! + o[2]!; return { 0: o[0]! / s, 1: o[1]! / s, 2: o[2]! / s }; };
 /** 降りた値、またはまだ上げている値が、その中身とその都合ならどれだけありそうか */
 export function fits(r: Rival, lw: number, need: Need, at: number, gone: boolean, bought = false): number { const z = (Math.log(at) - lw - Math.log(bought ? PUSH[0] * 0.8 : PUSH[need])) / SD[r]; return gone ? Math.exp(-0.5 * z * z) + 0.004 : tail(z) + 0.004; }
 export const logWorth = (r: Rival, t: Truth) => Math.log(worth(through(r, t)));
-export const nodFits = (r: Rival, t: Truth, nod: boolean) => { const e = EYE[r], k = r === 'old' ? 'burn' : 'fat', s = (e[k] ?? 0.3) * 0.41 + 0.02, at = r === 'old' ? 0.25 : 0.5, p = r === 'old' ? tail((t.burn - at) / s) : tail((at - t.fat) / s); void nods; return nod ? p : 1 - p; };
+/** その中身なら、その様子になる見込み */
+export function nodFits(r: Rival, t: Truth, nod: Nod): number { const old = r === 'old', x = old ? t.burn : t.fat, s = (EYE[r][old ? 'burn' : 'fat'] ?? 0.3) * 0.41 + 0.02, [a, b] = EDGE[r], low = old ? tail((a - x) / s) : tail((x - a) / s), high = old ? tail((x - b) / s) : tail((b - x) / s); return nod === 0 ? low : nod === 2 ? high : Math.max(0.01, 1 - low - high); }
