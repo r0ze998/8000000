@@ -71,7 +71,6 @@ export function odds(s: State, c: Caller, slot: number): { p: number; like: numb
   const p = 0.1 + 0.72 * like * (0.35 + 0.65 * b.q) + o * 0.045 * (1 - pt.tired) + cost - pt.tired * 0.34 + (front(slot) ? 0.1 : 0) + (match(s) ? 0.07 : 0) + (c.who ? 0.12 + s.love[c.who] * 0.06 : 0) - (1 - b.q) * 0.12; return { p: clamp(p, 0.02, 0.96), like, own: o };
 }
 const pick = <T>(a: readonly T[], u: number) => a[Math.min(a.length - 1, Math.floor(u * a.length))]!;
-export const hiOf = (s: State, w: Name) => WHO[w].hi[WHO[w].days.indexOf(s.day)] ?? '';
 /** いちばん気を引く瓶。表のほうが目に入りやすい */
 export function eye(s: State, c: Caller): number { let best = -1, top = -1; for (let i = 0; i < slotsOf(s); i++) { const o = odds(s, c, i); if (!o.p) continue; const v = o.p + (front(i) ? 0.1 : 0) + (pick([0, 0.05, 0.1], (c.roll[0]! * (i + 3)) % 1)); if (v > top) { top = v; best = i; } } return best; }
 /** 次の客。help は味見を勧めた */
@@ -101,11 +100,13 @@ export function hand(s: State, id: number): State { s = copy(s); const b = batch
 /* ---- 夜 ---- */
 /** 今夜の払い。材料屋には、その日までのつけを払う */
 export const billsOf = (s: State): Bill[] => [...s.bills.filter((b) => b.day === s.day).map((b) => (b.what === 'supply' ? { ...b, yen: s.tab } : b)), ...(s.day === DAYS ? [{ what: 'supply' as const, yen: s.tab, day: DAYS }] : [])];
+/** 市の終わりに、売れ残りをまとめて譲った分 */
+export const scrapOf = (s: State) => (s.day === DAYS ? s.stock.reduce((a, b) => a + b.bags, 0) * YEN.scrap : 0);
 export const owed = (s: State) => billsOf(s).reduce((a, b) => a + b.yen, 0);
 export function buy(s: State, t: Tool): State { s = copy(s); if (s.phase !== 'night' || s.tools.includes(t) || s.cash < TOOLS[t].yen) return s; s.cash -= TOOLS[t].yen; s.tools.push(t); return s; }
 /** 灯りを消す。暮らしの掛かりと払いを済ませ、次の朝へ。足りなければ一度だけ待ってもらい、二度目は店じまい */
 export function sleep(s: State): State {
-  s = copy(s); if (s.phase !== 'night') return s; s.cash -= Math.min(Math.max(0, s.cash), YEN.living); if (s.day === DAYS) { s.cash += s.stock.reduce((a, b) => a + b.bags, 0) * YEN.scrap; s.stock = []; s.shelf = s.shelf.map(() => null); } const need = owed(s);
+  s = copy(s); if (s.phase !== 'night') return s; s.cash -= Math.min(Math.max(0, s.cash), YEN.living); if (s.day === DAYS) { s.cash += scrapOf(s); s.stock = []; s.shelf = s.shelf.map(() => null); } const need = owed(s);
   if (need) { if (s.cash >= need) { s.cash -= need; if (s.day === 3 || s.day === DAYS) s.tab = 0; } else if (!s.grace) { s.phase = 'shut'; return s; } else { s.grace = false; const rest = need - Math.max(0, s.cash); s.cash = 0; if (s.day === 3 || s.day === DAYS) s.tab = 0; s.bills.push({ what: 'late', yen: Math.round(rest * YEN.late), day: s.day === DAYS ? DAYS + 7 : 5 }); } }
   if (s.day === DAYS) { s.phase = 'end'; return s; } for (const p of s.book) p.tired = clamp(p.tired - (s.sales.some((x) => x.pat === p.id && x.n) ? 0.05 : 0.14)); s.day++; s.pots = potsOf(s.day); s.phase = 'morning'; s.at = 0; s.sales = []; s.paid = []; if (s.day === 5) s.order.state = 'open'; if (s.day === FAIR) for (let i = 0; i < slotsOf(s); i++) if (!s.shelf[i]) refill(s, i); return s;
 }

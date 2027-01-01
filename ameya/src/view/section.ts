@@ -1,6 +1,6 @@
 /** 断面。棒のどこで切っても、同じ規則から一枚を描く */
-import { CELLS, RINGS, bent, from, type Design, type Ink, type Rod } from '../../core/kumi';
-import { paint } from '../kit/stage';
+import { CELLS, RINGS, bent, from, type Design, type Ink, type Rod } from '../core/kumi';
+import { paint } from './kit/stage';
 import { HUE } from './room';
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), RGB = Object.fromEntries(Object.entries(HUE).map(([k, v]) => [k, rgb(v)])) as Record<Ink, number[]>, KEY = new Map(CELLS.map((c, i) => [c.q * 100 + c.r, i])), K = RINGS + 0.62;

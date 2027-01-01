@@ -1,4 +1,4 @@
-/** 三つの試みが共に使う舞台。描画、光のにじみ、目の動き、指の当たりを受け持つ */
+/** 舞台。描画、光のにじみ、目の動き、指の当たりを受け持つ */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -42,6 +42,6 @@ export class Stage {
   dispose() { this.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of Array.isArray(o.material) ? o.material : [o.material]) { (m as THREE.MeshStandardMaterial).map?.dispose(); m.dispose(); } } }); this.scene.environment?.dispose(); this.comp.dispose(); this.gl.dispose(); this.gl.forceContextLoss(); }
 }
 /** 一場面。画面はこれを通してだけ場面に触る */
-export interface Act { step(dt: number): void; down(x: number, y: number): void; move(x: number, y: number): void; up(): void; changed: () => void }
+export interface Act { step(dt: number): void; /** 一こまに一度。raw は前のこまからの秒 */ frame?(raw: number): void; down(x: number, y: number, px: number, py: number): void; move(x: number, y: number, px: number, py: number): void; up(): void; changed: () => void }
 /** 0 から 1 へ、決まった時間で進む動き */
 export class Tween { private list: { t: number; sec: number; f: (u: number) => void; end?: (() => void) | undefined }[] = []; add(sec: number, f: (u: number) => void, end?: () => void, wait = 0) { this.list.push({ t: -wait, sec, f, end }); } get busy() { return this.list.length > 0; } step(dt: number) { const over: (() => void)[] = []; this.list = this.list.filter((w) => { w.t += dt; if (w.t < 0) return true; const u = clamp(w.t / w.sec); w.f(ease(u)); if (u < 1) return true; if (w.end) over.push(w.end); return false; }); over.forEach((f) => f()); } }
