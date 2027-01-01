@@ -34,7 +34,7 @@ export function trace(s: Pick<Ashi, 'land' | 'puts' | 'worn'>, g: Guest, light =
 }
 export interface Meeting { pair: number; at: number; from: number; to: number; bond: Bond }
 /** 二人が隣り合った所。五拍続けば話ができ、すれ違うだけなら会釈 */
-export function meetings(ts: readonly Trace[], pairs: Night['pairs']): Meeting[] { return pairs.flatMap(([a, b], pair) => { const A = ts[a]!.spots, B = ts[b]!.spots, out: Meeting[] = []; let from = -1; for (let t = 0; t <= Math.min(A.length, B.length); t++) { const on = A[t] !== undefined && B[t] !== undefined && A[t]! >= 0 && B[t]! >= 0 && near(A[t]!, B[t]!) && (yOf(A[t]!) < BANK) === (yOf(B[t]!) < BANK); if (on && from < 0) from = t; if (!on && from >= 0) { out.push({ pair, from, to: t, at: A[Math.floor((from + t - 1) / 2)]!, bond: t - from >= TALK ? 2 : 1 }); from = -1; } } return out; }); }
+export function meetings(ts: readonly Pick<Trace, 'spots'>[], pairs: Night['pairs']): Meeting[] { return pairs.flatMap(([a, b], pair) => { const A = ts[a]!.spots, B = ts[b]!.spots, out: Meeting[] = []; let from = -1; for (let t = 0; t <= Math.min(A.length, B.length); t++) { const on = A[t] !== undefined && B[t] !== undefined && A[t]! >= 0 && B[t]! >= 0 && near(A[t]!, B[t]!) && (yOf(A[t]!) < BANK) === (yOf(B[t]!) < BANK); if (on && from < 0) from = t; if (!on && from >= 0) { out.push({ pair, from, to: t, at: A[Math.floor((from + t - 1) / 2)]!, bond: t - from >= TALK ? 2 : 1 }); from = -1; } } return out; }); }
 export const evening = (s: Pick<Ashi, 'land' | 'puts' | 'worn' | 'nights' | 'round'>) => { const n = s.nights[s.round]!, light = lit(s.land, s.puts), ts = n.guests.map((g) => trace(s, g, light)); return { traces: ts, meets: meetings(ts, n.pairs) }; };
 /** その夜の三つの頼みの出来。0〜2 */
 export const bonds = (n: Night, ms: readonly Meeting[]) => n.pairs.map((_, i): Bond => { const q = ms.filter((m) => m.pair === i); return i === APART ? (q.length ? 0 : 2) : (Math.max(0, ...q.map((m) => m.bond)) as Bond); });
@@ -55,7 +55,7 @@ export const ashi: Trial<Ashi, Thing> = {
 export const guessed = (ms: readonly Meeting[], pair: number, at: number) => ms.some((m) => m.pair === pair && near(m.at, at));
 /** 会えなかったわけ。late 同じ所を通ったが n 拍ずれた（first が先）　far 道が n 間はなれていた　brief すれ違うだけで足が止まらなかった */
 export type Miss = { why: 'late'; by: number; first: 0 | 1; at: number } | { why: 'far'; by: number } | { why: 'brief'; at: number };
-export function miss(a: Trace, b: Trace, met: Bond): Miss | null {
+export function miss(a: Pick<Trace, 'spots'>, b: Pick<Trace, 'spots'>, met: Bond): Miss | null {
   if (met === 2) return null; const A = a.spots, B = b.spots, side = (i: number) => yOf(i) < BANK; let d = Infinity, late = Infinity, first: 0 | 1 = 0, at = -1; for (let t = 0; t < A.length; t++) if (A[t]! >= 0 && (t === 0 || A[t] !== A[t - 1])) for (let u = 0; u < B.length; u++) if (B[u]! >= 0) { const g = gap(A[t]!, B[u]!); if (near(A[t]!, B[u]!) && side(A[t]!) === side(B[u]!)) { if (Math.abs(t - u) < late) { late = Math.abs(t - u); first = t < u ? 0 : 1; at = A[t]!; } } d = Math.min(d, g); }
   if (met === 1) return { why: 'brief', at }; return late < Infinity ? { why: 'late', by: late, first, at } : { why: 'far', by: Math.round(d) };
 }
