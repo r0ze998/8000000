@@ -1,5 +1,5 @@
 /** 自動の店主。釣り合いの確認とテストに使う。出来の数字は、手の丁寧さに応じて直接決める。賭けどころごとに、方針を変えられる */
-import { FINISHES, FRAIL, FORMS, ORIGIN_RATE, bidRate, READS, ROWS, TIERS, UPGRADES, VOWS, apply, canRush, canTag, caseOf, costOf, createGame, daysToDry, dueTonight, eyedBy, feeOf, finishValue, gather, handsOf, itemOf, kindOf, kuraReady, loanOn, nowOf, onShelf, owedOf, proofOf, redeemOf, nerveOf, rungPrice, SAYS, shelfSize, stirOf, wantsBright, willOf, workable, worthOf, type Command, type Visit, type Craft, type FinishId, type GameState, type Item, type Kind, type Offer, type Order, type Origin, type Temper, type Tier, type UpgradeId, type Vow, type Way } from './index';
+import { FINISHES, FRAIL, FORMS, HEIR, heirAsks, isHeir, ORIGIN_RATE, bidRate, READS, ROWS, TIERS, UPGRADES, VOWS, apply, canRush, canTag, caseOf, costOf, createGame, daysToDry, dueTonight, eyedBy, feeOf, finishValue, gather, handsOf, itemOf, kindOf, kuraReady, loanOn, nowOf, onShelf, owedOf, proofOf, redeemOf, nerveOf, rungPrice, SAYS, shelfSize, stirOf, wantsBright, willOf, workable, worthOf, type Command, type Visit, type Craft, type FinishId, type GameState, type Grace, type Item, type Kind, type Offer, type Order, type Origin, type Temper, type Tier, type UpgradeId, type Vow, type Way } from './index';
 import { int, type HasRng } from './rng';
 import { RARE_RATE } from './score';
 
@@ -7,7 +7,7 @@ export type Hand = 'careful' | 'plain' | 'rough' | 'idle';
 /** 賭けどころごとの方針。smart は、そのつど見えている手がかりから選ぶ */
 export interface Plan {
   /** 手の出来（0〜100） */ skill: number; /** 手がかりを読み取る確かさ（0〜1） */ read: number;
-  look: 'none' | 'one' | 'both' | 'smart'; vow: Vow | 'smart'; rush: boolean | 'smart'; finish: FinishId | 'suits' | 'smart'; tier: Tier | 'top' | 'smart'; deal: /** 言い値で・一段だけ・帰るまで・相手にしない・読む */ 'take' | 'once' | 'ask' | 'none' | 'smart'; debt: 'pay' | 'early' | 'wait'; up: boolean | readonly UpgradeId[]; keep: boolean; temper?: Temper;
+  look: 'none' | 'one' | 'both' | 'smart'; vow: Vow | 'smart'; rush: boolean | 'smart'; finish: FinishId | 'suits' | 'smart'; tier: Tier | 'top' | 'smart'; deal: /** 言い値で・一段だけ・帰るまで・相手にしない・読む */ 'take' | 'once' | 'ask' | 'none' | 'smart'; debt: 'pay' | 'early' | 'wait'; up: boolean | readonly UpgradeId[]; keep: boolean; temper?: Temper; /** お代の負け方。four は、屏風のほかの四話だけ頂かない */ grace?: Grace | 'four'; /** 先代の茶碗 */ heir?: 'smart' | 'always' | 'never'; /** 直した茶碗の行き先 */ fate?: 'sell' | 'keep' | 'show';
 }
 const SMART: Plan = { skill: 92, read: 1, look: 'smart', vow: 'smart', rush: 'smart', finish: 'smart', tier: 'smart', deal: 'smart', debt: 'early', up: true, keep: true };
 /** 丁寧・ふつう・雑。ふつうの店主は手がかりを三つに二つしか読まず、賭けには出ない */
@@ -22,10 +22,10 @@ const WISH: UpgradeId[] = ['furin', 'andon', 'gold', 'loupe', 'furo', 'shelf'];
 const LATER = 0.7, AHEAD = 2.2;
 const STAKE: readonly Tier[] = ['fair', 'bold', 'collector'];
 
-export function playRun(seed: number, how: Hand | Plan): { state: GameState; commands: Command[]; log: { grade: Record<string, number>; vows: Record<Vow, number>; kept: number; deals: number; won: number; late: number; pawn: number } } {
+export function playRun(seed: number, how: Hand | Plan): { state: GameState; commands: Command[]; log: { grade: Record<string, number>; vows: Record<Vow, number>; kept: number; deals: number; won: number; late: number; pawn: number; heir: string; clear: number } } {
   const p: Plan = typeof how === 'object' ? how : how === 'idle' ? PLANS.rough : PLANS[how], idle = how === 'idle', wise = p.read >= 1;
   let s = createGame(seed, p.temper);
-  const commands: Command[] = [], r: HasRng = { rng: seed * 7 + 3 }, log = { grade: { S: 0, A: 0, B: 0, C: 0 } as Record<string, number>, vows: { safe: 0, usual: 0, neat: 0, vow: 0 }, kept: 0, deals: 0, won: 0, late: 0, pawn: 0 };
+  const commands: Command[] = [], r: HasRng = { rng: seed * 7 + 3 }, log = { grade: { S: 0, A: 0, B: 0, C: 0 } as Record<string, number>, vows: { safe: 0, usual: 0, neat: 0, vow: 0 }, kept: 0, deals: 0, won: 0, late: 0, pawn: 0, heir: 'none', clear: 0 };
   const send = (c: Command) => { const o = apply(s, c); if (!o.error) { s = o.state; commands.push(c); for (const e of o.events) { if (e.t === 'finished') { const i = itemOf(s, e.item); if (i && !i.home) log.grade[i.result!.grade]!++; } } } return !o.error; };
   const cap = (n: number) => Math.max(0, Math.min(100, n)), sees = () => int(r, 0, 99) < p.read * 100;
   /** 得手不得手。店主ごとに違い、本人は知っている */
@@ -99,10 +99,12 @@ export function playRun(seed: number, how: Hand | Plan): { state: GameState; com
   };
   for (let guard = 0; guard < 400 && !kuraReady(s); guard++) {
     if (!idle) {
+      if (!log.clear && !s.debt.length) log.clear = s.day;
+      if (s.phase === 'morning' && heirAsks(s) && p.heir !== 'never') { const t = (100 - (101 - p.skill - knack.ceramic) * FRAIL.frail.bite) * 0.704 + 17.6 + (40 + 60 * p.read) * 0.12, pS = odds(t, 90, 1.6), pA = odds(t, 77, 1.6) - pS; if ((p.heir === 'always' || pS * HEIR.worth.S + pA * HEIR.worth.A + (1 - pS - pA) * HEIR.worth.B > HEIR.down + HEIR.rest + (p.skill >= 86 ? 22000 : 12000)) && send({ c: 'heir', as: 'buy' })) log.heir = 'bought'; }
       if (s.phase === 'morning') shop();
       if (s.phase === 'noon') {
         for (const o of [...s.orders]) if (o.state === 'waiting') { const i = itemOf(s, o.item)!, w = i.worn; if (o.back !== null) send({ c: 'greet', order: o.id, as: p.read === 0 || w === 'use' || (w === 'tarnish' && !wantsBright(o.client)) ? 'leave' : 'care' }); else { const vow = vowOf(o, i), slack = o.due - 1 - s.day - wait(i); log.vows[vow]++; send({ c: 'answer', order: o.id, yes: true, vow, rush: (p.rush === 'smart' ? slack >= 0 && s.hands > 0 : p.rush) && canRush(o, i.form, s.day) }); } }
-        for (const i0 of [...workable(s)].sort((a, b) => (b.order ?? 0) - (a.order ?? 0))) {
+        for (const i0 of [...workable(s)].sort((a, b) => +isHeir(b) - +isHeir(a) || (b.order ?? 0) - (a.order ?? 0))) {
           const i = itemOf(s, i0.id)!; if (i.step === 0 && s.hands <= 0) continue;
           const o = s.orders.find((q) => q.id === i.order), best = o?.story ? (Object.entries(caseOf(s.keeps, o.story).ends) as [Way, { taste: number }][]).sort((a, b) => b[1].taste - a[1].taste)[0]![0] : null;
           if (!i.home && i.step === 0) for (const row of ROWS) if (sees()) { send({ c: 'discover', item: i.id, what: row }); send({ c: 'test', item: i.id, row }); send({ c: 'read', item: i.id, row, as: i.truth[row] }); if (row === 'past' && i.truth.past === 'urushi') send({ c: 'old', item: i.id, as: 'keep' }); }
@@ -111,7 +113,8 @@ export function playRun(seed: number, how: Hand | Plan): { state: GameState; com
           // 乾くまで待つ。雑な店主と、期日の迫った品だけは、待たずに続ける
           for (let step = nowOf(i); step; step = itemOf(s, i.id)?.result ? null : nowOf(itemOf(s, i.id)!)) { const now = itemOf(s, i.id)!; if (now.dry !== null && p.read > 0 && !(o && o.due <= s.day)) break; finish = now.finish ?? pickFinish(now, o, best); if (!send({ c: 'work', item: i.id, step, marks: craft(i.id), finish, mask: '' })) break; }
           if (!itemOf(s, i.id)?.result) continue;
-          if (o) send({ c: 'deliver', order: o.id });
+          if (o) send({ c: 'deliver', order: o.id, grace: p.grace === 'four' ? (o.story === 'byobu' ? 'full' : 'free') : p.grace });
+          else if (isHeir(itemOf(s, i.id)!)) { log.heir = itemOf(s, i.id)!.result!.grade; send({ c: 'heir', as: p.fate ?? 'sell' }); }
           else if (p.keep && s.vault.length < 3 && s.yen > 15000 && itemOf(s, i.id)!.result!.value < 6000 && send({ c: 'store', item: i.id })) { log.kept++; continue; }
           else if (onShelf(s).length < shelfSize(s)) send({ c: 'shelve', item: i.id, tier: 'fair' });
         }

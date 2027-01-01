@@ -1,11 +1,13 @@
 /** 宵山の夜。縁と直し方から、町で見るものと、訪ねてくる人を決める */
 import { CASES } from './story';
 import { turnOf } from './turns';
-import type { CaseId, ClientId, L, Way } from './types';
+import { backOf } from './grace';
+import { heirPages } from './heirloom';
+import type { CaseId, ClientId, Grace, Heir, L, Way } from './types';
 
 const l = (ja: string, en: string): L => ({ ja, en });
 export type Scene = 'street' | 'hoko' | 'screen' | 'letter' | 'shop';
-export interface Page { scene: Scene; who?: ClientId; text: L }
+export interface Page { scene: Scene; who?: ClientId; text: L; /** 先代の茶碗を出した夜 */ bowl?: boolean }
 const NIGHT = {
   open: l('日が落ちて、駒形提灯に灯が入った。鉾の上から、コンチキチンが降ってくる。旧家は格子を外し、通りから座敷が丸ごと見える。', 'The sun is down and the lanterns are lit. Kon-chiki-chin falls from the floats. The old houses have taken off their lattices, and from the street you see straight into the parlours.'),
   hoko: l('近くで見上げる。柱も筋交いも、荒縄だけで締めてある。その上に、織物と金具と漆。ここにも、直しながら伝えてきた手がある。', 'Up close, posts and braces are bound with nothing but straw rope. Above them hang weavings, gilt and lacquer. Here too are hands that mended, and passed it on.'),
@@ -34,11 +36,13 @@ const CLOSE = [
 /** 二度目の依頼まで納めた人は、一度目からの成り行きを話す */
 const saidBy = (keeps: Parameters<typeof turnOf>[0], who: ClientId): L => { const k = keeps.find((q) => CASES[q.story].client === who && CASES[q.story].needs?.done); return (k && turnOf(keeps, k.story)?.night) ?? CALL[who]!; };
 /** 宵山の夜を、ここまでの縁と直し方から組み立てる */
-export function yoiyama(s: { bond: Partial<Record<ClientId, number>>; keeps: { story: CaseId; way: Way }[]; under: boolean }): Page[] {
+export function yoiyama(s: { bond: Partial<Record<ClientId, number>>; keeps: { story: CaseId; way: Way; grace?: Grace }[]; under: boolean; heir?: Heir }): Page[] {
   const p: Page[] = [{ scene: 'street', text: NIGHT.open }, { scene: 'hoko', text: NIGHT.hoko }], b = s.keeps.find((k) => k.story === 'byobu'), pair = b && SCREEN[b.way];
   if (pair) p.push({ scene: 'screen', text: pair[0] }, { scene: 'letter', text: s.under ? NIGHT.under : NIGHT.blind }, { scene: 'screen', who: 'matsui', text: pair[1] });
   else p.push({ scene: 'street', text: b ? NIGHT.none : NIGHT.away });
-  const near = (Object.keys(CALL) as ClientId[]).filter((c) => (s.bond[c] ?? 0) >= 2); near.forEach((who) => p.push({ scene: 'shop', who, text: saidBy(s.keeps, who) }));
+  const thanks = backOf('byobu', b?.grace)?.night; if (thanks) p.push({ scene: 'street', text: thanks });
+  const near = (Object.keys(CALL) as ClientId[]).filter((c) => (s.bond[c] ?? 0) >= 2); near.forEach((who) => { p.push({ scene: 'shop', who, text: saidBy(s.keeps, who) }); const k = [...s.keeps].reverse().find((q) => CASES[q.story].client === who && backOf(q.story, q.grace)?.night); if (k) p.push({ scene: 'shop', who, text: backOf(k.story, k.grace)!.night! }); });
+  if (s.heir) p.push(...heirPages(s.heir));
   p.push({ scene: 'shop', text: CLOSE[near.length >= 3 ? 2 : near.length ? 1 : 0]! });
   return p;
 }

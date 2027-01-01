@@ -1,10 +1,10 @@
 /** 紙の窓。依頼・鑑定書・夕方の客・大福帳・稽古場・設定 */
 import { useState } from 'react';
-import { FRAIL, beforeOf, caseOf, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, dueTonight, owedOf, payOf, VOWS, type Vow, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Keep, type Kind, type L, type Order, type Row, type Way } from '../engine';
+import { FRAIL, HEIR, backOf, isHeir, plightOf, type Grace, beforeOf, caseOf, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, dueTonight, owedOf, payOf, VOWS, type Vow, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Keep, type Kind, type L, type Order, type Row, type Way } from '../engine';
 import { Bar, Icon, Seal, Sheet } from './bits';
 import { LangButton, OldChoice, stepName } from './Hud';
 import { dateOf, say, t, yen, tDays } from './i18n';
-import { Account, Axes, Estimate, HandNotes, Haggle, Opening } from './Stakes';
+import { Account, Advice, Axes, GracePick, HeirAsk, HeirFate, graced, Estimate, HandNotes, Haggle, Opening } from './Stakes';
 import { setSettings, useSettings, type Settings } from './settings';
 import { sfx } from './sound';
 import { store, useStore } from './store';
@@ -13,7 +13,7 @@ export function Dialogs() {
   const st = useStore();
   switch (st.modal) {
     case 'settings': return <Options />; case 'pick': return <Pick />; case 'cert': return st.item?.result ? <Cert /> : null; case 'guest': return st.guest ? <Guest key={st.guest.id} /> : <Nobody />;
-    case 'evening': return st.game ? <Evening /> : null; case 'ledger': return st.game ? <Ledger /> : null; case 'kura': return st.game ? <Kura /> : null; case 'notes': return st.item ? <Notes /> : null; case 'thanks': return st.thanks ? <Thanks /> : null; case 'letter': return st.letter ? <Letter /> : null; case 'yoiyama': return st.pages.length ? <Yoiyama key={st.page} /> : null; case 'sandbox': return <Sandbox />; case 'wipe': return <Wipe />; case 'early': return st.early && st.game ? <Early /> : null; default: return null;
+    case 'evening': return st.game ? <Evening /> : null; case 'ledger': return st.game ? <Ledger /> : null; case 'kura': return st.game ? <Kura /> : null; case 'notes': return st.item ? <Notes /> : null; case 'thanks': return st.thanks ? <Thanks /> : null; case 'heir': return st.game ? <HeirAsk Frame={Sheet} /> : null; case 'letter': return st.letter ? <Letter /> : null; case 'yoiyama': return st.pages.length ? <Yoiyama key={st.page} /> : null; case 'sandbox': return <Sandbox />; case 'wipe': return <Wipe />; case 'early': return st.early && st.game ? <Early /> : null; default: return null;
   }
 }
 const shut = () => store.open(null);
@@ -47,7 +47,7 @@ function Pick() {
       {!all.length && !done.length && <p className="lead">{t('benchNone')}</p>}
       <ul className="picks">{list.map((i) => { const o = orderOf(g!, i.order), dots = stepsOf(i); return <li key={i.id}><button type="button" data-pick={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small>{o ? `${t('order')}・${say(CLIENTS[o.client].name)}・${t('due').replace('{n}', dateOf(o.due))}${i.home ? `・${t(`b_${i.worn ?? 'use'}`)}` : ''}` : i.cost ? t('own') : t('leftNote')}</small></span><span className="dots">{dots.map((d) => <i key={d.step} className={d.done ? 'on' : ''} />)}</span><em>{t(i.step || i.mask ? 'continueIt' : 'bench2')}</em></button></li>; })}</ul>
       {wet.length > 0 && <><h3>{t('restHead')}<small>{t('furo')} {inFuro(g!).length}/{furoSize(g!)}</small></h3><ul className="picks">{wet.map((i) => { const o = orderOf(g!, i.order), n = daysToDry(i, g!.day), late = !!o && g!.day + n > o.due; return <li key={i.id}><button type="button" data-wet={i.id} onClick={() => void st.work(i)}><span><b>{say(titleOf(i))}</b><small className={late ? 'late' : ''}>{tDays(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa', n)}{o && `・${t('due').replace('{n}', dateOf(o.due))}`}</small></span><em>{t('earlyGo')}</em></button></li>; })}</ul><p className="quiet">{t('wetRain')}</p></>}
-      {done.length > 0 && <><h3>{t('ready2')}</h3><ul className="picks">{done.map((i) => <li key={i.id}><button type="button" onClick={() => { st.item = i; st.session = null; if (i.order === null) st.toShelf(); else st.open('cert'); }}><Seal g={i.result!.grade} /><span><b>{say(titleOf(i))}</b><small>{say(FINISH_NAME[i.result!.finish])}</small></span><em>{t(i.order === null ? 'toShelf' : 'deliver')}</em></button></li>)}</ul></>}
+      {done.length > 0 && <><h3>{t('ready2')}</h3><ul className="picks">{done.map((i) => <li key={i.id}><button type="button" onClick={() => { st.item = i; st.session = null; if (i.order === null && !isHeir(i)) st.toShelf(); else st.open('cert'); }}><Seal g={i.result!.grade} /><span><b>{say(titleOf(i))}</b><small>{say(FINISH_NAME[i.result!.finish])}</small></span><em>{t(isHeir(i) ? 'heirHead' : i.order === null ? 'toShelf' : 'deliver')}</em></button></li>)}</ul></>}
     </Sheet>
   );
 }
@@ -58,15 +58,17 @@ function Early() {
   return <Sheet title={t('earlyHead')} sub={say(titleOf(i))} close={stop}><p className="lead">{tDays(restKind(i.form) === 'urushi' ? 'dryUr' : 'dryPa', n)}</p><p>{t('earlyNote')}</p>{o && g.day + n > o.due && <p className="late">{t('earlyLate')}　{t('due').replace('{n}', dateOf(o.due))}</p>}<footer><button type="button" className="plain" data-early onClick={() => st.hurry()}>{t('earlyGo')}</button><button type="button" className="go" data-wait onClick={stop}>{t('earlyWait')}</button></footer></Sheet>;
 }
 function Cert() {
-  const st = useStore(), i = st.item!, r = i.result!, o = st.order, shelf = st.game && onShelf(st.game).length >= shelfSize(st.game);
+  const [grace, setGrace] = useState<Grace>('full'), st = useStore(), i = st.item!, r = i.result!, o = st.order, shelf = st.game && onShelf(st.game).length >= shelfSize(st.game), plight = o && !i.home ? plightOf(o.story) : undefined, heir = st.mode === 'play' && isHeir(i), full = o && st.game ? payOf(st.game, o, i) : 0;
   return (
     <Sheet title={t('cert')} tone="cert">
       <Seal g={r.grade} big /><h3 className="name">{say(titleOf(i))}</h3><p className="lead">{say(FINISH_NAME[r.finish])}{i.found && <>　{t('found')}：{say(FORMS[i.form].mark)}</>}</p>
       <div className="axes"><Bar label={t('clean')} v={r.clean} /><Bar label={t('precise')} v={r.precise} /><Bar label={t('patina')} v={r.patina} />{r.insight !== null && <Bar label={t('insight')} v={r.insight} />}<Bar label={t('taste')} v={r.taste} note={o ? say(CLIENTS[o.client].name) : undefined} /></div>
-      <p className="total"><small>{t(o ? 'fee' : 'worth')}{o && !i.home && o.vow !== 'usual' && `・${say(VOWS[o.vow].label)}`}</small><b>{yen(o && st.game ? payOf(st.game, o, i) : r.value)}</b></p>
+      <p className="total"><small>{t(o ? 'fee' : 'worth')}{o && !i.home && o.vow !== 'usual' && `・${say(VOWS[o.vow].label)}`}</small><b data-total>{yen(o && st.game ? graced(full, plight ? grace : 'full') : r.value)}</b></p>
+      {plight && <GracePick why={plight.why} full={full} at={grace} set={setGrace} />}
+      {heir && <HeirFate value={r.value} />}
       {r.flaws.length > 0 && <div className="flaws"><h3>{t('flawsHead')}</h3><ul>{r.flaws.map((f) => <li key={f}>{say(FLAW_NAME[f])}</li>)}</ul></div>}
       <button type="button" className="versus" data-versus onClick={() => st.shoot(i, true)}>{t('versusOn')}</button>
-      <footer><button type="button" className="plain" onClick={() => st.shoot(i)}><Icon n="camera" />{t('shootIt')}</button>{st.mode === 'sandbox' ? <><button type="button" className="plain" onClick={() => st.try(i.form)}>{t('again')}</button><button type="button" className="go" onClick={() => st.putDown()}>{t('another')}</button></> : o ? <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-deliver onClick={() => st.deliver()}>{t('deliver')}</button></> : <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-shelve disabled={!!shelf} onClick={() => { st.chosen = i.id; const id = i.id; st.toShelf(); st.chosen = id; st.poke(); }}>{t('toShelf')}</button></>}</footer>
+      <footer><button type="button" className="plain" onClick={() => st.shoot(i)}><Icon n="camera" />{t('shootIt')}</button>{st.mode === 'sandbox' ? <><button type="button" className="plain" onClick={() => st.try(i.form)}>{t('again')}</button><button type="button" className="go" onClick={() => st.putDown()}>{t('another')}</button></> : heir ? <button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button> : o ? <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-deliver onClick={() => st.deliver(plight ? grace : 'full')}>{t('deliver')}</button></> : <><button type="button" className="plain" onClick={() => st.putDown()}>{t('later')}</button><button type="button" className="go" data-shelve disabled={!!shelf} onClick={() => { st.chosen = i.id; const id = i.id; st.toShelf(); st.chosen = id; st.poke(); }}>{t('toShelf')}</button></>}</footer>
     </Sheet>
   );
 }
@@ -132,16 +134,17 @@ function Thanks() {
   return (
     <Sheet title={say(c.name)} sub={say(c.role)} tone="talk">
       <blockquote>{say(x.line)}</blockquote>
+      {x.grace && <blockquote className="grace-line">{say(x.grace)}</blockquote>}
       {x.secret && <div className="secret"><p>{t('readTrue')}</p><blockquote>{say(x.secret)}</blockquote></div>}
-      <dl className="facts">{x.fee > 0 && <div><dt>{t('fee')}</dt><dd>+{yen(x.fee)}</dd></div>}<div><dt>{t('rep')}</dt><dd>{x.rep >= 0 ? '+' : '−'}{Math.abs(x.rep)}</dd></div></dl>
-      {x.bond !== 0 && <p className={`bond${x.bond > 0 ? '' : ' down'}`}>{t(x.bond > 0 ? 'bondUp' : 'bondDown')}</p>}
+      <dl className="facts">{x.heir !== undefined && <><div><dt>{t('worth')}</dt><dd>+{yen(x.heir)}</dd></div><div><dt>{t('heirRest')}</dt><dd>−{yen(HEIR.rest)}</dd></div></>}{x.fee > 0 && <div><dt>{t('fee')}</dt><dd>+{yen(x.fee)}</dd></div>}{x.heir === undefined && <div><dt>{t('rep')}</dt><dd>{x.rep >= 0 ? '+' : '−'}{Math.abs(x.rep)}</dd></div>}</dl>
+      {x.bond !== 0 && x.heir === undefined && <p className={`bond${x.bond > 0 ? '' : ' down'}`}>{t(x.bond > 0 ? 'bondUp' : 'bondDown')}</p>}
       <footer><button type="button" className="go" data-seeoff onClick={() => st.endThanks()}>{t('seeOff')}</button></footer>
     </Sheet>
   );
 }
 function Letter() {
-  const st = useStore(), k = st.letter!.keep, c = caseOf(st.game!.keeps, k.story), who = CLIENTS[c.client];
-  return <Sheet title={`${say(who.name)}`} sub={t('letter')} tone="talk letter"><blockquote>{say((c.ends[k.way] ?? c.other).after)}</blockquote><footer className="between"><small>{say(titleOf({ form: c.form, name: c.name }))}　{wayName(k.way)}</small><button type="button" className="go" data-fold onClick={() => st.readLetter()}>{t('fold')}</button></footer></Sheet>;
+  const st = useStore(), k = st.letter!.keep, c = caseOf(st.game!.keeps, k.story), who = CLIENTS[c.client], post = backOf(k.story, k.grace)?.post;
+  return <Sheet title={`${say(who.name)}`} sub={t('letter')} tone="talk letter"><blockquote>{say((c.ends[k.way] ?? c.other).after)}</blockquote>{post && <blockquote className="grace-line">{say(post)}</blockquote>}<footer className="between"><small>{say(titleOf({ form: c.form, name: c.name }))}　{wayName(k.way)}</small><button type="button" className="go" data-fold onClick={() => st.readLetter()}>{t('fold')}</button></footer></Sheet>;
 }
 function Yoiyama() {
   const st = useStore(), p = st.pages[st.page]!;
@@ -164,7 +167,7 @@ function Ledger() {
         <section><ul className="book">{g.ledger.length ? g.ledger.map((e, i) => <li key={i}><span>{say(e.label)}</span><b className={e.yen < 0 ? 'neg' : ''}>{e.yen < 0 ? '−' : '+'}{yen(Math.abs(e.yen))}</b></li>) : <li>{t('noEntry')}</li>}</ul>
           <p className="total"><small>{t('sum')}</small><b className={sum < 0 ? 'neg' : ''}>{sum < 0 ? '−' : '+'}{yen(Math.abs(sum))}</b></p><p className="total"><small>{t('yen')}</small><b>{yen(g.yen)}</b></p>
           {past.length > 1 && <div className="trend" role="img" aria-label={past.map((h) => `${h.day}: ${yen(h.yen)}`).join(', ')}>{past.map((h) => <div key={h.day}><i style={{ height: `${Math.max(3, (h.yen / top) * 100)}%` }} /><small>{dayOf(h.day).date}</small></div>)}</div>}</section>
-        <section><Account /><h3>{t('upgrades')}</h3><ul className="ups">{UPGRADE_IDS.map((u) => { const own = g.upgrades.includes(u), d = UPGRADES[u], hock = g.pawned.some((p) => p.upgrade === u); return <li key={u}><button type="button" data-upgrade={u} disabled={own || hock || g.yen < d.price} onClick={() => st.send({ c: 'upgrade', id: u })}><span><b>{say(d.name)}</b><small>{say(d.note)}</small></span><em>{own ? t('owned') : hock ? t('inPawn') : yen(d.price)}</em></button></li>; })}</ul></section>
+        <section>{g.phase === 'night' && <Advice />}<Account /><h3>{t('upgrades')}</h3><ul className="ups">{UPGRADE_IDS.map((u) => { const own = g.upgrades.includes(u), d = UPGRADES[u], hock = g.pawned.some((p) => p.upgrade === u); return <li key={u}><button type="button" data-upgrade={u} disabled={own || hock || g.yen < d.price} onClick={() => st.send({ c: 'upgrade', id: u })}><span><b>{say(d.name)}</b><small>{say(d.note)}</small></span><em>{own ? t('owned') : hock ? t('inPawn') : yen(d.price)}</em></button></li>; })}</ul></section>
       </div>
       {g.phase === 'night' && <footer className="between"><small>{g.day < LAST_DAY && tDays('until2', (dayOf(LAST_DAY).month - dayOf(g.day).month) * 30 + dayOf(LAST_DAY).date - dayOf(g.day).date)}</small><button type="button" className="go" data-next onClick={() => st.next()}>{t(short ? 'waitBtn' : due ? 'payOff' : 'toMorning')}</button></footer>}
     </Sheet>
@@ -174,7 +177,7 @@ function Kura() {
   const st = useStore(), g = st.game!, s = g.stats;
   return (
     <Sheet title={t('kura')} sub={t('chapter')} wide tone="kura">
-      <div className="cols"><section><ul className="kept">{g.keeps.map((k) => { const c = caseOf(g.keeps, k.story); return <li key={k.story}><span><b>{say(titleOf({ form: c.form, name: c.name }))}</b><small>{say(CLIENTS[c.client].name)}</small></span><em>{wayName(k.way)}</em></li>; })}</ul></section>
+      <div className="cols"><section><ul className="kept">{g.keeps.map((k) => { const c = caseOf(g.keeps, k.story); return <li key={k.story}><span><b>{say(titleOf({ form: c.form, name: c.name }))}</b><small>{say(CLIENTS[c.client].name)}</small></span><em>{wayName(k.way)}</em></li>; })}{(['bought', 'sold', 'kept', 'shown'] as const).filter((k) => k === g.heir.state).map((k) => <li key={k}><span><b>{say(titleOf(HEIR))}</b><small>{t('heirHead')}</small></span><em>{t(`h_${k}`)}</em></li>)}</ul></section>
         <section><dl className="facts">{([['rep', g.rep], ['repaired', s.repaired], ['delivered', s.delivered], ['soldN', s.sold], ['sN', s.s], ['marksN', s.marks], ['backN', s.back]] as const).map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}<div><dt>{t('owe')}</dt><dd>{g.debt.length ? `${t('oweLeft')} ${yen(g.debt.reduce((a, d) => a + owedOf({ temper: g.temper, day: d.day }, d), 0))}` : t('paidAll')}</dd></div><div><dt>{t('vaultN')}</dt><dd>{g.vault.length} / {GOODS.length}</dd></div><div><dt>{t('best')}</dt><dd>{yen(s.best)}</dd></div><div><dt>{t('yen')}</dt><dd>{yen(g.yen)}</dd></div></dl></section></div>
       <footer className="between"><small>{t('kuraNote')}</small><button type="button" className="go" data-close onClick={() => st.closeJuly()}>{t('keep')}</button></footer>
     </Sheet>

@@ -1,6 +1,6 @@
 /** 賭けどころの札。見積もり・夕の駆け引き・先代の掛け・店の構え・腕の控え */
 import { useState } from 'react';
-import { CLIENTS, KIND_NAME, LAST_DAY, RUNGS, RUSH_RATE, SAYS, TILL, UPGRADES, VOWS, canRush, dueTonight, eyedBy, feeOf, kindOf, loanOn, moodNote, natureOf, onShelf, owedOf, redeemOf, rungPrice, signLine, stirOf, titleOf, willOf, type Caller, type GameState, type Grade, type Item, type Level, type Order, type Temper, type Tier, type Visit, type Vow } from '../engine';
+import { CLIENTS, FRAIL, GRACES, GRACE_NAME, GRACE_RATE, HEIR, HEIR_SAYS, adviceOf, heirLast, heirNet, heirWorth, type Grace, type L, KIND_NAME, LAST_DAY, RUNGS, RUSH_RATE, SAYS, TILL, UPGRADES, VOWS, canRush, dueTonight, eyedBy, feeOf, kindOf, loanOn, moodNote, natureOf, onShelf, owedOf, redeemOf, rungPrice, signLine, stirOf, titleOf, willOf, type Caller, type GameState, type Grade, type Item, type Level, type Order, type Temper, type Tier, type Visit, type Vow } from '../engine';
 import { jots, sheetOf, wipeJots, works } from './hand';
 import { dateOf, say, t, yen } from './i18n';
 import { keep } from './record';
@@ -13,7 +13,7 @@ export const Odds = ({ of, on }: { of: readonly { grade: Grade; yen: number }[];
 
 /* ---- 見積もり ---- */
 /** この工芸の、これまでの手。約束の大きさを決める手がかりにする */
-function MyHand({ i }: { i: Item }) {
+function MyHand({ i }: { i: Pick<Item, 'form'> }) {
   const k = kindOf(i.form), w = works().filter((q) => kindOf(q.form) === k).slice(-12), a = w.length ? Math.round(w.reduce((n, q) => n + q.total, 0) / w.length) : 0;
   return <p className="my-hand" data-hand={w.length}><span>{t('myHand').replace('{k}', say(KIND_NAME[k]))}</span>{w.length ? <>{(['S', 'A', 'B', 'C'] as const).map((g) => { const n = w.filter((q) => q.grade === g).length; return n > 0 && <b key={g}><i>{g}</i>{n}</b>; })}<em>{t('myAvg').replace('{a}', String(a))}</em></> : <em>{t('myNone')}</em>}</p>;
 }
@@ -68,7 +68,45 @@ export function Account() {
   );
 }
 
+/* ---- お代 ---- */
+/** 負けたあとの額。規則と同じ丸め方 */
+export const graced = (fee: number, g: Grace) => Math.round((fee * GRACE_RATE[g]) / 50) * 50;
+/** お代をどうするか。相手の事情と、店の懐を、同じ所に並べる。損得は書かない */
+export function GracePick({ why, full, at, set }: { why: L; full: number; at: Grace; set: (g: Grace) => void }) {
+  const g = useStore().game!, d = g.debt[0];
+  return (
+    <section className="grace"><h3>{t('graceHead')}</h3><p className="why">{say(why)}</p>
+      <div className="answers three" role="radiogroup" aria-label={t('graceHead')}>{GRACES.map((k) => <button type="button" key={k} role="radio" aria-checked={at === k} data-grace={k} className={at === k ? 'on' : ''} onClick={() => { set(k); sfx.tap(); }}><b>{say(GRACE_NAME[k])}</b><span>{yen(graced(full, k))}</span></button>)}</div>
+      <p className="means"><span>{t('yen')}　<b>{yen(g.yen)}</b></span><span>{d ? <>{t('graceOwe')}　{d.day === g.day ? t('tonight') : dateOf(d.day)}　<b>{yen(owedOf({ temper: g.temper, day: d.day }, d))}</b></> : t('graceClear')}</span></p>
+    </section>
+  );
+}
+
+/* ---- 先代の茶碗 ---- */
+const worths = (['S', 'A', 'B'] as const).map((grade) => ({ grade, yen: heirWorth(grade, 90) }));
+export function HeirAsk({ Frame }: { Frame: typeof import('./bits').Sheet }) {
+  const st = useStore(), g = st.game!, c = CLIENTS.kuramochi, lack = HEIR.down - g.yen;
+  return (
+    <Frame title={say(c.name)} sub={say(c.role)} tone="talk">
+      <blockquote>{say(st.heirAgain ? HEIR_SAYS.again : HEIR_SAYS.open)}</blockquote>{!st.heirAgain && <blockquote>{say(HEIR_SAYS.why)}</blockquote>}{heirLast(g.day) && <p className="late">{say(HEIR_SAYS.last)}</p>}
+      <dl className="facts"><div><dt>{t('heirHead')}</dt><dd>{say(titleOf(HEIR))}</dd></div><div><dt>{t('build')}</dt><dd className="build-frail">{say(FRAIL.frail.label)}</dd></div><div><dt>{t('heirDown')}</dt><dd>{yen(HEIR.down)}</dd></div><div><dt>{t('heirRest')}</dt><dd>{yen(HEIR.rest)}</dd></div><div><dt>{t('heirAsk')}</dt><dd><Odds of={worths} /></dd></div></dl>
+      <MyHand i={HEIR} /><p className="quiet">{t('heirNote')}</p>{lack > 0 && <p className="late">{t('heirShort').replace('{n}', yen(lack))}</p>}
+      <footer><button type="button" className="plain" data-heir="pass" onClick={() => st.answerHeir('pass')}>{t('heirPass')}</button>{!heirLast(g.day) && <button type="button" className="plain" data-heir="wait" onClick={() => st.answerHeir('wait')}>{t('heirWait')}</button>}<button type="button" className="go" data-heir="buy" disabled={lack > 0} onClick={() => st.answerHeir('buy')}>{t('heirBuy')}</button></footer>
+    </Frame>
+  );
+}
+/** 直した茶碗の、三つの行き先 */
+export function HeirFate({ value }: { value: number }) {
+  const st = useStore(), g = st.game!, can = g.yen >= HEIR.rest, rest = yen(HEIR.rest), net = heirNet(value), fates = [['sell', 'heirSell', t('heirSell2').replace('{n}', `${net < 0 ? '−' : ''}${yen(Math.abs(net))}`), true], ['keep', 'heirKeep', t('heirOwn2').replace('{n}', rest), can], ['show', 'heirShow', t('heirShow2').replace('{n}', rest), can && g.day <= LAST_DAY]] as const;
+  return <section className="fate"><h3>{t('heirHead')}</h3><div className="stances">{fates.map(([as, k, note, ok]) => <button type="button" key={as} data-fate={as} disabled={!ok} onClick={() => st.settleHeir(as)}><b>{t(k)}</b><small>{note}</small></button>)}</div><p className="quiet">{t('heirLater')}</p></section>;
+}
+
 /* ---- 店の構え ---- */
+/** 構えを替えてはどうかと、一度だけ表で勧める */
+export function Advice() {
+  const st = useStore(), to = adviceOf(st.game!); if (!to) return null;
+  return <section className="advice" data-advice={to}><p>{t(`adv_${to}`)}</p><div><button type="button" className="plain" data-advice-no onClick={() => st.send({ c: 'advised', take: false })}>{t('advNo')}</button><button type="button" className="plain" data-advice-yes onClick={() => { if (st.send({ c: 'advised', take: true })) sfx.peg(); }}>{t('advYes')}</button></div></section>;
+}
 const LEVELS: readonly Level[] = ['easy', 'usual', 'hard'];
 const allAt = (l: Level): Temper => ({ hand: l, eye: l, till: l });
 /** 店を開く前に選ぶ一枚。いまの店があれば、閉じることも断る */

@@ -105,6 +105,6 @@ describe('三つの軸', () => {
     expect(pardon({ clean: 50, precise: 100, patina: 80 }, 'easy')).toEqual({ clean: 65, precise: 100, patina: 86 }); expect(gradeOf(92)).toBe('S'); expect(gradeOf(92, 'hard')).toBe('A'); expect(gradeOf(80, 'hard')).toBe('B');
   });
   it('古い保存も、途中から掛けを背負って続けられる', () => {
-    for (const version of [3, 4, 5, 6]) { const s = structuredClone(createGame(7)) as unknown as Record<string, unknown>; for (const k of ['eyes', 'temper', 'debt', 'pawned', 'coming', 'spurned']) delete s[k]; const r = revive({ ...s, version, day: 5 }, STATE_VERSION)!; expect(r.version).toBe(STATE_VERSION); expect(r.debt.map((d) => d.day)).toEqual([7, 10]); expect(run(r, { c: 'next' }).phase).toBe('noon'); }
+    for (const version of [3, 4, 5, 6, 7]) { const s = structuredClone(createGame(7)) as unknown as Record<string, unknown>; for (const k of ['eyes', 'temper', 'debt', 'pawned', 'coming', 'spurned']) delete s[k]; const r = revive({ ...s, version, day: 5 }, STATE_VERSION)!; expect(r.version).toBe(STATE_VERSION); expect(r.debt.map((d) => d.day)).toEqual([7, 10]); expect(run(r, { c: 'next' }).phase).toBe('noon'); }
   });
 });

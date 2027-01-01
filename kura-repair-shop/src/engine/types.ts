@@ -105,8 +105,12 @@ export interface Pawn { id: number; upgrade: UpgradeId | null; piece: Stored | n
 /** 難易度。手の許し・目の余裕・帳場の厳しさ */
 export type Level = 'easy' | 'usual' | 'hard';
 export interface Temper { hand: Level; eye: Level; till: Level }
+/** お代をいつもどおり頂く・半分に負ける・頂かない */
+export type Grace = 'full' | 'half' | 'free';
+/** 先代が手放した茶碗の成り行き */
+export interface Heir { state: 'none' | 'offered' | 'passed' | 'bought' | 'sold' | 'kept' | 'shown'; grade: Grade | null; old: Item['old']; /** 手放したあと、飾ったあとにも見せる姿 */ look?: Pick<Copy, 'form' | 'seed' | 'step' | 'mask' | 'finish' | 'trace'> }
 /** 納めた品の控え。のちの便りと、宵山に使う */
-export interface Keep { story: CaseId; way: Way; grade: Grade | null; day: number; told: boolean; form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null; trace: string }
+export interface Keep { story: CaseId; way: Way; grade: Grade | null; day: number; told: boolean; /** お代をどうしたか。選べる話だけ */ grace?: Grace; form: FormId; seed: number; step: number; mask: string | null; finish: FinishId | null; trace: string }
 /** 納めた品と、蔵に残した品の写し */
 export interface Copy { id: number; form: FormId; seed: number; name: number; step: number; mask: string | null; finish: FinishId; trace: string; grade: Grade; day: number }
 export interface Sent extends Copy { story: CaseId | null; client: ClientId; flaws: Flaw[]; truth: Truth; did: StepId[]; old: Item['old']; result: Result; back: boolean }
@@ -154,6 +158,9 @@ export interface GameState {
   vault: Stored[];
   /** 屏風の下張りを見つけたか */
   under: boolean;
+  heir: Heir;
+  /** 店の構えを、一度勧めたか */
+  advised: boolean;
   /** 宵山を見終えたか */
   opened: boolean;
 }
@@ -184,7 +191,9 @@ export type Command =
   | { c: 'touch'; item: number; step: StepId }
   | { c: 'work'; item: number; step: StepId; marks: Craft; finish?: FinishId; mask: string }
   | { c: 'stash'; item: number; mask: string }
-  | { c: 'deliver'; order: number }
+  | { c: 'deliver'; order: number; grace?: Grace }
+  | { c: 'heir'; as: 'buy' | 'pass' | 'sell' | 'keep' | 'show' }
+  | { c: 'advised'; take: boolean }
   | { c: 'greet'; order: number; as: 'care' | 'leave' }
   | { c: 'shelve'; item: number; tier: Tier }
   | { c: 'unshelve'; item: number }
@@ -201,7 +210,9 @@ export type GameEvent =
   | { t: 'pawned'; yen: number }
   | { t: 'bought'; item: number }
   | { t: 'finished'; item: number }
-  | { t: 'delivered'; order: number; fee: number; rep: number; bond: number; line: L; way: Way }
+  | { t: 'delivered'; order: number; fee: number; rep: number; bond: number; line: L; way: Way; /** お代を負けたときの返事 */ grace?: L }
+  | { t: 'heired'; as: 'buy' | 'pass' | 'sell' | 'keep' | 'show'; yen: number }
+  | { t: 'gift'; item: number }
   | { t: 'sold'; item: number; yen: number }
   | { t: 'upgraded'; id: UpgradeId }
   | { t: 'phase'; phase: Phase }

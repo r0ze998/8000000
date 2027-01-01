@@ -7,7 +7,7 @@ import { store, useSel, type View } from '../store';
 import { INDOOR, UNMIRRORED } from './Fuse';
 import { stir } from './Beat';
 import { hand } from './hand';
-import { ROOM, STAGE, VAULT, VAULT_AT, VIEWS, type P3, GUEST } from './places';
+import { ROOM, STAGE, VAULT, VAULT_AT, VIEWS, type P3, GUEST, OFFERED } from './places';
 import { furoSize, kindOf } from '../../engine';
 
 interface Cam { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
@@ -59,6 +59,8 @@ export function Rig() {
         if (view === 'market' && tall < 1) { to.eye.z += Math.min(9, 4.4 / tall); to.eye.y += 1.6; to.at.x = to.eye.x = 0; }
         // 夕方の客は、会話の紙の上に顔が出るように寄せる
         if (view === 'shelf' && tall < 1) { const eve = store.phase === 'evening'; to.eye.x = to.at.x = eve ? 5.4 : -3.4; to.eye.z += eve ? 6 : 3.4 / tall; to.at.y -= 5; }
+        // 宵山の夜に出した茶碗は、文の上に大きく見せる
+        if (view === 'counter' && store.modal === 'yoiyama' && store.bowl) { const far = tall < 1 ? 15 : 8.2; to.at.set(OFFERED[0], OFFERED[1] - (tall < 1 ? 0.9 : 0.75), OFFERED[2]); to.eye.set(OFFERED[0] - 1.2, OFFERED[1] + 3.6, OFFERED[2] + far); to.fov = 34; }
         if (view === 'counter' && store.guest?.back != null) { to.at.y -= 1.5; to.eye.y += 0.5; }
         if (view === 'vault' && tall < 1) { to.eye.x = to.at.x = 0; to.eye.z += 3.2 / tall; to.at.y -= 4; }
         if (view === 'vault' && kept) { const p = VAULT_AT.get(kept)!, hang = kindOf(kept) === 'scroll', d = (hang ? 15 : 9.2) * (tall < 1 ? 1.4 : 1), x = tall < 1 ? 0 : hang ? 4.2 : 2.1, y = hang ? 4 : 0.9; to.at.set(VAULT[0] + p[0] + x, VAULT[1] + p[1] + y - (tall < 1 ? d * 0.13 : 0), VAULT[2] + p[2]); to.eye.set(to.at.x - x * 0.35, VAULT[1] + p[1] + y + (hang ? 0.6 : 1.5) - (tall < 1 ? d * 0.13 : 0), to.at.z + d); to.fov = 40; }

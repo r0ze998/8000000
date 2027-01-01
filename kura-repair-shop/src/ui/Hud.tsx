@@ -1,6 +1,6 @@
 /** 遊んでいる間の表示。3Dの邪魔をしないよう、四隅だけを使う */
 import { useEffect } from 'react';
-import { FRAIL, CLIENTS, FINISH_GIVES, costOf, haggled, eyesOf, owedOf, canTag, merits, soFar, stakesOf, gradeOf, FINISH_NAME, FINISH_NOTE, FORMS, GOODS, RARE_RATE, ROWS, STEP_NAME, TIERS, VAULT_STEPS, callOf, furoSize, howOf, inFuro, daysToDry, kindOf, onShelf, planned, priceOf, shelfSize, signOf, stepsOf, testOf, titleOf, vaultRank, workable, type Item, type Kind, type StepId, type Tier } from '../engine';
+import { FRAIL, isHeir, CLIENTS, FINISH_GIVES, costOf, haggled, eyesOf, owedOf, canTag, merits, soFar, stakesOf, gradeOf, FINISH_NAME, FINISH_NOTE, FORMS, GOODS, RARE_RATE, ROWS, STEP_NAME, TIERS, VAULT_STEPS, callOf, furoSize, howOf, inFuro, daysToDry, kindOf, onShelf, planned, priceOf, shelfSize, signOf, stepsOf, testOf, titleOf, vaultRank, workable, type Item, type Kind, type StepId, type Tier } from '../engine';
 import { CARRY, WASH } from '../craft/session';
 import { Icon, Seal } from './bits';
 import { dateOf, say, t, yen, type Key, tDays } from './i18n';
@@ -27,7 +27,7 @@ export function TopBar() {
 export function Guide() {
   const st = useStore(), g = st.game; if (st.mode === 'play' && g && g.day > 1 && g.day <= 3 && g.phase === 'noon' && st.view === 'shop' && !st.modal) { const k: Key | null = g.debt[0]?.day === g.day ? 'g_due' : g.day === 2 && st.guest?.back === null ? 'g_vow' : null; if (k) return <p className="guide" key={k}><i />{t(k)}</p>; }
   if (st.mode === 'play' && g && g.day > 1 && g.phase === 'morning' && st.view === 'shop' && !st.modal) return <p className="guide koyomi"><i />{say(st.today.note)}</p>; if (st.mode !== 'play' || !g || g.day > 1 || st.modal || st.view === 'bench' || st.offer !== null) return null;
-  const own = g.items.find((i) => i.order === null && i.cost > 0), left = g.items.find((i) => i.order === null && !i.cost && !i.result), done = g.items.find((i) => i.result && !i.shelf && i.order === null), k: Key | null = g.phase === 'morning' ? (own ? 'g_open' : 'g_start') : g.phase !== 'noon' ? null : st.guest ? 'g_accept' : left ? 'g_left' : done ? 'g_shelve' : workable(g).some((i) => i.dry === null && (g.hands > 0 || i.step > 0)) ? 'g_work' : g.hands > 0 && inFuro(g).length ? 'g_wait' : 'g_close';
+  const own = g.items.find((i) => i.order === null && i.cost > 0), left = g.items.find((i) => i.order === null && !i.cost && !i.result), done = g.items.find((i) => i.result && !i.shelf && i.order === null && !isHeir(i)), k: Key | null = g.phase === 'morning' ? (own ? 'g_open' : 'g_start') : g.phase !== 'noon' ? null : st.guest ? 'g_accept' : left ? 'g_left' : done ? 'g_shelve' : workable(g).some((i) => i.dry === null && (g.hands > 0 || i.step > 0)) ? 'g_work' : g.hands > 0 && inFuro(g).length ? 'g_wait' : 'g_close';
   return k && <p className="guide" key={k}><i />{t(k)}</p>;
 }
 /** 店を見渡しているときの、時を進める札 */
@@ -96,7 +96,7 @@ export function BenchHud() {
 
 /* ---- 棚 ---- */
 export function ShelfPanel() {
-  const st = useStore(), g = st.game!, shown = onShelf(g), stock = g.items.filter((i) => i.result && !i.shelf && i.order === null), full = shown.length >= shelfSize(g), sel = [...shown, ...stock].find((i) => i.id === st.chosen);
+  const st = useStore(), g = st.game!, shown = onShelf(g), stock = g.items.filter((i) => i.result && !i.shelf && i.order === null && !isHeir(i)), full = shown.length >= shelfSize(g), sel = [...shown, ...stock].find((i) => i.id === st.chosen);
   return (
     <aside className="panel shelf-panel">
       <h2>{t('shelfHead')}<small>{shown.length} / {shelfSize(g)}</small></h2>

@@ -1,9 +1,9 @@
 /** 画面の状態。engine に操作を送り、結果をどこにどう見せるかを決める。ルールは持たない */
 import { useSyncExternalStore } from 'react';
 import {
-  CASES, FINISHES, caseOf, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, bareLine, revive, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, furoSize, inFuro, restAfter,
+  CASES, FINISHES, caseOf, FINISH_STEP, FORMS, ROW_NAME, STATE_VERSION, STEPS, bareLine, revive, apply, appraise, createGame, dayOf, daysToDry, fullyRead, itemOf, kindOf, kuraReady, letterOf, onShelf, orderOf, proofOf, readTrace, restKind, traceOf, workable, yoiyama, EXTRAS, HEIR, HEIR_PAST, HEIR_SAYS, heirAsks, furoSize, inFuro, restAfter,
   MEETS, TOO_SOON, canEnd, type Temper,
-  type Deal, type Say, type Stone, type WalkId, type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId,
+  type Deal, type Say, type Stone, type WalkId, type Command, type FinishId, type FormId, type GameEvent, type GameState, type Item, type Keep, type L, type Offer, type Order, type Page, type Phase, type Place, type Row, type Spot, type Truth, type ToolId, type Way, type ClientId, type Grace,
 } from '../engine';
 import { pack } from '../craft/codec';
 import { toolsOf, type Session } from '../craft/session';
@@ -22,7 +22,7 @@ export interface Meeting { id: WalkId; /** いま見せている行 */ line: Say
 /** 金継ぎの話。導入と、初めての節目 */
 export type TaleId = 'intro' | 'urushi' | 'keshiki' | 'yobi';
 const TOLD = 'kura.tales';
-export type Modal = 'settings' | 'pick' | 'cert' | 'guest' | 'evening' | 'ledger' | 'kura' | 'notes' | 'thanks' | 'letter' | 'yoiyama' | 'sandbox' | 'wipe' | 'early' | null;
+export type Modal = 'settings' | 'pick' | 'cert' | 'guest' | 'evening' | 'ledger' | 'kura' | 'notes' | 'thanks' | 'letter' | 'yoiyama' | 'sandbox' | 'wipe' | 'early' | 'heir' | null;
 export type Shot = 'turn' | 'drift' | 'macro';
 export type Glow = 'warm' | 'cool' | 'rim';
 export interface Toast { id: number; text: string; tone: 'plain' | 'good' | 'bad' }
@@ -58,7 +58,7 @@ class Store {
   chosen: number | null = null;
   visit = 0;
   /** 納めたあとの、客の言葉 */
-  thanks: { client: ClientId; line: L; fee: number; rep: number; bond: number; way: Way; secret: L | null } | null = null;
+  thanks: { client: ClientId; line: L; fee: number; rep: number; bond: number; way: Way; secret: L | null; /** お代を負けたときの返事 */ grace?: L; /** 先代の茶碗を売ったときの内訳 */ heir?: number } | null = null;
   /** 乾く前に手を付けるか、尋ねている品 */
   early: Item | null = null;
   /** 今朝の便り */
@@ -190,7 +190,9 @@ class Store {
       case 'pawned': sfx.soroban(); this.toast(`${t('pawnGot')}　${yen(e.yen)}`); break;
       case 'finished': { const i = itemOf(this.game!, e.item), r = i?.result; if (!i || !r || i.home) break; const o = orderOf(this.game!, i.order); jot({ k: 'work', day: this.game!.day, form: i.form, finish: r.finish, clean: r.clean, precise: r.precise, patina: r.patina, insight: r.insight, total: r.total, grade: r.grade, vow: o?.vow ?? null, rush: !!o?.rush }); break; }
       case 'bought': sfx.pay(); break;
-      case 'delivered': { sfx.pay(); const o = this.game!.orders.find((x) => x.id === e.order)!; this.thanks = { client: o.client, line: e.line, fee: e.fee, rep: e.rep, bond: e.bond, way: e.way, secret: null }; break; }
+      case 'delivered': { sfx.pay(); const o = this.game!.orders.find((x) => x.id === e.order)!; this.thanks = { client: o.client, line: e.line, fee: e.fee, rep: e.rep, bond: e.bond, way: e.way, secret: null, ...(e.grace ? { grace: e.grace } : {}) }; break; }
+      case 'gift': sfx.peg(); this.toast(t('giftGot'), 'good'); break;
+      case 'heired': if (e.as === 'buy') sfx.pay(); else if (e.as === 'keep') this.toast(t('heirKept'), 'good'); else if (e.as === 'show') { sfx.vault(); this.toast(t('heirShown'), 'good'); } break;
       case 'tested': this.sound(e.row); break;
       case 'stored': sfx.vault(); this.toast(t('vaultIn').replace('{n}', String(e.count)), 'good'); break;
       case 'rest': { const i = itemOf(this.game!, e.item); if (i) this.toast(t('dried').replace('{p}', say(FORMS[i.form].label)), 'good'); break; }
@@ -211,8 +213,8 @@ class Store {
     this.poke();
   }
   /** 朝いちばんに届いた便りを開く */
-  private post() { const k = letterOf(this.game!); if (!k) return; this.letter = { keep: k, place: CASES[k.story].place }; this.view = 'letter'; this.modal = 'letter'; }
-  readLetter() { const k = this.letter; if (!k) return; this.send({ c: 'told', story: k.keep.story }); this.letter = null; this.modal = null; this.view = 'shop'; sfx.page(); this.poke(); }
+  private post() { const k = letterOf(this.game!); if (!k) { this.callHeir(); return; } this.letter = { keep: k, place: CASES[k.story].place }; this.view = 'letter'; this.modal = 'letter'; }
+  readLetter() { const k = this.letter; if (!k) return; this.send({ c: 'told', story: k.keep.story }); this.letter = null; this.modal = null; this.view = 'shop'; sfx.page(); this.callHeir(); this.poke(); }
   private toYoiyama() { const g = this.game!; this.pages = yoiyama(g); this.page = 0; this.view = 'street'; this.modal = 'yoiyama'; this.air(); }
   turnPage() { sfx.page(); if (this.page < this.pages.length - 1) { this.page++; this.view = this.pages[this.page]!.scene === 'shop' ? 'counter' : 'street'; this.air(); this.poke(); } else { this.view = 'street'; this.modal = 'kura'; this.poke(); } }
   /** 七月を締めくくり、夜の勘定へ */
@@ -317,7 +319,18 @@ class Store {
   endTale() { const f = this.then; this.tale = null; this.then = null; f?.(); this.poke(); }
   /** 直した品を台から下ろす */
   private putAway(v: View) { this.modal = null; this.item = null; this.session = null; this.cut(v); this.poke(); }
-  deliver() { this.handOver({ c: 'deliver', order: this.order?.id ?? -1 }); }
+  deliver(grace: Grace = 'full') { this.handOver({ c: 'deliver', order: this.order?.id ?? -1, grace }); }
+  /** 蔵持が、先代の茶碗の話を持ってくる */
+  heirAgain = false; private heirFrom = -1;
+  private callHeir() { const g = this.game; if (!g || !heirAsks(g)) return; this.heirAgain = this.heirFrom === g.seed; this.heirFrom = g.seed; this.view = 'counter'; this.modal = 'heir'; sfx.guest(); this.poke(); }
+  answerHeir(as: 'buy' | 'pass' | 'wait') { if (as !== 'wait' && !this.send({ c: 'heir', as })) return; this.modal = null; this.view = 'shop'; if (as !== 'buy') sfx.page(); this.poke(); }
+  /** 上がり口に置いて見せる、先代の茶碗。話のときは割れたまま、売るときと宵山の夜は直した姿 */
+  get bowl() { const h = this.game?.heir; if (this.modal === 'heir') return { form: HEIR.form, seed: HEIR.seed, step: 0, mask: null, finish: null, trace: traceOf({ form: HEIR.form, truth: HEIR_PAST, did: [], read: {}, old: null, step: 0 }) }; return h?.look && (this.thanks?.heir !== undefined || (this.modal === 'yoiyama' && this.pages[this.page]?.bowl)) ? h.look : null; }
+  /** 直した茶碗の行き先 */
+  settleHeir(as: 'sell' | 'keep' | 'show') {
+    const r = this.item?.result; if (!r || !this.send({ c: 'heir', as })) return; this.putAway(as === 'sell' ? 'counter' : 'shop');
+    if (as === 'sell') { sfx.pay(); const fine = r.grade === 'S' || r.grade === 'A'; this.thanks = { client: 'kuramochi', line: fine ? HEIR_SAYS.sold : HEIR_SAYS.poor, fee: 0, rep: 0, bond: fine ? 1 : 0, way: r.finish, secret: null, heir: r.value }; this.modal = 'thanks'; } this.poke();
+  }
   /** 直さずに返す */
   giveBack() { this.stash(); this.handOver({ c: 'leave', order: this.order?.id ?? -1 }); }
   private handOver(c: Command) {
