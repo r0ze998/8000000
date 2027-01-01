@@ -1,6 +1,6 @@
 /** 賭けどころの札。見積もり・夕の駆け引き・先代の掛け・店の構え・腕の控え */
 import { useState } from 'react';
-import { CLIENTS, LAST_DAY, RUSH_RATE, TILL, UPGRADES, VOWS, canRush, dealPrice, dueTonight, eyedBy, feeOf, loanOn, moodNote, natureOf, onShelf, owedOf, redeemOf, signLine, stirOf, titleOf, willOf, type Caller, type GameState, type Grade, type Item, type Level, type Order, type Temper, type Tier, type Visit, type Vow } from '../engine';
+import { CLIENTS, KIND_NAME, LAST_DAY, RUNGS, RUSH_RATE, SAYS, TILL, UPGRADES, VOWS, canRush, dueTonight, eyedBy, feeOf, kindOf, loanOn, moodNote, natureOf, onShelf, owedOf, redeemOf, rungPrice, signLine, stirOf, titleOf, willOf, type Caller, type GameState, type Grade, type Item, type Level, type Order, type Temper, type Tier, type Visit, type Vow } from '../engine';
 import { jots, sheetOf, wipeJots, works } from './hand';
 import { dateOf, say, t, yen } from './i18n';
 import { keep } from './record';
@@ -12,11 +12,15 @@ import { useStore } from './store';
 export const Odds = ({ of, on }: { of: readonly { grade: Grade; yen: number }[]; on?: Grade | null }) => <span className="odds">{of.map((q) => <span key={q.grade} className={on === q.grade ? 'on' : ''}><i>{q.grade}</i>{yen(q.yen)}</span>)}</span>;
 
 /* ---- 見積もり ---- */
-const SAYS: readonly Vow[] = ['safe', 'usual', 'vow'];
+/** この工芸の、これまでの手。約束の大きさを決める手がかりにする */
+function MyHand({ i }: { i: Item }) {
+  const k = kindOf(i.form), w = works().filter((q) => kindOf(q.form) === k).slice(-12), a = w.length ? Math.round(w.reduce((n, q) => n + q.total, 0) / w.length) : 0;
+  return <p className="my-hand" data-hand={w.length}><span>{t('myHand').replace('{k}', say(KIND_NAME[k]))}</span>{w.length ? <>{(['S', 'A', 'B', 'C'] as const).map((g) => { const n = w.filter((q) => q.grade === g).length; return n > 0 && <b key={g}><i>{g}</i>{n}</b>; })}<em>{t('myAvg').replace('{a}', String(a))}</em></> : <em>{t('myNone')}</em>}</p>;
+}
 export function Estimate({ o, i, vow, rush, set }: { o: Order; i: Item; vow: Vow; rush: boolean; set: (v: Vow, r: boolean) => void }) {
   const g = useStore().game!, fee = rush ? Math.round((o.fee * RUSH_RATE) / 50) * 50 : o.fee, can = canRush(o, i.form, g.day);
   return (
-    <section className="estimate"><h3>{t('vowHead')}</h3>
+    <section className="estimate"><h3>{t('vowHead')}</h3><MyHand i={i} />
       <div className="vows" role="radiogroup" aria-label={t('vowHead')}>{SAYS.map((v) => <button type="button" key={v} role="radio" aria-checked={vow === v} data-vow={v} className={vow === v ? 'on' : ''} onClick={() => { set(v, rush); sfx.tap(); }}><b>{say(VOWS[v].label)}</b><Odds of={(['S', 'A', 'B'] as const).map((k) => ({ grade: k, yen: feeOf({ fee, vow: v }, k, g.vault.length, 92) }))} /><small>{say(VOWS[v].note)}</small></button>)}</div>
       {can && <button type="button" className={`rush${rush ? ' on' : ''}`} role="switch" aria-checked={rush} data-rush onClick={() => { set(vow, !rush); sfx.tap(); }}><i /><span><b>{t('rush')}</b><small>{t('rushNote').replace('{n}', t('due').replace('{n}', dateOf(o.due - 1)))}</small></span></button>}
     </section>
@@ -36,14 +40,15 @@ export function Stirs({ i, tier }: { i: Item; tier: Tier }) {
   const g = useStore().game!, who = heardOf(g, i).filter((h) => h.eye?.id === i.id); if (!who.length) return null;
   return <span className="stirs">{who.map(({ g: c }) => { const s = stirOf(willOf(g.rep, c, i), tier); return <span key={c.client} className={`is-${s}`}>{say(CLIENTS[c.client].name)}<i>{t(s === 'buy' ? 'willBuy' : s === 'torn' ? 'willTorn' : 'willFar')}</i></span>; })}</span>;
 }
-/** 言い値への返事。体の動きと、懐と、人柄を並べて、あとは自分で決める */
+/** 言い値への返事。一段ずつ上げ、しぐさを見て、止め時を自分で決める */
 export function Haggle({ v }: { v: Visit }) {
-  const st = useStore(), g = st.game!, bid = v.bid!;
+  const st = useStore(), g = st.game!, now = rungPrice(v, v.step), next = rungPrice(v, v.step + 1);
   return (
     <section className="haggle">
-      <p className="sign-line">{say(signLine(v.manner!, v.say))}</p>
+      <div className="ladder"><div className="rungs" role="img" aria-label={t('rungOf').replace('{n}', String(RUNGS - v.step))}>{Array.from({ length: RUNGS + 1 }, (_, k) => <i key={k} className={k < v.step ? 'was' : k === v.step ? 'on' : ''} />)}</div><p className="offer"><span>{t('offers')}</span><b data-bid>{yen(now)}</b></p></div>
+      <p className="sign-line" key={v.step} aria-live="polite">{say(signLine(v.manner!, v.say + v.step))}</p>
       <ul><li>{say(moodNote(v.mood, g.day))}</li><li>{say(natureOf(v.client))}</li></ul>
-      <div className="answers">{([['take', 'take2', bid], ['push', 'push2', dealPrice(v)], ['hold', 'hold2', v.ask]] as const).map(([how, k, n]) => <button type="button" key={how} data-deal={how} onClick={() => st.answerBid(how)}><b>{t(k)}</b><span>{yen(n)}</span></button>)}</div>
+      <div className="answers">{([['take', 'take2', now], ['push', 'push2', next]] as const).map(([how, k, n]) => <button type="button" key={how} data-deal={how} onClick={() => st.answerBid(how)}><b>{t(k)}</b><span>{yen(n)}</span></button>)}</div>
       <p className="quiet">{t('dealNote')}</p>
     </section>
   );

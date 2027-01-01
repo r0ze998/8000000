@@ -1,6 +1,6 @@
 /** 紙の窓。依頼・鑑定書・夕方の客・大福帳・稽古場・設定 */
 import { useState } from 'react';
-import { beforeOf, caseOf, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, dueTonight, owedOf, payOf, VOWS, type Vow, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Keep, type Kind, type L, type Order, type Row, type Way } from '../engine';
+import { FRAIL, beforeOf, caseOf, CLIENTS, FINISH_NAME, FLAW_NAME, FORMS, FORM_IDS, GOODS, HOME, howOf, inTime, loreOf, daysToDry, furoSize, inFuro, needOf, planned, restKind, stepsOf, testOf, KIND_NAME, LAST_DAY, READS, ROWS, ROW_NAME, UPGRADES, UPGRADE_IDS, dueTonight, owedOf, payOf, VOWS, type Vow, kindOf, onShelf, orderOf, readName, shelfSize, signOf, dayOf, titleOf, workable, INTRO, type ClientId, type Keep, type Kind, type L, type Order, type Row, type Way } from '../engine';
 import { Bar, Icon, Seal, Sheet } from './bits';
 import { LangButton, OldChoice, stepName } from './Hud';
 import { dateOf, say, t, yen, tDays } from './i18n';
@@ -76,7 +76,7 @@ const linesOf = (o: Order, form: Parameters<typeof kindOf>[0], keeps: Keep[]): L
 /** 松居家を引き合わせた人。いちばん縁の深い客 */
 const introducer = (bond: Partial<Record<ClientId, number>>) => (Object.keys(INTRO) as ClientId[]).sort((a, b) => (bond[b] ?? 0) - (bond[a] ?? 0))[0]!;
 function Guest() {
-  const st = useStore(), o = st.guest!, c = CLIENTS[o.client], g = st.game!, i = g.items.find((x) => x.id === o.item)!, story = o.story ? caseOf(g.keeps, o.story) : null, past = o.story ? beforeOf(g.keeps, o.story) : null, left = 2 - o.asked.length, [vow, setVow] = useState<Vow>('usual'), [rush, setRush] = useState(false);
+  const st = useStore(), o = st.guest!, c = CLIENTS[o.client], g = st.game!, i = g.items.find((x) => x.id === o.item)!, story = o.story ? caseOf(g.keeps, o.story) : null, past = o.story ? beforeOf(g.keeps, o.story) : null, left = 2 - o.asked.length, [vow, setVow] = useState<Vow>(g.day > 1 ? 'safe' : 'usual'), [rush, setRush] = useState(false);
   const say2 = (yes: boolean) => { if (!st.send({ c: 'answer', order: o.id, yes, vow, rush })) return; st.view = st.guest ? 'counter' : 'shop'; st.open(st.guest ? 'guest' : null); if (yes) sfx.peg(); };
   if (o.back !== null) return <Returned key={o.id} />;
   return (
@@ -86,7 +86,7 @@ function Guest() {
       {linesOf(o, i.form, g.keeps).map((l, k) => <blockquote key={k}>{say(l)}</blockquote>)}
       {story && <div className="asks">{o.asked.map((q) => <div key={q} className="asked"><p>{say(story.asks[q]!.q)}</p><blockquote>{say(story.asks[q]!.a)}</blockquote></div>)}
         {left > 0 ? <><h3>{t('askThem').replace('{n}', String(left))}</h3>{story.asks.map((q, k) => !o.asked.includes(k) && <button type="button" key={k} data-ask={k} onClick={() => { if (st.send({ c: 'ask', order: o.id, q: k })) sfx.tap(); }}>{say(q.q)}</button>)}</> : <p className="quiet">{t('askDone')}</p>}</div>}
-      <dl className="facts"><div><dt>{t('order')}</dt><dd>{say(titleOf(i))}</dd></div>{!story && st.knows(o.client) && <div><dt>{t('known')}</dt><dd><i className={`swatch sw-${o.want}`} />{say(FINISH_NAME[o.want])}・{t(c.weigh)}</dd></div>}<div><dt>{t('fee')}</dt><dd>{yen(o.fee)}</dd></div><div><dt>{t('until')}</dt><dd>{t('due').replace('{n}', dateOf(o.due - (rush ? 1 : 0)))}</dd></div></dl>
+      <dl className="facts"><div><dt>{t('order')}</dt><dd>{say(titleOf(i))}</dd></div>{!story && st.knows(o.client) && <div><dt>{t('known')}</dt><dd><i className={`swatch sw-${o.want}`} />{say(FINISH_NAME[o.want])}・{t(c.weigh)}</dd></div>}{g.day > 1 && <div><dt>{t('build')}</dt><dd className={`build-${i.frail}`}>{say(FRAIL[i.frail].label)}<small>{say(FRAIL[i.frail].note)}</small></dd></div>}<div><dt>{t('fee')}</dt><dd>{yen(o.fee)}</dd></div><div><dt>{t('until')}</dt><dd>{t('due').replace('{n}', dateOf(o.due - (rush ? 1 : 0)))}</dd></div></dl>
       {g.day > 1 && <Estimate o={o} i={i} vow={vow} rush={rush} set={(v, r) => { setVow(v); setRush(r); }} />}
       <footer><button type="button" className="plain" onClick={() => say2(false)}>{t('decline')}</button><button type="button" className="go" data-accept onClick={() => say2(true)}>{t('accept')}</button></footer>
     </Sheet>
@@ -153,7 +153,7 @@ function Evening() {
   const st = useStore(), g = st.game!, v = g.visits[st.visit], sold = v && g.items.find((i) => i.id === v.item);
   if (!v) return <Sheet title={t('eveHead')} tone="talk"><p className="lead">{g.visits.length ? `${t('soldN')}：${g.visits.filter((x) => x.bought).length}` : t('eveNone')}</p><footer><button type="button" className="go" data-next onClick={() => st.next()}>{t('toNight')}</button></footer></Sheet>;
   const c = CLIENTS[v.client], open = !v.bought && !v.left && v.bid !== null;
-  return <Sheet key={st.visit} title={say(c.name)} sub={say(c.role)} tone="talk"><blockquote>{say(v.line)}</blockquote><p className={`deal${v.bought ? ' on' : ''}`}><span>{sold && say(titleOf(sold))}</span><b>{v.bought ? `+${yen(v.ask)}` : yen(v.ask)}</b><em>{t(v.bought ? 'bought' : v.left ? 'gone2' : open ? 'price' : 'passed')}</em></p>{open && <><p className="deal on"><span>{t('offers')}</span><b data-bid>{yen(v.bid!)}</b></p><Haggle v={v} /></>}<footer><button type="button" className={open ? 'plain' : 'go'} data-visit onClick={() => st.nextVisit()}>{t(open ? 'pass2' : 'nextGuest')}</button></footer></Sheet>;
+  return <Sheet key={st.visit} title={say(c.name)} sub={say(c.role)} tone="talk"><blockquote>{say(v.line)}</blockquote><p className={`deal${v.bought ? ' on' : ''}`}><span>{sold && say(titleOf(sold))}</span><b>{v.bought ? `+${yen(v.ask)}` : yen(v.ask)}</b><em>{t(v.bought ? 'bought' : v.left ? 'gone2' : open ? 'price' : 'passed')}</em></p>{open && <Haggle v={v} />}<footer><button type="button" className={open ? 'plain' : 'go'} data-visit onClick={() => st.nextVisit()}>{t(open ? 'pass2' : 'nextGuest')}</button></footer></Sheet>;
 }
 
 function Ledger() {

@@ -185,6 +185,7 @@ class Store {
       case 'found': sfx.glint(); this.toast(e.what === 'mark' ? `${t('found')}：${say(FORMS[e.form].mark)}` : `${t('clue')}：${say(ROW_NAME[e.what])}`, 'good'); break;
       case 'haggled': { const o = this.lot, soft = o?.talk === 'soft'; if (e.won) sfx.soroban(); else sfx.no(); this.toast(e.won ? `${t(soft ? 'hagSoft' : 'hagWon')}　${yen(e.price)}` : t('hagLost'), e.won ? 'good' : 'bad'); if (o && !soft) jot({ k: 'claim', day: this.game!.day, eyes: o.seen.includes('origin') && o.tried.includes('origin') ? 2 : 1, won: e.won }); break; }
       case 'dealt': if (e.won) sfx.pay(); else sfx.no(); break;
+      case 'raised': sfx.soroban(); break;
       case 'paid': sfx.pay(); this.toast(t(e.clear ? 'paidAll' : 'paidOne'), 'good'); break;
       case 'pawned': sfx.soroban(); this.toast(`${t('pawnGot')}　${yen(e.yen)}`); break;
       case 'finished': { const i = itemOf(this.game!, e.item), r = i?.result; if (!i || !r || i.home) break; const o = orderOf(this.game!, i.order); jot({ k: 'work', day: this.game!.day, form: i.form, finish: r.finish, clean: r.clean, precise: r.precise, patina: r.patina, insight: r.insight, total: r.total, grade: r.grade, vow: o?.vow ?? null, rush: !!o?.rush }); break; }
@@ -217,7 +218,7 @@ class Store {
   /** 七月を締めくくり、夜の勘定へ */
   closeJuly() { this.send({ c: 'openKura' }); this.next(); }
   /** 言い値に返事をする */
-  answerBid(how: Deal) { const n = this.visit; if (!this.send({ c: 'bargain', visit: n, how })) return; const v = this.game!.visits[n]; if (v) jot({ k: 'deal', day: this.game!.day, how, won: v.bought }); this.poke(); }
+  answerBid(how: Deal) { const n = this.visit; if (!this.send({ c: 'bargain', visit: n, how })) return; const v = this.game!.visits[n]; if (v && (v.bought || v.left)) jot({ k: 'deal', day: this.game!.day, how, step: v.step, won: v.bought }); this.poke(); }
   private welcome() { sfx.guest(); if (this.game!.visits[this.visit]?.bought) window.setTimeout(() => { if (this.game?.phase === 'evening') sfx.pay(); }, 1900); }
   /** 次の客を呼ぶ。もう誰も来なければ、今夕のまとめへ */
   nextVisit() { const g = this.game!, was = g.visits.length, tier = (id: number) => itemOf(g, id)?.shelf?.tier; if (!this.send({ c: 'guest' })) return; const now = this.game!.visits; if (now.length > was) { this.visit = was; const v = now[was]!, k = tier(v.item); if (k) jot({ k: 'sale', day: this.game!.day, tier: k, sold: v.bought }); this.welcome(); } else { this.visit = was; sfx.page(); } this.poke(); }
@@ -257,7 +258,7 @@ class Store {
   }
   /** 乾きを待たずに進める */
   hurry() { const i = this.early; if (i) void this.work(i); }
-  try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], tried: [], rare: false, read: {}, did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, cap: null, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
+  try(form: FormId) { const seed = 1 + Math.floor(Math.random() * 9000); void this.work({ id: -seed, form, seed, name: seed % 3, mark: true, found: false, truth: { origin: (['true', 'copy', 'fake'] as const)[seed % 3]!, cause: (['blow', 'fire', 'time'] as const)[seed % 4 % 3]!, past: (['none', 'urushi', 'glue'] as const)[seed % 5 % 3]! }, seen: [], tried: [], rare: false, frail: 'plain', read: {}, did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, cap: null, order: null, cost: 0, step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null }); }
   private enter() { const s = this.session!; this.tool = this.kit[0] ?? 'loupe'; this.loupe = false; this.feel = null; this.meter = { p: s.progress(), spill: 0, worn: 0, ink: 1, thick: 0 };
     // 漆を引いてから断らない。始める前に、漆風呂の空きを伝える
     if (this.mode === 'play' && this.game && this.item && s.now && restAfter(s.now, this.finish) === 'urushi' && inFuro(this.game).filter((q) => q.id !== this.item!.id).length >= furoSize(this.game)) this.toast(t('furoFull'), 'bad');

@@ -1,4 +1,4 @@
-/** 夕方の客。誰が、どんな懐で来るか。いくらまで出すか。粘れるかどうかは賽を振らず、人柄・懐・しぐさの三つで決まる */
+/** 夕方の客。誰が、どんな懐で来るか。いくらまで出すか。どこまで粘れるかは来たときに決まっていて、人柄・懐・しぐさから読む */
 import { dayOf } from './calendar';
 import { CLIENTS, TIERS, kindOf, wantOf } from './data';
 import { int, pick, type HasRng } from './rng';
@@ -36,15 +36,35 @@ const SIGNS: Record<Manner, { lean: -1 | 0 | 1; lines: readonly L[] }> = {
   door: { lean: -1, lines: [l('戸口のほうを、ちらと見た。', 'Glances toward the door.'), l('もう、傘に手が伸びている。', 'A hand is already on the umbrella.'), l('ほかの棚へ、目が移っていく。', 'The eyes drift on to another shelf.')] },
 };
 export const signLine = (m: Manner, seed: number): L => SIGNS[m].lines[seed % 3]!;
-/** どこまで粘れるか。0 は言い値まで、1 は間の値まで、2 は値札どおり。三つの構えを足しただけで決まる */
-export const roomOf = (c: ClientId, mood: Mood, m: Manner): 0 | 1 | 2 => Math.min(2, Math.max(0, NATURE[c].lean + PURSE[mood].lean + SIGNS[m].lean)) as 0 | 1 | 2;
+/** 言い値から値札までの段。一段ずつ上げ、いつでも止められる */
+export const RUNGS = 4;
+/** どの段まで呑むか。来たときに決まっていて、粘っても動かない。人柄と懐で見当は付くが、言い切れはしない（百人のうち何人か） */
+const LIMIT: readonly (readonly number[])[] = [[55, 27, 12, 5, 1], [40, 27, 18, 11, 4], [27, 23, 20, 17, 13], [15, 15, 20, 25, 25], [7, 10, 18, 27, 38]];
+/** あと何段残っているかで、しぐさの出やすさが変わる（手を離さない・勘定する・戸口を見る）。親しい人ほど、顔に出る */
+const TELL: readonly (readonly number[])[] = [[4, 26, 70], [15, 65, 20], [60, 36, 4], [82, 17, 1]];
+const TELL_NEAR: readonly (readonly number[])[] = [[1, 11, 88], [7, 84, 9], [76, 22, 2], [93, 7, 0]];
+const WAYS: readonly Manner[] = ['hold', 'count', 'door'];
+/** 気心の知れた客か */
+export const NEAR = 2;
+const limitOf = (c: ClientId, mood: Mood) => LIMIT[NATURE[c].lean + PURSE[mood].lean + 2]!;
+const tellOf = (left: number, bond: number) => (bond >= NEAR ? TELL_NEAR : TELL)[Math.min(3, left)]!;
+const draw = (s: HasRng, w: readonly number[]) => { let n = int(s, 0, w.reduce((a, b) => a + b, 0) - 1); for (let k = 0; k < w.length; k++) { n -= w[k]!; if (n < 0) return k; } return 0; };
+/** 迷った客の腹の内。限度と、段ごとのしぐさを、来たときに決めておく */
+export function mindOf(s: HasRng, c: ClientId, mood: Mood, bond: number): { top: number; signs: Manner[] } {
+  const top = draw(s, limitOf(c, mood)); return { top, signs: Array.from({ length: top + 1 }, (_, k) => WAYS[draw(s, tellOf(top - k, bond))]!) };
+}
+/** ここまでのしぐさから、もう一段上げても残る見込み。画面には出さない。自動の店主が使う */
+export function nerveOf(c: ClientId, mood: Mood, bond: number, seen: readonly Manner[]): number {
+  const at = seen.length - 1; let stay = 0, all = 0;
+  limitOf(c, mood).forEach((w, top) => { if (top < at) return; const p = seen.reduce((a, m, k) => a * tellOf(top - k, bond)[WAYS.indexOf(m)]!, w); all += p; if (top > at) stay += p; });
+  return all ? stay / all : 0;
+}
 
 /** 二十五日が給金の日。盆の前にも、手当が出る */
 export function moodFor(s: HasRng, day: number): Mood {
   const d = dayOf(day), paid = (d.date >= 25 && d.date <= 31) || (d.date >= 10 && d.date <= 13), thin = d.date >= 15 && d.date < 25;
   return pick(s, [...(['flush', 'gift', 'idle', 'lean'] as const), ...(paid ? (['flush', 'flush'] as const) : thin ? (['lean'] as const) : []), ...(d.weather === 'rain' ? (['idle'] as const) : [])]);
 }
-export const mannerFor = (s: HasRng): Manner => pick(s, ['hold', 'count', 'door'] as const);
 export const signSeed = (s: HasRng) => int(s, 0, 2);
 
 /** その人が、その品に出してよいと思う率。1 が相場どおり */
@@ -57,12 +77,14 @@ export function willOf(rep: number, g: Pick<Caller, 'client' | 'mood'>, i: Pick<
     // 跡の見えない品は、誰にでも勧めやすい
     + (i.result.finish === 'tomo' ? 0.1 : 0);
 }
+/** これより安ければ、黙って買う */
+export const GLAD = 0.92;
 /** これより高いと、言い値も出さずに帰る */
 export const TOO_DEAR = 1.28;
 /** 札を見た客の心。買う・迷う・遠い */
 export type Stir = 'buy' | 'torn' | 'far';
-export const stirOf = (will: number, tier: Tier): Stir => (TIERS[tier].rate <= will ? 'buy' : TIERS[tier].rate <= will * TOO_DEAR ? 'torn' : 'far');
+export const stirOf = (will: number, tier: Tier): Stir => (TIERS[tier].rate <= will * GLAD ? 'buy' : TIERS[tier].rate <= will * TOO_DEAR ? 'torn' : 'far');
 /** 迷った客の言い値。札が高すぎるほど、値切りも深くなる */
-export const bidRate = (will: number, tier: Tier) => will * (0.96 - 1 * (TIERS[tier].rate / will - 1));
+export const bidRate = (will: number, tier: Tier) => will * (0.78 - 1.2 * (TIERS[tier].rate / will - 1));
 /** 惹かれる順。好きな種類の品に、まず目が行く */
 export const drawOf = (rep: number, g: Pick<Caller, 'client' | 'mood'>, i: Item) => willOf(rep, g, i) + (CLIENTS[g.client].likes.includes(kindOf(i.form)) ? 0.3 : 0);

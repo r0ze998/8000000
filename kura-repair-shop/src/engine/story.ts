@@ -2,13 +2,13 @@
  * 七月の物語。依頼を一枚の札として持ち、出る条件・話・尋ねごと・直し方ごとの結びを書く。
  * 正解は置かない。直し方によって、客の言葉と、のちの便りと、宵山の夜が変わる。
  */
-import type { CaseId, ClientId, FormId, L, Truth, Way } from './types';
+import type { CaseId, ClientId, FormId, Frail, L, Truth, Way } from './types';
 
 const l = (ja: string, en: string): L => ({ ja, en });
 /** 便りの舞台 */
 export type Place = 'kitchen' | 'tea' | 'inn' | 'studio' | 'parlour' | 'shop';
 export interface End { /** 客の気持ちとの近さ（0〜100） */ taste: number; bond: number; /** 納めたとき */ line: L; /** 後日の便り */ after: L }
-export interface Case {
+export interface Case { /** 品の丈夫さ。無ければ並 */ frail?: Frail;
   client: ClientId; form: FormId; seed: number; name: number; truth: Truth; from: number; until: number; /** 日限までの日数 */ days: number; fee: number; place: Place;
   /** 出る条件 */ needs?: { done?: CaseId; rep?: number };
   open: readonly L[]; asks: readonly { q: L; a: L }[]; ends: Partial<Record<Way, End>>; /** ここにない直し方の結び */ other: End;
@@ -31,7 +31,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('え……前にも継いである？　この飴色の線……おばあちゃんや。おばあちゃんが、自分で直さはったんや。', 'Mended before? This amber line... That was her. She mended it with her own hands.'),
   },
   soan1: {
-    client: 'soan', form: 'tetsubin', seed: 311, name: 0, truth: { origin: 'true', cause: 'time', past: 'glue' }, from: 2, until: 3, days: 2, fee: 2150, place: 'tea',
+    client: 'soan', form: 'tetsubin', seed: 311, name: 0, truth: { origin: 'true', cause: 'time', past: 'glue' }, from: 2, until: 3, frail: 'stout', days: 2, fee: 2150, place: 'tea',
     open: [l('宗庵と申します。釜座で吹いた鉄瓶ですが、人に貸しましたら、この姿で戻りまして。', 'I am Soan. This kettle was cast in Kamanza. I lent it out, and this is how it came home.'), l('見たままを、直していただければ結構。……見えたものは、のちほど伺いましょう。', 'Mend what you see. ...As for what you have seen, I shall ask you later.')],
     asks: [{ q: l('どなたに貸されました？', 'Who borrowed it?'), a: l('若い弟子です。錆を出したことを、言うてきませんでな。手は加えたようですが。', 'A young pupil, who never told me it had rusted. It seems something was done about it, though.') }, { q: l('仕上げのお好みは？', 'How do you like it finished?'), a: l('光る鉄は、夏には暑苦しい。……と、昔の人は申しました。', 'Shining iron is oppressive in summer. ...So people used to say.') }, { q: l('湯の音は、いかがでした？', 'How did it sound on the boil?'), a: l('松風と申します。松の梢を渡る風。あれを聞かずに飲む茶は、少し寂しい。', 'We call it matsukaze, wind in the pine tops. Tea without it is a little lonely.') }],
     ends: {
@@ -57,7 +57,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('えっ、写しやって一目で？　……よかった。値打ちもんやったら、使えへんとこやった。', 'You could tell it was a later copy? ...Good. If it were precious, I could never have used it.'),
   },
   okami1: {
-    client: 'okami', form: 'kenzan', seed: 128, name: 0, truth: { origin: 'true', cause: 'blow', past: 'urushi' }, from: 4, until: 5, days: 4, fee: 2450, place: 'inn',
+    client: 'okami', form: 'kenzan', seed: 128, name: 0, truth: { origin: 'true', cause: 'blow', past: 'urushi' }, from: 4, until: 5, frail: 'frail', days: 4, fee: 2450, place: 'inn',
     open: [l('祇園で旅館をしております、千鶴と申します。先代からの銹絵のお皿が、このとおりで。', "I am Chizuru. I keep an inn in Gion. This rust-painted dish has been with us since my mother-in-law's day."), l('秋にはオリンピックで、外国のお客様もようけ来はりますやろ。お客様が、お気を遣わはらへんように、しとおくれやす。', 'With the Olympics this autumn we shall have so many guests from abroad. Do see that none of them need feel awkward.')],
     asks: [{ q: l('気を遣う、というと？', 'Awkward in what way?'), a: l('割れたお皿をお出しして、「大事なもんやろうに」て思わはったら、お料理の味がせえしませんやろ。', 'If a guest sees it was broken and thinks, "this must be precious", they will not taste the food, will they?') }, { q: l('金で継ぐと、華やかですよ。', 'Gold would look splendid.'), a: l('まあ、よろしおすなあ。……お皿が主役にならはりますなあ。', 'Oh, how nice that would be. ...The dish would quite become the star.') }, { q: l('先代は、どう使われました？', 'How did your mother-in-law use it?'), a: l('鱧の落としを、三切れだけ。余白がご馳走や、いうのが口癖で。', 'Three slices of pike conger, no more. "The empty space is the feast," she used to say.') }],
     ends: {
@@ -72,7 +72,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('前にも漆で継いで……？　先代や。割らはったん、黙ってはったんやわ。うちに、よう言わんかったんやなあ。', 'It had been mended before? ...Then she broke it once herself, and never could bring herself to tell me.'),
   },
   byobu: {
-    client: 'matsui', form: 'byobu', seed: 1864, name: 0, truth: { origin: 'true', cause: 'fire', past: 'urushi' }, from: 5, until: 8, days: 7, fee: 10100, place: 'parlour', needs: { rep: 8 },
+    client: 'matsui', form: 'byobu', seed: 1864, name: 0, truth: { origin: 'true', cause: 'fire', past: 'urushi' }, from: 5, until: 8, frail: 'frail', days: 7, fee: 10100, place: 'parlour', needs: { rep: 8 },
     open: [l('新町の、松居と申します。白生地の問屋でございます。……ご紹介がありましたので、お寄りしました。', 'Matsui, of Shinmachi. We deal in white silk. ...You were recommended to us.'), l('（当主・徳次郎）宵山に飾る祭礼図でしてな。右の端に、焦げがある。今年はよそからも仰山見に来はる。金を置いて、きれいに隠してもらいたい。', '(Tokujiro, head of the house) This is the festival screen we show on Yoiyama. There are scorch marks on the right. Crowds will come this year. Lay gold over them. Hide them well.'), l('（隠居・ふさ）……隠したら、あきまへん。', '(Fusa, his mother) ...They must not be hidden.')],
     asks: [{ q: l('ふささん、なぜ隠したらあかんのです？', 'Fusa-san, why must they not be hidden?'), a: l('うちが嫁に来た年、姑さんに言われましたんや。「この焦げは、家の年や」て。それきり、何も言わはりませなんだ。', 'The year I married in, my mother-in-law told me, "These burns are the age of this house." She never said another word about it.') }, { q: l('徳次郎さん、なぜ今年は？', 'Tokujiro-san, why this year?'), a: l('……来年は、この家にはおらんかもしれませんのや。ビルにする話が来てましてな。最後くらい、一番ええ姿で。', '...Next year we may not be in this house. There is talk of an office block. If it is the last time, let it look its best.') }, { q: l('描かれているのは、いつの祭です？', 'Which year of the festival is it?'), a: l('（ふさ）さあ……。ただな、右の端の山だけは、うち、いっぺんも見たことがおへん。', '(Fusa) Who can say... Only, that float at the right end: I have never seen it. Not once.') }],
     ends: {
@@ -85,7 +85,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('破れの奥の下張りに、日付がありました。元治元年、七月。……百年前の、大火の年や。', 'The paper beneath the tear bears a date: Genji 1, seventh month. ...The year of the great fire, a hundred years ago.'),
   },
   osumi2: {
-    client: 'osumi', form: 'wan', seed: 655, name: 0, truth: { origin: 'copy', cause: 'time', past: 'none' }, from: 6, until: 7, days: 3, fee: 1100, place: 'kitchen', needs: { done: 'osumi1' },
+    client: 'osumi', form: 'wan', seed: 655, name: 0, truth: { origin: 'copy', cause: 'time', past: 'none' }, from: 6, until: 7, frail: 'stout', days: 3, fee: 1100, place: 'kitchen', needs: { done: 'osumi1' },
     open: [l('こんにちは。……あの、うちのお店、秋で閉めることになって。', 'Hello. ...Our shop, it is going to close this autumn.'), l('大きい工場のお豆腐が、うちの半分の値ぇで。このお椀、お祭の日にお揚げさんの炊いたん入れてたんです。どう直したらええんか、うちもわからへん。', 'The big factories sell tofu at half our price. We used to serve simmered tofu in this bowl on festival days. I do not even know how I want it mended.')],
     asks: [{ q: l('まだ、使いますか？', 'Will you go on using it?'), a: l('……使いたい。飾るお椀やないもん。', '...I want to. It was never a bowl for show.') }, { q: l('売ることも考えている？', 'Are you thinking of selling it?'), a: l('お父ちゃんが、ちょっとでも足しになるかて。でも、値打ちなんかないですよね。', 'Father wondered if it might bring in a little. But it cannot be worth anything, can it?') }, { q: l('お店のあとは？', 'And after the shop?'), a: l('うち、錦の漬物屋さんに声かけてもろてて。まだ誰にも言うてへんのやけど。', 'A pickle shop in Nishiki has asked for me. I have not told anyone yet.') }],
     ends: {
@@ -113,7 +113,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('……お見事。私も、三十年前から存じておりました。贋物だと言うてくださる方を、待っておったのかもしれません。', '...Well read. I have known for thirty years. Perhaps I was waiting for someone to say it aloud.'),
   },
   kura1: {
-    client: 'kuramochi', form: 'kodo', seed: 519, name: 1, truth: { origin: 'copy', cause: 'time', past: 'none' }, from: 9, until: 9, days: 2, fee: 6500, place: 'shop',
+    client: 'kuramochi', form: 'kodo', seed: 519, name: 1, truth: { origin: 'copy', cause: 'time', past: 'none' }, from: 9, until: 9, frail: 'stout', days: 2, fee: 6500, place: 'shop',
     open: [l('寺町の蔵持や。市で会うたな。今日は客として来た。', "Kuramochi, of Teramachi. We met at the fair. Today I'm a customer."), l('この花入、もうちょっと古う見えたら、ええ値になる。茶汁で黒う沈めてくれるだけでええ。修理代は、いつもの倍出す。……あとは、わしが売る。', 'Make this vase look a bit older and it will fetch a price. Just sink it dark with tannin. Double the usual fee. ...The selling is my affair.')],
     asks: [{ q: l('誰に売るんです？', 'Who will you sell it to?'), a: l('外人さんや。喜んで買うてくれはる。誰も困らへん。', 'A foreigner. Happy to buy. Nobody gets hurt.') }, { q: l('なぜ、うちに頼むんです？', 'Why bring it to me?'), a: l('腕がええからや。……下手がやったら、ばれるやろ。', 'Because you are good. ...A clumsy hand would give it away.') }, { q: l('商売は、苦しいんですか。', 'Is business hard?'), a: l('……団地の床の間には、花入は置けへん。床の間が、ないんやからな。', '...You cannot put a vase in the alcove of a new flat. There is no alcove.') }],
     ends: {
@@ -125,7 +125,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('写しやと、とうに見抜いとったんか。……わしも昔は、偽物を見たら腹が立ったもんや。', 'So you knew it was a copy. ...There was a time when a fake would have made me angry too.'),
   },
   mio2: {
-    client: 'mio', form: 'bizen', seed: 288, name: 1, truth: { origin: 'copy', cause: 'fire', past: 'glue' }, from: 8, until: 8, days: 3, fee: 650, place: 'studio', needs: { done: 'mio1' },
+    client: 'mio', form: 'bizen', seed: 288, name: 1, truth: { origin: 'copy', cause: 'fire', past: 'glue' }, from: 8, until: 8, frail: 'frail', days: 3, fee: 650, place: 'studio', needs: { done: 'mio1' },
     open: [l('これ、うちが焼いたんです。窯の中で割れてしもて。', 'I fired this one myself. It broke in the kiln.'), l('あの茶碗見てから、自分でも直したなって。接着剤でくっつけたら……えらいことに。先生、直してください。', 'After seeing that bowl I wanted to mend something too. I used glue and... well, look at it. Please, fix it.')],
     asks: [{ q: l('なぜ、自分で直したかった？', 'Why did you want to mend it yourself?'), a: l('割れるんが、怖うなくなるかなって。', 'I thought I might stop being afraid of things breaking.') }, { q: l('先生と呼ばなくていい。', 'You need not call me sensei.'), a: l('ほな、師匠。……あかん？', 'Then, master. ...No?') }, { q: l('捨てようとは、思わなかった？', 'Did you think of throwing it out?'), a: l('昔やったら、捨ててました。', 'I would have, before.') }],
     ends: {
@@ -138,7 +138,7 @@ export const CASES: Record<CaseId, Case> = {
     secret: l('窯の火で割れたって、わかるんですか。……温度、上げすぎたんです。先生には「落とした」て言うてました。', 'You can tell it was the kiln? ...I fired it too hot. I told my professor I dropped it.'),
   },
   okami2: {
-    client: 'okami', form: 'sansui', seed: 404, name: 0, truth: { origin: 'true', cause: 'time', past: 'glue' }, from: 10, until: 10, days: 1, fee: 3750, place: 'inn', needs: { done: 'okami1' },
+    client: 'okami', form: 'sansui', seed: 404, name: 0, truth: { origin: 'true', cause: 'time', past: 'glue' }, from: 10, until: 10, frail: 'frail', days: 1, fee: 3750, place: 'inn', needs: { done: 'okami1' },
     open: [l('急なことで、すんまへん。明日の宵山のお客様に、このお軸をお掛けしたいんどす。', 'Forgive me for the short notice. I would like to hang this for our guests tomorrow, on Yoiyama.'), l('雨の山水で。……お祭の晩は、賑やかなんは表だけで、よろしおすさかい。', 'A landscape in rain. ...On a festival night, the noise can stay out in the street.')],
     asks: [{ q: l('どんなお客様です？', 'Who are the guests?'), a: l('昔からのご夫婦連れで。去年まで、お二人どした。', 'A couple who have come for years. Until last year, the two of them.') }, { q: l('軸先のお好みは？', 'And the roller knobs?'), a: l('目に立たんのが、よろし。', 'Whatever does not catch the eye.') }, { q: l('このテープは？', 'And this tape?'), a: l('……板場の若い子が、親切で。叱れしませんでしたわ。', '...A boy from the kitchen, being kind. I could not scold him.') }],
     ends: {

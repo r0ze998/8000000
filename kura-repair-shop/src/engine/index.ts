@@ -1,7 +1,7 @@
 /** エンジンの入口。UI も自動プレイもここだけを使う */
 import { LAST_DAY, dayOf } from './calendar';
 import { ROWS } from './clues';
-import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINE, FINISH_COST, FINISH_NAME, FINISH_STEP, FORMS, GOODS, MARK_BONUS, finishValue, RUSH_RATE, VOWS, bareLine, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
+import { CLIENTS, CLIENT_IDS, FINISHES, FURO_BASE, FURO_MORE, FINE, FRAIL, RICH, FINISH_COST, FINISH_NAME, FINISH_STEP, FORMS, GOODS, MARK_BONUS, finishValue, RUSH_RATE, VOWS, bareLine, RENT, SHELF_BASE, SHELF_MORE, START_YEN, STEPS, TIERS, UPGRADES, kindOf, wantOf } from './data';
 import { CLEARED, DEBTS, LATE_REP, LENDER, TILL, dueTonight, loanOn, owedOf, redeemOf } from './debt';
 import { canEnd } from './kitano';
 import { BACK_AFTER, HOME, UNMENDED, vaultRank, wantsBright, wornOf } from './home';
@@ -9,11 +9,11 @@ import { chance, int, pick, shuffle, weighted } from './rng';
 import { dryFrom, DRY_GAIN, DRY_NEED, EXTRAS, needOf, nowOf, restAfter, restKind, traceOf, vain } from './route';
 import { RARE_RATE, appraise, gather, gradeOf, originRate, pardon, worthOf } from './score';
 import { CASES, CASE_IDS } from './story';
-import { bidRate, drawOf, mannerFor, moodFor, roomOf, signSeed, stirOf, willOf } from './temper';
+import { RUNGS, bidRate, drawOf, mindOf, moodFor, signSeed, stirOf, willOf } from './temper';
 import { endOf } from './turns';
 import type { CaseId, Caller, ClientId, Command, Craft, Deal, Entry, FinishId, FormId, GameEvent, GameState, Grade, Item, L, Offer, Order, Outcome, Temper, Tier, Truth, Visit, Way } from './types';
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 class UserError extends Error { constructor(readonly text: L) { super(text.ja); } }
 const fail = (ja: string, en: string): never => { throw new UserError({ ja, en }); };
 interface Ctx { s: GameState; ev: GameEvent[] }
@@ -49,7 +49,7 @@ export const payOf = (s: Pick<GameState, 'vault'>, o: Order, i: Item) => (i.resu
 /** ここまでの手の出来。まだ何もしていなければ null */
 export const soFar = (i: Pick<Item, 'form' | 'marks'>): number | null => { if (!Object.keys(i.marks).length) return null; const c = gather(i.form, i.marks); return Math.round((c.clean * 0.27 + c.precise * 0.28 + c.patina * 0.25) / 0.8); };
 /** その仕上げを選んだとき、出来ごとにいくらになるか。素性は、店主の見立てに従う */
-export const stakesOf = (s: Pick<GameState, 'vault' | 'upgrades'>, i: Item, f: FinishId, o?: Order): { grade: Grade; yen: number }[] => (['S', 'A', 'B'] as const).map((grade) => ({ grade, yen: o ? feeOf(o, grade, s.vault.length, 92) : round(FORMS[i.form].value * (i.rare ? RARE_RATE : 1) * worthOf(grade, 92) * originRate(i.read.origin ?? 'true', f) * finishValue(f, grade) * (i.found && (i.read.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (f === 'gold' && s.upgrades.includes('gold') ? 1.15 : 1)) }));
+export const stakesOf = (s: Pick<GameState, 'vault' | 'upgrades'>, i: Item, f: FinishId, o?: Order): { grade: Grade; yen: number }[] => (['S', 'A', 'B'] as const).map((grade) => ({ grade, yen: o ? feeOf(o, grade, s.vault.length, 92) : round(FORMS[i.form].value * (i.rare ? RARE_RATE : 1) * worthOf(grade, 92) * originRate(i.read.origin ?? 'true', f) * finishValue(f, grade) * (i.found && (i.read.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (f === 'gold' && s.upgrades.includes('gold') ? RICH : 1)) }));
 export const repOf = (o: Pick<Order, 'vow'>, g: Grade) => VOWS[o.vow].rep[g];
 /** 急ぎを持ちかけられるか。乾きを待たない鉄には、急ぐ意味がない */
 export const canRush = (o: Pick<Order, 'due' | 'back'>, form: FormId, day: number) => o.back === null && kindOf(form) !== 'metal' && o.due - 1 > day;
@@ -63,7 +63,7 @@ export const canTag = (i: Item, tier: Tier) => merits(i, tier) && (!i.cap || RAN
 const truthOf = (s: GameState, fakes = 0.2): Truth => { const r = int(s, 0, 99) / 100; return { origin: r < fakes ? 'fake' : r < fakes + 0.24 ? 'copy' : 'true', cause: pick(s, ['blow', 'fire', 'time'] as const), past: pick(s, ['none', 'urushi', 'glue'] as const) }; };
 const freshItem = (s: GameState, form: FormId, p: Partial<Item>): Item => ({
   id: s.nextId++, form, seed: int(s, 1, 1e6), name: int(s, 0, FORMS[form].names.length - 1), mark: chance(s, 0.35), found: false, truth: truthOf(s, 0), seen: [], tried: [], rare: false, read: {}, order: null, cost: 0,
-  did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, cap: null,
+  did: [], old: null, dry: null, soft: false, vain: false, home: false, worn: null, cap: null, frail: 'plain',
   step: 0, marks: {}, finish: null, mask: null, result: null, shelf: null, ...p,
 });
 const pay = (s: GameState, kind: Entry['kind'], label: L, yen: number) => { s.yen += yen; s.ledger.push({ kind, label, yen }); };
@@ -91,7 +91,7 @@ function caseToday(s: GameState, /** 今日を逃すと来られない客だけ 
 function callCase(s: GameState, last = false): boolean {
   const id = caseToday(s, last); if (!id) return false;
   const c = CASES[id];
-  place(s, freshItem(s, c.form, { seed: c.seed, name: c.name, mark: false, truth: { ...c.truth } }), { story: id, client: c.client, want: FORMS[c.form].suits, fee: c.fee, due: Math.min(s.day + c.days, s.day >= LAST_DAY ? 99 : LAST_DAY) });
+  place(s, freshItem(s, c.form, { seed: c.seed, name: c.name, mark: false, truth: { ...c.truth }, frail: c.frail ?? 'plain' }), { story: id, client: c.client, want: FORMS[c.form].suits, fee: c.fee, due: Math.min(s.day + c.days, s.day >= LAST_DAY ? 99 : LAST_DAY) });
   return true;
 }
 function callClient(s: GameState) {
@@ -100,7 +100,9 @@ function callClient(s: GameState) {
   const client = weighted(s, free, (c) => (s.orders.some((o) => o.client === c) ? 0.4 : 1) * Math.max(0.2, 1 + (CLIENTS[c].purse - 0.75) * s.rep / 40));
   if (!client) return;
   const forms = GOODS.filter((f) => CLIENTS[client].ask[kindOf(f)]), form = pick(s, forms);
-  place(s, freshItem(s, form, { mark: false, truth: truthOf(s, 0.06) }), { story: null, client, want: wantOf(client, form), fee: round(FORMS[form].value * (0.18 + int(s, 0, 7) / 100) * CLIENTS[client].purse), due: s.day + (kindOf(form) === 'ceramic' ? 4 : 2) });
+  // 同じ頼みでも、品の強さは違う。脆い品は、手間のぶん高い
+  const frail = pick(s, ['stout', 'plain', 'frail'] as const);
+  place(s, freshItem(s, form, { mark: false, truth: truthOf(s, 0.06), frail }), { story: null, client, want: wantOf(client, form), fee: round(FORMS[form].value * (0.18 + int(s, 0, 7) / 100) * CLIENTS[client].purse * FRAIL[frail].fee), due: s.day + (kindOf(form) === 'ceramic' ? 4 : 2) });
 }
 /** 納めた品が、使われた姿で帰ってくる。一日に一つ。浮いた継ぎと燻んだ銀は必ず来て、ただ見せに来るのは一人一度だけ */
 function callBack(s: GameState) {
@@ -134,9 +136,10 @@ function meet(x: Ctx) {
   const { s } = x;
   for (let g = s.coming.shift(); g; g = s.coming.shift()) {
     const it = eyedBy(s, g); if (!it) continue;
-    const tier = it.shelf!.tier, ask = priceOf(it, tier), will = willOf(s.rep, g, it), stir = stirOf(will, tier), c = CLIENTS[g.client], manner = mannerFor(s), say = signSeed(s);
+    const tier = it.shelf!.tier, ask = priceOf(it, tier), will = willOf(s.rep, g, it), stir = stirOf(will, tier), c = CLIENTS[g.client], say = signSeed(s);
     const bid = stir === 'torn' ? round((it.result!.value) * bidRate(will, tier)) : null;
-    const v: Visit = { client: g.client, mood: g.mood, item: it.id, ask, bought: stir === 'buy', bid, manner: bid === null ? null : manner, say, left: false, line: stir === 'buy' ? (will >= TIERS[tier].rate + 0.3 ? CHEAP_LINE : c.buy) : bid ? BID_LINE : tier === 'fair' ? c.pass : pick(s, DEAR_LINES) };
+    const mind = bid === null ? null : mindOf(s, g.client, g.mood, s.bond[g.client] ?? 0);
+    const v: Visit = { client: g.client, mood: g.mood, item: it.id, ask, bought: stir === 'buy', bid, manner: mind?.signs[0] ?? null, say, step: 0, top: mind?.top ?? 0, signs: mind?.signs ?? [], left: false, line: stir === 'buy' ? (will >= TIERS[tier].rate + 0.3 ? CHEAP_LINE : c.buy) : bid ? BID_LINE : tier === 'fair' ? c.pass : pick(s, DEAR_LINES) };
     s.visits.push(v);
     if (v.bought) sell(x, it, ask); else if (bid === null) tire(it);
     return;
@@ -155,15 +158,16 @@ function evening(x: Ctx) {
   if (s.day === LAST_DAY) { s.coming = []; return; }
   meet(x);
 }
-/** 言い値への返事。粘れるかどうかは、人柄・懐・しぐさで、もう決まっている */
+/** 言い値への返事。その値で譲るか、もう一段上げるか。どこまで呑むかは、来たときに決まっている */
 function deal(x: Ctx, v: Visit, i: Item, how: Deal) {
-  const { s } = x, bid = v.bid!, ask = v.ask, yen = how === 'take' ? bid : how === 'push' ? dealPrice(v) : ask, ok = roomOf(v.client, v.mood, v.manner!) >= (how === 'take' ? 0 : how === 'push' ? 1 : 2);
-  if (ok) { v.bought = true; v.ask = yen; v.line = CLIENTS[v.client].buy; sell(x, i, yen); }
+  const { s } = x, close = () => { v.bought = true; v.ask = rungPrice(v, v.step); v.line = CLIENTS[v.client].buy; sell(x, i, v.ask); };
+  if (how === 'take') close();
+  else if (v.step < v.top) { v.step++; v.manner = v.signs[v.step]!; if (v.step === RUNGS) close(); else { v.line = UP_LINES[(v.say + v.step) % UP_LINES.length]!; x.ev.push({ t: 'raised', visit: s.visits.indexOf(v), yen: rungPrice(v, v.step) }); return; } }
   else { v.left = true; v.line = pick(s, GONE_LINES); s.spurned.push({ client: v.client, item: i.id }); tire(i); }
-  x.ev.push({ t: 'dealt', visit: s.visits.indexOf(v), won: ok });
+  x.ev.push({ t: 'dealt', visit: s.visits.indexOf(v), won: v.bought, step: v.step });
 }
-/** もう一声の値。言い値と値札の間 */
-export const dealPrice = (v: Pick<Visit, 'bid' | 'ask'>) => round(((v.bid ?? v.ask) + v.ask) / 2);
+/** その段の値。零段が言い値、終いの段が値札 */
+export const rungPrice = (v: Pick<Visit, 'bid' | 'ask'>, k: number) => (k >= RUNGS ? v.ask : round((v.bid ?? v.ask) + ((v.ask - (v.bid ?? v.ask)) * k) / RUNGS, 10));
 function sell(x: Ctx, it: Item, yen: number) {
   const { s } = x;
   it.shelf = null;
@@ -175,6 +179,7 @@ function sell(x: Ctx, it: Item, yen: number) {
 const BID_LINE: L = { ja: 'ええ品やけど、もう少し、勉強してもらえませんやろか。', en: 'It is a fine piece. Could you come down just a little?' };
 const CHEAP_LINE: L = { ja: 'えっ、このお値段でよろしいの。気の変わらんうちに、いただきます。', en: 'Oh! Only this much? I will take it before you change your mind.' };
 const GONE_LINES: L[] = [{ ja: 'そうですか。……ほな、ご縁がなかったということで。', en: 'I see. ...Then it was not meant to be.' }, { ja: 'すんません、それやったら、また今度にします。', en: 'I am sorry. In that case, another time.' }];
+const UP_LINES: L[] = [{ ja: '……よろし。それくらいやったら。', en: '...Very well. I can go that far.' }, { ja: 'かなんなあ。ほな、そこまでは出しましょ。', en: 'You drive a hard bargain. That much, then.' }, { ja: 'うーん……。まあ、ええ品やし。', en: 'Hmm... Well, it is a fine piece.' }];
 const DEAR_LINES: L[] = [{ ja: 'うーん、ちょっとお高いなあ。', en: 'Hmm, a little dear for me.' }, { ja: 'この値ぇやったら、もう一段の仕上げが見たいな。', en: 'At that price, I would expect a finer finish.' }];
 
 /** 縁を深める。離れることもある */
@@ -368,7 +373,7 @@ function dispatch(x: Ctx, cmd: Command) {
         if (cost) pay(s, 'buy', { ja: `材料　${FINISH_NAME[f].ja}`, en: `Materials: ${FINISH_NAME[f].en}` }, -cost);
         i.finish = f;
       }
-      i.marks[cmd.step] = pardon(cmd.marks, s.temper.hand); i.mask = cmd.mask;
+      i.marks[cmd.step] = pardon(cmd.marks, s.temper.hand, i.frail); i.mask = cmd.mask;
       if (EXTRAS.has(cmd.step)) { i.did.push(cmd.step); return; }
       i.step += cmd.step === 'urushi' && bareLine(i.finish) ? 2 : 1; if (rest) i.dry = dryFrom(cmd.step);
       if (i.step < steps.length) return;

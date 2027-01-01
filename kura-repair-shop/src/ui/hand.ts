@@ -3,7 +3,7 @@ import type { Deal, FinishId, FormId, Grade, Temper, Tier, Vow } from '../engine
 
 export type Jot =
   | { k: 'work'; day: number; form: FormId; finish: FinishId; clean: number; precise: number; patina: number; insight: number | null; total: number; grade: Grade; /** 依頼品なら見積もり、店の品なら null */ vow: Vow | null; rush: boolean }
-  | { k: 'deal'; day: number; how: Deal; won: boolean }
+  | { k: 'deal'; day: number; how: Deal; /** 止めた段。前の版の控えには無い */ step?: number; won: boolean }
   | { k: 'claim'; day: number; eyes: 1 | 2; won: boolean }
   | { k: 'sale'; day: number; tier: Tier; sold: boolean };
 const KEY = 'kura.hand', MOST = 400;
@@ -15,4 +15,4 @@ export function jot(j: Jot) { all = [...all, j].slice(-MOST); store(); }
 export function wipeJots() { all = []; store(); }
 export const works = () => all.filter((j): j is Extract<Jot, { k: 'work' }> => j.k === 'work');
 /** 書き出す中身。名前や日時は入れない */
-export const sheetOf = (temper: Temper | null) => JSON.stringify({ kind: 'kura-hand', version: 1, temper, jots: all }, null, 1);
+export const sheetOf = (temper: Temper | null) => JSON.stringify({ kind: 'kura-hand', version: 2, temper, jots: all }, null, 1);

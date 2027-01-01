@@ -1,8 +1,8 @@
 /** 出来ばえの採点。工程ごとの数字と見立てを、鑑定書の五つの軸にまとめる */
-import { FINE, FORMS, GRADE_AT, GRADE_VALUE, MARK_BONUS, STEPS, finishValue, kindOf } from './data';
+import { FINE, FORMS, FRAIL, RICH, GRADE_AT, GRADE_VALUE, MARK_BONUS, STEPS, finishValue, kindOf } from './data';
 import { ORIGIN_RATE, insightOf } from './clues';
 import { EXTRAS, FLAW_COST, flawsOf } from './route';
-import type { Craft, FinishId, FormId, Grade, Item, Level, Result, StepId } from './types';
+import type { Craft, FinishId, FormId, Frail, Grade, Item, Level, Result, StepId } from './types';
 
 /** 名のある品の値 */
 export const RARE_RATE = 2.8;
@@ -25,8 +25,8 @@ const STRICT: Record<Grade, number> = { S: 4, A: 5, B: 0, C: 0 };
 export const gradeOf = (total: number, hand: Level = 'usual'): Grade => GRADE_AT.find(([g, at]) => total >= at + (hand === 'hard' ? STRICT[g] : 0))![0];
 /** 出来の値打ち。S の中でも差が付く */
 export const worthOf = (g: Grade, total: number) => GRADE_VALUE[g] + (g === 'S' ? Math.max(0, total - 90) * FINE : 0);
-/** 手の許し。穏やかなら、しくじりの三割を見逃す */
-export const pardon = (c: Craft, hand: Level): Craft => { if (hand !== 'easy') return c; const f = (v: number) => 100 - (100 - v) * 0.7; return { clean: f(c.clean), precise: f(c.precise), patina: f(c.patina) }; };
+/** 手の許しと、品の丈夫さ。穏やかなら、しくじりの三割を見逃す。脆い品では、同じしくじりが大きく響く */
+export const pardon = (c: Craft, hand: Level, frail: Frail = 'plain'): Craft => { const k = (hand === 'easy' ? 0.7 : 1) * FRAIL[frail].bite; if (k === 1) return c; const f = (v: number) => Math.max(0, 100 - (100 - v) * k); return { clean: f(c.clean), precise: f(c.precise), patina: f(c.patina) }; };
 
 export function gather(form: FormId, marks: Item['marks']): Craft {
   const sum = { clean: 0, precise: 0, patina: 0 }, w = { clean: 0, precise: 0, patina: 0 };
@@ -55,6 +55,6 @@ export function appraise(it: Pick<Item, 'form' | 'marks' | 'found'> & Partial<Pi
   const insight = j.read && it.truth && it.read ? insightOf({ truth: it.truth, read: it.read }) : null, hand = c.clean * 0.27 + c.precise * 0.28 + c.patina * 0.25 + taste * 0.2;
   const total = Math.round(insight === null ? hand : hand * 0.88 + insight * 0.12);
   const grade = gradeOf(total, j.hand);
-  const value = FORMS[it.form].value * (it.rare ? RARE_RATE : 1) * worthOf(grade, total) * (it.truth ? originRate(it.truth.origin, finish) : 1) * finishValue(finish, grade) * (flaws.includes('soft') ? SOFT_VALUE : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? 1.15 : 1);
+  const value = FORMS[it.form].value * (it.rare ? RARE_RATE : 1) * worthOf(grade, total) * (it.truth ? originRate(it.truth.origin, finish) : 1) * finishValue(finish, grade) * (flaws.includes('soft') ? SOFT_VALUE : 1) * (it.found && (it.truth?.origin ?? 'true') === 'true' ? MARK_BONUS : 1) * (j.richGold && finish === 'gold' ? RICH : 1);
   return { ...c, insight, taste, total, grade, finish, value: Math.round(value / 50) * 50, flaws };
 }

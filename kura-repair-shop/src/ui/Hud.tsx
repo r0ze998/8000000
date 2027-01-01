@@ -1,6 +1,6 @@
 /** 遊んでいる間の表示。3Dの邪魔をしないよう、四隅だけを使う */
 import { useEffect } from 'react';
-import { CLIENTS, FINISH_GIVES, costOf, haggled, eyesOf, owedOf, canTag, merits, soFar, stakesOf, gradeOf, FINISH_NAME, FINISH_NOTE, FORMS, GOODS, RARE_RATE, ROWS, STEP_NAME, TIERS, VAULT_STEPS, callOf, furoSize, howOf, inFuro, daysToDry, kindOf, onShelf, planned, priceOf, shelfSize, signOf, stepsOf, testOf, titleOf, vaultRank, workable, type Item, type Kind, type StepId, type Tier } from '../engine';
+import { FRAIL, CLIENTS, FINISH_GIVES, costOf, haggled, eyesOf, owedOf, canTag, merits, soFar, stakesOf, gradeOf, FINISH_NAME, FINISH_NOTE, FORMS, GOODS, RARE_RATE, ROWS, STEP_NAME, TIERS, VAULT_STEPS, callOf, furoSize, howOf, inFuro, daysToDry, kindOf, onShelf, planned, priceOf, shelfSize, signOf, stepsOf, testOf, titleOf, vaultRank, workable, type Item, type Kind, type StepId, type Tier } from '../engine';
 import { CARRY, WASH } from '../craft/session';
 import { Icon, Seal } from './bits';
 import { dateOf, say, t, yen, type Key, tDays } from './i18n';
@@ -71,7 +71,7 @@ export function BenchHud() {
   if (!it) return null; const kind = kindOf(it.form), steps = stepsOf(it), at = steps.findIndex((s) => !s.done), plan = planned(it), p = Math.round(st.meter.p * 100), o = st.order, hand = st.choosing ? soFar(it) : null, likely = hand === null ? null : gradeOf(hand, st.game?.temper.hand);
   return (
     <>
-      <aside className="piece"><h2>{say(FORMS[it.form].label)}</h2>{o && <p>{say(CLIENTS[o.client].name)}　{t('due').replace('{n}', dateOf(o.due, false))}{!it.home && o.vow !== 'usual' && <small className="block">{t(o.vow === 'vow' ? 'vowed' : 'safed')}</small>}</p>}
+      <aside className="piece"><h2>{say(FORMS[it.form].label)}</h2>{o && <p>{say(CLIENTS[o.client].name)}　{t('due').replace('{n}', dateOf(o.due, false))}{!it.home && o.vow !== 'usual' && <small className="block">{t(o.vow === 'vow' ? 'vowed' : o.vow === 'neat' ? 'neated' : 'safed')}</small>}{!it.home && it.frail !== 'plain' && <small className="block">{say(FRAIL[it.frail].label)}・{say(FRAIL[it.frail].note)}</small>}</p>}
         <ol>{steps.map(({ step: s, done }, i) => <li key={s} className={`${done ? 'done' : i === at ? 'on' : ''}${plan.includes(s) || it.did.includes(s) ? ' extra' : ''}`}><i>{done && <Icon n="check" />}</i>{stepName(s, kind)}</li>)}</ol></aside>
       {now && !st.choosing && !st.deciding && !st.resting && !it.result && (
         <div className="work">

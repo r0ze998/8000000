@@ -1,6 +1,6 @@
 /** 賭けの規則。朝の目・見積もり・仕上げ・夕の客・先代の掛け・三つの軸 */
 import { describe, expect, it } from 'vitest';
-import { DEBTS, FINISHES, LAST_DAY, STATE_VERSION, UPGRADES, VOWS, apply, canRush, canTag, costOf, createGame, dealPrice, dueTonight, eyesOf, feeOf, finishValue, gradeOf, itemOf, kindOf, loanOn, natureOf, onShelf, owedOf, pardon, payOf, redeemOf, revive, roomOf, signLine, soFar, stakesOf, stirOf, willOf, type Command, type GameState, type Manner, type Mood } from '../src/engine';
+import { DEBTS, FINISHES, LAST_DAY, STATE_VERSION, UPGRADES, VOWS, apply, canRush, canTag, costOf, createGame, dueTonight, eyesOf, feeOf, finishValue, gradeOf, itemOf, kindOf, loanOn, mindOf, NEAR, natureOf, nerveOf, onShelf, owedOf, pardon, payOf, redeemOf, revive, RUNGS, SAYS, FRAIL, rungPrice, signLine, soFar, stakesOf, stirOf, willOf, type Command, type GameState, type Vow } from '../src/engine';
 import { playRun } from '../src/engine/bot';
 
 const run = (s: GameState, ...cs: Command[]) => cs.reduce((a, c) => { const o = apply(a, c); if (o.error) throw new Error(`${c.c}: ${o.error.ja}`); return o.state; }, s);
@@ -28,10 +28,15 @@ describe('朝の目', () => {
 });
 
 describe('見積もり', () => {
-  const o = (vow: 'safe' | 'usual' | 'vow') => ({ fee: 2000, vow });
-  it('請け合うほど、最上では多く、届かなければ少ない', () => {
-    expect(feeOf(o('vow'), 'S')).toBeGreaterThan(feeOf(o('usual'), 'S')); expect(feeOf(o('usual'), 'S')).toBeGreaterThan(feeOf(o('safe'), 'S'));
-    for (const g of ['A', 'B', 'C'] as const) { expect(feeOf(o('vow'), g)).toBeLessThan(feeOf(o('usual'), g)); expect(VOWS.vow.rep[g]).toBeLessThan(0); } expect(feeOf(o('safe'), 'B')).toBeGreaterThan(feeOf(o('usual'), 'B'));
+  const o = (vow: Vow) => ({ fee: 2000, vow });
+  it('大きく約束するほど、届けば多く、届かなければ少ない', () => {
+    const at = (v: Vow, g: 'S' | 'A' | 'B') => feeOf(o(v), g); expect(SAYS).toEqual(['safe', 'neat', 'vow']);
+    expect(at('vow', 'S')).toBeGreaterThan(at('neat', 'S')); expect(at('neat', 'S')).toBeGreaterThan(at('safe', 'S')); expect(at('neat', 'A')).toBeGreaterThan(at('safe', 'A')); expect(at('safe', 'A')).toBeGreaterThan(at('vow', 'A'));
+    expect(at('safe', 'B')).toBeGreaterThan(at('neat', 'B')); expect(at('neat', 'B')).toBeGreaterThan(at('vow', 'B')); for (const g of ['A', 'B', 'C'] as const) expect(VOWS.vow.rep[g]).toBeLessThan(0); for (const g of ['B', 'C'] as const) expect(VOWS.neat.rep[g]).toBeLessThan(0);
+  });
+  it('脆い品では、同じしくじりが大きく響く。手間のぶん高い', () => {
+    const c = { clean: 80, precise: 80, patina: 80 }; expect(pardon(c, 'usual', 'frail').clean).toBeLessThan(80); expect(pardon(c, 'usual', 'stout').clean).toBeGreaterThan(80); expect(pardon(c, 'usual')).toEqual(c); expect(pardon({ clean: 0, precise: 0, patina: 0 }, 'usual', 'frail').clean).toBe(0);
+    expect(FRAIL.frail.fee).toBeGreaterThan(FRAIL.stout.fee); const all = new Set<string>(); for (let k = 1; k < 30; k++) { const r = playRun(k, 'careful'); for (const i of r.state.items) all.add(i.frail); } expect(all.size).toBeGreaterThan(1);
   });
   it('急ぎは期日が一日早まり、二割増し。甘い継ぎで納めると、上乗せは消える', () => {
     let s = run(createGame(2), { c: 'next' }); const o0 = s.orders[0]!, i = itemOf(s, o0.item)!; expect(canRush(o0, i.form, s.day)).toBe(true);
@@ -51,22 +56,26 @@ describe('仕上げの賭け', () => {
 });
 
 describe('夕の客', () => {
-  it('粘れる幅は、人柄・懐・しぐさだけで決まり、値の話を嫌う二人は、値札どおりまでは呑まない', () => {
-    const moods: Mood[] = ['flush', 'gift', 'idle', 'lean'], ways: Manner[] = ['hold', 'count', 'door'];
-    for (const c of ['osumi', 'soan', 'okami', 'whitlock', 'jakuen', 'kuramochi', 'mio', 'laurent'] as const) { const all = new Set(moods.flatMap((m) => ways.map((w) => roomOf(c, m, w)))); expect(all.size, c).toBe(c === 'soan' || c === 'jakuen' ? 2 : 3); expect(all.has(0) && all.has(1), c).toBe(true); expect(natureOf(c).en).toBeTruthy(); }
-    for (const w of ways) for (let k = 0; k < 3; k++) expect(signLine(w, k).ja).toBeTruthy();
-  });
   it('昼のうちに来る人が分かり、終いの一人だけは伏せてある', () => {
     for (let seed = 1; seed < 30; seed++) { const s = run(createGame(seed), { c: 'next' }); expect(s.coming.length).toBeGreaterThan(0); if (s.coming.length > 1) { expect(s.coming.at(-1)!.known).toBe(false); expect(s.coming[0]!.known).toBe(true); } }
   });
   /** 言い値の出た夕方を探す */
-  const torn = (want: 0 | 1 | 2) => { for (let seed = 1; seed < 400; seed++) { const { s, id } = shopWith('A', seed); let q = run(s, { c: 'shelve', item: id, tier: 'bold' }, { c: 'next' }); for (let n = 0; n < 6; n++) { const v = q.visits.at(-1); if (v?.bid && !v.bought && roomOf(v.client, v.mood, v.manner!) === want) return { q, id, n: q.visits.length - 1, v }; const m = q.visits.length; q = run(q, { c: 'guest' }); if (q.visits.length === m) break; } } throw new Error('見つからない'); };
-  it('余地があれば間の値でも通り、無いのに粘ると、その人は品を見なくなり、札も一段下がる', () => {
-    const yes = torn(1), a = run(yes.q, { c: 'bargain', visit: yes.n, how: 'push' }); expect(a.visits[yes.n]!.bought).toBe(true); expect(a.yen).toBe(yes.q.yen + dealPrice(yes.v)); expect(run(yes.q, { c: 'bargain', visit: yes.n, how: 'hold' }).visits[yes.n]!.left).toBe(true);
-    const no = torn(0), b = run(no.q, { c: 'bargain', visit: no.n, how: 'push' }); expect(b.visits[no.n]!.left).toBe(true); expect(b.yen).toBe(no.q.yen); expect(b.spurned).toContainEqual({ client: no.v.client, item: no.id });
+  const torn = (want: number) => { for (let seed = 1; seed < 900; seed++) { const { s, id } = shopWith('A', seed); let q = run(s, { c: 'shelve', item: id, tier: 'bold' }, { c: 'next' }); for (let n = 0; n < 6; n++) { const v = q.visits.at(-1); if (v?.bid && !v.bought && v.top === want) return { q, id, n: q.visits.length - 1, v }; const m = q.visits.length; q = run(q, { c: 'guest' }); if (q.visits.length === m) break; } } throw new Error('見つからない'); };
+  const push = (n: number): Command => ({ c: 'bargain', visit: n, how: 'push' }), take = (n: number): Command => ({ c: 'bargain', visit: n, how: 'take' });
+  it('一段ずつ上がり、いつでも止められ、限度までなら必ず通る', () => {
+    const a = torn(2), b = run(a.q, push(a.n)); expect(b.visits[a.n]).toMatchObject({ step: 1, bought: false, left: false }); expect(b.visits[a.n]!.manner).toBe(a.v.signs[1]); expect(b.yen).toBe(a.q.yen);
+    const c = run(b, push(a.n), take(a.n)); expect(c.visits[a.n]!.bought).toBe(true); expect(c.yen).toBe(a.q.yen + rungPrice(a.v, 2)); expect(run(a.q, take(a.n)).yen).toBe(a.q.yen + a.v.bid!); for (let k = 0; k < RUNGS; k++) expect(rungPrice(a.v, k + 1)).toBeGreaterThan(rungPrice(a.v, k));
+    const all = torn(RUNGS), d = run(all.q, ...Array.from({ length: RUNGS }, () => push(all.n))); expect(d.visits[all.n]!.bought).toBe(true); expect(d.yen).toBe(all.q.yen + all.v.ask);
+  });
+  it('越えると帰り、その人は品を見なくなり、札も一段下がる', () => {
+    const no = torn(0), b = run(no.q, push(no.n)); expect(b.visits[no.n]!.left).toBe(true); expect(b.yen).toBe(no.q.yen); expect(b.spurned).toContainEqual({ client: no.v.client, item: no.id });
     const i = itemOf(b, no.id)!; expect(i.cap).toBe('fair'); expect(i.shelf!.tier).toBe('fair'); expect(canTag(i, 'bold')).toBe(false); fails({ ...b, phase: 'noon' }, { c: 'shelve', item: no.id, tier: 'bold' });
-    expect(run(no.q, { c: 'bargain', visit: no.n, how: 'take' }).yen).toBe(no.q.yen + no.v.bid!);
-    const two = torn(2); expect(run(two.q, { c: 'bargain', visit: two.n, how: 'hold' }).yen).toBe(two.q.yen + two.v.ask);
+  });
+  it('しぐさは限度に近いほど渋くなるが、言い切れはしない。親しい人のほうが読める', () => {
+    const r = { rng: 9 }, tally = (bond: number) => { const near: Record<string, number> = { hold: 0, count: 0, door: 0 }, far = { ...near }; for (let k = 0; k < 4000; k++) { const m = mindOf(r, 'okami', 'flush', bond); near[m.signs[m.top]!]!++; if (m.top > 2) far[m.signs[0]!]!++; } return { near, far }; };
+    const a = tally(0), b = tally(NEAR), rate = (x: Record<string, number>, k: string) => x[k]! / (x.hold! + x.count! + x.door!); expect(rate(a.near, 'door')).toBeGreaterThan(0.6); expect(rate(a.near, 'door')).toBeLessThan(0.8); expect(rate(a.far, 'hold')).toBeGreaterThan(0.7); expect(rate(b.near, 'door')).toBeGreaterThan(rate(a.near, 'door'));
+    expect(nerveOf('okami', 'flush', 0, ['hold'])).toBeGreaterThan(nerveOf('okami', 'flush', 0, ['count'])); expect(nerveOf('okami', 'flush', 0, ['count'])).toBeGreaterThan(nerveOf('okami', 'flush', 0, ['door'])); expect(nerveOf('okami', 'lean', 0, ['hold'])).toBeLessThan(nerveOf('okami', 'flush', 0, ['hold']));
+    for (const c of ['osumi', 'soan', 'okami'] as const) expect(natureOf(c).en).toBeTruthy(); for (const w of ['hold', 'count', 'door'] as const) for (let k = 0; k < 3; k++) expect(signLine(w, k).ja).toBeTruthy();
   });
   it('昼に見えた「買いそう」は、夕方に裏切らない', () => {
     let seen = 0; for (let seed = 1; seed < 60; seed++) { const { s } = shopWith('A', seed), g = s.coming[0]!, i = onShelf(s)[0]!, st = stirOf(willOf(s.rep, g, i), 'fair'); const v = run(s, { c: 'next' }).visits[0]!; expect(v.client).toBe(g.client); expect(v.bought).toBe(st === 'buy'); seen++; } expect(seen).toBeGreaterThan(50);
@@ -80,7 +89,7 @@ describe('先代の掛け', () => {
     const was = costOf(s, 'gold'), t = run(s, { c: 'pay' }, { c: 'pay' }, { c: 'pay' }); expect(t.debt).toHaveLength(0); expect(costOf(t, 'gold')).toBeLessThan(was); fails(t, { c: 'pay' });
   });
   it('足りなければ質に入れられ、あとで一割増しで請け出せる', () => {
-    let s = night(1500); s.upgrades = ['andon']; s = run(s, { c: 'pawn', upgrade: 'andon' }); expect(s.yen).toBe(1500 + loanOn('andon')); expect(s.upgrades).toEqual([]); fails(s, { c: 'upgrade', id: 'andon' });
+    let s = night(1700); s.upgrades = ['andon']; s = run(s, { c: 'pawn', upgrade: 'andon' }); expect(s.yen).toBe(1700 + loanOn('andon')); expect(s.upgrades).toEqual([]); fails(s, { c: 'upgrade', id: 'andon' });
     s = run(s, { c: 'pay' }); s.yen = 20000; const p = s.pawned[0]!; expect(redeemOf(s, p.loan)).toBeGreaterThan(p.loan); s = run(s, { c: 'redeem', id: p.id }); expect(s.upgrades).toEqual(['andon']); expect(s.pawned).toEqual([]); expect(loanOn('andon')).toBeLessThan(UPGRADES.andon.price);
   });
   it('待ってもらえば、評判が落ちて次に乗る。黙って灯りを消しても、店はつぶれない', () => {
@@ -96,6 +105,6 @@ describe('三つの軸', () => {
     expect(pardon({ clean: 50, precise: 100, patina: 80 }, 'easy')).toEqual({ clean: 65, precise: 100, patina: 86 }); expect(gradeOf(92)).toBe('S'); expect(gradeOf(92, 'hard')).toBe('A'); expect(gradeOf(80, 'hard')).toBe('B');
   });
   it('古い保存も、途中から掛けを背負って続けられる', () => {
-    for (const version of [3, 4, 5]) { const s = structuredClone(createGame(7)) as unknown as Record<string, unknown>; for (const k of ['eyes', 'temper', 'debt', 'pawned', 'coming', 'spurned']) delete s[k]; const r = revive({ ...s, version, day: 5 }, STATE_VERSION)!; expect(r.version).toBe(STATE_VERSION); expect(r.debt.map((d) => d.day)).toEqual([7, 10]); expect(run(r, { c: 'next' }).phase).toBe('noon'); }
+    for (const version of [3, 4, 5, 6]) { const s = structuredClone(createGame(7)) as unknown as Record<string, unknown>; for (const k of ['eyes', 'temper', 'debt', 'pawned', 'coming', 'spurned']) delete s[k]; const r = revive({ ...s, version, day: 5 }, STATE_VERSION)!; expect(r.version).toBe(STATE_VERSION); expect(r.debt.map((d) => d.day)).toEqual([7, 10]); expect(run(r, { c: 'next' }).phase).toBe('noon'); }
   });
 });

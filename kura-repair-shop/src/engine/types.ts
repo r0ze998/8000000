@@ -80,21 +80,25 @@ export interface Item extends Relic {
   worn: 'open' | 'tarnish' | 'use' | null;
   result: Result | null;
   shelf: { tier: Tier; since: number } | null;
+  /** 品の丈夫さ。脆い品ほど、手のしくじりが響く */
+  frail: Frail;
   /** 高い札で見送られた品が、もう越えられない札 */
   cap: Tier | null;
 }
 export interface Offer extends Relic { /** 値の交渉。済んだら、結果を残す。lost なら店主が品を引っ込めた。soft は、少し負けてもらった */ talk: 'won' | 'lost' | 'soft' | null; id: number; form: FormId; seed: number; name: number; mark: boolean; found: boolean; price: number; sold: boolean }
-/** 見積もりの言い方。堅く言う・いつもどおり・請け合う */
-export type Vow = 'safe' | 'usual' | 'vow';
+/** 丈夫・並・脆い */
+export type Frail = 'stout' | 'plain' | 'frail';
+/** 見積もりの言い方。堅く言う・きれいに直すと言う・最上に直すと言う。usual は、言い方を選ばない初日と、前の版の依頼 */
+export type Vow = 'safe' | 'usual' | 'neat' | 'vow';
 export interface Order { vow: Vow; /** 急ぎで引き受けた */ rush: boolean; /** 帰ってきた品なら、控えの番号 */ back: number | null; /** 物語の依頼なら、その名 */ story: CaseId | null; /** 尋ねたこと */ asked: number[]; id: number; client: ClientId; item: number; want: FinishId; fee: number; due: number; state: 'waiting' | 'open' | 'done' | 'failed' | 'declined' }
 /** 客の懐の具合と、言い値を出したときのしぐさ */
 export type Mood = 'flush' | 'gift' | 'idle' | 'lean';
 export type Manner = 'hold' | 'count' | 'door';
 /** 今夕来る人。known でない人は、来るまで分からない */
 export interface Caller { client: ClientId; mood: Mood; known: boolean }
-/** 譲る・もう一声・値札どおり */
-export type Deal = 'take' | 'push' | 'hold';
-export interface Visit { client: ClientId; mood: Mood; item: number; ask: number; bought: boolean; line: L; /** 高すぎると言う客の、言い値 */ bid: number | null; /** しぐさ。言い値を出した客だけ */ manner: Manner | null; /** しぐさの言い回し */ say: number; /** 粘って帰られた */ left: boolean }
+/** その値で譲る・もう一段上げる */
+export type Deal = 'take' | 'push';
+export interface Visit { client: ClientId; mood: Mood; item: number; ask: number; bought: boolean; line: L; /** 高すぎると言う客の、言い値 */ bid: number | null; /** しぐさ。言い値を出した客だけ */ manner: Manner | null; /** しぐさの言い回し */ say: number; /** いま何段目か */ step: number; /** この段まで呑む。画面には出さない */ top: number; /** 段ごとのしぐさ。画面には、いまの段のものだけを出す */ signs: Manner[]; /** 粘って帰られた */ left: boolean }
 export interface Debt { day: number; yen: number }
 /** 質に入れた物。設備か、蔵の品 */
 export interface Pawn { id: number; upgrade: UpgradeId | null; piece: Stored | null; loan: number }
@@ -191,7 +195,8 @@ export type Command =
 export type GameEvent =
   | { t: 'found'; form: FormId; what: Spot }
   | { t: 'haggled'; won: boolean; price: number }
-  | { t: 'dealt'; visit: number; won: boolean }
+  | { t: 'dealt'; visit: number; won: boolean; /** 止めた段 */ step: number }
+  | { t: 'raised'; visit: number; yen: number }
   | { t: 'paid'; yen: number; clear: boolean }
   | { t: 'pawned'; yen: number }
   | { t: 'bought'; item: number }
