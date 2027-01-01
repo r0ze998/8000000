@@ -1,6 +1,6 @@
 /** 手の仕事。組む → 回して伸ばす → 切る。終わったら、棒を店へ渡す */
 import * as THREE from 'three';
-import { CELLS, PIECES, RINGS, SEG, STIFF, blank, done, longOf, placeOf, ready, rodOf, thick, warm, type Design, type Ink, type Rod } from '../core/kumi';
+import { CELLS, PIECES, RINGS, SEG, cellAt, STIFF, blank, done, longOf, placeOf, ready, rodOf, thick, warm, type Design, type Ink, type Rod } from '../core/kumi';
 import { HASTE, fingers, slide, spinOf, stroke } from '../core/pull';
 import type { Bench } from '../core/save';
 import { cover, mirror, type Mirror, type Part } from '../core/tehon';
@@ -10,7 +10,7 @@ import { sfx } from './kit/sound';
 import { Tween, at, box, mesh, paint, phy, std, type Stage } from './kit/stage';
 import { wood } from './kit/town';
 import { HUE, TOP } from './room';
-import { cellAt, sectionTex } from './section';
+import { sectionTex } from './section';
 
 const R0 = 2.15, FACE: [number, number, number] = [0, 8.1, 4], L0 = 3.4, CH = 0.62, CW = 0.5;
 export type Brush = 'stick' | Part;

@@ -20,7 +20,7 @@ export function Shape({ part, ink }: { part: Part | 'stick'; ink: Ink }) { const
 export function Pin({ at, className = '', children }: { at: () => [number, number] | null; className?: string; children: ReactNode }) {
   const r = useRef<HTMLDivElement>(null), f = useRef(at); f.current = at; useEffect(() => { let id = 0; const go = () => { id = requestAnimationFrame(go); const e = r.current, p = f.current(); if (!e) return; if (!p) { e.style.visibility = 'hidden'; return; } const w = e.offsetWidth, h = e.offsetHeight, x = Math.min(innerWidth - w - 10, Math.max(10, p[0] - w / 2)), y = Math.max(66, p[1] - h - 12); e.style.visibility = ''; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.style.setProperty('--tail', `${Math.min(w - 22, Math.max(22, p[0] - x)).toFixed(0)}px`); }; go(); return () => cancelAnimationFrame(id); }, []); return <div ref={r} className={`pin ${className}`}>{children}</div>;
 }
-const SHORT: Record<Trait, string> = { warm: '明るい', cool: '涼しい', sweet: '桃色', pale: '淡い', vivid: 'にぎやか', calm: 'すっきり', round: '丸くそろう', face: '顔' };
+const SHORT: Record<Trait, string> = { warm: '明るい', cool: '涼しい', sweet: '桃色', pale: '淡い', vivid: 'にぎやか', calm: 'すっきり', round: '丸くそろう', face: '顔', fine: '細かい' };
 export const looksOf = (d: Design) => { const t = traitsOf(d); return TRAITS.filter((k) => t[k] >= 0.55).sort((a, b) => t[b] - t[a]).slice(0, 3); };
 /** よろこびそうな客。客の一言から分かった好みだけで言う */
 export const fansOf = (s: State, d: Design) => { const t = traitsOf(d); return KINDS.filter((k) => s.known[k]?.some((a) => t[a] >= 0.55)); };

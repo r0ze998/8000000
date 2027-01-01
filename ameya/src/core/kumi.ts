@@ -11,7 +11,25 @@ export const CELLS: readonly Cell[] = (() => { const o: Cell[] = []; for (let r 
 const KEY = new Map(CELLS.map((c, i) => [c.q * 100 + c.r, i]));
 /** 左右で対になる棒 */
 export const twin = (i: number) => { const c = CELLS[i]!; return KEY.get((-c.q - c.r) * 100 + c.r) ?? i; };
-export interface Design { cells: Ink[]; rim: Ink }
+export interface Plain { cells: Ink[]; rim: Ink }
+/** 飴の中に入れた飴。at は真ん中の棒、r は大きさ（1 で七本分、2 で十九本分）。中の飴に、さらに芯は入れない */
+export interface Inlay { at: number; r: 1 | 2; d: Plain }
+export interface Design extends Plain { inlays?: readonly Inlay[] }
+const K = RINGS + 0.62;
+/** 断面の一点がどの棒か。六角の升目へ丸める */
+export function cellAt(x: number, y: number): number { const r = (-y * K) / 0.8660254, q = x * K - r / 2, s = -q - r; let a = Math.round(q), b = Math.round(r); const c = Math.round(s), da = Math.abs(a - q), db = Math.abs(b - r), dc = Math.abs(c - s); if (da > db && da > dc) a = -b - c; else if (db > dc) b = -a - c; return KEY.get(a * 100 + b) ?? -1; }
+/** 芯の半径 */
+export const wide = (r: 1 | 2) => (r === 1 ? 1.5 : 2.45) / K;
+/** 断面の一点の色。芯の中なら、その小さな柄から取る */
+export function inkAt(d: Design, x: number, y: number): Ink { if (d.inlays) for (const g of d.inlays) { const c = CELLS[g.at]!, R = wide(g.r), u = (x - c.x) / R, v = (y - c.y) / R, l = Math.hypot(u, v); if (l <= 1) { if (l > 0.84) return g.d.rim; const m = cellAt(u / 0.86, v / 0.86); return m < 0 ? 'white' : g.d.cells[m]!; } } const m = cellAt(x, y); return m < 0 ? 'white' : d.cells[m]!; }
+/** 棒一本分の広さで、いちばん目立つ色。小さな柄の細かい色を取りこぼさないよう、白は半分より多いときだけ */
+function main(d: Design, x: number, y: number): Ink { const n = new Map<Ink, number>(), r = 0.3 / K; let all = 0; for (let k = 0; k < 13; k++) { const a = k * 1.0472, l = k === 0 ? 0 : k < 7 ? r : r * 1.5, i = inkAt(d, x + Math.cos(a + (k > 6 ? 0.5236 : 0)) * l, y + Math.sin(a + (k > 6 ? 0.5236 : 0)) * l); n.set(i, (n.get(i) ?? 0) + 1); all++; } if ((n.get('white') ?? 0) > all / 2) return 'white'; n.delete('white'); return [...n.entries()].reduce((a, b) => (b[1] > a[1] ? b : a))[0]; }
+const flats = new WeakMap<Design, readonly Ink[]>();
+/** 芯の中の色も数えた、九十一本の色 */
+export function flat(d: Design): readonly Ink[] { if (!d.inlays?.length) return d.cells; let f = flats.get(d); if (!f) { const on = new Set(d.inlays.flatMap((g) => under(g.at, g.r))); f = CELLS.map((c, i) => (on.has(i) ? main(d, c.x, c.y) : d.cells[i]!)); flats.set(d, f); } return f; }
+/** 芯が覆う棒 */
+export const under = (at: number, r: 1 | 2): number[] => { const o = CELLS[at]!; return CELLS.flatMap((c, i) => (Math.hypot(c.x - o.x, c.y - o.y) < wide(r) + 0.02 ? [i] : [])); };
+export const sameDesign = (a: Design, b: Design): boolean => a.rim === b.rim && a.cells.every((k, i) => k === b.cells[i]) && (a.inlays?.length ?? 0) === (b.inlays?.length ?? 0) && (a.inlays ?? []).every((g) => b.inlays!.some((h) => h.at === g.at && h.r === g.r && sameDesign(g.d, h.d)));
 export const blank = (): Design => ({ cells: CELLS.map(() => 'white'), rim: 'red' });
 export function nearest(x: number, y: number): number { let b = -1, d = 0.16; CELLS.forEach((c, i) => { const e = Math.hypot(c.x - x, c.y - y); if (e < d) { d = e; b = i; } }); return b; }
 
@@ -56,11 +74,11 @@ export const goodOf = (c: Rod) => Array.from({ length: PIECES }, (_, k) => bent(
 export const bagsOf = (c: Rod) => Math.max(3, Math.round(14 * (0.3 / Math.max(THIN, thick(c))) ** 1.35 * goodOf(c) / PIECES));
 
 /* ---- 柄の見方。上手下手は見ない。色と、かたまりと、そろい方だけ ---- */
-export const share = (d: Design, ...k: Ink[]) => d.cells.filter((c) => k.includes(c)).length / d.cells.length;
-export const even = (d: Design) => d.cells.filter((c, i) => c === d.cells[twin(i)]).length / d.cells.length;
+export const share = (d: Design, ...k: Ink[]) => flat(d).filter((c) => k.includes(c)).length / CELLS.length;
+export const even = (d: Design) => { const f = flat(d); return f.filter((c, i) => c === f[twin(i)]).length / f.length; };
 /** となりの棒 */
 export const NEAR: readonly number[][] = CELLS.map((c) => ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]] as const).map(([a, b]) => KEY.get((c.q + a) * 100 + c.r + b)).filter((j): j is number => j !== undefined));
 /** 真ん中を軸に 60 度ずつ回した棒。六つとは限らない（真ん中は一つ） */
 export const six = (i: number) => { let { q, r } = CELLS[i]!; const o = new Set<number>(); for (let k = 0; k < 6; k++) { o.add(KEY.get(q * 100 + r)!); [q, r] = [-r, q + r]; } return [...o]; };
 /** 塗られた色のかたまりの数 */
-export function blobs(d: Design, k: Ink): number { const seen = new Set<number>(); let n = 0; for (let i = 0; i < CELLS.length; i++) { if (d.cells[i] !== k || seen.has(i)) continue; n++; const st = [i]; seen.add(i); while (st.length) for (const j of NEAR[st.pop()!]!) if (!seen.has(j) && d.cells[j] === k) { seen.add(j); st.push(j); } } return n; }
+export function blobs(d: Design, k: Ink): number { const cells = flat(d), seen = new Set<number>(); let n = 0; for (let i = 0; i < CELLS.length; i++) { if (cells[i] !== k || seen.has(i)) continue; n++; const st = [i]; seen.add(i); while (st.length) for (const j of NEAR[st.pop()!]!) if (!seen.has(j) && cells[j] === k) { seen.add(j); st.push(j); } } return n; }
