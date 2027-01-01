@@ -10,7 +10,7 @@ export interface Set { kind: Thing; at: number }
 export type Op = { t: 'put'; kind: Thing; at: number } | { t: 'move'; i: number; at: number };
 export interface Past { day: number; bonds: Bond[]; hits: number; guests: number; zai: number }
 export interface Nanoka { v: 1; /** 0〜6。7 は終わり */ day: number; /** 朝の姿 */ puts: readonly Set[]; zai: number; te: number; ops: readonly Op[]; worn: readonly number[]; leaves: readonly number[]; /** 今朝掃いた升 */ swept: readonly number[]; marks: readonly (number | null)[]; /** 二人が話した回数 */ talks: Readonly<Record<string, number>>; past: readonly Past[]; /** 柱の傾き。建てるまで null */ lean: number | null; /** 石の苔をどれだけ残したか。触るまで null */ moss: number | null; /** その日、便りを読み終えたか */ read: boolean }
-export const HANDS = 2, BROOM = 6, ZAI = 6, PRAY = 4, RING = 4, TALK = 5;
+export const HANDS = 2, BROOM = 6, ZAI = 6, /** 祠の日に、町から分けてもらう余りの木 */ SPARE = 4, PRAY = 4, RING = 4, TALK = 5;
 export const place = (() => { let l: Land | null = null; return () => (l ??= land(LAND)); })();
 export const pairKey = (a: Who, b: Who) => [a, b].sort().join('-');
 export const today = (s: Nanoka): Day => DAYS[Math.min(DAYS.length - 1, s.day)]!;
@@ -74,6 +74,6 @@ export const income = (d: Day, b: readonly Bond[], hits: number) => Math.ceil(d.
 export function pass(s: Nanoka): Nanoka {
   const d = today(s), n = now(s), e = evening(s, n.puts), b = grade(d, e.meets), hits = hitsOf(s, e.meets), talks = { ...s.talks }; let te = n.te; d.asks.forEach((a, i) => { if (a.kind !== 'meet' || b[i] !== 2) return; const k = pairKey(a.a, a.b); if (!talks[k]) te++; talks[k] = (talks[k] ?? 0) + 1; });
   const worn = [...s.worn]; for (const t of e.traces) for (const c of new Set(t.path)) worn[c] = Math.min(3, worn[c]! + 1); const zai = income(d, b, hits), day = s.day + 1;
-  return { ...s, day, puts: n.puts, zai: n.zai + zai, te, ops: [], worn, talks, leaves: day < DAYS.length ? [...new Set([...s.leaves.filter((i) => !n.puts.some((p) => p.at === i)).slice(0, 5), ...fall(day, n.puts)])].slice(0, 18) : [], swept: [], marks: DAYS[day]?.asks.map(() => null) ?? [], read: false, past: [...s.past, { day: s.day, bonds: b, hits, guests: d.calls.length, zai }] };
+  return { ...s, day, puts: n.puts, zai: n.zai + zai + (DAYS[day]?.build ? SPARE : 0), te, ops: [], worn, talks, leaves: day < DAYS.length ? [...new Set([...s.leaves.filter((i) => !n.puts.some((p) => p.at === i)).slice(0, 5), ...fall(day, n.puts)])].slice(0, 18) : [], swept: [], marks: DAYS[day]?.asks.map(() => null) ?? [], read: false, past: [...s.past, { day: s.day, bonds: b, hits, guests: d.calls.length, zai }] };
 }
 export const TOP = DAYS.reduce((a, d) => a + d.asks.length * 2, 0), score = (s: Nanoka) => s.past.reduce((a, p) => a + p.bonds.reduce<number>((x, y) => x + y, 0), 0);
