@@ -11,7 +11,7 @@
 ```
 npm install --legacy-peer-deps
 npm run dev            # http://127.0.0.1:4360
-npm test               # 規則と、読み合いの合格線（約30秒）
+npm test               # 規則と、読み合いの見張り（約1分）。正式な合格線は sim の2000週で見る
 npm run sim -- 300     # 遊び方ごとのもうけ。種と遊び方も選べる： -- 2000 100001 both,eyes
 npm run build && npx vite preview --host 127.0.0.1 --port 4361   # 別の窓で
 sh scripts/both.sh     # 実ブラウザで、横と縦の七日を同時に通す。SEED と DAYS で変えられる
