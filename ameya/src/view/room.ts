@@ -48,6 +48,6 @@ export class Shop {
   constructor() { this.root.add(this.cloth.g, pot()); this.far.visible = false; }
   /** 描きこむ景色をそろえる */
   scene(air: Air, green: boolean) { if (!this.inside) { this.inside = inner(); this.far.add(this.inside); } const key = `${air}${green}`; let o = this.outs.get(key); if (!o) { o = outside(air, green); this.outs.set(key, o); this.far.add(o); } this.outs.forEach((g, k) => (g.visible = k === key)); }
-  set(air: Air, koi: boolean) { this.cloth.lit({ day: 0.3, cloud: 0.2, rain: 0.13, night: 0.07 }[air]); if (koi && !this.koi) { this.koi = at(carps(), -10.3, 2.3, -6.9); this.koi.scale.setScalar(0.78); this.root.add(this.koi); } if (this.koi) this.koi.visible = koi; }
+  set(air: Air, koi: boolean) { this.cloth.lit({ day: 0.3, cloud: 0.2, rain: 0.13, night: 0.07 }[air]); if (koi && !this.koi) { this.koi = at(carps(), -10.3, 2.3, -6.9); this.koi.scale.setScalar(0.78); this.koi.traverse((o) => (o.castShadow = false)); /* 奥で揺れるだけなので、影は落とさない */ this.root.add(this.koi); } if (this.koi) this.koi.visible = koi; }
   tick(t: number): boolean { const on = this.root.visible && !!this.koi?.visible; if (on) this.koi!.children.forEach((c, i) => { if (c.name === 'carp') { c.rotation.y = Math.sin(t * 1.1 + i) * 0.16; c.rotation.z = -0.1 + Math.sin(t * 1.7 + i * 1.3) * 0.07; } }); return on; }
 }
