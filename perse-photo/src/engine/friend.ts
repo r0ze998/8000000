@@ -14,17 +14,24 @@ type Plan =
   | { do: 'shoot'; target: Who; left: number; cut: boolean };
 
 const NEAR = 0.6;
+/** 友達が自分から撮るまでの間（秒）。はじめの1回だけは長く待ち、先に撮る楽しさを知ってもらう */
+const WHIM = { first: 32, low: 20, high: 46 };
+/** 手に乗せたものを、どれだけ持っているか（秒） */
+const CARRY = 6;
 
 export class Friend {
   private plan: Plan;
   private way = 0;
   private yaw: number;
   private seen = 0;
+  private whim: number;
+  private carried = 0;
 
   constructor(private readonly id: Who, private readonly world: World) {
     this.yaw = world.place.people[id].yaw;
     this.plan = { do: 'rest', left: 1 + WHO.indexOf(id) * 1.3 };
     this.way = this.nearest();
+    this.whim = WHIM.first + WHO.indexOf(id) * 9;
   }
 
   private get me() { return this.world.people[this.id]; }
@@ -47,6 +54,14 @@ export class Friend {
       this.way = this.nearest();
       world.apply({ t: 'input', who: this.id, ...input });
       return;
+    }
+    this.whim -= dt;
+    this.carried = world.heldBy(this.id).length ? this.carried + dt : 0;
+    if (this.carried > CARRY) { this.carried = 0; world.apply({ t: 'drop', who: this.id, throw: next(rng) < 0.35 }); }
+    if (this.whim <= 0 && this.canShoot() && world.place.ways.length) {
+      this.whim = range(rng, WHIM.low, WHIM.high);
+      const target = this.someone();
+      if (target) this.aimAt(target);
     }
     const watcher = this.watcher();
     this.seen = watcher ? this.seen + dt : 0;
@@ -95,6 +110,16 @@ export class Friend {
   private face(yaw: number, dt: number) {
     const d = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw));
     this.yaw += clamp(d, -5 * dt, 5 * dt);
+  }
+
+  /** 撮ってみたくなる相手。ほどよく離れて、見えている人 */
+  private someone(): Who | null {
+    const eye = this.world.eyeOf(this.me);
+    const near = WHO.filter((w) => {
+      const o = this.world.people[w], d = len(sub(o.at, this.me.at)) / this.me.scale;
+      return w !== this.id && !o.grip && !o.limbs && d > 2.5 && d < 16 && this.world.clear(eye, this.world.eyeOf(o));
+    });
+    return near.length ? pick(this.world.rng, near) : null;
   }
 
   /** カメラをこちらへ向けている人の目の位置 */

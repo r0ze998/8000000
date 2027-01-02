@@ -131,9 +131,9 @@ export class Stage {
   private readonly toSun: THREE.Vector3;
   private balls = 0;
   /** 影を落とす範囲の半分（m） */
-  private readonly reach = 17;
+  private readonly reach = 14;
 
-  constructor(canvas: HTMLCanvasElement, private readonly place: Place, private readonly look: Look, private readonly fine = true) {
+  constructor(canvas: HTMLCanvasElement, private readonly place: Place, private readonly look: Look, private readonly fine = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !look.splat, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -177,6 +177,12 @@ export class Stage {
       this.scene.add(mesh, new THREE.HemisphereLight(0xdfe9f5, 0x9a938a, 2.2));
     }
     this.scene.environmentIntensity = this.look.air;
+  }
+
+  /** 絵と材質を先に GPU へ送り、遊びはじめの引っかかりを減らす */
+  async warm() {
+    this.actors.traverse((o) => { for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const t of Object.values(m)) if (t instanceof THREE.Texture) this.renderer.initTexture(t); });
+    await this.renderer.compileAsync(this.scene, this.camera);
   }
 
   /** 場所じたいが作る影を、はじめに一度だけ写し取る */

@@ -21,7 +21,7 @@ for (const b of todo.bench) {
 fs.writeFileSync('gpu-out/bench.json', JSON.stringify(results, null, 1));
 await Promise.all(todo.record.map(async (r) => {
   execFileSync('node', ['scripts/shoot.mjs', `gpu-out/${r.name}`, r.query, String(r.every), String(r.seconds), String(r.w), String(r.h)], { stdio: 'inherit', env: { ...process.env, GL, BASE } });
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(60 / r.every), '-i', `gpu-out/${r.name}/%05d.jpg`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', `gpu-out/${r.name}.mp4`], { stdio: 'inherit' });
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(60 / r.every), '-i', `gpu-out/${r.name}/%05d.jpg`, '-i', `gpu-out/${r.name}/sound.wav`, '-shortest', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', `gpu-out/${r.name}.mp4`], { stdio: 'inherit' });
   fs.renameSync(`gpu-out/${r.name}/log.json`, `gpu-out/${r.name}.json`);
   fs.rmSync(`gpu-out/${r.name}`, { recursive: true });
 }));

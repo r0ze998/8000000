@@ -68,24 +68,28 @@ export const demos: Record<string, (g: Game) => Play> = {
     g.press('call'); yield* wait(5);
     g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(3);
   },
-  // アヒルをつまんで、空に重ねて撮る
+  // 近くでアヒルをつまみ、空に重ねて撮る。近くでつまむほど、大きくなる
   *duck(g) {
-    yield* wait(0.4);
-    yield* look(g, where(g, 'rubberduck'));
+    yield* wait(0.3);
+    const d = where(g, 'rubberduck'), me = g.now.people.ki.at, k = 1.15 / Math.hypot(d.x - me.x, d.z - me.z);
+    yield* go(g, d.x + (me.x - d.x) * k, d.z + (me.z - d.z) * k);
+    g.controls.force = { crouch: true }; yield* look(g, d, 0.7);
     yield* aim(g, 'pinch'); yield* inPinch(g, 'rubberduck', 0.12); yield* wait(0.3); yield* snap(g, 1.5);
-    yield* lower(g);
-    yield* face(g, () => [0.25, 0.1], 0.9);
-    yield* aim(g, 'pinch'); yield* face(g, () => [0.45, 0.42], 0.8); yield* wait(0.4); yield* snap(g, 1.2);
+    yield* lower(g); g.controls.force = {};
+    yield* face(g, () => [0.5, 0.1], 1.1);
+    yield* aim(g, 'pinch'); yield* face(g, () => [0.62, 0.3], 0.8); yield* wait(0.4); yield* snap(g, 1.3);
     yield* lower(g); yield* look(g, where(g, 'rubberduck'), 0.5); yield* wait(4);
   },
-  // 友達を手に乗せ、つまみ直して遠くに重ねると、巨人になる
+  // すぐそばの友達をつまみ、塔の横に重ねて撮ると、巨人になる
   *giant(g) {
-    yield* wait(0.4);
-    yield* aim(g, 'pinch'); yield* inPinch(g, 'aka', 0.9); yield* wait(0.3); yield* snap(g, 1.4);
-    yield* lower(g); yield* face(g, () => [-0.55, 0.05], 0.8);
-    yield* aim(g, 'pinch'); yield* wait(0.5); yield* face(g, () => [-0.6, 0.2], 0.5); yield* snap(g, 2);
-    yield* lower(g); yield* look(g, where(g, 'aka'), 0.6);
-    for (let i = 0; i < 8; i++) yield* look(g, where(g, 'aka'), 0.7);
+    yield* wait(0.3);
+    const d = where(g, 'aka'), me = g.now.people.ki.at, k = 2.9 / Math.hypot(d.x - me.x, d.z - me.z);
+    yield* go(g, d.x + (me.x - d.x) * k, d.z + (me.z - d.z) * k);
+    yield* aim(g, 'pinch'); yield* inPinch(g, 'aka', 0.95); yield* wait(0.3); yield* snap(g, 1.4);
+    yield* lower(g); yield* face(g, () => [-0.9, 0.05], 0.8);
+    yield* aim(g, 'pinch'); yield* face(g, () => [-1.0, 0.22], 0.6); yield* wait(0.3); yield* snap(g, 1.8);
+    yield* lower(g);
+    for (let i = 0; i < 10; i++) { const a = where(g, 'aka'); yield* look(g, { ...a, y: a.y + 2 }, 0.7); }
   },
   // 自分が小さくなって、歩き回る
   *tiny(g) {
@@ -96,5 +100,21 @@ export const demos: Record<string, (g: Game) => Play> = {
     yield* look(g, { ...where(g, 'aka'), y: where(g, 'aka').y + 1.2 }, 0.9); yield* wait(1.2);
     yield* look(g, where(g, 'rubberduck'), 0.9); yield* go(g, where(g, 'rubberduck').x, where(g, 'rubberduck').z, true, 0.5); yield* wait(1);
     yield* aim(g, 'palm'); yield* onPalm(g, 'aka'); yield* snap(g, 2.5); yield* lower(g); yield* wait(2);
+  },
+  // 決まった筋なしに、75秒遊ぶ。近くの友達や物を、順に撮っていく
+  *wild(g) {
+    const list = ['aka', 'cow', 'midori', 'gnome', 'ao', 'boulder', 'dog', 'aka', 'barrel', 'midori', 'duck1', 'ao'];
+    for (let i = 0; i < list.length; i++) {
+      const id = list[i]!, pinch = i % 3 === 1, p = where(g, id), d = far(g, id);
+      if (g.now.people.ki.heldBy) { g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(1); }
+      if (d > 11) yield* go(g, p.x + ((g.now.people.ki.at.x - p.x) * 7) / d, p.z + ((g.now.people.ki.at.z - p.z) * 7) / d, true, 0.6);
+      yield* look(g, where(g, id), 0.5);
+      yield* aim(g, pinch ? 'pinch' : 'palm');
+      if (pinch) { yield* inPinch(g, id, 0.6, 0.7); yield* inPinch(g, id, 0.6, 0.2); } else { yield* onPalm(g, id, 0.7); yield* onPalm(g, id, 0.2); }
+      yield* snap(g, 1.3); yield* lower(g); yield* wait(0.5);
+      if (i % 2) {
+        yield* aim(g, 'pinch'); yield* face(g, () => [g.controls.yaw + 0.02, 0.16], 0.5); yield* snap(g, 1.6); yield* lower(g); yield* wait(0.8);
+      } else { g.press('throw'); yield* wait(1.2); }
+    }
   },
 };

@@ -30,7 +30,7 @@ export type Command =
 
 /** 写真1枚に起きたこと */
 export interface PhotoChange { id: string; name: string; /** 高さ（m） */ from: number; to: number; on: string | null; held: boolean }
-export interface Photo { id: number; who: Who; changes: PhotoChange[] }
+export interface Photo { id: number; who: Who; changes: PhotoChange[]; /** 手に持ったものの足もとが切れていて、何も変わらなかった */ cut?: boolean }
 
 export type GameEvent =
   | { t: 'photo'; photo: Photo }

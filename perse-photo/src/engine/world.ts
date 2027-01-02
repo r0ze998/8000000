@@ -210,6 +210,7 @@ export class World {
       this.album.push({ photo, before: before.filter((b) => photo.changes.some((c) => c.id === b.id)) });
       if (this.album.length > TUNE.album) this.album.shift();
     }
+    photo.cut = !photo.changes.length && this.heldBy(p.id).some((x) => !touches.some((t) => t.id === x.id));
     this.events.push({ t: 'photo', photo });
   }
 
@@ -323,7 +324,7 @@ export class World {
     let pile = top;
     for (const x of this.heldBy(p.id).sort((a, b) => a.grip!.at.y - b.grip!.at.y)) {
       const tall = ((isPerson(x) ? BODY.height : TALL[x.kind]) * x.scale) / p.scale, g = x.grip!;
-      if (p.input.pose === 'pinch') g.to = vec(0, -tall * 0.93, 0);
+      if (p.input.pose === 'pinch') g.to = vec(0, -Math.min(tall * 0.93, Math.max(tall * 0.5, HANDS.hang)), 0); // 長いものは胴をつまむ。足もとまで写真に収まるように
       else { g.to = vec(clamp(g.at.x, -w * 0.5, w * 0.5), pile, clamp(g.at.z, -d * 0.5, d * 0.5)); pile += tall; }
       if (!isPerson(x)) g.rot = heading(yawOf(g.rot));
     }

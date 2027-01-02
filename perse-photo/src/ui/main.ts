@@ -27,10 +27,12 @@ const start = gate.querySelector('strong')!;
 async function main() {
   const { place, look, credit } = await places[name]!();
   gate.querySelector('small')!.innerHTML = credit;
-  const game = await Game.create(canvas, root, place, look, q.get('quality') !== 'low', (p) => { start.textContent = `読み込み中 ${Math.round(p * 100)}%`; });
+  const game = await Game.create(canvas, root, place, look, q.get('quality') === 'high', (p) => { start.textContent = `読み込み中 ${Math.round(p * 100)}%`; });
+  // 60fps に届かない機械では、描く細かさを自動で下げる（下限は縦横 0.6 倍）
+  let fine = 1, top = 1;
   const size = () => {
     const w = Number(q.get('w')) || innerWidth, h = Number(q.get('h')) || innerHeight;
-    game.stage.size(w, h, bench || manual ? 1 : Math.min(devicePixelRatio, 1080 / h > 1 ? 1.5 : Math.max(1, 1080 / h)));
+    game.stage.size(w, h, bench || manual ? fine : Math.min(devicePixelRatio, Math.max(1, 1080 / h)) * fine);
   };
   size();
   addEventListener('resize', size);
@@ -49,7 +51,8 @@ async function main() {
       for (const a of document.getAnimations()) { a.pause(); a.currentTime = Number(a.currentTime ?? 0) + (ticks * 1000) / 60; if (Number(a.currentTime) >= Number(a.effect!.getComputedTiming().endTime)) a.finish(); }
       return more;
     };
-    Object.assign(window, { advance });
+    const { wav } = await import('./wav');
+    Object.assign(window, { advance, wav });
     document.title = 'ready';
     return;
   }
@@ -62,7 +65,13 @@ async function main() {
     times.push(now - last); last = now;
     if (play) for (let i = 0; i < Math.max(1, Math.round(dt * 60)); i++) if (!tick()) { if (bench && !shown) { shown = now; report(times); } break; }
     game.frame(dt);
+    if ((!bench || q.has('auto')) && times.length % 45 === 0 && times.length > 120) adapt();
     if (!hud.stat.hidden && !shown && times.length % 30 === 0) hud.stat.textContent = line(times.slice(-60));
+  };
+  const adapt = () => {
+    const mean = times.slice(-45).reduce((a, b) => a + b, 0) / 45;
+    if (mean > 19 && fine > 0.6) { if (fine > top - 0.06) top = Math.max(0.6, fine - 0.05); fine = Math.max(0.6, fine * 0.88); } else if (mean < 17.3 && fine < top) fine = Math.min(top, fine + 0.05); else return;
+    size();
   };
   const line = (ms: number[]) => {
     const s = [...ms].sort((a, b) => a - b), mean = s.reduce((a, b) => a + b, 0) / s.length;

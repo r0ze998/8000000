@@ -46,7 +46,7 @@ export class Hud {
     const node = make('div', 'print');
     const rows = photo.changes.filter((c) => Math.abs(Math.log(c.to / c.from)) > 0.05).sort((a, b) => Math.abs(Math.log(b.to / b.from)) - Math.abs(Math.log(a.to / a.from)));
     const text = make('p', '');
-    text.innerHTML = rows.length ? rows.slice(0, 3).map((c) => `${c.name}　${tall(c.from)} → <em>${tall(c.to)}</em>`).join('\n') : 'ふつうの写真';
+    text.innerHTML = rows.length ? rows.slice(0, 3).map((c) => `${c.name}　${tall(c.from)} → <em>${tall(c.to)}</em>`).join('\n') : photo.cut ? '足もとが切れていて、変わらなかった' : 'ふつうの写真';
     if (by) text.prepend(`${by}が撮った　`);
     node.append(picture, text);
     this.prints.append(node);

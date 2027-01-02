@@ -20,6 +20,7 @@ for (let i = 0; i < frames; i++) {
   await page.screenshot({ path: `${out}/${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 });
   if (!more) break;
 }
+fs.writeFileSync(`${out}/sound.wav`, Buffer.from(await page.evaluate(() => window.wav(window.perse.log, window.perse.time)), 'base64'));
 fs.writeFileSync(`${out}/log.json`, JSON.stringify(await page.evaluate(() => window.perse.log)));
-console.log('終わり', fs.readdirSync(out).length - 1, '枚', ((Date.now() - began) / 1000).toFixed(0), '秒');
+console.log('終わり', fs.readdirSync(out).length - 2, '枚', ((Date.now() - began) / 1000).toFixed(0), '秒');
 await browser.close();

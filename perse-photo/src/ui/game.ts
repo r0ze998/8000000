@@ -40,7 +40,10 @@ export class Game {
     const world = await World.create(place);
     await actors.load(place.props.map((p) => p.kind), (p) => progress(p * 0.35));
     await stage.load((p) => progress(0.35 + p * 0.65));
-    return new Game(world, stage, actors, new Hud(root), canvas);
+    const game = new Game(world, stage, actors, new Hud(root), canvas);
+    game.show(1, 0);
+    await stage.warm();
+    return game;
   }
 
   press(a: Act) { this.acts.push(a); }

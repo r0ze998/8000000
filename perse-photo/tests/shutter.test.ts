@@ -60,6 +60,15 @@ describe('つまむ', () => {
     const at = w.view().props[0]!.at;
     expect(at.y).toBeGreaterThan(-0.5); expect(at.y).toBeLessThan(1.5);
   });
+
+  it('すぐそばの友達をつまみ、遠くに重ねて撮ると、3m を超える巨人になる', async () => {
+    const w = await open(field({ people: { aka: { at: vec(0, 0, -2.9), yaw: 0 } } as never }));
+    hold(w, 'ki', { aim: true, pose: 'pinch', pitch: -0.28 });
+    expect(shoot(w)[0]?.held).toBe(true);
+    hold(w, 'ki', { aim: true, pose: 'pinch', pitch: 0.2 });
+    shoot(w);
+    expect(w.people.aka.scale * 1.75).toBeGreaterThan(3);
+  });
 });
 
 describe('何も起きないとき', () => {

@@ -24,7 +24,7 @@ html, body { height: 100%; overflow: hidden; background: #14171a; color: #fff; f
 .prints { right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); width: calc(var(--u) * 40); height: calc(var(--u) * 34); }
 .print { position: absolute; right: 0; bottom: 0; width: calc(var(--u) * 36); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.1) calc(var(--u) * .7); background: #fbfaf6; color: #23211d; box-shadow: 0 6px 26px rgba(0, 0, 0, .42); transform-origin: 100% 100%; transition: transform .4s cubic-bezier(.2, .9, .3, 1), opacity .4s; animation: out .55s cubic-bezier(.16, 1.15, .4, 1); }
 .print canvas { display: block; width: 100%; background: #222; animation: bloom .9s ease-out; }
-.print p { min-height: calc(var(--u) * 3.4); padding-top: calc(var(--u) * .6); font-size: max(11px, calc(var(--u) * 1.85)); line-height: 1.45; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre-line; }
+.print p { min-height: calc(var(--u) * 3.4); padding-top: calc(var(--u) * .6); font-size: calc(var(--u) * 1.85); line-height: 1.45; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre; letter-spacing: -.02em; overflow: hidden; }
 .print em { font-style: normal; color: #c5371f; }
 @keyframes out { from { transform: translateY(120%) rotate(9deg); } }
 @keyframes bloom { from { filter: brightness(2.6) saturate(0) contrast(.5); } 40% { filter: brightness(1.5) saturate(.35) contrast(.8); } to { filter: none; } }
