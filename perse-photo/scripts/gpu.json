@@ -1,0 +1,4 @@
+{
+  "bench": [{ "query": "place=mellifont&play=tour", "w": 1920, "h": 1080 }, { "query": "place=mellifont&play=tour", "w": 1280, "h": 720 }, { "query": "place=whitebox&play=tour", "w": 1920, "h": 1080 }],
+  "record": [{ "name": "tour", "query": "place=mellifont&play=tour", "every": 2, "seconds": 45, "w": 1280, "h": 720 }]
+}

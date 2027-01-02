@@ -1,0 +1,39 @@
+name: パース・フォトの計測と録画
+
+# 本物の GPU（macOS ランナーの Metal）で、速さの計測と自動プレイの録画をする。
+# perse-photo/scripts/gpu.json を書き換えて push したときだけ動く。どこにも送らない
+on:
+  push:
+    paths: ['perse-photo/scripts/gpu.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perse-gpu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gpu:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: perse-photo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npm i --no-save --legacy-peer-deps playwright && npx playwright install chromium ffmpeg && brew install ffmpeg
+      - run: |
+          npx vite preview --host 127.0.0.1 --port 4331 --strictPort &
+          sleep 3
+          node scripts/gpu.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perse-gpu
+          path: perse-photo/gpu-out

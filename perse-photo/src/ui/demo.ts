@@ -1,0 +1,71 @@
+// 台本どおりに遊ばせる。人と同じ Controls を動かすだけで、世界には触らない。
+// 録画と、毎回同じ条件での速さの計測に使う
+
+import { HANDS, clamp, len, sub, type Vec } from '../engine';
+import type { Game } from './game';
+
+type Play = Generator<void, void>;
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function* wait(seconds: number): Play { for (let i = 0; i < seconds * 60; i++) yield; }
+function* face(g: Game, to: () => [number, number], seconds: number): Play {
+  const c = g.controls, n = Math.round(seconds * 60), y0 = c.yaw, p0 = c.pitch;
+  for (let i = 1; i <= n; i++) { const t = i / n, e = t * t * (3 - 2 * t), [y, p] = to(); c.yaw = y0 + wrap(y - y0) * e; c.pitch = p0 + (p - p0) * e; yield; }
+}
+const at = (g: Game, p: Vec): [number, number] => { const d = sub(p, g.now.people.ki.eye); return [Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };
+export const look = (g: Game, p: Vec, seconds = 0.8) => face(g, () => at(g, p), seconds);
+export const where = (g: Game, id: string): Vec => g.now.props.find((p) => p.id.startsWith(id))?.at ?? g.now.people[id as 'aka'].at;
+export function* go(g: Game, x: number, z: number, run = false, near = 0.25): Play {
+  for (let i = 0; i < 600; i++) {
+    const me = g.now.people.ki.at, dx = x - me.x, dz = z - me.z;
+    if (Math.hypot(dx, dz) < near) break;
+    const c = g.controls;
+    c.yaw += clamp(wrap(Math.atan2(-dx, -dz) - c.yaw), -0.06, 0.06); c.pitch *= 0.94;
+    c.force = { z: -1, x: 0, run };
+    yield;
+  }
+  g.controls.force = {};
+}
+/** 手のひらに、足もとが乗って見えるように向ける */
+export const onPalm = (g: Game, id: string, seconds = 1.1, side = 0) => face(g, () => {
+  const [y, p] = at(g, where(g, id)), s = Math.tan(g.controls.fov / 2) / Math.tan(HANDS.base / 2);
+  return [y + side, p + Math.atan2(-HANDS.palm.y * s - HANDS.size.y * 0.8, -HANDS.palm.z)];
+}, seconds);
+/** 指のあいだに、真ん中が入って見えるように向ける */
+export const inPinch = (g: Game, id: string, up: number, seconds = 1.1) => face(g, () => {
+  const p = where(g, id), s = Math.tan(g.controls.fov / 2) / Math.tan(HANDS.base / 2), [y, v] = at(g, { ...p, y: p.y + up });
+  return [y, v - Math.atan2(HANDS.pinch.y * s, -HANDS.pinch.z)];
+}, seconds);
+export function* aim(g: Game, pose: 'palm' | 'pinch' | 'none', zoom = HANDS.base): Play { g.controls.pose = pose; g.controls.zoom = zoom; g.controls.setAim(true); yield* wait(0.4); }
+export function* snap(g: Game, hold = 1.6): Play { g.press('shoot'); yield* wait(hold); }
+export function* lower(g: Game): Play { g.controls.setAim(false); yield* wait(0.35); }
+export const far = (g: Game, id: string) => len(sub(where(g, id), g.now.people.ki.at));
+/** 友達が下を向けたまま止まって見えるあいだ待つ */
+export function* follow(g: Game, id: string, seconds: number): Play { for (let i = 0; i < seconds * 6; i++) yield* onPalm(g, id, 1 / 6); }
+
+export const demos: Record<string, (g: Game) => Play> = {
+  // 白箱でひととおり
+  *basic(g) {
+    yield* wait(0.5);
+    yield* aim(g, 'palm'); yield* onPalm(g, 'aka'); yield* follow(g, 'aka', 0.6); yield* snap(g, 2);
+    yield* lower(g); yield* wait(1);
+    yield* look(g, where(g, 'barrel'), 0.8); g.press('throw'); yield* wait(3);
+    yield* aim(g, 'pinch'); yield* inPinch(g, 'barrel', 0.4); yield* wait(0.3); yield* snap(g, 2);
+    yield* lower(g); g.press('throw'); yield* wait(2);
+  },
+  // 実写の場所で、小さくする、投げる、大きくする、撮ってもらう
+  *tour(g) {
+    yield* wait(0.6);
+    yield* aim(g, 'palm'); yield* onPalm(g, 'midori'); yield* follow(g, 'midori', 0.5); yield* snap(g, 1.8);
+    yield* lower(g); yield* wait(0.8); g.press('put'); yield* wait(2.2);
+    yield* go(g, 1, 11.5);
+    yield* look(g, where(g, 'boulder'));
+    yield* aim(g, 'pinch'); yield* inPinch(g, 'boulder', 0.7); yield* wait(0.3); yield* snap(g, 1.6);
+    yield* lower(g); yield* wait(0.6);
+    yield* face(g, () => [0.9, 0.05], 1);
+    yield* aim(g, 'pinch'); yield* wait(0.3); yield* snap(g, 4);
+    yield* lower(g); yield* wait(1);
+    g.press('call'); yield* wait(5);
+    g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(3);
+  },
+};

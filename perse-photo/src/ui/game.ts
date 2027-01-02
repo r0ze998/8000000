@@ -1,0 +1,143 @@
+// 世界を1刻みずつ進め、見た目と音と写真につなぐ
+
+import * as THREE from 'three';
+import { PEOPLE, TUNE, World, type GameEvent, type Place, type View } from '../engine';
+import { Actors } from './actors';
+import { Controls, type Act } from './controls';
+import { Hud } from './hud';
+import { Sound } from './sound';
+import { Stage, type Look } from './stage';
+
+const DT = 1 / TUNE.hz;
+const ME = 'ki';
+
+export class Game {
+  readonly controls: Controls;
+  sound: Sound | null = null;
+  /** 録画のとき、音を後から作るための控え */
+  readonly log: { at: number; name: string; args: unknown[] }[] = [];
+  private before: View; now: View;
+  private left = 0; time = 0;
+  private acts: Act[] = [];
+  private sway = 9; private shake = 0;
+  private stride = 0; private steps = 0;
+  private learned = new Set<string>();
+
+  private constructor(readonly world: World, readonly stage: Stage, readonly actors: Actors, readonly hud: Hud, private readonly canvas: HTMLCanvasElement) {
+    this.before = this.now = world.view();
+    this.controls = new Controls(canvas, (a) => this.acts.push(a), () => { hud.aim(this.controls.aim); this.play('aim', this.controls.aim); });
+    this.controls.yaw = world.people[ME].input.yaw;
+  }
+
+  static async create(canvas: HTMLCanvasElement, root: HTMLElement, place: Place, look: Look, fine: boolean, progress: (part: number) => void) {
+    const stage = new Stage(canvas, place, look, fine), actors = new Actors(stage, look.splat ? 0xb9ae98 : 0xcfcac0);
+    const world = await World.create(place);
+    await actors.load(place.props.map((p) => p.kind), (p) => progress(p * 0.35));
+    await stage.load((p) => progress(0.35 + p * 0.65));
+    return new Game(world, stage, actors, new Hud(root), canvas);
+  }
+
+  press(a: Act) { this.acts.push(a); }
+
+  private play(name: 'shutter' | 'aim' | 'change' | 'thud' | 'rip' | 'ready' | 'oof' | 'whoosh' | 'step', ...args: unknown[]) {
+    this.log.push({ at: this.time, name, args });
+    if (this.sound) (this.sound[name] as (...a: unknown[]) => void)(...args);
+  }
+
+  private tick() {
+    const { world, controls } = this;
+    this.before = this.now;
+    world.apply({ t: 'input', who: ME, ...controls.input() });
+    let picture: HTMLCanvasElement | null = null;
+    for (const a of this.acts.splice(0)) {
+      if (a === 'shoot' && controls.aim) {
+        picture = this.hud.copy(this.canvas);
+        world.apply({ t: 'shoot', who: ME, aspect: this.stage.camera.aspect });
+        this.hud.blink(); this.play('shutter'); this.learned.add('shoot');
+        this.sway = 0;
+      } else if (a === 'rip') world.apply({ t: 'rip', who: ME });
+      else if (a === 'call') { world.apply({ t: 'call', who: ME }); this.learned.add('call'); } else if (a === 'put' || a === 'throw') {
+        if (!world.heldBy(ME).length) continue;
+        world.apply({ t: 'drop', who: ME, throw: a === 'throw' }); this.play('whoosh'); this.learned.add('throw');
+      } else if (a === 'pose') this.learned.add('pose');
+    }
+    for (const e of world.step()) this.hear(e, picture);
+    this.now = world.view();
+    this.time += DT;
+    const me = this.now.people[ME];
+    this.stride += me.grounded && !me.heldBy ? (me.speed * DT) / (0.75 * me.scale ** 0.6) : 0;
+    if (this.stride > 1) { this.stride = 0; this.play('step', me.scale, this.steps++); }
+    this.hint();
+  }
+
+  private hear(e: GameEvent, picture: HTMLCanvasElement | null) {
+    const me = this.now.people[ME], far = (at: { x: number; y: number; z: number }) => Math.hypot(at.x - me.eye.x, at.y - me.eye.y, at.z - me.eye.z);
+    if (e.t === 'photo') {
+      const mine = e.photo.who === ME;
+      if (!mine) { this.hud.blink(); this.play('shutter'); picture = this.shotBy(e.photo.who); }
+      if (picture) this.hud.print(e.photo, picture, mine ? '' : PEOPLE[e.photo.who].name);
+      e.photo.changes.slice(0, 5).forEach((c, i) => this.play('change', c.to / c.from, undefined, i));
+      if (e.photo.changes.length) this.learned.add('made');
+      if (!mine) this.sway = 0;
+    } else if (e.t === 'rip') { this.hud.rip(e.id); this.play('rip'); this.learned.add('rip'); } else if (e.t === 'thud') {
+      const d = far(e.at);
+      this.play('thud', e.size, e.speed, d);
+      if (e.size > 0.5) this.actors.dust.puff({ ...e.at, y: e.at.y }, Math.min(9, e.size), Math.min(1.6, e.speed / 5));
+      if (e.size > 1.6) this.shake = Math.min(1, this.shake + (e.size * e.speed) / 50 / (1 + d * 0.12));
+    } else if (e.t === 'fall') this.play('oof', this.now.people[e.who].scale);
+    else if (e.t === 'ready' && e.target === ME) { this.hud.say(`${PEOPLE[e.who].name}「はい、撮るよー」`, 1.9); this.play('ready'); }
+  }
+
+  /** 友達が撮った写真。その人の目から、もう一度描く */
+  private shotBy(who: 'aka' | 'midori' | 'ao' | 'ki') {
+    const p = this.now.people[who], { stage, hud } = this, { camera } = stage;
+    camera.position.set(p.eye.x, p.eye.y, p.eye.z);
+    camera.quaternion.setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ'));
+    camera.fov = (p.fov * 180) / Math.PI;
+    camera.near = 0.24 * p.scale; // 撮る人の頭は写さず、差し出した手は写す
+    let picture!: HTMLCanvasElement;
+    this.actors.seenBy(who, () => { stage.render(); picture = hud.copy(this.canvas); });
+    return picture;
+  }
+
+  private hint() {
+    const c = this.controls, held = this.world.heldBy(ME).length > 0, rows: [string, string][] = [];
+    if (!c.aim && !held) rows.push(['右クリック', 'カメラを構える']);
+    if (c.aim) { rows.push(['左クリック', '撮る']); if (!this.learned.has('pose') || this.learned.size < 4) rows.push(['Q', '手の形を変える'], ['ホイール', 'ズーム']); }
+    if (held && !c.aim) rows.push(['左クリック', '投げる'], ['E', 'そっと離す']);
+    if (this.learned.has('made') && !this.learned.has('rip')) rows.push(['X', '写真を破って元に戻す']);
+    if (this.learned.has('made') && !this.learned.has('call') && !c.aim) rows.push(['T', '友達に撮ってもらう']);
+    this.hud.hints(rows);
+    if (c.aim) this.hud.lens(c.fov, c.pose);
+  }
+
+  /** 描かずに1刻み進める */
+  step() { this.tick(); }
+
+  /** 画面1枚ぶん進めて描く */
+  frame(dt: number) {
+    this.left = Math.min(this.left + dt, DT * 5);
+    while (this.left >= DT - 1e-9) { this.tick(); this.left -= DT; }
+    this.show(Math.max(0, this.left / DT), dt);
+  }
+
+  /** 1つ前の刻みから t だけ進んだ所を描く。dt は、前に描いてからの時間 */
+  show(t: number, dt: number) {
+    const { stage, controls } = this, { camera } = stage;
+    const a = this.before.people[ME], b = this.now.people[ME];
+    this.sway += dt; this.shake = Math.max(0, this.shake - dt * 1.8);
+    const face = new THREE.Quaternion().setFromEuler(new THREE.Euler(controls.pitch, controls.yaw, 0, 'YXZ'));
+    const eye = new THREE.Vector3(a.eye.x, a.eye.y, a.eye.z).lerp(new THREE.Vector3(b.eye.x, b.eye.y, b.eye.z), t);
+    // 切った直後に少しだけ横へ揺れる。絵が同じまま大きさだけ変わったことに、ここで気づく
+    const s = this.sway - 0.1, lean = s > 0 && s < 0.95 ? Math.sin((s / 0.95) * Math.PI) ** 2 * 0.055 * b.scale : 0;
+    camera.position.copy(eye).add(new THREE.Vector3(lean, 0, 0).applyQuaternion(face));
+    const k = this.shake ** 2, w = this.time * 47;
+    camera.quaternion.copy(face).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(w) * k * 0.022, Math.sin(w * 1.31) * k * 0.016, Math.sin(w * 0.77) * k * 0.02)));
+    camera.fov = (controls.fov * 180) / Math.PI;
+    camera.near = 0.04 * Math.min(1.5, b.scale);
+    camera.updateMatrixWorld();
+    this.actors.update(this.before, this.now, t, dt, eye, face, controls.yaw);
+    stage.render();
+    this.hud.update(dt);
+  }
+}
