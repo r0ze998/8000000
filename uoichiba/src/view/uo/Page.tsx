@@ -45,7 +45,7 @@ function Crown({ g, next }: Props<Uo>) {
     {h && <><h3>勘定</h3><table><tbody><tr><th>世間の値で売れば</th><td>{yen(plain)}</td></tr><tr><th>初物の約束で、増えた分</th><td>{yen(sold - plain)}</td></tr><tr><th>{h.half ? '自分の払い' : '払い'}と、氷・運び</th><td>{yen(-cost)}</td></tr><tr className="sum"><th>差し引き</th><td>{yen(net)}</td></tr></tbody></table><p className="tip">{net >= 0 ? '値打ちを越えた値だったが、約束が支えてくれた。' : `勘定では${man(net)}の損。けれど、店の名は市場じゅうに知れた。初競りの損は、しくじりではない。`}</p><p>中身は、{say(f.truth)}。</p></>}
     {w.ring.back && <p className="tip">{WHO[w.ring.back]}からの礼 {big(thanksOf(w))}。{t.who === w.ring.back ? `「${{ old: '今朝の魚は、半分あんたの魚や。', sushi: 'あんたの分まで、ええ鮨にするで。', rookie: 'この一本のこと、一生忘れません。', big: '' }[w.ring.back]}」` : '力は尽くしたが、届かなかった。'}</p>}
     {broke.length > 0 && <p className="bad">約束を果たせなかった店：{broke.map((p) => SHOP[p.shop][0]).join('、')}。付き合いが傷んだ。</p>}
-    <details open><summary>相手の腹</summary><ul className="rest">{foes(w.day).map((r) => <li key={r}><b>{WHO[r]}</b>{MOTIVE[r]}、{big(Z.willOf(w.seed, r))}まで出す気だった{w.ring.calls.includes(r) ? '。貸しがあったので、手を引いた' : w.ring.mates.includes(r) ? '。組んでくれた' : ''}</li>)}</ul></details>
+    <details open><summary>相手の腹</summary><ul className="rest">{foes(w.day).map((r) => <li key={r}><b>{WHO[r]}</b>{r === 'big' && Z.madOf(w.seed) ? '今年は本店から、何としてもと言われていた' : MOTIVE[r]}、{big(Z.willOf(w.seed, r))}まで出す気だった{w.ring.calls.includes(r) ? '。貸しがあったので、手を引いた' : w.ring.mates.includes(r) ? '。組んでくれた' : ''}</li>)}</ul></details>
     <div className="tools"><button className="go" data-go="next" onClick={() => next(toShop(w))}>一年を振り返る</button></div></section>;
 }
 function Evening({ g, next }: Props<Machi>) {

@@ -18,8 +18,11 @@ export const TAB = 1000000;
 /** 一本に、総額でいくらまで出す気か。老舗は店の格、鮨屋は看板、新米は名を上げるため、大店は本店の命令。冬の初めには、もう腹を決めている */
 const WILL: Record<Rival, readonly [low: number, high: number]> = { old: [2600000, 5200000], sushi: [2600000, 5800000], rookie: [2000000, 4200000], big: [2400000, 6200000] };
 /** その年の熱。静かな年も、荒れる年もある。噂を集めれば、だんだん分かる */
-export const heatOf = (seed: number) => 0.45 + 1 * dice(seed * 2347 + 5)();
-export function willOf(seed: number, r: Rival): number { const d = dice(seed * 1543 + { old: 1, sushi: 2, rookie: 3, big: 4 }[r] * 197 + 11), [a, b] = WILL[r]; return Math.round((a + (b - a) * ((d() + d()) / 2)) * heatOf(seed) / 50000) * 50000; }
+export const heatOf = (seed: number) => 0.34 + 0.86 * dice(seed * 2347 + 5)();
+/** 本店が、何としても落とせと言ってくる年。五年に一度ほど */
+export const MAD = 0.2;
+export const madOf = (seed: number) => dice(seed * 3319 + 17)() < MAD;
+export function willOf(seed: number, r: Rival): number { if (r === 'big' && madOf(seed)) return Math.round((9000000 + 6000000 * dice(seed * 4451 + 3)()) / 50000) * 50000; const d = dice(seed * 1543 + { old: 1, sushi: 2, rookie: 3, big: 4 }[r] * 197 + 11), [a, b] = WILL[r]; return Math.round((a + (b - a) * ((d() + d()) / 2)) * heatOf(seed) / 50000) * 50000; }
 /** 後押しを受けた人は、さらに上げる */
 export const PUSHED = 1.25;
 /** 後押しした人が落としたときの礼と、落とせなかったときの礼 */

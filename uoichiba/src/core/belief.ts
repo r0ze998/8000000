@@ -41,9 +41,9 @@ export const logWorth = (r: Rival, t: Truth, solo = false) => Math.log(worth(thr
 /** その中身なら、その様子になる見込み */
 export function nodFits(r: Rival, t: Truth, nod: Nod, air: Air = { solo: false, soft: false }): number { const old = r === 'old', x = old ? t.burn : t.fat, s = faceOf(r, air) * 0.41 + 0.02, [a, b] = EDGE[r], low = old ? tail((a - x) / s) : tail((x - a) / s), high = old ? tail((x - b) / s) : tail((b - x) / s); return nod === 0 ? low : nod === 2 ? high : Math.max(0.01, 1 - low - high); }
 /** 三人の手の下ろし方を、どれだけ重く見るか。新米は老舗を見て動くので、三人分そのままでは数えすぎになる。試算で、出した数と実際の損が合う値にした */
-export const HEED = 0.3;
+export const HEED = 0.3, /** 冬は相手が強気なので、手を下ろした訳を、もっと重く見る */ HEED_COLD = 0.55;
 /** この値で自分に落ちたとき、損をする見込み 0〜1。自分に落ちるのは、ほかの三人がそこまでに手を下ろしたとき。つまり、皆が「そこまでの魚」と見た分だけ、悪い方へ寄る。誰がいくらで降りたかは入れない。それを読むのは、遊ぶ人 */
-export function peril(d: readonly Dream[], day: number, price: number, says: Partial<Record<Rival, Need>> = {}, heed = HEED): number {
+export function peril(d: readonly Dream[], day: number, price: number, says: Partial<Record<Rival, Need>> = {}, heed = dayOf(day).soft ? HEED_COLD : HEED): number {
   const sky = dayOf(day), who = ['old', 'sushi', 'rookie'] as const, o = who.map((r) => odds(r, says[r] ?? null, sky)); let a = 0, b = 0;
   for (const x of d) { let k = x.w; if (k < 1e-9) continue; who.forEach((r, i) => { const lw = logWorth(r, x.t, sky.solo); k *= 1 - Math.min(0.99, ([0, 1, 2] as const).reduce<number>((q, n) => q + o[i]![n] * fits(r, lw, n, price, false), 0)); }); k = x.w * (k / x.w) ** heed; b += k; if (x.v < price) a += k; } return b ? a / b : 0;
 }
