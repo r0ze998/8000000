@@ -6,6 +6,7 @@ import { Friend } from './friend';
 import { BODY, HANDS, HULLS, PARTS, PEOPLE, PROPS, TUNE, WHO, type PropKind, type Who } from './data';
 import { createLens, type Lens } from './lens';
 import { IDENTITY, add, clamp, dot, flip, heading, len, mix, mul, sub, times, turn, unit, vec, type Quat, type Vec } from './math';
+import { SMALL } from './round';
 import { readPhoto, resolve, HAND, SKY, type Scene, type Sight } from './shutter';
 import type { Command, GameEvent, Input, Mood, Photo, Place, PropView, View } from './types';
 
@@ -15,6 +16,10 @@ const ALL = 0xffff;
 const DT = 1 / TUNE.hz;
 /** 撮り合いで、小人でいる時間（秒） */
 const BACK = 7;
+/** 遅れて届いた写真のために、どこまで巻き戻せるか（刻み） */
+const PAST = 36;
+
+interface Trace { tick: number; people: Map<Who, Vec>; props: Map<string, { at: Vec; rot: Quat }> }
 
 /** 手に持っているものの、手から見た位置と向き */
 interface Grip { who: Who; at: Vec; rot: Quat; /** 落ち着く先。ここへすべるように収まる */ to: Vec }
@@ -45,7 +50,12 @@ export class World {
   readonly album: Shot[] = [];
   private readonly world: RAPIER.World;
   private readonly owners = new Map<number, string>();
-  private readonly friends: Friend[];
+  private readonly friends: Friend[] = [];
+  private readonly past: Trace[] = [];
+  /** 巻き戻しているあいだの形。空間の検索は次に進めるまで古いままなので、これだけ1つずつ当てる */
+  private shifted = new Map<string, RAPIER.Collider>();
+  /** 狙われていると知らせたあと、次に知らせるまで */
+  private readonly told = new Map<string, number>();
   private events: GameEvent[] = [];
   private photos = 0;
 
@@ -67,8 +77,14 @@ export class World {
     if (place.mesh) solid(RAPIER.ColliderDesc.trimesh(place.mesh.points, place.mesh.faces, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES));
     place.props.forEach((p, i) => this.addProp(`${p.kind}${i}`, p.kind, p.at, heading(p.yaw ?? 0), p.scale ?? 1));
     for (const id of WHO) this.addPerson(id, place.people[id].at, place.people[id].yaw);
-    this.friends = WHO.filter((w) => !humans.includes(w)).map((w) => new Friend(w, this));
+    for (const w of WHO) this.seat(w, humans.includes(w));
     this.world.step();
+  }
+
+  /** 席に人が座ったか、空いたか。空いた席は友達役が引き継ぐ */
+  seat(who: Who, human: boolean) {
+    const i = this.friends.findIndex((f) => f.id === who);
+    if (human && i >= 0) { this.friends.splice(i, 1); this.people[who].input = { ...REST, yaw: this.people[who].input.yaw }; this.people[who].mood = 'calm'; } else if (!human && i < 0) this.friends.push(new Friend(who, this));
   }
 
   // ─── つくる ───
@@ -134,7 +150,7 @@ export class World {
       const swap = (input.pose === 'pinch') !== (p.input.pose === 'pinch');
       p.input = input;
       if (swap) this.regrip(p);
-    } else if (c.t === 'shoot') this.shoot(p, c.aspect);
+    } else if (c.t === 'shoot') this.shoot(p, c.aspect, c.seen);
     else if (c.t === 'rip') this.rip(p);
     else if (c.t === 'drop') this.release(p, c.throw);
     else if (c.t === 'call') this.friends.find((f) => f.canShoot())?.aimAt(c.who);
@@ -177,10 +193,12 @@ export class World {
     const origin = turn(face, sub(eye, hand));
     const look = (dir: Vec): Sight | null => {
       const ray = new RAPIER.Ray(eye, dir);
-      const hit = this.world.castRay(ray, 300, true, undefined, undefined, undefined, undefined, (c) => this.owners.get(c.handle) !== p.id);
+      const hit = this.world.castRay(ray, 300, true, undefined, undefined, undefined, undefined, (c) => { const o = this.owners.get(c.handle); return o !== p.id && !(o && this.shifted.has(o)); });
+      let near: Sight | null = hit ? { id: this.owners.get(hit.collider.handle) ?? null, t: hit.timeOfImpact } : null;
+      for (const [id, c] of this.shifted) { const t = c.castRay(ray, near?.t ?? 300, true); if (t >= 0 && t < (near?.t ?? 300)) near = { id, t }; }
       const t = shown === 'palm' ? hitBox(origin, turn(face, dir), size) : null;
-      if (t !== null && (!hit || t < hit.timeOfImpact)) return { id: HAND, t };
-      return hit ? { id: this.owners.get(hit.collider.handle) ?? null, t: hit.timeOfImpact } : null;
+      if (t !== null && (!near || t < near.t)) return { id: HAND, t };
+      return near;
     };
     const subjects = [
       ...[...this.props.values()].map((x) => ({ id: x.id, points: pointsOf(x.kind, x.scale, vecOf(x.body.translation()), quatOf(x.body.rotation())) })),
@@ -196,10 +214,58 @@ export class World {
 
   // ─── 撮る ───
 
-  private shoot(p: Person, aspect: number) {
+  /** ほかの人と物を、切った人の画面に映っていた所へ戻す。返すのは、写真で変わらなかったものを今に戻す手続き */
+  private rewind(by: Person, seen: number) {
+    const late = this.tick - seen, was = this.past.find((t) => t.tick === Math.round(seen));
+    if (!was || late < 1) return () => undefined;
+    const undo = new Map<string, () => void>();
+    for (const w of WHO) {
+      const x = this.people[w], at = was.people.get(w), now = x.at;
+      if (w === by.id || x.grip || x.limbs || !at || len(sub(at, now)) > 4) continue;
+      x.at = at; x.body.setTranslation(at, true);
+      undo.set(w, () => { x.at = now; x.body.setTranslation(now, true); });
+    }
+    for (const x of this.props.values()) {
+      const t = was.props.get(x.id), now = vecOf(x.body.translation()), turned = quatOf(x.body.rotation());
+      if (x.grip || !t || x.body.isSleeping() || len(sub(t.at, now)) > 6) continue;
+      x.body.setTranslation(t.at, true); x.body.setRotation(t.rot, true);
+      undo.set(x.id, () => { x.body.setTranslation(now, true); x.body.setRotation(turned, true); });
+    }
+    this.shifted = new Map([...undo.keys()].map((id) => [id, this.find(id).shape]));
+    this.world.propagateModifiedBodyPositionsToColliders();
+    return (photo: Photo) => {
+      for (const [id, back] of undo) if (!photo.changes.some((c) => c.id === id)) back();
+      this.world.propagateModifiedBodyPositionsToColliders();
+    };
+  }
+  private remembered() {
+    this.past.push({ tick: this.tick, people: new Map(WHO.filter((w) => !this.people[w].grip && !this.people[w].limbs && this.people[w].hang <= 0).map((w) => [w, this.people[w].at])), props: new Map([...this.props.values()].filter((x) => !x.grip && x.hang <= 0).map((x) => [x.id, { at: vecOf(x.body.translation()), rot: quatOf(x.body.rotation()) }])) });
+    if (this.past.length > PAST) this.past.shift();
+  }
+
+  /** 撮り合いで、人が人を手のひらに重ねかけたら、狙われた側に知らせる */
+  private watch() {
+    const robots = new Set(this.friends.map((f) => f.id));
+    for (const w of WHO) {
+      const p = this.people[w];
+      if (robots.has(w) || !p.input.aim || p.input.pose === 'none' || p.limbs) continue;
+      const eye = this.eyeOf(p), palm = unit(sub(this.handOf(p), eye));
+      for (const o of WHO) {
+        const x = this.people[o], key = w + o;
+        if (o === w || x.grip || x.scale < SMALL || (this.told.get(key) ?? -999) > this.tick - 110) continue;
+        const foot = sub(x.at, eye);
+        if (dot(unit(foot), palm) < 0.97 || len(foot) > 30 || !this.clear(eye, this.eyeOf(x))) continue;
+        this.told.set(key, this.tick); this.events.push({ t: 'ready', who: w, target: o });
+      }
+    }
+  }
+
+  private shoot(p: Person, aspect: number, seen?: number) {
     if (!p.input.aim) return;
+    const restore = seen === undefined ? null : this.rewind(p, seen);
     const lens = this.lensOf(p, aspect);
     const touches = readPhoto(lens, this.sceneOf(p));
+    this.shifted = new Map(); // 読み取りはここまで。大きさを変えると形が作り直される
     const before = [...this.props.values(), ...WHO.map((w) => this.people[w])].map((x) => this.remember(x));
     const photo: Photo = { id: ++this.photos, who: p.id, changes: [] };
     // 下に見えるものから順に動かす。上に乗るものは、動いたあとの相手に合わせる
@@ -212,6 +278,7 @@ export class World {
       this.album.push({ photo, before: before.filter((b) => photo.changes.some((c) => c.id === b.id)) });
       if (this.album.length > TUNE.album) this.album.shift();
     }
+    restore?.(photo);
     photo.cut = !photo.changes.length && this.heldBy(p.id).some((x) => !touches.some((t) => t.id === x.id));
     this.events.push({ t: 'photo', photo });
   }
@@ -404,12 +471,13 @@ export class World {
   step(): GameEvent[] {
     for (const f of this.friends) f.think(DT);
     for (const w of WHO) this.walk(this.people[w]);
-    if (this.duel) this.recover();
+    if (this.duel) { this.recover(); this.watch(); }
     this.carry();
     this.world.step();
     this.listen();
     this.bump();
     this.tick++;
+    this.remembered();
     // 刻みと刻みのあいだに届いた操作の分も、ここで一緒に渡す
     return this.events.splice(0);
   }
@@ -533,7 +601,7 @@ export class World {
       const p = this.people[w];
       people[w] = {
         id: w, at: p.at, yaw: p.grip ? yawOf(times(heading(this.people[p.grip.who].input.yaw), p.grip.rot)) : p.input.yaw, pitch: p.input.pitch, scale: p.scale, speed: p.speed, grounded: p.grounded, crouch: p.input.crouch,
-        aim: p.input.aim, pose: p.input.pose, mood: p.mood, heldBy: p.grip?.who ?? null, fov: p.input.fov, eye: this.eyeOf(p), hand: this.handOf(p),
+        aim: p.input.aim, pose: p.input.pose, mood: p.mood, heldBy: p.grip?.who ?? null, fov: p.input.fov, back: Math.max(0, p.back), eye: this.eyeOf(p), hand: this.handOf(p),
         parts: p.limbs && p.limbs.map((b) => ({ at: vecOf(b.translation()), rot: quatOf(b.rotation()) })),
       };
     }

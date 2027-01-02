@@ -32,7 +32,7 @@ export class Friend {
   private mark: Vec | null = null;
   private flee = 0;
 
-  constructor(private readonly id: Who, private readonly world: World) {
+  constructor(readonly id: Who, private readonly world: World) {
     this.yaw = world.place.people[id].yaw;
     this.plan = { do: 'rest', left: 1 + WHO.indexOf(id) * 1.3 };
     this.way = this.nearest();

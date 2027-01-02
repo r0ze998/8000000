@@ -20,7 +20,8 @@ export interface Input {
 
 export type Command =
   | ({ t: 'input'; who: Who } & Input)
-  | { t: 'shoot'; who: Who; aspect: number }
+  /** seen は、切った人の画面に映っていた刻み。離れて遊ぶとき、見えたとおりに撮れるようにする */
+  | { t: 'shoot'; who: Who; aspect: number; seen?: number }
   /** いちばん新しい自分の写真を破り、写ったものを元に戻す */
   | { t: 'rip'; who: Who }
   /** 手に持っているものを、離すか投げる */
@@ -53,6 +54,8 @@ export interface PersonView {
   parts: { at: Vec; rot: Quat }[] | null;
   eye: Vec; hand: Vec;
   fov: number;
+  /** 元の大きさに戻るまで（秒） */
+  back: number;
 }
 export interface PropView { id: string; kind: PropKind; at: Vec; rot: Quat; scale: number; heldBy: Who | null }
 export interface View { tick: number; people: Record<Who, PersonView>; props: PropView[] }

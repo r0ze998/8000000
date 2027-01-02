@@ -2,7 +2,7 @@
 // 録画のときは OfflineAudioContext を渡して、同じ音を後から書き出す
 
 export class Sound {
-  private readonly out: AudioNode;
+  private readonly out: GainNode;
   private readonly noise: AudioBuffer;
 
   constructor(private readonly ctx: BaseAudioContext) {
@@ -17,6 +17,8 @@ export class Sound {
     let s = 1;
     for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = (s / 2147483647) * 2 - 1; }
   }
+
+  set volume(v: number) { this.out.gain.value = 0.94 * v; }
 
   private env(at: number, peak: number, attack: number, fall: number) {
     const g = this.ctx.createGain();
@@ -79,6 +81,13 @@ export class Sound {
   /** 残りわずか。1秒に1回 */
   tickTock(last: boolean, at = this.ctx.currentTime) { this.tone(at, 0.16, 0.002, 0.06, 'sine', last ? 1500 : 1000, last ? 1500 : 1000); }
   finish(at = this.ctx.currentTime) { [392, 523, 659, 784, 659, 1047].forEach((f, i) => this.tone(at + i * 0.13, 0.25, 0.005, i === 5 ? 0.9 : 0.2, 'triangle', f, f)); }
+  /** 狙いが合った */
+  lock(at = this.ctx.currentTime) { this.tone(at, 0.12, 0.002, 0.05, 'sine', 1560, 1560); this.tone(at + 0.055, 0.12, 0.002, 0.07, 'sine', 2080, 2080); }
+  /** ボタン */
+  press(at = this.ctx.currentTime) { this.tone(at, 0.2, 0.002, 0.07, 'triangle', 520, 780); this.hiss(at, 0.08, 0.001, 0.02, 'bandpass', 2600, 1); }
+  hover(at = this.ctx.currentTime) { this.tone(at, 0.05, 0.002, 0.03, 'sine', 900, 980); }
+  /** 撮られた */
+  caught(at = this.ctx.currentTime) { [660, 554, 440, 330].forEach((f, i) => this.tone(at + 0.1 + i * 0.075, 0.2, 0.004, 0.12, 'triangle', f, f * 0.94)); }
   whoosh(at = this.ctx.currentTime) { this.hiss(at, 0.22, 0.05, 0.16, 'bandpass', 700, 1, 1900); }
   step(scale: number, i: number, at = this.ctx.currentTime) { this.hiss(at, 0.055 * Math.min(2.4, scale ** 0.4), 0.004, 0.06, 'bandpass', (i % 2 ? 620 : 540) / Math.max(0.2, scale) ** 0.4, 0.9); }
   /** 外の風。ずっと小さく鳴らす */

@@ -66,7 +66,7 @@ export class Duel {
   readonly score = Object.fromEntries(WHO.map((w) => [w, 0])) as Record<Who, number>;
   /** 撮られて小人になった回数 */
   readonly lost = Object.fromEntries(WHO.map((w) => [w, 0])) as Record<Who, number>;
-  constructor(public left: number) {}
+  constructor(public left: number, from?: { score: Record<Who, number>; lost: Record<Who, number> }) { if (from) for (const w of WHO) { this.score[w] = Number(from.score?.[w]) || 0; this.lost[w] = Number(from.lost?.[w]) || 0; } }
 
   /** この写真で小人にした人たち */
   judge(photo: Photo): Who[] {

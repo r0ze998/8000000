@@ -15,7 +15,7 @@ export const HULLS = Object.fromEntries(Object.entries(hulls).map(([k, v]) => [k
 
 export type Who = 'ki' | 'aka' | 'midori' | 'ao';
 export const PEOPLE: Record<Who, { name: string; color: string }> = {
-  ki: { name: 'あなた', color: '#f2c230' }, aka: { name: 'アカネ', color: '#e2453c' }, midori: { name: 'ミドリ', color: '#3fb56f' }, ao: { name: 'アオイ', color: '#3f74e0' },
+  ki: { name: 'キイロ', color: '#f2c230' }, aka: { name: 'アカネ', color: '#e2453c' }, midori: { name: 'ミドリ', color: '#3fb56f' }, ao: { name: 'アオイ', color: '#3f74e0' },
 };
 export const WHO = Object.keys(PEOPLE) as Who[];
 

@@ -1,10 +1,11 @@
 // キーとマウスを、1刻みぶんの Input にする
 
+import { prefs } from './prefs';
 import { HANDS, clamp, type Input, type Pose } from '../engine';
 
 const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'KeyC']);
 export const WIDE = (64 * Math.PI) / 180;
-export type Act = 'shoot' | 'rip' | 'put' | 'throw' | 'call' | 'again' | 'pose';
+export type Act = 'shoot' | 'rip' | 'put' | 'throw' | 'call' | 'again' | 'pose' | 'mic';
 
 export class Controls {
   yaw = 0; pitch = 0; fov = WIDE; zoom = HANDS.base; pose: Exclude<Pose, 'none'> | 'none' = 'palm';
@@ -20,8 +21,8 @@ export class Controls {
     on('mousemove', (e) => {
       if (!this.locked) return;
       // 画角が狭いほど、ゆっくり振る
-      const k = 0.0021 * Math.tan(this.fov / 2) / Math.tan(WIDE / 2);
-      this.yaw -= e.movementX * k; this.pitch = clamp(this.pitch - e.movementY * k, -1.5, 1.5);
+      const k = 0.0021 * prefs.look * Math.tan(this.fov / 2) / Math.tan(WIDE / 2);
+      this.yaw -= e.movementX * k; this.pitch = clamp(this.pitch - e.movementY * k * (prefs.flip ? -1 : 1), -1.5, 1.5);
     });
     on('mousedown', (e) => {
       if (!this.locked) return;
@@ -41,7 +42,7 @@ export class Controls {
       if (e.code === 'KeyX') act('rip');
       if (e.code === 'KeyE') act('put');
       if (e.code === 'KeyT') act('call');
-      if (e.code === 'KeyR') act('again');
+      if (e.code === 'KeyM') act('mic');
     });
     on('keyup', (e) => this.down.delete(e.code));
   }

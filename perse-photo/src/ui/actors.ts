@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { BODY, HANDS, HULLS, PARTS, PROPS, WHO, flip, heading, sub, turn, type PersonView, type PropKind, type Quat, type Vec, type View, type Who } from '../engine';
+import { BODY, HANDS, HULLS, PARTS, PROPS, WHO, flip, heading, sub, turn, type PersonView, type PropKind, type Quat, type Vec, type View, type Who, PEOPLE } from '../engine';
+import { my } from './me';
 import { blend, type Stage } from './stage';
 
 const V = (v: Vec) => new THREE.Vector3(v.x, v.y, v.z);
 const Q = (q: Quat) => new THREE.Quaternion(q.x, q.y, q.z, q.w);
-const ME: Who = 'ki';
 const bone = (name: string) => `Bip01_${name}`.replaceAll(' ', '_');
 const LIMBS = ['Pelvis', 'Spine1', 'Head', 'L UpperArm', 'L Forearm', 'R UpperArm', 'R Forearm', 'L Thigh', 'L Calf', 'R Thigh', 'R Calf'];
 const SIZE = Object.fromEntries(Object.entries(HULLS).map(([k, ps]) => {
@@ -63,7 +63,7 @@ class Body {
     this.camera = camera.clone();
     this.camera.visible = false;
     this.root.add(this.camera);
-    if (id === ME) this.show(false);
+    if (id === my.who) this.show(false);
   }
 
   /** 自分の体は、ふだんは影だけを見せる */
@@ -117,7 +117,7 @@ class Body {
       this.root.updateMatrixWorld(true);
     }
     this.aim += ((b.aim && !b.parts ? 1 : 0) - this.aim) * Math.min(1, dt * 9);
-    this.camera.visible = this.aim > 0.3 && this.id !== ME;
+    this.camera.visible = this.aim > 0.3 && this.id !== my.who;
     if (this.aim > 0.05) this.hold(b);
   }
 
@@ -203,6 +203,21 @@ class Hand {
     this.root.add(this.model);
     this.root.matrixAutoUpdate = false;
     model.traverse((o) => { if (o instanceof THREE.Bone) { this.bones.set(o.name, o); this.rest.set(o.name, o.quaternion.clone()); } });
+  }
+
+  /** 黄色い毛の所だけを、席の色に染める。肉球はそのまま */
+  tint(color: string) {
+    const from = new THREE.Color(PEOPLE.ki.color), to = new THREE.Color(color), k = [to.r / from.r, to.g / from.g, to.b / Math.max(0.03, from.b)];
+    this.model.traverse((o) => {
+      const c = o instanceof THREE.Mesh ? (o.geometry as THREE.BufferGeometry).getAttribute('color') : null;
+      if (!c) return;
+      const was = (o.userData.fur ??= Float32Array.from({ length: c.count * 3 }, (_, i) => c.getComponent(Math.floor(i / 3), i % 3))) as Float32Array;
+      for (let i = 0; i < c.count; i++) {
+        const r = was[i * 3]!, g = was[i * 3 + 1]!, b = was[i * 3 + 2]!, fur = THREE.MathUtils.smoothstep(Math.min(g, r) - b, 0.05, 0.25);
+        c.setXYZ(i, r * (1 + (k[0]! - 1) * fur), g * (1 + (k[1]! - 1) * fur), b * (1 + (k[2]! - 1) * fur));
+      }
+      c.needsUpdate = true;
+    });
   }
 
   private bend(name: string, x: number, y: number, z: number) {
@@ -351,29 +366,32 @@ export class Actors {
     this.stage.actors.add(this.hand.root, this.dust.root, this.stars.root);
   }
 
+  /** 自分の席が変わった。自分の体は影だけにし、手の色を合わせる */
+  seat() { for (const [w, b] of this.bodies) b.show(w !== my.who); this.hand.tint(PEOPLE[my.who].color); }
+
   /** who の目から見た景色にして、f のあいだに写す。自分も写る */
   seenBy(who: Who, f: () => void) {
-    this.bodies.get(ME)!.show(true); this.bodies.get(who)!.hideCamera(); this.hand.root.visible = false;
+    this.bodies.get(my.who)!.show(true); this.bodies.get(who)!.hideCamera(); this.hand.root.visible = false;
     f();
-    this.bodies.get(ME)!.show(false);
+    this.bodies.get(my.who)!.show(false);
   }
 
   /** a から b へ、t の割合だけ進んだところを見せる。eye と face は、いまのカメラ */
   update(a: View, b: View, t: number, dt: number, eye: THREE.Vector3, face: THREE.Quaternion, yaw: number) {
     this.time += dt;
-    const { stage } = this, me = b.people[ME];
+    const { stage } = this, me = b.people[my.who];
     stage.beginBalls();
     // 手は、いまのカメラについてくる。手の上のものも一緒に
     const look = Q(flip(heading(me.yaw))).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -me.pitch));
     const hand = V(sub(me.hand, me.eye)).applyQuaternion(look).applyQuaternion(face).add(eye);
     const held = (at: Vec) => V(turn(flip(heading(me.yaw)), sub(at, me.hand))).applyQuaternion(Q(heading(yaw))).add(hand);
-    this.hand.update(hand, face, me.scale, me.pose, me.aim, [...b.props, ...Object.values(b.people)].some((x) => x.heldBy === ME), dt, this.time);
+    this.hand.update(hand, face, me.scale, me.pose, me.aim, [...b.props, ...Object.values(b.people)].some((x) => x.heldBy === my.who), dt, this.time);
 
     for (const p of b.props) {
       let o = this.props.get(p.id);
       if (!o) { o = this.models.get(p.kind)!.clone(); this.props.set(p.id, o); stage.actors.add(o); }
       const q = a.props.find((x) => x.id === p.id) ?? p, same = Math.abs(q.scale / p.scale - 1) < 0.01;
-      if (p.heldBy === ME) { o.position.copy(held(p.at)); o.quaternion.copy(Q(heading(yaw - me.yaw)).multiply(Q(p.rot))); } else if (same) { o.position.copy(V(q.at).lerp(V(p.at), t)); o.quaternion.copy(Q(q.rot).slerp(Q(p.rot), t)); } else { o.position.copy(V(p.at)); o.quaternion.copy(Q(p.rot)); }
+      if (p.heldBy === my.who) { o.position.copy(held(p.at)); o.quaternion.copy(Q(heading(yaw - me.yaw)).multiply(Q(p.rot))); } else if (same) { o.position.copy(V(q.at).lerp(V(p.at), t)); o.quaternion.copy(Q(q.rot).slerp(Q(p.rot), t)); } else { o.position.copy(V(p.at)); o.quaternion.copy(Q(p.rot)); }
       o.scale.setScalar(p.scale);
       const { mid, r, low } = SIZE[p.kind], m = mid.clone().multiplyScalar(p.scale).applyQuaternion(o.quaternion).add(o.position);
       // 玉は下へ寄せて、地面に触れるあたりを暗くする
@@ -382,9 +400,9 @@ export class Actors {
     }
     for (const w of WHO) {
       const p = b.people[w], q = a.people[w], same = Math.abs(q.scale / p.scale - 1) < 0.01;
-      const at = p.heldBy === ME ? held(p.at) : same ? V(q.at).lerp(V(p.at), t) : V(p.at);
+      const at = p.heldBy === my.who ? held(p.at) : same ? V(q.at).lerp(V(p.at), t) : V(p.at);
       const spin = Math.atan2(Math.sin(p.yaw - q.yaw), Math.cos(p.yaw - q.yaw));
-      this.bodies.get(w)!.update(q, p, t, dt, at, w === ME ? yaw : p.heldBy === ME ? p.yaw + yaw - me.yaw : q.yaw + spin * t);
+      this.bodies.get(w)!.update(q, p, t, dt, at, w === my.who ? yaw : p.heldBy === my.who ? p.yaw + yaw - me.yaw : q.yaw + spin * t);
       if (p.parts) for (const i of [0, 1, 2, 8, 10]) { const c = p.parts[i]!.at; stage.ball(c.x, c.y, c.z, (PARTS[i]!.r + 0.03) * p.scale); } else {
         stage.ball(at.x, at.y + 0.1 * p.scale, at.z, 0.16 * p.scale);
         stage.ball(at.x, at.y + BODY.height * 0.45 * p.scale, at.z, 0.26 * p.scale);

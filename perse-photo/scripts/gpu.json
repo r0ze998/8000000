@@ -16,7 +16,7 @@
    "name": "duel",
    "query": "place=mellifont&play=duel&round=60&duel",
    "every": 2,
-   "seconds": 67,
+   "seconds": 66,
    "w": 1280,
    "h": 720
   }
