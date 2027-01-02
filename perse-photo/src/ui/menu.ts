@@ -67,7 +67,7 @@ export class Menu {
         <button class="plain" data-do="setup">操作と設定</button>
       </nav><small>${this.credit}</small></section>`;
     else if (s === 'door') this.root.innerHTML = `<section class="card door"><header><h2>友達と撮り合う</h2><button class="plain" data-do="title">もどる</button></header>${say}
-      <form><label class="name">名前<input name="name" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8文字まで" value="${esc(prefs.name)}"></label>
+      <form><label class="name">名前<input name="name" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8文字まで" value="${esc(prefs.name)}"></label><div class="sets">${check('talk', '声で話す（部屋に入るとマイクが入る）', prefs.talk)}</div>
       <div class="ways"><div><h3>部屋を作る</h3><p>番号が出るので、友達に伝える。</p><button type="button" class="red" data-do="host">部屋を作る</button></div>
       <div><h3>部屋に入る</h3><input name="code" maxlength="4" autocomplete="off" spellcheck="false" aria-label="部屋番号" placeholder="番号"><button class="red" type="submit" data-do="join">入る</button></div></div></form>
       <p class="fine">つないだ相手には、あなたのIPアドレスが伝わります。番号は、知っている人にだけ教えてください。</p></section>`;

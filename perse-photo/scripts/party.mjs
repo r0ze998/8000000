@@ -28,7 +28,8 @@ const enter = async (p, n) => { if (!await p.$('[name=code]')) await p.click('[d
 await enter(one, '<b>そら</b>'); await enter(two, 'うみ');
 await host.waitForFunction(() => document.querySelectorAll('.seats .here').length === 3); ok('3人そろう', true);
 if (part === 'play') {
-for (const p of [host, one]) { await p.click('[data-do=mic]'); await p.waitForSelector('.micro[aria-pressed=true]'); }
+await two.click('[data-do=mic]'); // 3人目は切っておく
+for (const p of [host, one]) await p.waitForSelector('.micro[aria-pressed=true]');
 await two.waitForFunction(() => window.voice()?.level.ki > 0.05 && window.voice().level.aka > 0.05, null, { timeout: 15000 }).then(() => ok('3人目に、2人の声が届く', true), () => ok('3人目に、2人の声が届く', false));
 await snap(one, '4-lobby');
 }

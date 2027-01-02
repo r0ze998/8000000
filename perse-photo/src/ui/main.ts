@@ -51,7 +51,9 @@ async function main() {
   const seats = () => { if (!party) return; for (const s of party.seats) my.names[s.who] = s.name; voice?.sync(); if (menu.now === 'lobby') lobby(); };
   const lobby = (note = '') => menu.lobby(party!.code, party!.seats, party!.me, party!.hosting, note);
   const mic = async () => { const ok = await voice!.toggle(); if (party && ok && !party.hosting) { party.seat(party.me).mic = voice!.on; seats(); } return ok; };
-  const settle = (p: Party) => {
+  /** マイクの許しは、部屋に入る前に取る。claude.ai では、はじめて許すとページが読み直されるため */
+  const ask = async () => { if (!prefs.talk) return false; try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); return true; } catch { return false; } };
+  const settle = (p: Party, talk: boolean) => {
     party = p; menu.party = true; voice = new Voice(wake(), p); tune();
     p.onSeats = seats;
     p.onEnd = (why) => { if (why === 'gone') void home('部屋が閉じたか、回線が切れた'); else if (menu.now === 'lobby') lobby('番号を案内する所との回線が切れた。いまいる人とは遊べるが、新しくは入れない'); };
@@ -65,13 +67,14 @@ async function main() {
       if (!game.controls.locked) setTimeout(() => { if (!game.controls.locked && !idle) menu.show('pause'); }, 400); // ブラウザは、自分で押さないと視点を渡してくれないことがある
     };
     game.speaks = (w) => p.seat(w).mic; game.human = (w) => p.seat(w).human; game.mic = () => void mic();
-    seats(); lobby();
+    seats(); lobby(prefs.talk && !talk ? 'マイクを使えないので、声なしで入った' : '');
+    if (talk) void mic();
   };
 
   const menu = new Menu(root, {
     play: (k) => void solo(k),
-    host: async (n) => { wake(); try { settle(await Host.open(await signal(), n || 'キイロ')); } catch (e) { menu.show('door', wrong(e)); } },
-    join: async (code, n) => { wake(); try { settle(await Guested.enter(await signal(), code, n, place)); } catch (e) { menu.show('door', wrong(e)); } },
+    host: async (n) => { wake(); const talk = await ask(); try { settle(await Host.open(await signal(), n || 'キイロ'), talk); } catch (e) { menu.show('door', wrong(e)); } },
+    join: async (code, n) => { wake(); const talk = await ask(); try { settle(await Guested.enter(await signal(), code, n, place), talk); } catch (e) { menu.show('door', wrong(e)); } },
     start: () => { if (party instanceof Host) void party.start(place, SECONDS); },
     leave: () => void home(), quit: () => void home(), mic, resume: () => { wake(); enter(); }, tuned: tune,
     touch: (k) => { if (k === 'press') { wake(); game.sound![k](); } else game.sound?.[k](); },
