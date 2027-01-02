@@ -6,7 +6,7 @@ import { NAME, THING, away, hope, pairsWritten, talk } from '../src/core/nen/han
 import { PAIRS, THINGS, WHO } from '../src/core/nen/hito';
 import { load, mend, save, wipe } from '../src/core/nen/hozon';
 import { BOOK as b, LEN } from '../src/core/nen/koyomi';
-import { act, bar, begin, built, covers, effort, evening, here, key, live, now, pass, place, sweep, total, undo, type Ask, type Toshi } from '../src/core/toshi';
+import { act, bar, begin, built, covers, effort, evening, here, key, live, now, pass, place, shelf, sweep, total, undo, type Ask, type Toshi } from '../src/core/toshi';
 
 const box = new Map<string, string>(); (globalThis as unknown as { jinjaShelf: unknown }).jinjaShelf = { get: (k: string) => box.get(k) ?? null, set: (k: string, v: string) => void box.set(k, v), drop: (k: string) => void box.delete(k) };
 beforeEach(() => box.clear());
@@ -26,6 +26,12 @@ describe('規則', () => {
   it('横に長い物は、はみ出さず重ならない', () => { const s: Toshi = { ...begin(b), zai: 10, day: 6 }; for (const o of moves(b, s)) if (o.t === 'put') { const c = covers(b, { kind: o.kind, at: o.at }); expect(new Set(c.map((i) => Math.floor(i / 9))).size).toBe(1); } });
   it('取り下げは、打つ前に戻る', () => { const s = begin(b), o = moves(b, s)[0]!; expect(undo(b, act(b, s, o))).toEqual(s); });
   it('三段まで結ぶと人手が一つ来て、そのあとの頼みは数えない', () => { const s = play(b, 'near', 2); expect(Object.values(s.bond).every((v) => v <= 3)).toBe(true); const a: Ask = { a: 'haru', b: 'gen', kind: 'meet' }; expect(live(b, { ...s, bond: { [key('haru', 'gen')]: 3 } }, a)).toBe(false); });
+});
+const later = seasons.filter((k) => k > 0);
+describe('季節の始め直し', () => {
+  it.each(later)('季節%i：どの進め方で来ても、土地・材・人手・棚は同じ所から始まる', (k) => { const a = play(b, 'idle', 1, undefined, undefined, undefined, k * LEN), c = play(b, 'random', 2, undefined, undefined, undefined, k * LEN), pick = (s: Toshi) => ({ area: s.area, here: here(s), zai: s.zai, te: s.te, ops: s.ops }); expect(pick(c)).toEqual(pick(a)); expect(here(a).puts).toEqual([]); expect(a.zai).toBe(b.start); expect(a.te).toBe(0); expect(shelf(b, a)).toEqual(Object.keys(b.things).filter((q) => b.days[k * LEN]!.fresh.includes(q))); });
+  it.each(later)('季節%i：前の土地と、結んだ縁は消えない', (k) => { const was = play(b, 'single', 2, undefined, undefined, undefined, k * LEN), now2 = play(b, 'random', 2, undefined, undefined, was, k * LEN + 4); for (let i = 0; i < k; i++) expect(now2.areas[i]!.puts.map((p) => [p.kind, p.at])).toEqual(was.areas[i]!.puts.map((p) => [p.kind, p.at])); for (const [q, v] of Object.entries(was.bond)) expect(now2.bond[q]).toBeGreaterThanOrEqual(v); });
+  it.runIf(later.length)('春だけの頃の記録（土地が三つ、材と人手を持ち越し）も、夏の初日から続けられる', () => { const s = play(b, 'single', 2, undefined, undefined, undefined, LEN), old = { ...s, area: 0, zai: 3, te: 4, marks: [], areas: [s.areas[0], ...[1, 2].map(() => ({ puts: [], worn: Array(N).fill(0), leaves: [] }))] }; expect(mend(b, old)).toEqual(s); });
 });
 describe('行き詰まらない', () => {
   it.each(seasons)('季節%i：どんな下手な進め方でも、二晩待てばまた打てて、三つの口から通れる', (k) => { for (let seed = 1; seed <= 4; seed++) { let bad = 0, s = play(b, 'random', seed, undefined, undefined, undefined, k * LEN); play(b, 'random', seed, undefined, (q) => { const l = place(b, q.area); expect(evening(b, q).traces.every((t) => t.spots.length > 0), `日${q.day}`).toBe(true); void l; bad = moves(b, { ...q, ops: [] }).length ? 0 : bad + 1; expect(bad).toBeLessThanOrEqual(2); }, s, (k + 1) * LEN); } });

@@ -70,6 +70,10 @@
 
 **七日分で事実と違う所**：下げ振りで柱を見るのは実際の道具だが、四本だけを立てて一日で屋根まで乗るのは作り話。本来は地鎮祭や上棟祭がある（上の表）が、作法を描かないので出していない。
 
+**一年で作った数字**（`src/core/nen/hito.ts` `toshi.ts` `scripts/koyomi.ts`）：始めの材と置き場の上限10、借り物の材2、据える物の材3〜10、普請は三日・毎朝6〜10、稼ぎ（毎晩1、話せた組ごとに1、見立ての当たりごとに1）、人手は三段を結ぶごとに1・上限3、掃く数6（雪の朝は倍）、点（話せた2、そっとできた2、三段の結び4）、一組に会える夜は四回、灯りの届く広さ1.5〜3升、足を止める長さ3〜10分、火の届く広さ2升。来る刻と口は、何もしないと会えない組を機械に探させて決めた。
+
+**一年で事実と違う所**：拝殿や舞台の細かな建て方の順は、使える資料が見つからなかった。棟を水平に上げる、床板を寄せて張る、という場面は**作り話**。本来ある地鎮祭や上棟祭は、作法を描かないので出していない。「暑い日は日陰でしか足を止めない」「火から二升離れると止まらない」も、読みやすさのための単純化。大きな日（月の夕べ、年の夜など）は架空の集まりで、実在の行事を写していない。京の能舞台には、音のために床下へ甕を埋めた例があるという（論文の要約だけを読んだ）が、作中では触れていない。
+
 人の歩く時間も縮尺も、実物とは合わせていない。「高齢の人は石段を必ず避ける」も、読みやすさのための単純化。
 
 ## 3. まだ分からないこと
@@ -87,6 +91,8 @@
 | 道探し | recast-navigation（MIT）、navcat（MIT）、ngraph.path（MIT）、three-pathfinding（MIT）、easystarjs（MIT） | **自作**。人ごと・升ごとの重みと、毎日変わる草が要る。recast は重みが区域の種類ごと、three-pathfinding は重みを持てない、easystarjs は人ごとに差し替えが要る |
 | 踏み跡の道 | [lnout/desire-lines](https://github.com/lnout/desire-lines)（CC0）、[AbelVM/desire-paths](https://github.com/AbelVM/desire-paths)（MIT） | **自作**。人ごとの重み表と、踏むほど軽くなる考え方を lnout から借りた。コードは写していない |
 | 見えるか | [rot.js](https://github.com/ondras/rot.js)（BSD-3-Clause）、[symmetric-shadowcasting](https://www.albertford.com/shadowcasting/)（CC0） | **自作**。一人から社へ線を一本引けば足り、生け垣は山を隠さない、という高さの違いも要る |
+| 雨と雪 | [procedural-weather](https://github.com/ck42bb/procedural-weather)（MITと表示）、AllWeatherJS（MITと表示）。どちらも要約だけ読んだ | **自作**。板の上にだけ降ればよく、点と線の粒で足りる |
+| Steamの包み | [steam-electron-build](https://github.com/alexanderthurn/steam-electron-build)（MIT）、[steamworks.js](https://github.com/ceifa/steamworks.js/)（MIT、最後の更新は2024年8月）、[steamworks-ffi-node](https://github.com/ArtyProf/steamworks-ffi-node)（MIT、2026年も更新） | 包みは Electron で自作（`steam/`）。つなぐ部品は、組み込みの簡単な steamworks.js で試した。売る時は、更新の続いている steamworks-ffi-node と比べ直す |
 | 物を置く | three.js の [voxelpainter](https://github.com/mrdoob/three.js/blob/r187/examples/webgl_interactive_voxelpainter.html) と DragControls（MIT）、[threejs-sims-house-builder](https://github.com/ch-bas/threejs-sims-house-builder)（MIT） | **自作**。地面に光線を当てて升に丸め、置けないわけを言葉で出す |
 
 [mattsears18/desire-paths](https://github.com/mattsears18/desire-paths)（TypeScript と three.js）は狙いが近いが、許諾の表示が見つからないので、コードは読まず写さない。GitHub の検索はこの作業場から広く使えないため、一般の検索で探した。総ざらいではない。
