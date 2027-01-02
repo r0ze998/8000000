@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mean, span } from '../src/core/belief';
 import { PLANS, evening, playDay } from '../src/core/bot';
-import { DAYS, LAST, dayOf } from '../src/core/days';
+import { DAYS, SUMMER, dayOf } from '../src/core/days';
 import { LOOKS, TRICKS, landing, look, suspect } from '../src/core/fish';
 import { FINE, TANK, cost, fetch, grade, open } from '../src/core/hamo';
 import { minds } from '../src/core/rivals';
@@ -33,7 +33,7 @@ describe('ハモ', () => {
 });
 describe('十四日の進み', () => {
   it('刻は使った分だけ減り、無くなれば何も見られない', () => { let w = toLook(begin(3)); expect(visitRival(w, 'old')).toBe(w); for (const f of w.fish) for (const l of LOOKS) w = inspect(w, f.id, l); expect(w.time).toBe(0); expect(w.fish.flatMap((f) => Object.keys(f.seen)).length).toBe(DAYS[0]!.time); });
-  it('買わない十四日は、借りを抱えても終わりまで行く', () => { let w = begin(9); for (let d = 0; d < LAST; d++) { w = through(w, false); expect(['why', 'shop']).toContain(w.phase); w = night(w); } expect(w.phase).toBe('end'); expect(w.owed).toBeGreaterThan(0); expect(w.cash).toBeGreaterThan(0); });
+  it('買わない十四日は、借りを抱えても終わりまで行く', () => { let w = begin(9); for (let d = 0; d < SUMMER; d++) { w = through(w, false); expect(['why', 'shop']).toContain(w.phase); w = night(w); } expect(w.phase).toBe('end'); expect(w.owed).toBeGreaterThan(0); expect(w.cash).toBeGreaterThan(0); });
   it('手元が尽きると老舗が立て替える。借りがある間、老舗が選んだ一本には手を上げられない。返せば解ける', () => {
     let w = through({ ...begin(4), cash: 5000, day: 7 }, false); w = toShop(w); expect(w.cash).toBe(MERCY); expect(w.owed).toBeGreaterThan(300000); w = tomorrow(w); const c = claimed(w); expect(c).toBeGreaterThanOrEqual(0); expect(canPay(w, 100, w.fish[c]!)).toBe(false); w = through(w, true); expect(w.taken[c]!.who).not.toBe('me');
     let g: Week = { ...begin(4), phase: 'shop', owed: 150000, cash: 900000 }; g = repay(repay(g)); expect(g.owed).toBe(0); expect(g.cash).toBe(750000); expect(claimed(g)).toBe(-1); });
@@ -51,7 +51,7 @@ describe('十四日の進み', () => {
   it('七日だけだった版の保存は、八日目か、その日の朝から続く。壊れた保存は捨てる', () => {
     const one = { v: 1, seed: 5, day: 7, phase: 'end', cash: 1234500, trust: newTrust(), tricks: ['ice'], said: [], shadow: 1, fish: [], past: [{ day: 7, yen: 10, bought: true, trust: newTrust(), account: { main: 'blind' } }] }, a = revive(one)!; expect(a.day).toBe(8); expect(a.phase).toBe('order'); expect(a.cash).toBe(1234500); expect(a.tricks).toEqual(['ice']); expect(a.fish.length).toBe(dayOf(8).fish); expect(revive({ ...one, day: 4, phase: 'bid' })!.day).toBe(4); expect(revive({ ...one, day: 4, phase: 'why' })!.day).toBe(5);
     const b = (v: string): Box => ({ getItem: () => v, setItem: () => { throw new Error('満杯'); }, removeItem: () => {} }); expect(load(b('{oops'))).toBeNull(); expect(load(b('{"v":99}'))).toBeNull(); expect(load(null)).toBeNull(); expect(store(b(''), begin(1))).toBe(false); expect(revive(begin(1))?.day).toBe(1); expect(SAVE).toContain('uoichiba'); });
-  it('二十一日あった版の保存も捨てない。途中の日はその朝から、十五日目より先は夏の結びへ', () => { const two = { ...begin(5), v: 2, day: 10, phase: 'bid', ups: ['cold'], owed: 300000, tank: 2, visit: null }; const a = revive(two)!; expect([a.v, a.day, a.phase, a.owed, a.tank]).toEqual([3, 10, 'order', 300000, 2]); expect(a.ups).toEqual(['cold']); const z = revive({ ...two, day: 17 })!; expect(z.phase).toBe('end'); expect(z.owed).toBe(300000); expect(revive({ ...two, day: 14, phase: 'why' })!.phase).toBe('end'); });
+  it('二十一日あった版の保存も捨てない。途中の日はその朝から、十五日目より先は夏の結びへ', () => { const two = { ...begin(5), v: 2, day: 10, phase: 'bid', ups: ['cold'], owed: 300000, tank: 2, visit: null }; const a = revive(two)!; expect([a.v, a.day, a.phase, a.owed, a.tank]).toEqual([4, 10, 'order', 300000, 2]); expect(a.ups).toEqual(['cold']); const z = revive({ ...two, day: 17 })!; expect(z.phase).toBe('end'); expect(z.owed).toBe(300000); expect(revive({ ...two, day: 14, phase: 'why' })!.phase).toBe('end'); });
   it('休みの日は競りも売りもなく、三軒まで回れる。場所代もかからない', () => { const w = from(3, 9, {}); expect(w.fish.length).toBe(0); expect(toLook(w)).toBe(w); let g = toRest(w); expect(g.phase).toBe('shop'); expect(g.cash).toBe(w.cash); for (const s of ['sushi', 'kappo', 'shokudo', 'shidashi'] as const) g = call_on(g, s); expect(g.visit.length).toBe(3); expect(tomorrow(g).day).toBe(10); });
   it('三本うまく切れたら任せられる。まとめて売ると、一つずつ高い店へ売ったのと同じになる', () => { let w = through(from(4, 11, { cash: 5000000 }), true); expect(canLeave(w)).toBe(false); w = { ...w, neat: DEFT }; w = leave(w); expect(w.phase).toBe('open'); expect(w.haul[0]!.off.length).toBe(3); w = toSell(w); const a = sellAll(w); expect(loose(a).length).toBe(0); let b = w; while (b.phase === 'sell' && loose(b).length) { let best = -1, no = 0, to: 'sushi' | 'kappo' | 'shokudo' | 'shidashi' = 'sushi'; for (const x of loose(b)) for (const s of ['sushi', 'kappo', 'shokudo', 'shidashi'] as const) if (quote(b, x, s) > best) { best = quote(b, x, s); no = x.no; to = s; } b = sell(b, no, to); } expect(a.cash).toBe(b.cash); });
   it('損の見込みは、値が上がるほど増える', () => { const w = toLook(from(8, 4, {})), f = w.fish[0]!; let was = -1; for (const y of [1000, 2000, 3000, 4000, 6000, 9000]) { const p = perilOf(w, f, y); expect(p).toBeGreaterThanOrEqual(was - 0.03); was = p; } expect(perilOf(w, f, 500)).toBeLessThan(0.05); expect(perilOf(w, f, 12000)).toBeGreaterThan(0.95); });
