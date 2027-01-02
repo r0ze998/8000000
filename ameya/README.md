@@ -21,14 +21,14 @@ sh scripts/both.sh old      # 七日間だけだった頃の保存を開き、�
 sh scripts/both.sh shut     # 店じまいから、柄帳を持ってやり直す
 sh scripts/both.sh resume   # どの場面で閉じても続く。控えの書き出しと読み込み
 ```
-横1280×720と縦390×844を同時に通し、撮った画を `shots/` に並べる。控えは `npx vite-node scripts/hikae.ts 8 > shots/day8.json` のように作る。ふつうの画質で見るときは `scripts/fine.mjs`・`fine4.mjs`（手の仕事）（通しは軽い画質なので、質感はこちらで見る）。重さは `scripts/weigh.mjs`、札に隠れて触れない棒が無いかは `scripts/reach.mjs`。
+横1280×720と縦390×844を同時に通し、撮った画を `shots/` に並べる。控えは `npx vite-node scripts/hikae.ts 8 > shots/day8.json` のように作る。ふつうの画質で見るときは `scripts/fine.mjs`・`fine4.mjs`（手の仕事）・`fine5.mjs`（店先）・`fine6.mjs`（客を一人ずつ立たせる）・`folk.html`（客だけを近くで見る）（通しは軽い画質なので、質感はこちらで見る）。重さは `scripts/weigh.mjs`、札に隠れて触れない棒が無いかは `scripts/reach.mjs`。
 `?seed=5` で同じひと月、`?low` で軽い描画。
 
 ## 作り
 - `src/core/` 規則。画面に触れない
   - `calendar` 二十八日の暦（空・財布・鍋・客・山場）　`kumi` 棒と断面、中に入れた芯、冷め方　`pull` つかんで引いた分を伸びへ　`tehon` 手本・部品・写し・おまかせ
   - `taste` 柄の顔つきと客の好み　`words` 客の言葉、七人の話、注文　`shop` 店の規則と週ごとの払い　`save` 保存の形と、前の版からの読み替え　`bot` 自動の店主
-- `src/view/` `world` 舞台の切り替え　`craft` 手の仕事　`candy` 飴の材質と形　`bench` 台とぼかした背　`section` 断面の絵　`jars` 棚の瓶　`room`・`stall` 店と市　`store` 進行と自動の保存　`*Hud.tsx` 画面
+- `src/view/` `world` 舞台の切り替え　`craft` 手の仕事　`candy` 飴の材質と形　`bench` 台とぼかした背　`section` 断面の絵　`jars` 棚の瓶　`room`・`stall` 店と市　`mats` 木・麻などの共用の材　`cast` 客の姿の一覧　`kit/folk` 客の顔と体（まだ姿の無い客は `kit/people` の人形）　`store` 進行と自動の保存　`*Hud.tsx` 画面
 - `src/view/kit/` と `core/{vec,rng}.ts`、`kumi`・`tehon`・`section`・`room` のもとは `../kokoromi/` から写した。元は変えていない
 
 ## オープンソースとの比べ

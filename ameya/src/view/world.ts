@@ -6,9 +6,11 @@ import { callers, patOf, eye, type Caller, type Sale } from '../core/shop';
 import type { Kind } from '../core/taste';
 import { hiOf, type Name } from '../core/words';
 import { Bench } from './bench';
+import { cast, type Who } from './cast';
 import { Craft } from './craft';
 import { Jars } from './jars';
-import { person, type Look, type Person } from './kit/people';
+import { folkHere, folkReady, type Folk } from './kit/folk';
+import { person, type Look } from './kit/people';
 import { sfx } from './kit/sound';
 import { onPhoto } from './mats';
 import { at, type Act, type Stage } from './kit/stage';
@@ -29,13 +31,13 @@ const FACES: Record<Name, Look> = { mitsu: { seed: 21, wear: 'yukata', base: '#f
 const LIGHT: Record<Air | 'fair', [number, number, number, number, number, string]> = { day: [2.6, 1.05, 0.6, 0.95, 0, '#fff0d8'], cloud: [1.9, 0.95, 0.85, 0.85, 0, '#f2f1ec'], rain: [1, 0.65, 0.7, 0.6, 70, '#dbe6f0'], fair: [2.1, 0.8, 0.5, 0.85, 0, '#fff0d8'], night: [0.28, 0.08, 0.42, 0.3, 82, '#9fb0e0'] };
 /** 銅の鍋。触ると飴作りへ */
 const POT = new THREE.Box3(new THREE.Vector3(7, TOP, -1), new THREE.Vector3(12, TOP + 2.2, 3.5));
-export interface Visit { c: Caller; n: number; step: 'in' | 'hi' | 'look' | 'say' | 'out'; t: number; slot: number; sale: Sale | null; help: boolean; p: Person }
+export interface Visit { c: Caller; n: number; step: 'in' | 'hi' | 'look' | 'say' | 'out'; t: number; slot: number; sale: Sale | null; help: boolean; p: Folk }
 export class World implements Act {
-  changed = () => {}; /** 次のこまを頼む */ live = () => {}; private bench: Bench; private lit = '';  readonly shop = new Shop(); craft: Craft | null = null; visit: Visit | null = null; private fairs = new Map<Fair, { far: THREE.Group; near: THREE.Group }>(); private jars = new Jars(); private folk = new Map<string, Person>(); private sun = new THREE.DirectionalLight('#fff6e6', 1.15); private hemi = new THREE.HemisphereLight('#f4f2e6', '#7a6048', 0.95); private lamp = new THREE.PointLight('#ffb864', 0, 40, 1.3); private rain: THREE.LineSegments; private t = 0; private gone: { p: Person; x: number } | null = null; private un: () => void; private view = '';
+  changed = () => {}; /** 次のこまを頼む */ live = () => {}; private bench: Bench; private lit = '';  readonly shop = new Shop(); craft: Craft | null = null; visit: Visit | null = null; private fairs = new Map<Fair, { far: THREE.Group; near: THREE.Group }>(); private jars = new Jars(); private folk = new Map<string, Folk>(); private sun = new THREE.DirectionalLight('#fff6e6', 1.15); private hemi = new THREE.HemisphereLight('#f4f2e6', '#7a6048', 0.95); private lamp = new THREE.PointLight('#ffb864', 0, 40, 1.3); private rain: THREE.LineSegments; private t = 0; private gone: { p: Folk; x: number } | null = null; private un: () => void; private view = '';
   constructor(readonly s: Stage) {
     const S = s.scene; S.fog = new THREE.Fog('#dfe3d4', 60, 260); this.sun.position.set(2, 9, 24); this.lamp.position.set(0, 13, 4); S.add(this.shop.root, this.shop.far, this.sun, this.hemi, this.lamp, this.jars.root);
     /* 映り込みの部屋。頭の上の長い格子窓と、左の障子。切り口が向く奥の低い所は暗くして、柄に白くかぶらないようにする */
-    s.reflect('#3a2c22', [...[-5.4, -1.8, 1.8, 5.4].flatMap((x): [string, number, [number, number, number], number, number][] => [['#fff8ea', 15, [x, 11, 0.9], 3.1, 0.62], ['#fff8ea', 15, [x, 11, 1.9], 3.1, 0.34]]), ['#ffe6c0', 3.2, [-12, 4, 3], 4, 6], ['#ffd9b0', 1.1, [6, 3, 12], 9, 3]], 0.9); onPhoto(() => { s.stir(); this.live(); });
+    s.reflect('#3a2c22', [...[-5.4, -1.8, 1.8, 5.4].flatMap((x): [string, number, [number, number, number], number, number][] => [['#fff8ea', 15, [x, 11, 0.9], 3.1, 0.62], ['#fff8ea', 15, [x, 11, 1.9], 3.1, 0.34]]), ['#ffe6c0', 3.2, [-12, 4, 3], 4, 6], ['#ffd9b0', 1.1, [6, 3, 12], 9, 3]], 0.9); onPhoto(() => { s.stir(); this.live(); }); void folkReady();
     this.bench = new Bench(s); S.add(this.bench.root, this.bench.back, this.bench.counter, this.bench.deck);
     const n = 460, pos = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 34, y = Math.random() * 26, z = -5.7 - Math.random() * 1.5; pos.set([x, y, z, x - 0.09, y - 1.1, z], i * 6); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#dfe8ee', transparent: true, opacity: 0.34, fog: false })); this.rain.visible = false; S.add(this.rain); this.un = store.subscribe(() => this.sync()); this.sync(); s.cut(s.shot);
   }
@@ -58,13 +60,13 @@ export class World implements Act {
     this.bench.bake(key, () => { near.forEach((o) => (o.visible = false)); if (mine) mine.far.visible = true; else { this.shop.scene(air, green); this.shop.far.visible = true; } }, () => { near.forEach((o, i) => (o.visible = was[i]!)); this.shop.far.visible = false; if (mine) mine.far.visible = false; }); this.bench.show(key, hand, fair ? 0.86 : 1);
     this.bench.root.visible = hand; this.bench.counter.visible = !hand && !fair; this.bench.deck.visible = !hand && !!fair; this.shop.root.visible = !hand && !fair; this.fairs.forEach((g, n) => (g.near.visible = !hand && n === fair)); this.rain.visible = !hand && !fair && air === 'rain'; if (hand) { this.folk.forEach((p) => (p.root.visible = false)); S.light('#fff0d8', 2.35, [-9, 13.5, -4], 9, 1, 60); this.sun.intensity = 1.1; this.hemi.intensity = 0.5; this.hemi.color.set('#f4f2e6'); this.lamp.intensity = 0; S.scene.environmentIntensity = 0.9; }
   }
-  private who(c: Caller, n: number): Person { const key = c.who ?? `${c.kind}${n % 2}`; let p = this.folk.get(key); if (!p) { p = person(c.who ? FACES[c.who] : LOOKS[c.kind][n % 2]!); this.folk.set(key, p); this.s.scene.add(p.root); } return p; }
+  private who(c: Caller, n: number): Folk { const key: Who = c.who ?? `${c.kind}${(n % 2) as 0 | 1}`; let p = this.folk.get(key); if (!p) { p = (folkHere() && cast(key)) || { ...person(c.who ? FACES[c.who] : LOOKS[c.kind][n % 2]!), tick: () => false }; this.folk.set(key, p); this.s.scene.add(p.root); } return p; }
   offer() { if (this.visit && ['look', 'hi', 'in'].includes(this.visit.step) && store.s!.taste > 0) { this.visit.help = true; sfx.tap(); this.changed(); } }
   private go(v: Visit, step: Visit['step']) { v.step = step; v.t = 0; this.changed(); }
   /** 客が一人ずつ来て、瓶を眺め、買うか戻す。棚を直している間は待つ */
   private serve(dt: number): boolean {
     const st = store.s; if (!st || this.craft) return false; let v = this.visit; if (!v) { if (st.phase !== 'open' || store.paused) return false; const c = callers(st)[st.at]; if (!c) return false; let p = this.who(c, st.at); if (this.gone?.p === p) p = this.who({ ...c, who: null }, st.at + 1); p.root.visible = true; p.mood('calm'); p.arm('l', 0); const y = c.kind === 'child' ? 3.3 : 1.5; at(p.root, -11, y, -2.9); v = this.visit = { c, n: st.at, step: 'in', t: 0, slot: eye(st, c), sale: null, help: false, p }; this.changed(); return true; }
-    v.t += dt * this.fast; const p = v.p; if (v.step === 'in') { const u = Math.min(1, v.t / 1.1); p.root.position.x = -11 * (1 - u); p.root.rotation.y = 0.9 * (1 - u); p.walk(v.t, 1 - u); if (u >= 1) this.go(v, v.c.who && hiOf(v.c.who, st.day, patOf(st, st.had[v.c.who])?.name) ? 'hi' : 'look'); }
+    v.t += dt * this.fast; const p = v.p; p.tick(dt); if (v.step === 'in') { const u = Math.min(1, v.t / 1.1); p.root.position.x = -11 * (1 - u); p.root.rotation.y = 0.9 * (1 - u); p.walk(v.t, 1 - u); if (u >= 1) this.go(v, v.c.who && hiOf(v.c.who, st.day, patOf(st, st.had[v.c.who])?.name) ? 'hi' : 'look'); }
     else if (v.step === 'hi') { if (v.t > 3) this.go(v, 'look'); }
     else if (v.step === 'look') { const x = v.slot < 0 ? 0 : this.jars.spot(st, v.slot)[0]; p.head.rotation.set(0.32, Math.sign(x) * Math.min(0.55, Math.abs(x) * 0.18), 0); if (store.paused) { v.t = Math.min(v.t, 0.5); v.slot = eye(st, v.c); return v.t < 0.5; } if (v.t > 1.7) { const r = store.serve(v.help); if (!r) { this.visit = null; p.root.visible = false; return true; } v.sale = r.sale; v.slot = r.sale.slot; if (r.sale.n) { sfx.coin(); this.jars.hop(r.sale.slot); p.mood('glad'); p.arm('l', 0.55); } else p.mood(r.sale.why === 'hum' ? 'calm' : 'think'); this.go(v, 'say'); } }
     else if (v.step === 'say') { p.head.rotation.set(0, 0, 0); if (v.t > (v.sale?.n ? 1.9 : 2.3)) { this.go(v, 'out'); if (this.gone) this.gone.p.root.visible = false; this.gone = { p, x: 0 }; this.visit = null; this.changed(); } } return true;
@@ -77,7 +79,7 @@ export class World implements Act {
   move(x: number, y: number) { this.craft?.move(x, y); }
   up() { this.craft?.up(); }
   step(dt: number): boolean {
-    this.t += dt; if (this.craft) return this.craft.step(dt); const hop = this.jars.tick(dt), busy = this.serve(dt) || !!this.gone; if (this.gone) { const g = this.gone; g.x += dt * this.fast * 9; g.p.root.position.x = g.x; g.p.root.rotation.y = Math.min(0.9, g.x * 0.4); g.p.walk(this.t, 1); if (g.x > 12) { g.p.root.visible = false; this.gone = null; } } if (this.visit && this.visit.step !== 'look') this.visit.p.head.rotation.y = Math.sin(this.t * 0.9) * 0.07; if (this.rain.visible) this.rain.position.y = -((this.t * 26) % 6) + 3; const wind = this.shop.tick(this.t); return hop || busy || wind || this.rain.visible;
+    this.t += dt; if (this.craft) return this.craft.step(dt); const hop = this.jars.tick(dt), busy = this.serve(dt) || !!this.gone; if (this.gone) { const g = this.gone; g.p.tick(dt); g.x += dt * this.fast * 9; g.p.root.position.x = g.x; g.p.root.rotation.y = Math.min(0.9, g.x * 0.4); g.p.walk(this.t, 1); if (g.x > 12) { g.p.root.visible = false; this.gone = null; } } if (this.visit && this.visit.step !== 'look') this.visit.p.head.rotation.y = Math.sin(this.t * 0.9) * 0.07; if (this.rain.visible) this.rain.position.y = -((this.t * 26) % 6) + 3; const wind = this.shop.tick(this.t); return hop || busy || wind || this.rain.visible;
   }
   dispose() { this.un(); }
 }
