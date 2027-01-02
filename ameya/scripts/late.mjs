@@ -1,0 +1,4 @@
+/** 木と布の写真がわざと遅れて届く時も、後ろの景色が白黒のまま残らないか。node scripts/late.mjs → shots/late.png */
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', (e) => console.log(e.message)); await p.route(/\.webp/, async (r) => { await new Promise((k) => setTimeout(k, 2500)); await r.continue().catch(() => {}); }); await p.goto(process.env.BASE ?? 'http://127.0.0.1:4361/'); await p.waitForSelector('[data-go="start"]'); await p.evaluate((t) => localStorage.setItem('ameya.save', t), readFileSync('shots/day8.json', 'utf8')); await p.reload(); await p.click('[data-go="resume"]'); await p.waitForTimeout(6000); await p.screenshot({ path: `shots/late${process.argv[2] ?? ''}.png` }); await b.close();

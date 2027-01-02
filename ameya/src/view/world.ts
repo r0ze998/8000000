@@ -26,14 +26,14 @@ export class World implements Act {
   constructor(readonly s: Stage) {
     const S = s.scene; S.fog = new THREE.Fog('#dfe3d4', 60, 260); this.sun.position.set(2, 9, 24); this.lamp.position.set(0, 13, 4); S.add(this.shop.root, this.shop.far, this.sun, this.hemi, this.lamp, this.jars.root);
     /* 映り込みの部屋。頭の上の長い格子窓と、左の障子。切り口が向く奥の低い所は暗くして、柄に白くかぶらないようにする */
-    s.reflect('#3a2c22', [...[-5.4, -1.8, 1.8, 5.4].flatMap((x): [string, number, [number, number, number], number, number][] => [['#fff8ea', 15, [x, 11, 0.9], 3.1, 0.62], ['#fff8ea', 15, [x, 11, 1.9], 3.1, 0.34]]), ['#ffe6c0', 3.2, [-12, 4, 3], 4, 6], ['#ffd9b0', 1.1, [6, 3, 12], 9, 3]], 0.9); onPhoto(() => { s.stir(); this.live(); }); void folkReady().then(() => { this.warm(); s.stir(); this.live(); });
+    s.reflect('#3a2c22', [...[-5.4, -1.8, 1.8, 5.4].flatMap((x): [string, number, [number, number, number], number, number][] => [['#fff8ea', 15, [x, 11, 0.9], 3.1, 0.62], ['#fff8ea', 15, [x, 11, 1.9], 3.1, 0.34]]), ['#ffe6c0', 3.2, [-12, 4, 3], 4, 6], ['#ffd9b0', 1.1, [6, 3, 12], 9, 3]], 0.9); onPhoto((all) => { if (all && this.lit) { this.bench.stale(); this.lit = ''; this.sync(); } s.stir(); this.live(); }); void folkReady().then(() => { this.warm(); s.stir(); this.live(); });
     this.bench = new Bench(s); S.add(this.bench.root, this.bench.back, this.bench.counter, this.bench.deck);
     const n = 460, pos = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 34, y = Math.random() * 26, z = -5.7 - Math.random() * 1.5; pos.set([x, y, z, x - 0.09, y - 1.1, z], i * 6); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#dfe8ee', transparent: true, opacity: 0.34, fog: false })); this.rain.visible = false; S.add(this.rain); this.un = store.subscribe(() => this.sync()); this.sync(); s.cut(s.shot);
   }
   get fast() { return store.opts.fast ? 3.4 : 1.25; }
   private px(v: THREE.Vector3): [number, number] { const [x, y] = this.s.screen(v); return [((x + 1) / 2) * innerWidth, ((1 - y) / 2) * innerHeight]; }
   /** 客の頭の上、瓶の上の、画面での位置。吹き出しを添える */
-  headAt = (): [number, number] | null => { const p = this.visit?.p; return p ? this.px(p.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, p.top * p.root.scale.y, 0))) : null; };
+  headAt = (): [number, number, number] | null => { const p = this.visit?.p; if (!p) return null; const c = p.head.getWorldPosition(new THREE.Vector3()), k = p.root.scale.y, [x, y] = this.px(c.clone().add(new THREE.Vector3(0, p.top * k, 0))), [x1] = this.px(c.add(new THREE.Vector3(3.2 * k * p.head.scale.x, 0, 0))); return [x, y, Math.abs(x1 - x)]; };
   jarAt = (i: number): [number, number] | null => { const s = store.s; if (!s || i < 0) return null; const [x, y, z, k] = this.jars.spot(s, i); return this.px(new THREE.Vector3(x, y + 3 * k, z)); };
   /** 店の今に、舞台を合わせる */
   private sync() {

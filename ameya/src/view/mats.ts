@@ -8,12 +8,12 @@ import tableR from '../assets/table-r.webp';
 import tableC from '../assets/table.webp';
 import { phy, std } from './kit/stage';
 
-let arrived = () => {}; /** 写真が届いたら呼ぶ。描き直しに使う */
-export const onPhoto = (f: () => void) => { arrived = f; };
+let arrived = (_all: boolean) => {}, wait = 0; /** 写真が届いたら呼ぶ。描き直しに使う。all は、頼んだ分がそろった時だけ true */
+export const onPhoto = (f: (all: boolean) => void) => { arrived = f; };
 const loader = new THREE.TextureLoader(), roots = new Map<string, { t: THREE.Texture; kin: THREE.Texture[] }>();
 /** 写真を一度だけ読み、繰り返しの違う写しを渡す。届かない時は、一色で代える */
 export function photo(url: string, plain: string, color: boolean, rep: [number, number]): THREE.Texture {
-  let r = roots.get(url); if (!r) { const kin: THREE.Texture[] = [], done = () => { for (const k of kin) k.needsUpdate = true; arrived(); }, t = loader.load(url, done, undefined, () => { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d')!; g.fillStyle = plain; g.fillRect(0, 0, 4, 4); (t as THREE.Texture<unknown>).image = c; done(); }); r = { t, kin }; roots.set(url, r); }
+  let r = roots.get(url); if (!r) { const kin: THREE.Texture[] = [], done = () => { for (const k of kin) k.needsUpdate = true; wait--; arrived(wait === 0); }, t = loader.load(url, done, undefined, () => { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d')!; g.fillStyle = plain; g.fillRect(0, 0, 4, 4); (t as THREE.Texture<unknown>).image = c; done(); }); wait++; r = { t, kin }; roots.set(url, r); }
   const k = r.t.clone(); k.wrapS = k.wrapT = THREE.RepeatWrapping; k.repeat.set(...rep); k.anisotropy = 8; if (color) k.colorSpace = THREE.SRGBColorSpace; r.kin.push(k); if (r.t.image) k.needsUpdate = true; return k;
 }
 /** 写真の木。tint は色合い。1 を超えると明るい木になる */
