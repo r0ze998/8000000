@@ -140,7 +140,7 @@ export class World {
 
   eyeOf(p: Person): Vec {
     const high = BODY.eye - (BODY.eye - BODY.crouch) * p.crouch;
-    if (p.limbs) return add(vecOf(p.limbs[2]!.translation()), vec(0, 0.06 * p.scale, 0));
+    if (p.limbs) return add(vecOf(p.limbs[2]!.translation()), vec(0, 0.04 * p.scale, 0));
     return add(p.at, vec(0, high * p.scale, 0));
   }
 
@@ -405,7 +405,7 @@ export class World {
     if (p.limbs) {
       p.down += DT;
       const slow = len(vecOf(p.limbs[0]!.linvel())) < 0.5 * Math.sqrt(s);
-      p.at = add(vecOf(p.limbs[0]!.translation()), vec(0, -0.9 * s, 0));
+      p.at = add(vecOf(p.limbs[0]!.translation()), vec(0, -0.4 * s, 0));
       if ((p.down > BODY.down && slow) || p.down > BODY.downMax) this.stand(p);
       if (p.at.y < this.place.low.y) this.rescue(p);
       return;

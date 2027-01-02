@@ -26,7 +26,7 @@ function dress(root: THREE.Object3D, near = false) {
       const c = m.clone();
       if (c.transparent) { c.transparent = false; c.depthWrite = true; c.alphaTest = 0.45; c.side = THREE.DoubleSide; }
       if (c.map) c.map.anisotropy = 4;
-      blend(c, near);
+      blend(c, near, m.name.startsWith('fur'));
       return c;
     });
     if ((o.material as THREE.Material[]).length === 1) o.material = (o.material as THREE.Material[])[0]!;
@@ -45,6 +45,8 @@ class Body {
   private readonly kept = new Map<THREE.Bone, THREE.Quaternion>();
   private blendIn = 0;
   private aim = 0;
+  /** 腕の骨の、もとの長さ */
+  private readonly arms = new Map<THREE.Bone, THREE.Vector3>();
   private readonly camera: THREE.Object3D;
   /** 急な大きさの変わりを、ゴムのように見せる */
   private wobble = 0; private size = 1;
@@ -55,7 +57,9 @@ class Body {
     this.root.add(m);
     m.traverse((o) => { if (o instanceof THREE.Bone) { this.bones.set(o.name, o); this.order.push(o); } });
     this.mixer = new THREE.AnimationMixer(m);
-    for (const c of moves) this.clips.set(c.name, this.mixer.clipAction(c));
+    const hips = this.bones.get(bone('Pelvis'))!.position.clone();
+    for (const c of moves) this.clips.set(c.name, this.mixer.clipAction(fit(c, hips, this.bones)));
+    for (const n of ['L Forearm', 'L Hand', 'R Forearm', 'R Hand']) { const o = this.bones.get(bone(n))!; this.arms.set(o, o.position.clone()); }
     this.camera = camera.clone();
     this.camera.visible = false;
     this.root.add(this.camera);
@@ -102,6 +106,7 @@ class Body {
       this.play(name, rate);
     }
     this.mixer.update(b.parts ? 0 : dt);
+    for (const [o, p] of this.arms) o.position.copy(p);
     this.root.updateMatrixWorld(true);
     if (b.parts) this.flop(a.parts ?? b.parts, b.parts, t, b.scale);
     else if (this.blendIn > 0) {
@@ -138,10 +143,10 @@ class Body {
   private hold(p: PersonView) {
     const s = p.scale, face = Q(heading(p.yaw)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), p.pitch));
     const head = this.bones.get(bone('Head'))!.getWorldPosition(new THREE.Vector3());
-    const eye = head.clone().add(new THREE.Vector3(0, 0.07, -0.17).multiplyScalar(s).applyQuaternion(face));
+    const eye = head.clone().add(new THREE.Vector3(0, 0.27, -0.44).multiplyScalar(s).applyQuaternion(face));
     this.camera.position.copy(this.root.worldToLocal(eye.clone().add(new THREE.Vector3(0, -0.05, -0.02).multiplyScalar(s).applyQuaternion(face))));
     this.camera.quaternion.copy(this.root.quaternion.clone().invert().multiply(face)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
-    this.reach('R', eye.clone().add(new THREE.Vector3(0.1, -0.05, 0.02).multiplyScalar(s).applyQuaternion(face)), new THREE.Vector3(0.5, -1, 0.3).applyQuaternion(face));
+    this.reach('R', eye.clone().add(new THREE.Vector3(0.12, -0.08, 0.05).multiplyScalar(s).applyQuaternion(face)), new THREE.Vector3(0.5, -1, 0.3).applyQuaternion(face));
     const left = p.pose === 'none' ? new THREE.Vector3(-0.1, -0.05, 0.02) : new THREE.Vector3(HANDS[p.pose].x - 0.06, HANDS[p.pose].y - 0.04, HANDS[p.pose].z + 0.12);
     this.reach('L', eye.clone().add(left.multiplyScalar(s).applyQuaternion(face)), new THREE.Vector3(-0.6, -1, 0.2).applyQuaternion(face));
   }
@@ -149,6 +154,11 @@ class Body {
   /** 腕の2つの骨を曲げ、手首を目あての所へ届かせる */
   private reach(side: 'L' | 'R', to: THREE.Vector3, bend: THREE.Vector3) {
     const [a, b, c] = ['UpperArm', 'Forearm', 'Hand'].map((n) => this.bones.get(bone(`${side} ${n}`))!) as [THREE.Bone, THREE.Bone, THREE.Bone];
+    // 短い腕は、届くまで餅のように伸ばす
+    const long = (this.arms.get(b)!.length() + this.arms.get(c)!.length()) * a.getWorldScale(new THREE.Vector3()).x;
+    const pull = 1 + (Math.min(2.6, Math.max(1, (to.distanceTo(a.getWorldPosition(new THREE.Vector3())) * 1.02) / long)) - 1) * this.aim;
+    for (const o of [b, c]) o.position.copy(this.arms.get(o)!).multiplyScalar(pull);
+    a.updateMatrixWorld(true);
     const pa = a.getWorldPosition(new THREE.Vector3()), pb = b.getWorldPosition(new THREE.Vector3()), pc = c.getWorldPosition(new THREE.Vector3());
     const l1 = pa.distanceTo(pb), l2 = pb.distanceTo(pc), dir = to.clone().sub(pa);
     const far = Math.min(dir.length(), (l1 + l2) * 0.999);
@@ -166,6 +176,17 @@ class Body {
     point(a, pa, pb, elbow);
     point(b, b.getWorldPosition(new THREE.Vector3()), c.getWorldPosition(new THREE.Vector3()), wrist);
   }
+}
+
+/** 人の動きを、ぬいぐるみの体つきに合わせる。向きだけを使い、腰の高さは足の長さの比で縮める */
+function fit(c: THREE.AnimationClip, hips: THREE.Vector3, bones: Map<string, THREE.Bone>) {
+  const tracks = c.tracks.filter((t) => (t.name.endsWith('.quaternion') && bones.has(t.name.slice(0, -11))) || t.name === `${bone('Pelvis')}.position`).map((t) => {
+    if (t.name.endsWith('.quaternion')) return t;
+    const copy = t.clone(), v = copy.values;
+    for (let i = 0; i < v.length; i++) v[i] = hips.getComponent(i % 3) + v[i]! * SHORT;
+    return copy;
+  });
+  return new THREE.AnimationClip(c.name, c.duration, tracks);
 }
 
 /** 一人称の左手 */
@@ -213,7 +234,7 @@ class Hand {
     const open = basis(new THREE.Vector3(0.5, 0.2, -0.84), new THREE.Vector3(-0.1, 1, 0.2)), nip = basis(new THREE.Vector3(0.86, 0.28, -0.42), new THREE.Vector3(0.15, -0.9, 0.35));
     const spot = (open0: number[], nip0: number[]) => new THREE.Vector3(...open0.map((v, i) => mix(v, nip0[i]!, p)) as [number, number, number]);
     // 手首から、手のひらの真ん中（つまむときは指のあいだ）までのずれ
-    const centre = spot([0.082, 0.018, 0.006], [0.118, 0.05, -0.02]);
+    const centre = spot([0.088, 0.052, 0.006], [0.132, 0.072, -0.02]);
     const turnTo = open.slerp(nip, p);
     const want = new THREE.Matrix4().compose(at.clone(), face.clone().multiply(turnTo), new THREE.Vector3(scale, scale, scale)).multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
     this.root.matrix.identity(); this.root.updateMatrixWorld(true);
@@ -224,6 +245,8 @@ class Hand {
     this.root.updateMatrixWorld(true);
   }
 }
+/** 足の長さが、動きのもとになった人の何倍か */
+const SHORT = 0.44 / 0.895;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** 砂ぼこり */
@@ -265,7 +288,46 @@ class Dust {
   }
 }
 
+/** 変わったものから飛び散る星と、お題がかなったときの紙ふぶき */
+class Stars {
+  readonly root = new THREE.Group();
+  private readonly bits: { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number; size: number; spin: number }[] = [];
+  private readonly map: THREE.Texture;
+  private seed = 11;
+  constructor() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    g.translate(32, 32); g.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 13 : 29, a = (i * Math.PI) / 5 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fillStyle = '#fff'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fill();
+    this.map = new THREE.CanvasTexture(c);
+  }
+  private rand() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+  /** size は飛び散る広さ（m） */
+  burst(at: THREE.Vector3, size: number, colors: number[], n = 16) {
+    for (let i = 0; i < n && this.bits.length < 120; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, color: colors[i % colors.length], transparent: true, depthWrite: false, toneMapped: false }));
+      const a = (i / n) * 6.283 + this.rand() * 0.5, up = this.rand() * 1.6 - 0.5;
+      s.position.copy(at); s.renderOrder = 5;
+      this.root.add(s);
+      this.bits.push({ s, v: new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize().multiplyScalar(size * (2.2 + this.rand() * 1.8)), age: 0, life: 0.55 + this.rand() * 0.45, size: size * (0.11 + this.rand() * 0.1), spin: (this.rand() - 0.5) * 9 });
+    }
+  }
+  clear() { for (const b of this.bits.splice(0)) { this.root.remove(b.s); b.s.material.dispose(); } }
+  update(dt: number) {
+    for (let i = this.bits.length - 1; i >= 0; i--) {
+      const b = this.bits[i]!, t = (b.age += dt) / b.life;
+      if (t >= 1) { this.root.remove(b.s); b.s.material.dispose(); this.bits.splice(i, 1); continue; }
+      b.v.multiplyScalar(Math.exp(-4.5 * dt));
+      b.s.position.addScaledVector(b.v, dt);
+      b.s.material.rotation += b.spin * dt;
+      b.s.scale.setScalar(b.size * Math.min(1, t * 9) * (1 - t ** 3));
+    }
+  }
+}
+
 export class Actors {
+  readonly stars = new Stars();
   private readonly bodies = new Map<Who, Body>();
   private readonly props = new Map<string, THREE.Object3D>();
   private readonly models = new Map<string, THREE.Object3D>();
@@ -285,7 +347,7 @@ export class Actors {
     const moves = by.get('moves')!.animations;
     for (const w of WHO) { const b = new Body(w, by.get(w)!.scene, moves, this.models.get('camera')!); this.bodies.set(w, b); this.stage.actors.add(b.root); }
     this.hand = new Hand(by.get('hand')!.scene);
-    this.stage.actors.add(this.hand.root, this.dust.root);
+    this.stage.actors.add(this.hand.root, this.dust.root, this.stars.root);
   }
 
   /** who の目から見た景色にして、f のあいだに写す。自分も写る */
@@ -322,12 +384,12 @@ export class Actors {
       const at = p.heldBy === ME ? held(p.at) : same ? V(q.at).lerp(V(p.at), t) : V(p.at);
       const spin = Math.atan2(Math.sin(p.yaw - q.yaw), Math.cos(p.yaw - q.yaw));
       this.bodies.get(w)!.update(q, p, t, dt, at, w === ME ? yaw : p.heldBy === ME ? p.yaw + yaw - me.yaw : q.yaw + spin * t);
-      if (p.parts) for (const i of [0, 1, 8, 10]) { const c = p.parts[i]!.at; stage.ball(c.x, c.y, c.z, (PARTS[i]!.r + 0.03) * p.scale); } else {
+      if (p.parts) for (const i of [0, 1, 2, 8, 10]) { const c = p.parts[i]!.at; stage.ball(c.x, c.y, c.z, (PARTS[i]!.r + 0.03) * p.scale); } else {
         stage.ball(at.x, at.y + 0.1 * p.scale, at.z, 0.16 * p.scale);
         stage.ball(at.x, at.y + BODY.height * 0.45 * p.scale, at.z, 0.26 * p.scale);
       }
     }
-    this.dust.update(dt);
+    this.dust.update(dt); this.stars.update(dt);
   }
 }
 export { PROPS };

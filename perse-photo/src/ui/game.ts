@@ -1,7 +1,7 @@
 // 世界を1刻みずつ進め、見た目と音と写真につなぐ
 
 import * as THREE from 'three';
-import { PEOPLE, TUNE, World, type GameEvent, WHO, type Place, type View, type Who } from '../engine';
+import { BODY, PEOPLE, Round, TUNE, World, type Photo, type GameEvent, WHO, type Place, type View, type Who } from '../engine';
 import { Actors } from './actors';
 import { Controls, type Act } from './controls';
 import { Hud } from './hud';
@@ -29,7 +29,12 @@ export class Game {
   private readonly words = new Map<Who, { text: string; left: number }>();
   private talk = 0;
 
-  private constructor(readonly world: World, readonly stage: Stage, readonly actors: Actors, readonly hud: Hud, private readonly canvas: HTMLCanvasElement) {
+  /** お題つきの1回。自由に遊ぶときは null */
+  round: Round | null = null;
+  over = false;
+  private rounds = 0;
+
+  private constructor(private world: World, readonly stage: Stage, readonly actors: Actors, readonly hud: Hud, private readonly canvas: HTMLCanvasElement) {
     this.before = this.now = world.view();
     this.controls = new Controls(canvas, (a) => this.acts.push(a), () => { hud.aim(this.controls.aim); this.play('aim', this.controls.aim); });
     this.controls.yaw = world.people[ME].input.yaw;
@@ -46,9 +51,22 @@ export class Game {
     return game;
   }
 
+  /** 世界をはじめに戻して、1回を始める */
+  async begin(seconds: number) {
+    this.world = await World.create(this.world.place, 7 + this.rounds);
+    this.before = this.now = this.world.view();
+    this.acts.length = 0; this.words.clear(); this.actors.stars.clear(); this.hud.reset();
+    this.controls.yaw = this.world.people[ME].input.yaw; this.controls.pitch = 0;
+    this.over = false; this.sway = 9; this.shake = 0;
+    this.round = seconds > 0 ? new Round(seconds, 5 + this.rounds++ * 77) : null;
+    if (this.round) { this.hud.quests(this.round); this.hud.time(this.round); }
+  }
+  /** 終わって結果が出たときに呼ぶ */
+  ended: () => void = () => undefined;
+
   press(a: Act) { this.acts.push(a); }
 
-  private play(name: 'shutter' | 'aim' | 'change' | 'thud' | 'rip' | 'ready' | 'oof' | 'whoosh' | 'step', ...args: unknown[]) {
+  private play(name: 'shutter' | 'aim' | 'change' | 'thud' | 'rip' | 'ready' | 'oof' | 'whoosh' | 'step' | 'voice' | 'fanfare' | 'tickTock' | 'finish', ...args: unknown[]) {
     this.log.push({ at: this.time, name, args });
     if (this.sound) (this.sound[name] as (...a: unknown[]) => void)(...args);
   }
@@ -59,6 +77,7 @@ export class Game {
     world.apply({ t: 'input', who: ME, ...controls.input() });
     let picture: HTMLCanvasElement | null = null;
     for (const a of this.acts.splice(0)) {
+      if (this.over) continue;
       if (a === 'shoot' && controls.aim) {
         picture = this.hud.copy(this.canvas);
         world.apply({ t: 'shoot', who: ME, aspect: this.stage.camera.aspect });
@@ -77,6 +96,25 @@ export class Game {
     this.stride += me.grounded && !me.heldBy ? (me.speed * DT) / (0.75 * me.scale ** 0.6) : 0;
     if (this.stride > 1) { this.stride = 0; this.play('step', me.scale, this.steps++); }
     this.hint();
+    const r = this.round;
+    if (r && !this.over) {
+      const s = Math.ceil(r.left);
+      if (r.tick(DT)) { this.over = true; this.controls.setAim(false); this.play('finish'); this.ended(); } else if (s <= 10 && Math.ceil(r.left) < s) this.play('tickTock', s <= 4);
+      this.hud.time(r);
+    }
+  }
+
+  /** 変わったものを、星と大きな文字で知らせる */
+  private cheer(photo: Photo) {
+    const view = this.world.view(), { points, done } = this.round?.judge(photo, view) ?? { points: 0, done: [] };
+    for (const c of photo.changes.slice(0, 5)) {
+      const p = view.props.find((x) => x.id === c.id) ?? view.people[c.id as Who], color = c.id in PEOPLE ? Number(`0x${PEOPLE[c.id as Who].color.slice(1)}`) : 0xffffff;
+      // 手の上の小さなものでも見えるよう、写真の中の大きさに合わせて散らす
+      if (c.id !== ME) this.actors.stars.burst(new THREE.Vector3(p.at.x, p.at.y + c.to / 2, p.at.z), Math.max(c.to * 0.55, 0.02), [color, 0xffe27a, 0xffffff]);
+    }
+    if (photo.changes.length) this.hud.shout(photo, points);
+    if (done.length && this.round) { this.hud.quests(this.round, done); this.play('fanfare'); }
+    return points;
   }
 
   private hear(e: GameEvent, picture: HTMLCanvasElement | null) {
@@ -84,7 +122,8 @@ export class Game {
     if (e.t === 'photo') {
       const mine = e.photo.who === ME;
       if (!mine) { this.hud.blink(); this.play('shutter'); picture = this.shotBy(e.photo.who); }
-      if (picture) this.hud.print(e.photo, picture, mine ? '' : PEOPLE[e.photo.who].name);
+      const points = this.cheer(e.photo);
+      if (picture) this.hud.print(e.photo, picture, mine ? '' : PEOPLE[e.photo.who].name, points);
       e.photo.changes.slice(0, 5).forEach((c, i) => this.play('change', c.to / c.from, undefined, i));
       if (e.photo.changes.length) this.learned.add('made');
       for (const c of e.photo.changes) if (c.id !== ME && c.id in PEOPLE) this.speak(c.id as Who, c.held ? 'held' : c.to / c.from > 1.25 ? 'big' : c.to / c.from < 0.8 ? 'small' : null);
@@ -98,17 +137,22 @@ export class Game {
     else if (e.t === 'ready' && e.target === ME) { this.hud.say(`${PEOPLE[e.who].name}「はい、撮るよー」`, 1.9); this.play('ready'); }
   }
 
-  private speak(who: Who, kind: keyof typeof WORDS | null) { if (kind) this.words.set(who, { text: WORDS[kind][this.talk++ % WORDS[kind].length]!, left: 1.7 }); }
+  private speak(who: Who, kind: keyof typeof WORDS | null) {
+    if (!kind) return;
+    const text = WORDS[kind][this.talk++ % WORDS[kind].length]!;
+    this.words.set(who, { text, left: 1.7 });
+    this.play('voice', this.world.people[who].scale, text.length, WHO.indexOf(who));
+  }
 
   /** 小さくなって見失いそうな友達には名札を、しゃべっている友達にはひとことを出す */
   private tags(dt: number) {
     const { camera } = this.stage, h = Math.tan((camera.fov * Math.PI) / 360);
     for (const w of WHO) {
       if (w === ME) continue;
-      const p = this.now.people[w], word = this.words.get(w), q = new THREE.Vector3(p.at.x, p.at.y + 1.95 * p.scale, p.at.z).project(camera);
+      const p = this.now.people[w], word = this.words.get(w), q = new THREE.Vector3(p.at.x, p.at.y + 1.98 * p.scale, p.at.z).project(camera);
       if (word && (word.left -= dt) <= 0) this.words.delete(w);
       const away = Math.hypot(p.at.x - camera.position.x, p.at.y - camera.position.y, p.at.z - camera.position.z);
-      const lost = p.scale < 0.5 && (1.75 * p.scale) / away / h < 0.16 && !p.heldBy;
+      const lost = p.scale < 0.5 && (BODY.height * p.scale) / away / h < 0.16 && !p.heldBy;
       const seen = q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && (lost || !!word) && !(this.controls.aim && !word);
       this.hud.tag(w, seen ? { x: q.x / 2 + 0.5, y: Math.max(0.1, 0.5 - q.y / 2) } : null, word?.text ?? PEOPLE[w].name, PEOPLE[w].color, !!word);
     }
@@ -120,7 +164,7 @@ export class Game {
     camera.position.set(p.eye.x, p.eye.y, p.eye.z);
     camera.quaternion.setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ'));
     camera.fov = (p.fov * 180) / Math.PI;
-    camera.near = 0.24 * p.scale; // 撮る人の頭は写さず、差し出した手は写す
+    camera.near = 0.47 * p.scale; // 撮る人の顔は写さず、差し出した手は写す
     let picture!: HTMLCanvasElement;
     this.actors.seenBy(who, () => { stage.render(); picture = hud.copy(this.canvas); });
     return picture;

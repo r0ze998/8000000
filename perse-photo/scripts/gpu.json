@@ -7,24 +7,22 @@
   },
   {
    "query": "place=mellifont&play=tour",
-   "w": 1440,
-   "h": 810
-  },
-  {
-   "query": "place=mellifont&play=tour",
    "w": 1280,
    "h": 720
-  },
-  {
-   "query": "place=mellifont&play=tour&quality=high",
-   "w": 1920,
-   "h": 1080
   }
  ],
  "record": [
   {
-   "name": "duck",
-   "query": "place=mellifont&play=duck",
+   "name": "round",
+   "query": "place=mellifont&play=wild&round=60",
+   "every": 2,
+   "seconds": 68,
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "name": "tiny",
+   "query": "place=mellifont&play=tiny",
    "every": 2,
    "seconds": 40,
    "w": 1280,
@@ -39,18 +37,10 @@
    "h": 720
   },
   {
-   "name": "tiny",
-   "query": "place=mellifont&play=tiny",
+   "name": "duck",
+   "query": "place=mellifont&play=duck",
    "every": 2,
    "seconds": 40,
-   "w": 1280,
-   "h": 720
-  },
-  {
-   "name": "wild",
-   "query": "place=mellifont&play=wild",
-   "every": 2,
-   "seconds": 75,
    "w": 1280,
    "h": 720
   }

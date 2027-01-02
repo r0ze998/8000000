@@ -95,7 +95,7 @@ export const demos: Record<string, (g: Game) => Play> = {
   *tiny(g) {
     yield* wait(0.3); yield* look(g, where(g, 'aka'), 0.6);
     g.press('call'); yield* wait(4);
-    yield* face(g, () => [g.controls.yaw, -0.5], 0.7); yield* wait(0.6);
+    yield* look(g, { ...where(g, 'aka'), y: where(g, 'aka').y + 1.2 }, 0.7); yield* wait(1.2);
     g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(2.5);
     yield* look(g, { ...where(g, 'aka'), y: where(g, 'aka').y + 1.2 }, 0.9); yield* wait(1.2);
     yield* look(g, where(g, 'rubberduck'), 0.9); yield* go(g, where(g, 'rubberduck').x, where(g, 'rubberduck').z, true, 0.5); yield* wait(1);
@@ -105,6 +105,7 @@ export const demos: Record<string, (g: Game) => Play> = {
   *wild(g) {
     const list = ['aka', 'cow', 'midori', 'gnome', 'ao', 'boulder', 'dog', 'aka', 'barrel', 'midori', 'duck1', 'ao'];
     for (let i = 0; i < list.length; i++) {
+      if (!g.now.props.some((p) => p.id.startsWith(list[i]!)) && !(list[i]! in g.now.people)) continue; // 場所によって、無い物もある
       const id = list[i]!, pinch = i % 3 === 1, p = where(g, id), d = far(g, id);
       if (g.now.people.ki.heldBy) { g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(1); }
       if (d > 11) yield* go(g, p.x + ((g.now.people.ki.at.x - p.x) * 7) / d, p.z + ((g.now.people.ki.at.z - p.z) * 7) / d, true, 0.6);

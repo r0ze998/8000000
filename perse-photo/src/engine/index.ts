@@ -7,3 +7,4 @@ export { createLens, project, rayAt } from './lens';
 export type { Lens } from './lens';
 export * from './types';
 export * from './math';
+export * from './round';

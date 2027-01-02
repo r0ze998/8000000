@@ -45,7 +45,7 @@ export const TUNE = {
 };
 
 export const BODY = {
-  height: 1.75, radius: 0.24, eye: 1.62, crouch: 0.62, mass: 70,
+  height: 1.75, radius: 0.24, eye: 1.25, crouch: 0.5, mass: 70,
   walk: 2.3, run: 4.6, jump: 4.4, gravity: 9.81,
   /** 倒れてから起き上がるまで（秒） */
   down: 1.5, downMax: 4.5,
@@ -53,7 +53,7 @@ export const BODY = {
 
 /** 手の位置。カメラから見た m。画角を変えても、画面の同じ所に見えるように横だけ縮める */
 export const HANDS = {
-  palm: vec(0, -0.14, -0.5), pinch: vec(0, 0.015, -0.46), rest: vec(-0.17, -0.25, -0.5),
+  palm: vec(0, -0.14, -0.5), pinch: vec(0, 0.015, -0.46), rest: vec(-0.2, -0.32, -0.64),
   /** つまむ所から足もとまでの、いちばん長い長さ（m） */
   hang: 0.19,
   /** 手のひらの厚みと広さの半分 */
@@ -64,15 +64,15 @@ export const HANDS = {
 /** 倒れるときの体。位置は足もとからの m、half は長さの半分と太さ */
 export interface Part { name: string; at: Vec; half: number; r: number; lie?: boolean; to?: number; joint?: Vec; mass: number }
 export const PARTS: Part[] = [
-  { name: 'pelvis', at: vec(0, 0.96, 0), half: 0.05, r: 0.13, mass: 14 },
-  { name: 'chest', at: vec(0, 1.28, 0), half: 0.1, r: 0.145, to: 0, joint: vec(0, 1.1, 0), mass: 26 },
-  { name: 'head', at: vec(0, 1.62, 0), half: 0.03, r: 0.105, to: 1, joint: vec(0, 1.48, 0), mass: 5 },
-  { name: 'armL', at: vec(-0.24, 1.27, 0), half: 0.1, r: 0.05, to: 1, joint: vec(-0.2, 1.42, 0), mass: 2.5 },
-  { name: 'foreL', at: vec(-0.27, 1, 0), half: 0.12, r: 0.042, to: 3, joint: vec(-0.26, 1.14, 0), mass: 2 },
-  { name: 'armR', at: vec(0.24, 1.27, 0), half: 0.1, r: 0.05, to: 1, joint: vec(0.2, 1.42, 0), mass: 2.5 },
-  { name: 'foreR', at: vec(0.27, 1, 0), half: 0.12, r: 0.042, to: 5, joint: vec(0.26, 1.14, 0), mass: 2 },
-  { name: 'thighL', at: vec(-0.1, 0.71, 0), half: 0.14, r: 0.075, to: 0, joint: vec(-0.1, 0.92, 0), mass: 8 },
-  { name: 'calfL', at: vec(-0.1, 0.28, 0), half: 0.17, r: 0.055, to: 7, joint: vec(-0.1, 0.5, 0), mass: 4 },
-  { name: 'thighR', at: vec(0.1, 0.71, 0), half: 0.14, r: 0.075, to: 0, joint: vec(0.1, 0.92, 0), mass: 8 },
-  { name: 'calfR', at: vec(0.1, 0.28, 0), half: 0.17, r: 0.055, to: 9, joint: vec(0.1, 0.5, 0), mass: 4 },
+  { name: 'pelvis', at: vec(0, 0.46, 0), half: 0.03, r: 0.17, mass: 14 },
+  { name: 'chest', at: vec(0, 0.7, 0), half: 0.04, r: 0.14, to: 0, joint: vec(0, 0.58, 0), mass: 18 },
+  { name: 'head', at: vec(0, 1.18, 0), half: 0.02, r: 0.3, to: 1, joint: vec(0, 0.86, 0), mass: 14 },
+  { name: 'armL', at: vec(-0.2, 0.7, 0), half: 0.04, r: 0.07, to: 1, joint: vec(-0.17, 0.775, 0), mass: 2.5 },
+  { name: 'foreL', at: vec(-0.24, 0.55, 0), half: 0.04, r: 0.065, to: 3, joint: vec(-0.22, 0.63, 0), mass: 2 },
+  { name: 'armR', at: vec(0.2, 0.7, 0), half: 0.04, r: 0.07, to: 1, joint: vec(0.17, 0.775, 0), mass: 2.5 },
+  { name: 'foreR', at: vec(0.24, 0.55, 0), half: 0.04, r: 0.065, to: 5, joint: vec(0.22, 0.63, 0), mass: 2 },
+  { name: 'thighL', at: vec(-0.12, 0.33, 0), half: 0.03, r: 0.09, to: 0, joint: vec(-0.12, 0.42, 0), mass: 6 },
+  { name: 'calfL', at: vec(-0.13, 0.15, 0), half: 0.03, r: 0.085, to: 7, joint: vec(-0.13, 0.25, 0), mass: 4 },
+  { name: 'thighR', at: vec(0.12, 0.33, 0), half: 0.03, r: 0.09, to: 0, joint: vec(0.12, 0.42, 0), mass: 6 },
+  { name: 'calfR', at: vec(0.13, 0.15, 0), half: 0.03, r: 0.085, to: 9, joint: vec(0.13, 0.25, 0), mass: 4 },
 ];

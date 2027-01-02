@@ -64,6 +64,21 @@ export class Sound {
   rip(at = this.ctx.currentTime) { for (let i = 0; i < 6; i++) this.hiss(at + i * 0.028, 0.3, 0.002, 0.045, 'bandpass', 2400 + i * 460, 1.1); this.hiss(at, 0.22, 0.05, 0.2, 'highpass', 2800); }
   ready(at = this.ctx.currentTime) { this.tone(at, 0.16, 0.004, 0.09, 'sine', 1320, 1320); this.tone(at + 0.12, 0.16, 0.004, 0.14, 'sine', 1760, 1760); }
   oof(scale: number, at = this.ctx.currentTime) { const f = 210 / Math.max(0.12, scale) ** 0.5; this.tone(at, 0.2, 0.01, 0.2, 'triangle', f * 1.5, f * 0.75); }
+  /** ひとことを、ぷくぷくした声で。小人は高く早く、巨人は低くゆっくり */
+  voice(scale: number, letters: number, who: number, at = this.ctx.currentTime) {
+    const s = Math.min(3, Math.max(0.05, scale)), f = (300 + who * 45) / s ** 0.42, gap = 0.075 * s ** 0.18;
+    for (let i = 0; i < Math.min(9, letters); i++) {
+      const t = at + 0.25 + i * gap, k = 1 + 0.22 * Math.sin(i * 2.4 + who) + (i === Math.min(9, letters) - 1 ? 0.25 : 0);
+      this.tone(t, 0.13, 0.008, gap * 0.85, 'triangle', f * k, f * k * 1.12); this.tone(t, 0.045, 0.006, gap * 0.6, 'square', f * k * 2, f * k * 2.1);
+    }
+  }
+  /** お題がかなった */
+  fanfare(at = this.ctx.currentTime) {
+    [523, 659, 784, 1047].forEach((f, i) => { this.tone(at + 0.35 + i * 0.085, 0.24, 0.004, i === 3 ? 0.5 : 0.16, 'triangle', f, f); this.tone(at + 0.35 + i * 0.085, 0.07, 0.004, i === 3 ? 0.4 : 0.12, 'sine', f * 2, f * 2); });
+  }
+  /** 残りわずか。1秒に1回 */
+  tickTock(last: boolean, at = this.ctx.currentTime) { this.tone(at, 0.16, 0.002, 0.06, 'sine', last ? 1500 : 1000, last ? 1500 : 1000); }
+  finish(at = this.ctx.currentTime) { [392, 523, 659, 784, 659, 1047].forEach((f, i) => this.tone(at + i * 0.13, 0.25, 0.005, i === 5 ? 0.9 : 0.2, 'triangle', f, f)); }
   whoosh(at = this.ctx.currentTime) { this.hiss(at, 0.22, 0.05, 0.16, 'bandpass', 700, 1, 1900); }
   step(scale: number, i: number, at = this.ctx.currentTime) { this.hiss(at, 0.055 * Math.min(2.4, scale ** 0.4), 0.004, 0.06, 'bandpass', (i % 2 ? 620 : 540) / Math.max(0.2, scale) ** 0.4, 0.9); }
   /** 外の風。ずっと小さく鳴らす */

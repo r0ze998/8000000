@@ -54,11 +54,22 @@ const HEAD = /* glsl */ `
       float l = sqrt(l2);
       open *= 1. - .85 * clamp(dot(n, d / l) * .6 + .4, 0., 1.) * min(1., b.w * b.w / max(l2, 1e-6));
     }
-    return open;
+    return max(open, .22);
   }`;
 
+/** ぬいぐるみの毛並み。体の形に沿った細かい筋で色と向きを乱し、ふちを明るくする。遠くでは消す */
+const FUR = /* glsl */ `
+  varying vec3 vFur;
+  float hash3(vec3 p) { p = fract(p * vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float tuft(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float furAt(vec3 p) { float w = tuft(p * 9.) * 1.6; return tuft(vec3(p.x * 190. + w, p.y * 52., p.z * 190. - w)) * .65 + tuft(vec3(p.x * 74., p.y * 26. + w, p.z * 74.)) * .35; }`;
+
 /** ふつうの材質に、場所の影と、足もとの暗さを足す */
-export function blend(m: THREE.MeshStandardMaterial, near = false) {
+export function blend(m: THREE.MeshStandardMaterial, near = false, fur = false) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;').replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (modelMatrix * vec4(transformed, 1.)).xyz;');
@@ -66,8 +77,21 @@ export function blend(m: THREE.MeshStandardMaterial, near = false) {
     if (!lights.includes('baseSun')) throw new Error('three.js の光の計算の形が変わり、場所の影を足せません');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <lights_fragment_begin>', lights);
     if (near) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= nearShade(vPlace, inverseTransformDirection(normal, viewMatrix));\n#include <opaque_fragment>');
+    if (!fur) return;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFur;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFur = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FUR)
+      .replace('#include <normal_fragment_maps>', `
+        float furFade = 1. - smoothstep(.0025, .011, length(fwidth(vFur)));
+        float furH = furFade > 0. ? furAt(vFur) : .5;
+        if (furFade > 0.) {
+          vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition); float hx = dFdx(furH), hy = dFdy(furH), size = length(fwidth(vFur)) / max(length(fwidth(vViewPosition)), 1e-7);
+          vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
+          normal = normalize(abs(det) * normal + sign(det) * (hx * r1 + hy * r2) * .004 / max(size, 1e-5) * furFade);
+        }
+        diffuseColor.rgb *= mix(1., .72 + .56 * furH, furFade);`)
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.5) * .55;\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `perse${near}`;
+  m.customProgramCacheKey = () => `perse${near}${fur}`;
 }
 
 const receiver = () => new THREE.ShaderMaterial({

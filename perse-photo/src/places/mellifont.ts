@@ -18,7 +18,7 @@ export const mellifont = (data: ArrayBuffer): Place => {
     props: [
       { kind: 'boulder', at: on(7.6, 4.5, 2), yaw: 0.6 }, { kind: 'cow', at: on(-9, 10, 2), yaw: 0.9 }, { kind: 'rubberduck', at: on(-1.4, 11.6, 2) }, { kind: 'chair', at: on(1.6, 12.4, 2), yaw: 2.6 },
       { kind: 'gnome', at: on(-5.2, 12.2, 2), yaw: 2.8 }, { kind: 'barrel', at: on(3.4, 7.8, 2) }, { kind: 'ball', at: on(0, 9.4, 2) }, { kind: 'croissant', at: on(1.7, 12.5, 2, 0.5) },
-      { kind: 'cat', at: on(5.4, 2, 2), yaw: 2.4 }, { kind: 'dog', at: on(-7, 6.4, 2), yaw: 2 }, { kind: 'duck', at: on(4, 12.8, 2), yaw: 1.4 },
+      { kind: 'cat', at: on(5.4, 2, 2), yaw: 2.4 }, { kind: 'dog', at: on(-7, 6.4, 2), yaw: 2 }, { kind: 'duck', at: on(4, 12.8, 2), yaw: 1.4 }, { kind: 'crate', at: on(4.6, 9.9, 2), yaw: 0.5 },
     ],
     ways: [
       { at: on(-5, 9, 2), to: [1, 2, 6] }, { at: on(0, 10, 2), to: [0, 2, 3] }, { at: on(-2, 13, 2), to: [0, 1] }, { at: on(6, 9, 2), to: [1, 4] },

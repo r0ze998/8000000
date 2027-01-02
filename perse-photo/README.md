@@ -1,0 +1,64 @@
+# パース・フォト（仮）
+
+**遠くの友達を手のひらに重ねてシャッターを切ると、本当に手のひらサイズになって乗る。**
+
+遠近法トリック写真が現実になる協力ゲームの、核となる体験の試作。今は1人と、友達役3体で遊ぶ。
+
+## 遊ぶ
+
+```bash
+cd perse-photo
+npm install
+npm run dev      # http://127.0.0.1:4330/
+```
+
+GPU のある機械の Chrome か Edge で開く。`?place=whitebox` を付けると、軽い白箱の場所になる。
+
+| 操作 | |
+|---|---|
+| `W` `A` `S` `D`、`Shift`、`Space`、`C` | 歩く、走る、跳ぶ、しゃがむ |
+| 右クリックを押しているあいだ（`F` なら構えたまま） | カメラを構える |
+| 左クリック | 構えていれば撮る。手に何か持っていれば投げる |
+| `Q` | 手のひら → つまむ → 手なし |
+| ホイール | ズーム |
+| `E` / `X` / `T` | そっと離す / 写真を破って元に戻す / 友達に撮ってもらう |
+
+### 試してほしい撮り方
+
+1. アーチの奥の友達を、手のひらに乗せる。**小さくなる。**
+2. アヒルの**すぐそばで**つまみ、空に重ねてもう一度撮る。**大きくなる。** 近くでつまむほど大きい。
+3. 遠くの岩をつまむ。**引き寄せる。**
+4. `T` で友達に撮ってもらう。自分が小人になる。
+5. 小さいまま、友達を手に乗せる。
+
+## 速さを測る
+
+`http://127.0.0.1:4330/?bench&play=tour&w=1920&h=1080` を開くと、決まった道順を走り、fps と VRAM の見積もりを出す。`&quality=high` で影と縁が細かくなる。ブラウザは画面の書き換え回数（ふつう60）より速くは数えない。
+
+## 文書
+
+- [設計書](docs/GDD.md): 規則、方式とエンジンの比較、描画、場所
+- [検証の記録](docs/LOOPS.md): 各周で変えたこと、計測値、正直な判定
+- [食い違いの一覧](docs/DOC_DIFFS.md): このリポジトリの文書とコードのずれ
+- [検証手順](verify.md)
+
+## 素材の出典とライセンス
+
+どれも商用で使える。非商用の素材は含まない。
+
+**背景（CC BY 4.0、切り出しと軽量化の改変あり）**
+
+- Philipp Haslbauer, Kit Yung Lam, Simone Croci, Athanasios Charisoudis, Sarah Halpin, Anderson Augusto Simiscuka, Stefano Beccaletto, Mario Montagud, Vlad Popescu, Erica Rocchi, Marco Carli, Aljosa Smolic, “HEAT Gaussian Splatting Dataset”, Zenodo, doi: [10.5281/zenodo.23235204](https://doi.org/10.5281/zenodo.23235204)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）
+- The captures at Mellifont Abbey were done with permission by, in co-operation with, and with assistance from the Office of Public Works, Ireland and the Dept. of Housing Local Government and Heritage, Ireland.
+
+発売するなら、撮影地の管理者（アイルランド公共事業局）に、ゲームで使うことを念のため確かめたい。ライセンスは著作権の許しで、史跡の商用利用の決まりは別にありうる。
+
+**人、動き、動物（MIT）**: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)、Copyright (c) 2020 Microsoft
+
+**小道具（CC0）**: [Poly Haven](https://polyhaven.com/) の namaqualand_boulder_04、rubber_duck_toy、garden_gnome、wine_barrel_01、plastic_monobloc_chair_01、croissant、dirty_football、strawberry_chocolate_cake、concrete_cat_statue、wooden_crate_01、Camera_01
+
+**音**: すべてその場で合成。録音素材は使っていない。
+
+**部品**: [three.js](https://github.com/mrdoob/three.js)（MIT）、[Spark](https://github.com/sparkjsdev/spark)（MIT）、[Rapier](https://github.com/dimforge/rapier)（Apache-2.0）
+
+Rocketbox の使用許諾の全文は [public/models/LICENSE-Rocketbox.txt](public/models/LICENSE-Rocketbox.txt)。

@@ -7,7 +7,7 @@ export async function wav(log: Game['log'], seconds: number): Promise<string> {
   const rate = 44100, ctx = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate), sound = new Sound(ctx);
   sound.wind(seconds);
   // 時刻は、どの音も引数の最後か、決まった位置で受け取る
-  const slot: Record<string, number> = { shutter: 0, aim: 1, change: 1, thud: 3, rip: 0, ready: 0, oof: 1, whoosh: 0, step: 2 };
+  const slot: Record<string, number> = { shutter: 0, aim: 1, change: 1, thud: 3, rip: 0, ready: 0, oof: 1, whoosh: 0, step: 2, voice: 3, fanfare: 0, tickTock: 1, finish: 0 };
   for (const { at, name, args } of log) { const a = [...args]; a[slot[name]!] = at; (sound[name as 'rip'] as (...x: unknown[]) => void)(...a); }
   const pcm = (await ctx.startRendering()).getChannelData(0), out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
   const text = (o: number, s: string) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
