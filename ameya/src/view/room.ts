@@ -36,5 +36,5 @@ function outside(air: Air, green: boolean): THREE.Group { const out = new THREE.
 export class Shop {
   readonly root = new THREE.Group(); private outs = new Map<string, THREE.Group>(); private koi: THREE.Group | null = null; constructor() { this.root.add(room()); }
   set(air: Air, green = false, koi = false) { const key = `${air}${green}`; let o = this.outs.get(key); if (!o) { o = outside(air, green); this.outs.set(key, o); this.root.add(o); } this.outs.forEach((g, k) => (g.visible = k === key)); if (koi && !this.koi) { this.koi = at(carps(), -13.2, 0, -14); this.root.add(this.koi); } if (this.koi) this.koi.visible = koi; }
-  tick(t: number) { if (this.koi?.visible) this.koi.children.forEach((c, i) => { if (c.name === 'carp') { c.rotation.y = Math.sin(t * 1.1 + i) * 0.16; c.rotation.z = -0.1 + Math.sin(t * 1.7 + i * 1.3) * 0.07; } }); }
+  tick(t: number): boolean { const on = this.root.visible && !!this.koi?.visible; if (on) this.koi!.children.forEach((c, i) => { if (c.name === 'carp') { c.rotation.y = Math.sin(t * 1.1 + i) * 0.16; c.rotation.z = -0.1 + Math.sin(t * 1.7 + i * 1.3) * 0.07; } }); return on; }
 }

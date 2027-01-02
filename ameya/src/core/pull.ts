@@ -8,7 +8,7 @@ export const HASTE = 1.6;
 const MOST = 4.2;
 export interface Fingers { /** つかんでいるか */ on: boolean; /** つかんだ所。棒の端からの割合 */ at: number; /** まだ飴に伝わっていない伸び */ want: number; /** まだ伝わっていない転がり（rad） */ roll: number; /** ならした、伸びる速さと回る速さ */ h: number; v: number }
 export const fingers = (): Fingers => ({ on: false, at: 0.5, want: 0, roll: 0, h: 0, v: 0 });
-export const grab = (f: Fingers, at: number) => { f.on = true; f.at = clamp(at); f.want = 0; };
+export const grab = (f: Fingers, at: number) => { f.on = true; f.at = clamp(at); };
 export const loose = (f: Fingers) => { f.on = false; };
 /** 指が x から dx 動いた時の伸び。反対側の手が hold だけ離れた所で支えている。内へ戻しても縮まない */
 export const gain = (x: number, dx: number, hold: number) => Math.max(0, (dx * Math.sign(x || 1)) / (Math.abs(x) + hold));
@@ -19,7 +19,7 @@ export const rushOf = (h: number) => clamp((h - HASTE) * 1.1, 0, 1.5);
 export function stroke(f: Fingers, c: Rod, sec: number, helped = false): number {
   const n = Math.max(1, Math.ceil(sec / 0.02)), dt = sec / n, v = f.roll / sec; f.roll = 0; let sum = 0;
   for (let i = 0; i < n; i++) {
-    const hot = clamp((c.heat - STIFF) / (1 - STIFF)), take = Math.min(f.want * (1 - Math.exp(-dt * 14)), MOST * (0.45 + 0.55 * hot) * dt); f.want = f.on ? f.want - take : 0;
-    const k = 1 - Math.exp(-dt * 7); f.h += (take / dt - f.h) * k; f.v += (v - f.v) * k; const spin = helped && f.h > 0.1 ? Math.max(5, Math.abs(f.v)) : f.v; if (c.heat > STIFF) sum += take; work(c, take / dt, spin, dt, rushOf(f.h) * (helped ? 0.3 : 1), f.at);
+    const hot = clamp((c.heat - STIFF) / (1 - STIFF)), take = Math.min(f.want * (1 - Math.exp(-dt * 14)), MOST * (0.45 + 0.55 * hot) * dt); /* 離した後も、引いた分は最後まで伝える。遅い端末で引きが消えないように */ f.want -= take;
+    const k = 1 - Math.exp(-dt * 7); f.h += (take / dt - f.h) * k; f.v += (v - f.v) * k; const spin = helped && f.h > 0.1 ? Math.max(5, Math.abs(f.v)) : f.v; if (c.heat > STIFF) sum += take; work(c, take / dt, spin, dt, rushOf(f.h) * (helped ? 0.12 : 1), f.at);
   } return sum;
 }

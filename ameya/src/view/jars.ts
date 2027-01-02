@@ -33,5 +33,5 @@ export class Jars {
     });
   }
   hop(i: number) { const j = this.js[i]; if (j) j.hop = 1; }
-  tick(dt: number) { for (const j of this.js) { j.hop = Math.max(0, j.hop - dt * 2.2); j.disc.position.y = 0.98 + Math.sin(j.hop * Math.PI) * 0.45; } }
+  tick(dt: number): boolean { let on = false; for (const j of this.js) { if (j.hop > 0) on = true; j.hop = Math.max(0, j.hop - dt * 2.2); j.disc.position.y = 0.98 + Math.sin(j.hop * Math.PI) * 0.45; } return on; }
 }

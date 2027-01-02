@@ -4,13 +4,13 @@ import { pack, unpack, type Bench } from '../core/save';
 import { cook, keepCore, nextWeek, rewind, serve, settle, start, type State } from '../core/shop';
 
 const SAVE = 'ameya.save', BACK = 'ameya.week', OPTS = 'ameya.opts';
-export interface Opts { mute: boolean; /** 回す手を添えてもらう */ helped: boolean; /** 注文の印を、いつも詳しく出す */ plain: boolean; fast: boolean; low: boolean; /** もう分かった手引き */ seen: string[] }
+export interface Opts { mute: boolean; /** 手を添えてもらう。急いでも崩れにくい */ helped: boolean; /** 注文の印を、いつも詳しく出す */ plain: boolean; fast: boolean; low: boolean; /** 絵の軽さの段階。遅い端末では、次もここから始める */ level: number; /** もう分かった手引き */ seen: string[] }
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 export type Sheet = 'none' | 'pots' | 'book' | 'menu' | 'letter';
 class Store {
   s: State | null = null; bench: Bench | null = null; /** これから組む飴のもと。null なら白い棒から */ base: Design | null = null; crafting = false; sheet: Sheet = 'none'; /** 触っている瓶 */ slot = -1; made: { name: string; bags: number; q: number; staple: boolean } | null = null; note = '';
-  /** この場所に保存が残るか */ kept = write('ameya.try', '1'); opts: Opts = { mute: false, helped: false, plain: false, fast: false, low: false, seen: [] }; private subs = new Set<() => void>(); private n = 0;
+  /** この場所に保存が残るか */ kept = write('ameya.try', '1'); opts: Opts = { mute: false, helped: false, plain: false, fast: false, low: false, level: 0, seen: [] }; private subs = new Set<() => void>(); private n = 0;
   constructor() { try { Object.assign(this.opts, JSON.parse(read(OPTS) ?? '{}')); } catch { /* 初めの設定のまま */ } }
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); }; snap = () => this.n; poke = () => { this.n++; this.subs.forEach((f) => f()); };
   get saved() { return unpack(read(SAVE)); }

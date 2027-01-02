@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PLANS, playMonth, tug } from '../src/core/bot';
 import { CORE_DAY, DAY, DAYS, MIX, closing, dateOf, dayOf, titleOf, weekOf, youbi } from '../src/core/calendar';
 import { CELLS, PIECES, STIFF, THIN, bagsOf, bent, blank, done, flat, from, goodOf, inkAt, nearest, placeOf, rodOf, sameDesign, share, six, thick, twin, under, warm, type Design } from '../src/core/kumi';
-import { fingers, gain } from '../src/core/pull';
+import { drag, fingers, gain, grab, loose, stroke } from '../src/core/pull';
 import { pack, unpack } from '../src/core/save';
 import { RENT, YEN, again, askOf, billsOf, bulkOf, callers, canHand, choices, cook, coreOf, expected, hand, keepCore, nextWeek, odds, openShop, orderOf, owed, place, potsOf, price, pull as draw, rewind, serve, settle, sleep, slotsOf, staple, start, type State } from '../src/core/shop';
 import { KINDS, liking, traitsOf } from '../src/core/taste';
@@ -23,6 +23,7 @@ describe('伸ばす', () => {
   it('急ぎすぎる、長く放っておく、では崩れる', () => { expect(mean((s) => pull(0.25, s).good)).toBeLessThanOrEqual(7); expect(mean((s) => pull(1, s, { roll: 0, rest: 4 }).good)).toBeLessThanOrEqual(7); });
   it('ねじれは、転がせば直る', () => { const c = rodOf(3), f = fingers(); tug(f, c, 1, 0.2); tug(f, c, -1, 0.2); const a = Math.max(...c.twist.map(Math.abs)); for (let i = 0; i < 8; i++) tug(f, c, 1, 0.3, { more: 0, roll: 5, rest: 0 }); expect(a).toBeGreaterThan(0.2); expect(Math.max(...c.twist.map(Math.abs))).toBeLessThan(a * 0.6); });
   it('画面が遅くても、出来は変わらない', () => { for (const sec of [0.6, 1]) expect(Math.abs(mean((s) => pull(sec, s, { fps: 8 }).good) - mean((s) => pull(sec, s).good))).toBeLessThanOrEqual(2); });
+  it('離した直後にまとめて届いた引きも、消えない', () => { const c = rodOf(1), f = fingers(); grab(f, 0.7); drag(f, 0.5, 0); loose(f); let s = 0; for (let i = 0; i < 4; i++) s += stroke(f, c, 0.3); expect(s).toBeGreaterThan(0.45); });
   it('手を添えてもらえば、急いでもよい', () => expect(mean((s) => pull(0.3, s, { roll: 0, helped: true }).good)).toBeGreaterThanOrEqual(12));
   it('外へ引いた時だけ伸び、画面の大きさには寄らない', () => { expect(gain(2, 1, 2)).toBeCloseTo(0.25); expect(gain(-2, -1, 2)).toBeCloseTo(0.25); expect(gain(1, 0.5, 1)).toBeCloseTo(0.25); expect(gain(2, -1, 2)).toBe(0); });
   it('細く伸ばすほど、袋は増える', () => { const a = pull(1, 2, { thin: 0.39 }).c, b = pull(1, 2, { thin: THIN * 1.02 }).c; expect(bagsOf(b)).toBeGreaterThan(bagsOf(a) + 3); });

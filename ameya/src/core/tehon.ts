@@ -10,7 +10,7 @@ const petals = [0, 1, 2, 3, 4].map((k) => { const a = Math.PI / 2 + k * 1.2566; 
 export const TEHON: Record<Tehon, Design> = {
   sun: fill((_x, _y, l, a) => (l < 0.38 ? 'yellow' : Math.cos(a * 6 + Math.PI) > -0.2 && l < 0.95 ? 'red' : null), 'red'),
   hana: fill((_x, _y, l, a) => (l < 0.2 ? 'yellow' : l < 0.78 && Math.cos((a - Math.PI / 2) * 5) > -0.35 ? 'pink' : l > 0.8 ? 'green' : null), 'green'),
-  face: fill((x, y) => (Math.hypot(Math.abs(x) - 0.36, y - 0.16) < 0.13 ? 'black' : Math.abs(x) < 0.5 && Math.abs(y + 0.53 - x * x * 1.25) < 0.1 ? 'red' : Math.hypot(Math.abs(x) - 0.62, y + 0.18) < 0.13 ? 'pink' : null), 'pink'),
+  face: fill((x, y) => (Math.hypot(Math.abs(x) - 0.36, y - 0.16) < 0.13 ? 'black' : Math.abs(x) < 0.5 && Math.abs(y + 0.5 - x * x * 1.25) < 0.1 ? 'red' : Math.hypot(Math.abs(x) - 0.62, y + 0.18) < 0.13 ? 'pink' : null), 'pink'),
   sea: fill((x, y) => (y < -0.28 + Math.sin(x * 7) * 0.12 ? 'blue' : y > -0.1 + Math.sin(x * 7) * 0.12 && y < 0.1 + Math.sin(x * 7) * 0.12 ? 'blue' : Math.hypot(x - 0.3, y - 0.52) < 0.2 ? 'red' : null), 'blue'),
   mari: (() => { const d = blank(); d.rim = 'red'; CELLS.forEach((c, i) => { const s = -c.q - c.r, m = Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(s)); d.cells[i] = m === 0 ? 'yellow' : c.q === 0 || c.r === 0 || s === 0 ? 'red' : m === 3 ? 'green' : m === 5 ? 'yellow' : 'white'; }); return d; })(),
   ume: fill((x, y) => (Math.hypot(x, y) < 0.15 ? 'yellow' : petals.some(([a, b]) => Math.hypot(x - a, y - b) < 0.27) ? 'red' : null), 'white'),

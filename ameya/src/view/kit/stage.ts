@@ -1,9 +1,5 @@
-/** 舞台。描画、光のにじみ、目の動き、指の当たりを受け持つ */
+/** 舞台。描画、目の動き、指の当たりを受け持つ。動いた時だけ描き、影は物が動いた時だけ描き直す */
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { clamp, ease, type V3 } from '../../core/vec';
 
 export interface Shot { eye: V3; at: V3; fov?: number; /** 縦長の画面での目。無ければ少し引く */ tall?: V3; lookTall?: V3 }
@@ -17,13 +13,18 @@ export const FONT = "'Shippori Mincho','Hiragino Mincho ProN','Noto Serif CJK JP
 export function paint(w: number, h: number, f: (g: CanvasRenderingContext2D) => void, rep?: [number, number]): THREE.CanvasTexture { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; }
 
 export class Stage {
-  readonly gl: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(32, 1, 0.3, 500); readonly key = new THREE.DirectionalLight('#fff', 2); private comp: EffectComposer; private bloom: UnrealBloomPass; private eye = new THREE.Vector3(0, 5, 20); private look = new THREE.Vector3(); private fov = 32; private ray = new THREE.Raycaster(); shot: Shot = { eye: [0, 5, 20], at: [0, 0, 0] }; /** 目の移る速さ */ soft = 2.6; private jump = true; private shake = 0; private t = 0;
+  readonly gl: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(32, 1, 0.3, 500); readonly key = new THREE.DirectionalLight('#fff', 2); private eye = new THREE.Vector3(0, 5, 20); private look = new THREE.Vector3(); private fov = 32; private ray = new THREE.Raycaster(); shot: Shot = { eye: [0, 5, 20], at: [0, 0, 0] }; /** 目の移る速さ */ soft = 2.6; private jump = true; private shake = 0; private t = 0; /** 次のこまで、絵を、影を、描き直すか */ private stale = true; private moved = true; private seen = new Set<() => void>();
   constructor(readonly canvas: HTMLCanvasElement) {
-    this.gl = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', preserveDrawingBuffer: true }); this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
-    this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0005; this.key.shadow.normalBias = 0.04; this.scene.add(this.key, this.key.target); this.comp = new EffectComposer(this.gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.4, 2.2); this.comp.addPass(new RenderPass(this.scene, this.camera)); this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass());
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
+    this.key.castShadow = true; this.key.shadow.mapSize.set(1024, 1024); this.key.shadow.radius = 3.5; this.key.shadow.bias = -0.0005; this.key.shadow.normalBias = 0.04; this.scene.add(this.key, this.key.target);
   }
   get tall() { return this.camera.aspect < 1; }
-  size(w: number, h: number, ratio: number) { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.comp.setPixelRatio(ratio); this.comp.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.jump = true; }
+  size(w: number, h: number, ratio: number) { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.jump = true; this.stir(); }
+  /** 物が動いた。影から描き直す */
+  stir() { this.moved = this.stale = true; }
+  /** 描くたびに呼ぶ。札の置き直しに使う */
+  onDraw(f: () => void) { this.seen.add(f); return () => void this.seen.delete(f); }
+  get due() { return this.stale; }
   /** 影を落とす広さと、主な光の向き */
   light(color: string, k: number, from: V3, span: number, near = 1, far = 120) { this.key.color.set(color); this.key.intensity = k; this.key.position.set(...from); const c = this.key.shadow.camera; c.left = c.bottom = -span; c.right = c.top = span; c.near = near; c.far = far; c.updateProjectionMatrix(); }
   /** 映り込みだけのための、小さな部屋 */
@@ -34,14 +35,15 @@ export class Stage {
   hit(x: number, y: number, o: THREE.Object3D[]) { return this.aim(x, y).intersectObjects(o, true)[0]; }
   onPlane(x: number, y: number, p: THREE.Plane) { return this.aim(x, y).ray.intersectPlane(p, new THREE.Vector3()); }
   screen(p: THREE.Vector3): [number, number] { const q = p.clone().project(this.camera); return [q.x, q.y]; }
-  step(dt: number) {
-    this.t += dt; const s = this.shot, a = v3(s.at), e = v3(s.eye); let f = s.fov ?? 32; if (this.tall) { if (s.tall) e.set(...s.tall); else e.sub(a).multiplyScalar(1.5).add(a); if (s.lookTall) a.set(...s.lookTall); f += 8; } const k = this.jump ? 1 : 1 - Math.exp(-this.soft * dt); this.jump = false; this.eye.lerp(e, k); this.look.lerp(a, k); this.fov += (f - this.fov) * k; this.shake = Math.max(0, this.shake - dt * 2.5); const C = this.camera; C.position.copy(this.eye); C.position.x += Math.sin(this.t * 71) * this.shake * 0.12; C.position.y += Math.sin(this.t * 53) * this.shake * 0.12; C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); C.updateMatrixWorld();
+  /** 目が動いている間は true */
+  step(dt: number): boolean {
+    this.t += dt; const C0 = this.camera, px = C0.position.x, py = C0.position.y, pz = C0.position.z, pf = this.fov, lx = this.look.x, ly = this.look.y, lz = this.look.z, s = this.shot, a = v3(s.at), e = v3(s.eye); let f = s.fov ?? 32; if (this.tall) { if (s.tall) e.set(...s.tall); else e.sub(a).multiplyScalar(1.5).add(a); if (s.lookTall) a.set(...s.lookTall); f += 8; } const k = this.jump ? 1 : 1 - Math.exp(-this.soft * dt); this.jump = false; this.eye.lerp(e, k); this.look.lerp(a, k); this.fov += (f - this.fov) * k; this.shake = Math.max(0, this.shake - dt * 2.5); const C = this.camera; C.position.copy(this.eye); C.position.x += Math.sin(this.t * 71) * this.shake * 0.12; C.position.y += Math.sin(this.t * 53) * this.shake * 0.12; C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); C.updateMatrixWorld(); const live = this.shake > 0 || Math.abs(C.position.x - px) + Math.abs(C.position.y - py) + Math.abs(C.position.z - pz) + Math.abs(this.look.x - lx) + Math.abs(this.look.y - ly) + Math.abs(this.look.z - lz) + Math.abs(this.fov - pf) > 0.0012; if (live) this.stale = true; return live;
   }
-  ease(level: number) { this.bloom.enabled = level < 2; this.gl.shadowMap.enabled = level < 3; }
-  render() { this.comp.render(); }
-  dispose() { this.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of Array.isArray(o.material) ? o.material : [o.material]) { (m as THREE.MeshStandardMaterial).map?.dispose(); m.dispose(); } } }); this.scene.environment?.dispose(); this.comp.dispose(); this.gl.dispose(); this.gl.forceContextLoss(); }
+  ease(level: number) { this.gl.shadowMap.enabled = level < 3; this.stir(); }
+  render() { if (this.moved) this.gl.shadowMap.needsUpdate = true; this.moved = this.stale = false; this.gl.render(this.scene, this.camera); this.seen.forEach((f) => f()); }
+  dispose() { this.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of Array.isArray(o.material) ? o.material : [o.material]) { (m as THREE.MeshStandardMaterial).map?.dispose(); m.dispose(); } } }); this.scene.environment?.dispose(); this.gl.dispose(); this.gl.forceContextLoss(); }
 }
 /** 一場面。画面はこれを通してだけ場面に触る */
-export interface Act { step(dt: number): void; /** 一こまに一度。raw は前のこまからの秒 */ frame?(raw: number): void; down(x: number, y: number, px: number, py: number): void; move(x: number, y: number, px: number, py: number): void; up(): void; changed: () => void }
+export interface Act { /** 物が動いている間は true */ step(dt: number): boolean; /** 一こまに一度。raw は前のこまからの秒 */ frame?(raw: number): boolean; down(x: number, y: number): void; move(x: number, y: number): void; up(): void; changed: () => void }
 /** 0 から 1 へ、決まった時間で進む動き */
 export class Tween { private list: { t: number; sec: number; f: (u: number) => void; end?: (() => void) | undefined }[] = []; add(sec: number, f: (u: number) => void, end?: () => void, wait = 0) { this.list.push({ t: -wait, sec, f, end }); } get busy() { return this.list.length > 0; } step(dt: number) { const over: (() => void)[] = []; this.list = this.list.filter((w) => { w.t += dt; if (w.t < 0) return true; const u = clamp(w.t / w.sec); w.f(ease(u)); if (u < 1) return true; if (w.end) over.push(w.end); return false; }); over.forEach((f) => f()); } }
