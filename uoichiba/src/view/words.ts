@@ -2,16 +2,20 @@
 import type { Gear, Key, Look, Part, Trick, Truth } from '../core/fish';
 import type { Need, Nod, Rival } from '../core/rivals';
 import type { Order, Shop } from '../core/shops';
-import type { News, Up } from '../core/week';
+import type { Deal, News, Pact, Up } from '../core/week';
+import type { Feast } from '../core/ryotei';
+import { SUMMER, dayOf } from '../core/days';
 import type { Account, Line } from '../core/why';
 
 export const NO = ['一番', '二番', '三番', '四番'] as const, SEA = ['日本海', '紀州沖', '三陸沖', '九州西'] as const;
 export const GEAR: Record<Gear, string> = { pole: '一本釣り', line: '延縄', purse: '旋網', trap: '定置網' }, DAYS_OLD = { 1: '一日目', 2: '二日目', 3: '三日目' } as const;
 export const LOOK: Record<Look, [string, string]> = { tail: ['尾の切り口', '脂と色'], belly: ['腹の切れ目', '脂'], dig: ['背骨の脇を削ぐ', '身焼け'] };
-export const WHO: Record<Rival, string> = { old: '老舗の旦那', sushi: '鮨屋の買い方', rookie: '新米の仲卸' }, SHORT: Record<Rival, string> = { old: '老舗', sushi: '鮨屋', rookie: '新米' }, WHOM = { ...SHORT, me: 'あなた', none: '誰も' } as const;
-export const MANNER: Record<Rival, [string, string]> = { old: ['身焼けを見る', '口は控えめ'], sushi: ['脂を見る', '口は大きい'], rookie: ['老舗のあとを追う', '口は正直'] };
+export const WHO: Record<Rival, string> = { old: '老舗の旦那', sushi: '鮨屋の買い方', rookie: '新米の仲卸', big: '大店の買い付け係' }, SHORT: Record<Rival, string> = { old: '老舗', sushi: '鮨屋', rookie: '新米', big: '大店' }, WHOM = { ...SHORT, me: 'あなた', none: '誰も' } as const;
+export const MANNER: Record<Rival, [string, string]> = { old: ['身焼けを見る', '口は控えめ'], sushi: ['脂を見る', '口は大きい'], rookie: ['老舗のあとを追う', '口は正直'], big: ['札だけを見る', '金は決まっている'] };
+/** 独り立ちした新米は、夏とは違う */
+export const manner = (r: Rival, day: number): [string, string] => (r === 'rookie' && dayOf(day).solo ? ['脂を、自分で見る', '口を覚えた'] : MANNER[r]);
 export const SHOP: Record<Shop, [string, string]> = { sushi: ['鮨処', '脂の腹'], kappo: ['割烹', '赤い背'], shokudo: ['食堂', '何でも'], shidashi: ['仕出し屋', '色と脂'] };
-export const PART: Record<Part | 'hamo', string> = { back: '背', belly: '腹', hamo: 'ハモ' }, KEY: Record<Key, string> = { fat: '脂', hue: '色', burn: '身焼け' };
+export const shopName = (s: Shop | 'ryotei') => (s === 'ryotei' ? '料亭' : SHOP[s][0]), PART: Record<Part | 'hamo' | 'guji', string> = { back: '背', belly: '腹', hamo: 'ハモ', guji: 'グジ' }, KEY: Record<Key, string> = { fat: '脂', hue: '色', burn: '身焼け' };
 export const level: Record<Key, (x: number) => string> = { fat: (x) => (x < 0.35 ? '薄い' : x < 0.55 ? 'ほどほど' : x < 0.72 ? 'よくのる' : 'たっぷり'), hue: (x) => (x < 0.45 ? 'くすむ' : x < 0.66 ? '並' : '鮮やか'), burn: (x) => (x < 0.2 ? 'なし' : x < 0.6 ? '少し' : 'ひどい') };
 /** 「脂がよくのる」のように、中身を言い切る */
 export const state = (k: Key, x: number) => (k === 'burn' ? `身焼け${level.burn(x) === 'なし' ? 'なし' : `が${level.burn(x)}`}` : k === 'fat' ? (x >= 0.35 && x < 0.55 ? '脂はほどほど' : `脂が${level.fat(x)}`) : x >= 0.45 && x < 0.66 ? '色は並' : `色が${level.hue(x)}`);
@@ -19,19 +23,24 @@ export const say = (t: Partial<Truth>) => (['fat', 'hue', 'burn'] as const).filt
 export const plumpW = (x: number) => (x > 0.66 ? 'よく太る' : x > 0.42 ? '並の体' : 'やや細い'), NOD: Record<Nod, string> = { 0: '顔をしかめた', 1: '首をかしげた', 2: 'うなずいた' }, NODS: Record<Nod, string> = { 0: '×', 1: '△', 2: '○' };
 export const man = (n: number) => `${(Math.round(Math.abs(n) / 1000) / 10).toLocaleString('ja-JP')}万円`, plus = (n: number) => `${n < 0 ? '−' : '＋'}${man(n)}`, yen = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(Math.round(n)).toLocaleString('ja-JP')}円`, r50 = (x: number) => (Math.round(Math.max(0, x) / 50) * 50).toLocaleString('ja-JP');
 const KAN = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'], kan = (n: number) => (n < 10 ? KAN[n]! : `${n >= 20 ? KAN[Math.floor(n / 10)] : ''}十${n % 10 ? KAN[n % 10] : ''}`);
-/** 一日目は七月十日 */
-export const date = (day: number) => `七月${kan(9 + day)}日`;
+/** 一日目は七月十日、十五日目は十月十二日 */
+export const date = (day: number) => (day > SUMMER ? `十月${kan(day - SUMMER + 11)}日` : `七月${kan(9 + day)}日`), season = (day: number) => (day > SUMMER ? '秋' : '夏'), nth = (day: number) => (day > SUMMER ? day - SUMMER : day);
 export const TALK: Record<Rival, Record<Need, string>> = {
   old: { 0: '今日は、冷やかしどす。', 1: 'まあ、一本あってもよろしいな。', 2: '今日は、手ぶらでは帰れへん。' },
   sushi: { 0: '今日はええわ。まだ残っとる。', 1: '一本は欲しいな。', 2: '何が何でも買うで。' },
   rookie: { 0: '今日は見て覚えます。', 1: '手ごろなのがあれば。', 2: '注文もろたんです。絶対に買わんと。' },
+  big: { 0: '今朝は、あまり持たされてません。', 1: '本店から、ほどほどに預かってます。', 2: '封筒が厚いでしょう。金ならあります。' },
 };
-export const SULK: Record<Rival, string> = { old: '……（こないだの魚のことで、口をきいてくれない）', sushi: '……（そっぽを向いている）', rookie: '……（うつむいたまま）' };
+const SOLO_TALK: Record<Need, string> = { 0: 'べつに、見てるだけです。', 1: 'さあ、どうでしょうね。', 2: '今日は、ちょっと本気です。' };
+export const talk = (r: Rival, n: Need, day: number) => (r === 'rookie' && dayOf(day).solo ? SOLO_TALK : TALK[r])[n];
+export const SULK: Record<Rival, string> = { old: '……（こないだの魚のことで、口をきいてくれない）', sushi: '……（そっぽを向いている）', rookie: '……（うつむいたまま）', big: '……' };
 export const NEED: Record<Need, string> = { 0: '要らない', 1: '並', 2: 'どうしても' };
 export const order = (o: Order) => (o.key === 'fat' ? '脂ののった腹' : o.key === 'hue' ? '色のええ背' : `焼けのない${PART[o.part]}`);
 export const ASK: Record<Shop, string> = { sushi: 'とろける腹を頼みます。', kappo: 'お造りに、赤い背を。', shokudo: '安いとこでええよ。', shidashi: 'お膳に使います。焼けは堪忍え。' };
 export function news(n: News): [who: string, text: string, bad: boolean] {
   if ('shop' in n) return [SHOP[n.shop][0], { kept: '約束の品を、喜んでくれた。', missed: '頼んだ品が来ず、残念がっている。', found: '焼けを黙っていたのが知れた。お代を半分返した。' }[n.kind], n.kind !== 'kept'];
+  if ('who' in n) return [WHO[n.who], { favor: '「昨日は、おおきに」。貸しができた。', eased: '「昨日のことは、もうええ」。恨みが解けた。', vain: '譲った魚を、ありがたがってはいない。貸しにはならなかった。' }[n.kind], n.kind === 'vain'];
+  if (n.kind === 'feast' || n.kind === 'shamed' || n.kind === 'cold') return n.kind === 'cold' ? ['割烹', '「秋は、寝かせた身が要りますやろ」と、古い冷蔵庫を譲ってくれた。', false] : ['料亭', n.kind === 'feast' ? '「よう間に合わせてくれはった」。口をきいた割烹も、喜んでいる。' : '約束の日に、品が来なかった。口をきいた割烹が、顔をつぶした。', n.kind === 'shamed'];
   return n.kind === 'owed' ? ['老舗の旦那', `「困ったときは、お互いさまや」と${man(n.n)}を立て替えた。返すまで、一番ええ魚は先に取られる。`, true] : n.kind === 'free' ? ['老舗の旦那', '借りをすべて返した。', false] : n.kind === 'faded' ? ['生簀', `ハモが${n.n}籠、弱ってしまった。`, true] : ['冷蔵庫', `古い身が${n.n}丁、売り物にならなくなった。`, true];
 }
 /** 朝の一言。その日に新しく分かること */
@@ -50,7 +59,31 @@ export const DAWN: readonly [title: string, text: string][] = [
   ['大物の朝', '今朝は、一本だけ。二百キロを超える大物に、皆の目が集まる。四つの刻を、全部この魚に使える。'],
   ['仕込みの朝', 'ハモの値が上がりはじめた。生簀の分を売るか、明日まで待つか。'],
   ['後の宵山の朝', '魚は四本、注文は三つ、ハモは一年で一番の値。この夏に覚えた事を、全部使う。夕方に、最後の払いがある。'],
+  ['大店の来た朝', '秋になり、大店の買い付け係が来るようになった。札の産地と大きさだけで、値を付ける。中身は見ていない。だから、あの人の降り方に意味は無い。朝ごとの金は決まっていて、使いきれば静かになる。'],
+  ['独り立ちの朝', '新米が、老舗のあとを追わず、自分で脂を見るようになった。口も覚えた。夏に書いた癖は、もう当てにならない。皆、前ほど顔にも出さない。'],
+  ['入札の朝', 'グジが揚がりはじめた。競らずに、紙に一度だけ値を書く。いちばん高く書いた人が買う。身の値打ちより、ほかの四人がいくら書くかを読む。'],
+  ['持ちつ持たれつの朝', 'そばへ行った人と、一朝に一つだけ、話ができる。要る人に魚を譲れば、貸しができる。貸しを使えば、組んで半分ずつ買うか、今朝は手を引いてもらえる。'],
+  ['約束の朝', '旋網の魚が多い。料亭と約束したなら、今日が届ける日。'],
+  ['秋時化の朝', '沖が荒れて、魚は二本きり。誰もが欲しがる。'],
+  ['七日目の朝', '魚は四本。夕方に、秋の初めの払いがある。明日は、市場が休み。'],
+  ['休みの日', '市場は休み。明日は商いの祭り。得意先を三軒まで回って、店を整える。'],
+  ['商いの祭りの朝', '町じゅうが商いの神さまに参る日。大店の封筒は、いつもの倍も厚い。早い魚で使わせれば、後が静かになる。'],
+  ['祭りのあと', 'どこも買いすぎて、皆の手が鈍い。安く買える朝。'],
+  ['行列の朝', '昔の装いの行列が、都大路をゆく日。割烹もグジも、よく売れる。'],
+  ['戻り夏の朝', '季節はずれの暑さ。旋網の魚が多く、芯に熱がこもりやすい。'],
+  ['仕込みの朝', '明日は、大物が一本だけ。今日の身を寝かせるか、金を残すか。'],
+  ['大物の朝', '一本だけの大物。大店の封筒は、この秋いちばん厚い。組むか、手を引いてもらうか、一人で行くか。夕方に、最後の払いがある。'],
 ];
+/* ---- 秋の、人との話と、紙と、料亭 ---- */
+export const PACT: Record<Pact, [name: string, text: string]> = { yield: ['譲る', '貸しができる'], pair: ['組む', '貸し一つ。半分ずつ'], call: ['手を引いてもらう', '貸し一つ。今朝ずっと'] };
+/** 話の返事 */
+export const reply = (d: Deal): string => { const n = NO[d.fish], r = d.who; return d.kind === 'yield' ? { old: `${n}を？　……ほな、遠慮のう行かしてもらいます。`, sushi: `${n}、ほんまにええんか。恩に着るで。`, rookie: `${n}ですか。……助かります。`, big: '' }[r] : d.kind === 'call' ? { old: '今朝は、茶でも飲んどきますわ。', sushi: 'しゃあない。今朝は見とくわ。', rookie: 'わかりました。今朝は、手を出しません。', big: '' }[r] : d.ok ? { old: `${n}は、一緒にいきまひょ。`, sushi: `よっしゃ、${n}は半分ずつや。`, rookie: `${n}、ご一緒させてください。`, big: '' }[r] : { old: '今日は要らんのや。またにしとくれやす。', sushi: '今日はええわ、言うたやろ。', rookie: 'すみません、今日は買う気がなくて。', big: '' }[r]; };
+/** 組んだ相手が、正直に教えてくれる見立て。見ていない所は、言わない */
+export const told = (d: Deal) => (d.est ? say(d.who === 'old' ? d.est : { fat: d.est.fat, hue: d.est.hue }) : '');
+export const favor = (n: number, sore: number) => (sore > 0 ? '恨み' : n > 0 ? `貸し ${n}` : '並');
+export const SIGNS: readonly [name: string, words: readonly [string, string, string]][] = [['ぬめり', ['乾きぎみ', '薄い', 'たっぷり']], ['目', ['沈む', '並', '張る']], ['うろこ', ['はがれ', '並', 'そろう']]], BIG = ['小ぶり', '並', '大ぶり'] as const;
+export const good = (x: number) => (x < 0.36 ? '身はいまひとつ' : x < 0.62 ? '身は並' : '身がよい');
+export const feast = (f: Feast) => (f.part === 'guji' ? '一晩、塩をしたグジ。身のよい物' : `${f.age === 1 ? '一晩' : '二晩'}寝かせた${f.key === 'fat' ? '、脂ののった腹' : '、色の残った背'}`);
 export const TRICK: Record<Trick, [name: string, sign: string, text: string]> = { ice: ['氷の効いた尾', '尾まで氷がよく効いた魚', '冷えた尾は色がよく見える。芯が焼けていても、尾は赤いまま'], soft: ['日のたった腹', '揚がって三日目の魚', '身がゆるみ、腹が厚く見える。脂の厚みではない'], patch: ['旋網のまだら焼け', '旋網の魚', '焼けがまだら。一か所削いで赤くても、ほかが白いことがある'] };
 export const UP: Record<Up, [name: string, text: string]> = { helper: ['手伝い', '下見の刻が一つ増える'], cold: ['冷蔵庫', '売れ残りを二日まで置ける'], tank: ['大きな生簀', 'ハモを六籠まで置ける'], second: ['二本目の台', '一朝に二本まで買える'] };
 export const heart = (t: number) => ['切れかけ', '冷えている', '並', '温かい', '深い', '身内同然'][Math.min(5, Math.floor(t))]!;
@@ -65,7 +98,7 @@ export function verdict(a: Account, truth: Truth): [head: string, text: string] 
   if (won(a)) return n >= 5 ? ['分の悪い賭けに、勝った', `${bet}次も勝てるとは限らない。`] : ['賭けに、勝った', `${bet}今朝は、勝つ方だった。`];
   switch (a.verdict) {
     case 'tricked': return [`${k}を、見誤らされた`, `${SEEN[a.at!]}は「${state(a.key!, a.guess[a.key!])}」と見えた。だが${TRICK[TRICK_AT[a.at!]][1]}は、${TRICK[TRICK_AT[a.at!]][2]}。${a.face === 0 ? `${SHORT[a.key === 'burn' ? 'old' : 'sushi']}は、この魚に顔をしかめていた。` : '知らなければ、誰でも騙される。'}${up}`];
-    case 'people': return [`${SHORT[a.drop!.who]}が、先に気づいていた`, `「${TALK[a.drop!.who][a.drop!.says]}」と言っていたのに、${per(a.drop!.price)}で手を下ろした。${k}の悪さに気づいていたから。${up}`];
+    case 'people': return [`${SHORT[a.drop!.who]}が、先に気づいていた`, `「${talk(a.drop!.who, a.drop!.says, 1)}」と言っていたのに、${per(a.drop!.price)}で手を下ろした。${k}の悪さに気づいていたから。${up}`];
     case 'chase': return ['分の悪い賭けだった', `${bet}手を下ろしてよい値だった。`];
     case 'unseen': return [`${k}を、見ないまま買った`, `刻は余っていた。${up}`];
     case 'hand': return ['魚ではなく、売り方で負けた', '魚の中身は、値に見合っていた。包丁の狂いか、同じ店へ重ねて売った分、値が下がった。'];
