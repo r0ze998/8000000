@@ -27,8 +27,8 @@ export class Stage {
   get due() { return this.stale; }
   /** 影を落とす広さと、主な光の向き */
   light(color: string, k: number, from: V3, span: number, near = 1, far = 120) { this.key.color.set(color); this.key.intensity = k; this.key.position.set(...from); const c = this.key.shadow.camera; c.left = c.bottom = -span; c.right = c.top = span; c.near = near; c.far = far; c.updateProjectionMatrix(); }
-  /** 映り込みだけのための、小さな部屋 */
-  reflect(bg: string, lamps: readonly [color: string, k: number, p: V3, w: number, h: number][], k = 1) { const s = new THREE.Scene(); s.background = new THREE.Color(bg); for (const [c, i, p, w, h] of lamps) { const m = at(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) })), ...p); m.lookAt(0, 0, 0); s.add(m); } const pm = new THREE.PMREMGenerator(this.gl); this.scene.environment?.dispose(); this.scene.environment = pm.fromScene(s, 0.03).texture; this.scene.environmentIntensity = k; pm.dispose(); }
+  /** 映り込みだけのための、小さな部屋。初めの一つは、そのまま場面に使う */
+  reflect(bg: string, lamps: readonly [color: string, k: number, p: V3, w: number, h: number][], k = 1) { const s = new THREE.Scene(); s.background = new THREE.Color(bg); for (const [c, i, p, w, h] of lamps) { const m = at(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) })), ...p); m.lookAt(0, 0, 0); s.add(m); } const pm = new THREE.PMREMGenerator(this.gl); const t = pm.fromScene(s, 0.02).texture; pm.dispose(); if (!this.scene.environment) { this.scene.environment = t; this.scene.environmentIntensity = k; } return t; }
   cut(s: Shot) { this.shot = s; this.jump = true; }
   bump(k: number) { this.shake = Math.max(this.shake, k); }
   aim(x: number, y: number) { this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera); return this.ray; }
