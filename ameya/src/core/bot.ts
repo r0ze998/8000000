@@ -1,7 +1,7 @@
 /** 自動の店主。釣り合いを確かめるためだけに使う。人の遊び方の代わりにはならない */
 import { DAYS, closing, dayOf } from './calendar';
-import { CUT, done, ready, rodOf, thick, warm, STIFF, blank, nearest, under, type Design, type Inlay, type Rod } from './kumi';
-import { fingers, slide, stroke } from './pull';
+import { done, rodOf, thick, warm, STIFF, blank, nearest, under, type Design, type Inlay, type Rod } from './kumi';
+import { drag, fingers, grab, loose, stroke, type Fingers } from './pull';
 import { dice } from './rng';
 import { TEHON, TEHON_IDS, chance, dye, mirror, own } from './tehon';
 import { KINDS, liking } from './taste';
@@ -17,8 +17,10 @@ export const PLANS = {
 } satisfies Record<string, Plan>;
 
 const rods = new Map<string, Rod>();
+/** 一回つかんで引く動き。sec 秒かけて more だけ伸ばし、少し休む。上下にも揺れる */
+export function tug(f: Fingers, c: Rod, side: number, sec: number, o: { more?: number; roll?: number; rest?: number; fps?: number; thin?: number; helped?: boolean } = {}): number { const { more = 0.85, roll = 2.4, rest = 0.3, fps = 60, thin = 0, helped = false } = o; let t = 0; const end = () => done(c) || thick(c) <= thin; grab(f, 0.5 + side * 0.22); for (let u = 0; u < sec && !end(); u += 1 / fps) { drag(f, more / sec / fps, (roll * Math.cos(u * 7) * 2) / fps); stroke(f, c, 1 / fps, helped); t += 1 / fps; } loose(f); for (let u = 0; u < rest && !end(); u += 1 / fps) { stroke(f, c, 1 / fps, helped); t += 1 / fps; } return t; }
 /** 手の確かさごとに、実際の指の動きから棒を作る */
-export function pulled(hand: number, seed: number): Rod { const n = seed % 24, key = `${hand}/${n}`, had = rods.get(key); if (had) return had; const r = dice(n + 5), c = rodOf(n), f = fingers(), w = 3.4 + (1 - hand) * r() * 12, rad = 120, thin = hand > 0.7 ? 0.3 : 0.34; let t = 0, a = 0, x = rad, y = 0; while (!(ready(c) && thick(c) <= Math.min(CUT, thin)) && !done(c) && t < 90) { a += w * (1 + (1 - hand) * Math.sin(t * 2) * 0.5) / 60; const X = Math.cos(a) * rad, Y = Math.sin(a) * rad * (r() < (1 - hand) * 0.3 ? 0.1 : 1); slide(f, X - x, Y - y); x = X; y = Y; stroke(f, c, 1 / 60); t += 1 / 60; if (c.heat < STIFF + 0.03 && hand > 0.5) warm(c); } rods.set(key, c); return c; }
+export function pulled(hand: number, seed: number): Rod { const n = seed % 24, key = `${hand}/${n}`, had = rods.get(key); if (had) return had; const r = dice(n + 5), c = rodOf(n), f = fingers(), thin = hand > 0.7 ? 0.3 : 0.34; for (let t = 0, k = 0; thick(c) > thin && !done(c) && t < 60; k++) { t += tug(f, c, k % 2 ? 1 : -1, Math.max(0.16, 1.2 - (1 - hand) * (0.3 + r())), { thin, roll: r() < (1 - hand) * 0.5 ? 0 : 2.4, rest: 0.25 + r() * (1 - hand) }); if (c.heat < STIFF + 0.06 && hand > 0.5) warm(c); } rods.set(key, c); return c; }
 const mean = (d: Design) => KINDS.reduce((a, k) => a + liking(k, d), 0) / KINDS.length;
 const slotValue = (s: State, i: number) => { const cs = callers(s); return cs.reduce((a, c) => a + odds(s, c, i).p, 0) / cs.length; };
 

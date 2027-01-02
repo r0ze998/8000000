@@ -34,7 +34,7 @@ export const blank = (): Design => ({ cells: CELLS.map(() => 'white'), rim: 'red
 export function nearest(x: number, y: number): number { let b = -1, d = 0.16; CELLS.forEach((c, i) => { const e = Math.hypot(c.x - x, c.y - y); if (e < d) { d = e; b = i; } }); return b; }
 
 /* ---- 伸ばす ---- */
-export const SEG = 40, FAT = 1, HEAT_SEC = 48, STIFF = 0.16;
+export const SEG = 40, FAT = 1, HEAT_SEC = 24, STIFF = 0.16;
 /** ここまで細くすると、切り始められる／いちばん袋が取れる細さ */
 export const CUT = 0.4, THIN = 0.26;
 /** r 太さ、sag つぶれ、side 片寄り、twist ねじれ。棒の場所ごとに持つ */
@@ -47,12 +47,13 @@ export const ready = (c: Rod) => thick(c) <= CUT;
 export const done = (c: Rod) => thick(c) <= THIN * 1.02;
 /** 火鉢で温め直す */
 export const warm = (c: Rod) => { c.heat = Math.min(1, c.heat + 0.5); };
-/** pull 伸びる速さ（1 で程よい）、roll 回す速さ（rad/s）、rush 急ぎすぎ。回さずにいると自分の重みでつぶれ、急ぐと柔らかい所だけが細り、ねじれる */
-export function work(c: Rod, pull: number, roll: number, dt: number, rush = 0): void {
-  c.heat = Math.max(0, c.heat - dt / c.sec); const flow = clamp((c.heat - STIFF) / (1 - STIFF)), spin = Math.abs(roll); c.turn += roll * dt; c.idle = spin > 0.8 ? 0 : c.idle + dt;
-  const sink = clamp(c.idle - 0.35) * 0.05 * (0.4 + flow), heal = clamp(spin / 5) * 0.32 * flow; for (let i = 0; i < SEG; i++) { c.sag[i] = clamp(c.sag[i]! + (sink * c.soft[i]! - heal * c.sag[i]!) * dt, 0, 0.42); c.side[i]! += (sink * 0.5 * Math.sin(i * 0.5 + c.turn) - heal * c.side[i]!) * dt; if (rush <= 0) c.twist[i]! *= 1 - heal * 0.45 * dt; }
-  if (pull <= 0 || done(c)) return; if (c.heat <= STIFF) { if (pull > 0.15) c.cracks += pull * dt; return; }
-  const v = pull * 0.09 * (0.35 + 0.65 * flow) * dt; for (let i = 0; i < SEG; i++) { const k = 1 + (c.soft[i]! - 1) * (0.5 + rush * 4); c.r[i] = Math.max(THIN * 0.5, c.r[i]! * (1 - v * Math.max(0.05, k))); c.twist[i]! += rush * (c.soft[i]! - 1) * dt * 2.2; }
+/** pull 長さが一秒に伸びる割合、roll 回す速さ（rad/s）、rush 急ぎすぎ、hold つかんだ所。触らずにいると自分の重みでつぶれ、急ぐと柔らかい所とつかんだ所が細り、ねじれる。転がすと直る */
+export function work(c: Rod, pull: number, roll: number, dt: number, rush = 0, hold = 0.5): void {
+  c.heat = Math.max(0, c.heat - dt / c.sec); const flow = clamp((c.heat - STIFF) / (1 - STIFF)), spin = Math.abs(roll); c.turn += roll * dt; c.idle = spin > 0.8 || pull > 0.1 ? 0 : c.idle + dt;
+  const sink = clamp(c.idle - 0.9) * 0.032 * (0.4 + flow), heal = clamp(spin / 5) * 0.9 * flow; for (let i = 0; i < SEG; i++) { c.sag[i] = clamp(c.sag[i]! + (sink * c.soft[i]! - heal * c.sag[i]!) * dt, 0, 0.42); c.side[i]! += (sink * 0.5 * Math.sin(i * 0.5 + c.turn) - heal * c.side[i]!) * dt; if (rush <= 0) c.twist[i]! *= 1 - heal * 0.6 * dt; }
+  if (pull <= 0 || done(c)) return; if (c.heat <= STIFF) { if (pull > 0.15) c.cracks += pull * dt * 1.6; return; }
+  /* 体積は変わらないので、太さは長さの伸びの半分だけ細る */
+  const v = pull * 0.5 * dt; for (let i = 0; i < SEG; i++) { const near = Math.exp(-(((i / (SEG - 1) - hold) * 9) ** 2)), k = 1 + (c.soft[i]! - 1) * (0.3 + rush * 3) + near * rush * 0.5; c.r[i] = Math.max(THIN * 0.5, c.r[i]! * (1 - v * Math.max(0.05, k))); c.twist[i]! += rush * (c.soft[i]! - 1) * pull * dt * 5; }
   // 隣とならして、ちぎれない太さに保つ
   const m = thick(c); for (let i = 0; i < SEG; i++) c.r[i] = clamp(c.r[i]!, m * 0.62, m * 1.5);
 }

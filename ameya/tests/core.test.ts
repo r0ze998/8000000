@@ -1,30 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PLANS, playMonth } from '../src/core/bot';
+import { PLANS, playMonth, tug } from '../src/core/bot';
 import { CORE_DAY, DAY, DAYS, MIX, closing, dateOf, dayOf, titleOf, weekOf, youbi } from '../src/core/calendar';
 import { CELLS, PIECES, STIFF, THIN, bagsOf, bent, blank, done, flat, from, goodOf, inkAt, nearest, placeOf, rodOf, sameDesign, share, six, thick, twin, under, warm, type Design } from '../src/core/kumi';
-import { fingers, slide, stroke } from '../src/core/pull';
+import { fingers, gain } from '../src/core/pull';
 import { pack, unpack } from '../src/core/save';
 import { RENT, YEN, again, askOf, billsOf, bulkOf, callers, canHand, choices, cook, coreOf, expected, hand, keepCore, nextWeek, odds, openShop, orderOf, owed, place, potsOf, price, pull as draw, rewind, serve, settle, sleep, slotsOf, staple, start, type State } from '../src/core/shop';
 import { KINDS, liking, traitsOf } from '../src/core/taste';
 import { PART_IDS, TEHON, TEHON_IDS, chance, cover, dye, mirror, own } from '../src/core/tehon';
 import { ASKS, DEAR, EMPTY, GLAD, HUM, LIKE, NAMES, ORDERS, ROUGH, TIRED, WANT, WHO, hiOf, say } from '../src/core/words';
 
-/** 指で円を描いて伸ばす。画面の大きさは入らない */
-function pull(rad: number, w: number, seed: number, o: { fps?: number; flat?: boolean; still?: boolean; thin?: number; helped?: boolean } = {}) {
-  const c = rodOf(seed), f = fingers(), s = 1 / (o.fps ?? 60), n = Math.ceil(s / 0.016); let t = 0, x = rad, y = 0;
-  while (thick(c) > (o.thin ?? 0.3) && !done(c) && t < 120) { for (let i = 1; i <= n; i++) { const a = w * (t + (s * i) / n), X = rad * Math.cos(a), Y = o.flat ? 0 : rad * Math.sin(a); slide(f, X - x, Y - y); x = X; y = Y; } stroke(f, c, s, o.helped); t += s; if (c.heat < STIFF + 0.02) warm(c); } return { c, t, good: goodOf(c) };
+/** 飴をつかんで、左右に代わるがわる引く。sec は一回にかける秒 */
+function pull(sec: number, seed: number, o: NonNullable<Parameters<typeof tug>[4]> = {}) {
+  const c = rodOf(seed), f = fingers(), thin = o.thin ?? 0.3; let t = 0, k = 0; while (thick(c) > thin && !done(c) && t < 60) { t += tug(f, c, k++ % 2 ? 1 : -1, sec, { ...o, thin }); if (c.heat < STIFF + 0.02) warm(c); } return { c, t, k, good: goodOf(c) };
 }
-const mean = (f: (seed: number) => number, n = 12) => Array.from({ length: n }, (_, i) => f(i + 1)).reduce((a, b) => a + b, 0) / n, rod = (seed = 1) => pull(120, 3.4, seed).c;
+const mean = (f: (seed: number) => number, n = 12) => Array.from({ length: n }, (_, i) => f(i + 1)).reduce((a, b) => a + b, 0) / n, rod = (seed = 1) => pull(1, seed).c;
 const day = (s: State) => { while (s.pots) s = cook(s, TEHON[TEHON_IDS[s.book.length % 6]!], rod(), '').s; s = openShop(settle(s)); while (s.phase === 'open') s = serve(s)!.s; return s; }, next = (s: State) => { const t = sleep(s); return t.phase === 'week' ? nextWeek(t) : t; }, reach = (d: number, seed = 1) => { let s = start(seed); while (s.day < d) s = next({ ...day(s), cash: 9000 }); return s; };
 const withCore = (bg: 'white' | 'yellow', at: readonly number[], r: 1 | 2, d = TEHON.face): Design => { const b = blank(); b.cells.fill(bg); return { ...b, inlays: at.map((i) => ({ at: i, r, d })) }; };
 
 describe('伸ばす', () => {
-  it('ふつうの速さと大きさの円なら、どれでもよく出来る', () => { for (const r of [90, 110, 150]) for (const w of [2, 3.4, 5, 6]) expect(mean((s) => pull(r, w, s).good), `r${r} w${w}`).toBeGreaterThanOrEqual(12); });
-  it('急ぎすぎる、回さない、では崩れる', () => { expect(mean((s) => pull(150, 9, s).good)).toBeLessThanOrEqual(6); expect(mean((s) => pull(150, 3.4, s, { flat: true }).good)).toBeLessThanOrEqual(6); });
-  it('画面が遅くても、出来は変わらない', () => { for (const w of [3.4, 6]) expect(Math.abs(mean((s) => pull(140, w, s, { fps: 8 }).good) - mean((s) => pull(140, w, s).good))).toBeLessThanOrEqual(2); });
-  it('回す手を添えてもらえば、横に引くだけでもよい', () => expect(mean((s) => pull(130, 3.4, s, { flat: true, helped: true }).good)).toBeGreaterThanOrEqual(12));
-  it('細く伸ばすほど、袋は増える', () => { const a = pull(120, 3.4, 2, { thin: 0.39 }).c, b = pull(120, 3.4, 2, { thin: THIN * 1.02 }).c; expect(bagsOf(b)).toBeGreaterThan(bagsOf(a) + 3); });
+  it('ふつうに引けば、よく出来る。一本は、三、四回、八秒まで', () => { for (const sec of [0.7, 1, 1.4, 2]) { expect(mean((s) => pull(sec, s, { roll: 0 }).good), `${sec}秒`).toBeGreaterThanOrEqual(13); expect(mean((s) => pull(sec, s).t)).toBeLessThanOrEqual(8); expect(mean((s) => pull(sec, s).k)).toBeLessThanOrEqual(4); } });
+  it('急ぎすぎる、長く放っておく、では崩れる', () => { expect(mean((s) => pull(0.25, s).good)).toBeLessThanOrEqual(7); expect(mean((s) => pull(1, s, { roll: 0, rest: 4 }).good)).toBeLessThanOrEqual(7); });
+  it('ねじれは、転がせば直る', () => { const c = rodOf(3), f = fingers(); tug(f, c, 1, 0.2); tug(f, c, -1, 0.2); const a = Math.max(...c.twist.map(Math.abs)); for (let i = 0; i < 8; i++) tug(f, c, 1, 0.3, { more: 0, roll: 5, rest: 0 }); expect(a).toBeGreaterThan(0.2); expect(Math.max(...c.twist.map(Math.abs))).toBeLessThan(a * 0.6); });
+  it('画面が遅くても、出来は変わらない', () => { for (const sec of [0.6, 1]) expect(Math.abs(mean((s) => pull(sec, s, { fps: 8 }).good) - mean((s) => pull(sec, s).good))).toBeLessThanOrEqual(2); });
+  it('手を添えてもらえば、急いでもよい', () => expect(mean((s) => pull(0.3, s, { roll: 0, helped: true }).good)).toBeGreaterThanOrEqual(12));
+  it('外へ引いた時だけ伸び、画面の大きさには寄らない', () => { expect(gain(2, 1, 2)).toBeCloseTo(0.25); expect(gain(-2, -1, 2)).toBeCloseTo(0.25); expect(gain(1, 0.5, 1)).toBeCloseTo(0.25); expect(gain(2, -1, 2)).toBe(0); });
+  it('細く伸ばすほど、袋は増える', () => { const a = pull(1, 2, { thin: 0.39 }).c, b = pull(1, 2, { thin: THIN * 1.02 }).c; expect(bagsOf(b)).toBeGreaterThan(bagsOf(a) + 3); });
   it('狂いのない棒は、組んだままの断面になる', () => { const c = rodOf(1); expect(from(c, 0.5, 0.3, -0.2)).toEqual([0.3, -0.2]); for (let k = 0; k < PIECES; k++) expect(bent(c, placeOf(k))).toBe(0); });
 });
 describe('柄', () => {
