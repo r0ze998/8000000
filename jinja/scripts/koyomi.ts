@@ -11,11 +11,11 @@ const SKY: Record<string, number[]>[] = [{ rain: [2, 9, 14], early: [12] }, { ho
 const sky = (d: number): Sky => (Object.entries(SKY[season]!).find(([, v]) => v.includes(d))?.[0] ?? 'fine') as Sky;
 /** 夏の暑い日は日陰、秋の早い日暮れは灯り、冬は火のそばでないと足が止まらない。どれも二日めから */
 const need = (d: number): Need | undefined => (d === 0 ? undefined : season === 1 && sky(d) === 'hot' ? 'shade' : season === 2 && sky(d) === 'early' ? 'light' : season === 3 ? 'warm' : undefined);
-/** 夜ごとの頼みの数と、組が出はじめる日。一組あたり四回、三段まで結ぶには三回要る */
-const WANT = [1, 2, 2, 4, 2, 3, 4, 2, 3, 2, 4, 2, 2, 3, 2, 2, 2, 5], FROM = [0, 1, 2, 3, 4, 5, 4, 5, 6, 7], CHANCE = 4;
+/** 夜ごとの頼みの数と、組が出はじめる日。一組あたり四回、三段まで結ぶには三回要る。易しくなりすぎた秋だけは、後から出る五組を三回に締めた */
+const WANT = [1, 2, 2, 4, 2, 3, 4, 2, 3, 2, 4, 2, 2, 3, 2, 2, 2, 5], FROM = [0, 1, 2, 3, 4, 5, 4, 5, 6, 7], chance = (i: number) => (season === 2 && i >= 5 ? 3 : 4);
 /** その夜の頼み。共に来る人を重ね、同じ夜に全部は叶えにくくする */
 function asks(d: number): { asks: Ask[]; who: string[] } {
-  const most = d === LEN - 1 ? 9 : FEAST[season]![d] ? 7 : 6, pool = mine.map((p, i) => ({ p, i })).filter(({ p, i }) => { const k = key(...p); return FROM[i]! <= d && (cnt.get(k) ?? 0) < CHANCE && d - (last.get(k) ?? -9) >= 2; }).map((q) => ({ ...q, w: (cnt.get(key(...q.p)) ?? 0) * 0.6 + (last.get(key(...q.p)) ?? -9) * 0.15 + (r() - 0.5) * 1.3 })).sort((a, b) => a.w - b.w);
+  const most = d === LEN - 1 ? 9 : FEAST[season]![d] ? 7 : 6, pool = mine.map((p, i) => ({ p, i })).filter(({ p, i }) => { const k = key(...p); return FROM[i]! <= d && (cnt.get(k) ?? 0) < chance(i) && d - (last.get(k) ?? -9) >= 2; }).map((q) => ({ ...q, w: (cnt.get(key(...q.p)) ?? 0) * 0.6 + (last.get(key(...q.p)) ?? -9) * 0.15 + (r() - 0.5) * 1.3 })).sort((a, b) => a.w - b.w);
   const a: Ask[] = [], who = new Set<string>(); for (const { p } of pool) { if (a.length >= WANT[d]!) break; if (new Set([...who, ...p]).size > most) continue; const k = key(...p); a.push({ a: p[0], b: p[1], kind: 'meet' }); cnt.set(k, (cnt.get(k) ?? 0) + 1); last.set(k, d); p.forEach((x) => who.add(x)); } const all = [...new Set(mine.flat())] as string[]; while (who.size < Math.min(4, 2 + d)) who.add(pick(all));
   if (d > 0 && r() < 0.36) { const w = [...who]; for (let k = 0; k < 40; k++) { const x = pick(w), y = pick(w); if (x !== y && !a.some((q) => key(q.a, q.b) === key(x, y))) { a.push({ a: x, b: y, kind: 'apart' }); break; } } } return { asks: a, who: [...who] };
 }

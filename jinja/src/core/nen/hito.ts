@@ -28,7 +28,7 @@ export const PAIRS: readonly (readonly (readonly [Who, Who])[])[] = [
 export const FRESH: readonly Readonly<Record<number, readonly Thing[]>>[] = [
   { 0: ['sage', 'shogi', 'tsuitate', 'stones', 'sapling', 'bench', 'basin'], 1: ['andon', 'board', 'hedge'], 2: ['lamp', 'kasa'], 3: ['gate', 'bell', 'plank'], 4: ['flowers', 'kettle'], 6: ['azuma'] },
   { 0: ['sage', 'shogi', 'tsuitate', 'stones', 'sapling', 'bench', 'basin'], 1: ['andon', 'board', 'furin'], 2: ['yoshizu', 'suiren'], 3: ['tsuri', 'plank'], 4: ['flowers', 'ayumi'], 6: ['mizuya'] },
-  { 0: ['sage', 'shogi', 'tsuitate', 'stones', 'andon', 'bench', 'michi'], 1: ['momiji', 'basin', 'hedge'], 2: ['lamp', 'naga'], 3: ['kago', 'gate'], 4: ['retsu', 'flowers'], 6: ['haiden'] },
+  { 0: ['sage', 'shogi', 'tsuitate', 'stones', 'andon', 'bench', 'basin'], 1: ['hedge', 'board'], 2: ['lamp', 'naga'], 3: ['kago', 'gate'], 4: ['retsu', 'flowers'], 5: ['michi', 'momiji'], 6: ['haiden'] },
   { 0: ['sage', 'shogi', 'tsuitate', 'stones', 'sapling', 'bench', 'hibachi'], 1: ['andon', 'board', 'yukiakari'], 2: ['basin', 'amazake'], 3: ['yane', 'lamp'], 4: ['takibi', 'flowers'], 6: ['butai'] },
 ];
 export const RULES: Omit<Book, 'days' | 'lands'> = { habits: HABITS, things: THINGS, start: 10, cap: 10, effort: 6, stages: 3, pay: { guest: 9, talk: 1 }, prize: 4, hand: 3, helpers: 3, hands: 2 };

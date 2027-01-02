@@ -37,7 +37,7 @@ describe('行き詰まらない', () => {
   it.each(seasons)('季節%i：どんな下手な進め方でも、二晩待てばまた打てて、三つの口から通れる', (k) => { for (let seed = 1; seed <= 4; seed++) { let bad = 0, s = play(b, 'random', seed, undefined, undefined, undefined, k * LEN); play(b, 'random', seed, undefined, (q) => { const l = place(b, q.area); expect(evening(b, q).traces.every((t) => t.spots.length > 0), `日${q.day}`).toBe(true); void l; bad = moves(b, { ...q, ops: [] }).length ? 0 : bad + 1; expect(bad).toBeLessThanOrEqual(2); }, s, (k + 1) * LEN); } });
 });
 describe('保存', () => {
-  it('しまって戻すと、どの日でも同じ', () => { play(b, 'single', 3, undefined, (s) => { save(s); expect(load(b)).toEqual(s); }); });
+  it('しまって戻すと、どの日でも同じ', () => { play(b, 'single', 3, undefined, (q) => { const s = { ...q, read: true }; /* 手を打つのは、便りを読んだあと */ save(s); expect(load(b)).toEqual(s); }); });
   it('終わりまで遊んだ記録も戻る', () => { const s = play(b, 'single', 3); save(s); expect(load(b)).toEqual(s); expect(total(load(b)!)).toBe(total(s)); });
   it('壊れた記録でも落ちない', () => { for (const v of [null, 1, 'x', [], {}, { v: 2 }, { v: 2, day: 999, past: [] }, { v: 2, day: 1, past: [{}] }, { v: 1, day: 0, past: [] }]) expect(mend(b, v)).toBeNull(); box.set('jinja.toshi', '{こわれ'); expect(load(b)).toBeNull(); });
   it('一部が壊れていれば、そこだけ直す', () => { const s = play(b, 'single', 3, undefined, undefined, undefined, 6), q = mend(b, { ...s, zai: -4, te: 'a', bond: { x: 99 }, areas: [{ puts: [{ kind: 'nai', at: 3 }, { kind: 'bench', at: 999 }], worn: 'a', leaves: [1, 1, 500] }] })!; expect(q.day).toBe(6); expect(q.zai).toBe(b.start); expect(here(q).puts).toEqual([]); expect(here(q).worn.length).toBe(N); expect(here(q).leaves).toEqual([1]); expect(() => pass(b, q)).not.toThrow(); });
