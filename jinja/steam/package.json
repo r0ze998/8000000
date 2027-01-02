@@ -1,0 +1,24 @@
+{
+  "name": "jinja-steam",
+  "version": "0.1.0",
+  "private": true,
+  "description": "神社を作る ― 机の上で動かす包み（試し）",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node check.mjs",
+    "pack:linux": "electron-builder --linux dir",
+    "pack:win": "electron-builder --win dir"
+  },
+  "dependencies": { "steamworks.js": "0.4.0" },
+  "devDependencies": { "electron": "45.8.3", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "local.jinja.trial",
+    "productName": "Jinja",
+    "publish": null,
+    "files": ["main.cjs", "preload.cjs", "package.json"],
+    "extraResources": [{ "from": "../dist", "to": "dist" }],
+    "asarUnpack": ["**/*.node", "**/*.so", "**/*.dll"],
+    "directories": { "output": "out" }
+  }
+}
