@@ -21,7 +21,7 @@ sh scripts/both.sh old      # 七日間だけだった頃の保存を開き、�
 sh scripts/both.sh shut     # 店じまいから、柄帳を持ってやり直す
 sh scripts/both.sh resume   # どの場面で閉じても続く。控えの書き出しと読み込み
 ```
-横1280×720と縦390×844を同時に通し、撮った画を `shots/` に並べる。控えは `npx vite-node scripts/hikae.ts 8 > shots/day8.json` のように作る。ふつうの画質で見るときは `scripts/fine.mjs`・`fine4.mjs`（手の仕事）（通しは軽い画質なので、質感はこちらで見る）。重さは `scripts/weigh.mjs`。
+横1280×720と縦390×844を同時に通し、撮った画を `shots/` に並べる。控えは `npx vite-node scripts/hikae.ts 8 > shots/day8.json` のように作る。ふつうの画質で見るときは `scripts/fine.mjs`・`fine4.mjs`（手の仕事）（通しは軽い画質なので、質感はこちらで見る）。重さは `scripts/weigh.mjs`、札に隠れて触れない棒が無いかは `scripts/reach.mjs`。
 `?seed=5` で同じひと月、`?low` で軽い描画。
 
 ## 作り
