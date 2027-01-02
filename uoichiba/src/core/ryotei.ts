@@ -1,5 +1,5 @@
 /** 料亭。三日前に、細かい注文を一つだけくれる。いつ買い、いつまで寝かせるかを、逆算して間に合わせる */
-import { SUMMER } from './days';
+import { AUTUMN, SUMMER } from './days';
 import type { Part, Truth } from './fish';
 import { dice } from './rng';
 
@@ -8,7 +8,7 @@ export interface Feast { ask: number; /** この日に届ける */ due: number; 
 export const GIFT = 1.5;
 /** 割烹の口利きで来た話。果たせば割烹との付き合いも温まり、果たせなければ顔をつぶす */
 export const PROUD = 0.6, SHAME = 0.6;
-const DAYS: readonly [ask: number, due: number, age: 1 | 2][] = [[SUMMER + 2, SUMMER + 5, 1], [SUMMER + 6, SUMMER + 9, 2], [SUMMER + 11, SUMMER + 14, 1]];
+const DAYS: readonly [ask: number, due: number, age: 1 | 2][] = [[SUMMER + 2, SUMMER + 5, 1], [SUMMER + 6, SUMMER + 9, 2], [SUMMER + 11, SUMMER + 14, 1], [AUTUMN + 1, AUTUMN + 4, 1], [AUTUMN + 8, AUTUMN + 11, 2]];
 /** その朝に届く注文。無い朝が多い */
 export function feastOf(seed: number, day: number): Feast | null {
   const k = DAYS.find((x) => x[0] === day); if (!k) return null; const r = dice(seed * 929 + day * 37 + 1)(), [ask, due, age] = k, base = { ask, due, age, taken: false, done: false };

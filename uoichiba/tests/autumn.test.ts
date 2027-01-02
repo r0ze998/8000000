@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLANS, evening, playAutumn, playDay } from '../src/core/bot';
-import { LAST, SUMMER, dayOf } from '../src/core/days';
+import { AUTUMN, SUMMER, dayOf } from '../src/core/days';
 import * as G from '../src/core/guji';
 import { suits, type Feast } from '../src/core/ryotei';
 import { revive } from '../src/core/save';
@@ -12,7 +12,7 @@ const near = (seed: number, day = 18, who: 'old' | 'sushi' | 'rookie' = 'old') =
 const win = (w: Week, id: number) => { w = toBid(w); for (let i = 0; i < 400 && w.phase === 'bid'; i++) w = w.lot!.over ? onward(w) : bid(w, w.at === id); return w; };
 
 describe('秋の進み', () => {
-  it('十四日を遊びきれて、同じ種なら同じ結果になる', () => { const a = playAutumn(3, PLANS.mix), b = playAutumn(3, PLANS.mix); expect(a.phase).toBe('end'); expect(a.day).toBe(LAST); expect(a.past.length).toBe(14); expect(JSON.stringify(a)).toBe(JSON.stringify(b)); });
+  it('十四日を遊びきれて、同じ種なら同じ結果になる', () => { const a = playAutumn(3, PLANS.mix), b = playAutumn(3, PLANS.mix); expect(a.phase).toBe('end'); expect(a.day).toBe(AUTUMN); expect(a.past.length).toBe(14); expect(JSON.stringify(a)).toBe(JSON.stringify(b)); });
   it('夏を終えた人は、金も借りも付き合いも目利き帳も持ち越す', () => { const w: Week = { ...begin(4), day: SUMMER, phase: 'end', cash: 654321, owed: 120000, tricks: ['ice'], ups: ['tank'], tank: 3 }, n = toAutumn(w); expect([n.day, n.phase, n.cash, n.owed, n.tricks[0], n.tank]).toEqual([SUMMER + 1, 'order', 654321, 120000, 'ice', 0]); expect(n.ups).toEqual(['tank', 'cold']); expect(n.favor.old).toBe(0); expect(toAutumn(n)).toBe(n); });
   it('秋の無かった版の保存は、途中からでもそのまま続く', () => { const w = bid(toBid(toLook(begin(8))), true), old = JSON.parse(JSON.stringify(w)); old.v = 3; for (const k of ['favor', 'deal', 'slips', 'feast', 'feasts']) delete old[k]; delete old.sore.big; const n = revive(old)!; expect(n.v).toBe(w.v); expect(n.lot).toEqual(w.lot); expect(n.favor.old).toBe(0); expect(n.sore.big).toBe(0); });
   it('どの場面の保存も、読み戻せば同じ', () => { let w = at(5, 18); const p = PLANS.mix; for (const s of [w, toLook(w), near(5), playDay(w, p)]) expect(revive(JSON.parse(JSON.stringify(s)))).toEqual(s); w = playDay(w, p); expect(w.phase).toBe('why'); });

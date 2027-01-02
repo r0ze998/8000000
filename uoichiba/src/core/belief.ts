@@ -2,7 +2,7 @@
 import { dayOf } from './days';
 import { BLUR, COST, KEYS, LOOKS, TRICK_OF, draw, shows, suspect, type Fish, type Trick, type Truth } from './fish';
 import { dice } from './rng';
-import { COMMON, PUSH, EYE, EDGE, faceOf, SOLO, talk, type Need, type Nod, type Rival } from './rivals';
+import { COMMON, PUSH, EYE, EDGE, faceOf, SOLO, talk, type Air, type Need, type Nod, type Rival } from './rivals';
 import { bestYen, worth, type Order, type Trust } from './shops';
 
 /** 眺めて知った、その魚への様子 */
@@ -14,9 +14,9 @@ export interface Dream { t: Truth; patchy: boolean; w: number; /** 丸のまま�
 export function dream(f: Fish, day: number, orders: readonly Order[], trust: Trust, known: readonly Trick[], n = 300, sights: readonly Sight[] = [], word: Word | null = null, half = false): Dream[] {
   const part = half ? 0.5 : 1, e = word && (word.who === 'rookie' && dayOf(day).solo ? SOLO : EYE[word.who]) as Partial<Record<'fat' | 'hue' | 'burn', number>> | null, d = dayOf(day), r = dice(f.kg * 31 + f.id * 7 + day * 101 + 9);
   return Array.from({ length: n }, () => {
-    const { truth: t, patchy } = draw(f, d.heat, r); let w = 1;
+    const { truth: t, patchy } = draw(f, d.heat, r, d.rich); let w = 1;
     for (const at of LOOKS) { const s = f.seen[at]; if (!s) continue; const k = TRICK_OF[at], aware = known.includes(k.trick); for (const key of KEYS) { const got = s[key]; if (got === undefined) continue; const want = k.key === key && suspect(f, k.trick) && !aware ? t[key] : shows(at, key, t, f, patchy), z = (got - want) / (BLUR[at][key]! * 0.41 + 0.015); w *= Math.exp(-0.5 * z * z) + 1e-5; } }
-    for (const x of sights) if (x.who !== 'big') w *= nodFits(x.who, t, x.nod, d.solo) + 0.02; if (word && e) for (const k of KEYS) { const s = e[k]; if (s) { const z = (word.est[k] - t[k]) / (s * 0.41 + 0.03); w *= Math.exp(-0.5 * z * z) + 1e-3; } }
+    for (const x of sights) if (x.who !== 'big') w *= nodFits(x.who, t, x.nod, d) + 0.02; if (word && e) for (const k of KEYS) { const s = e[k]; if (s) { const z = (word.est[k] - t[k]) / (s * 0.41 + 0.03); w *= Math.exp(-0.5 * z * z) + 1e-3; } }
     return { t, patchy, w, v: (bestYen(t, f.kg, orders, trust, 0.97, half ? 1 : 2) - COST * part) / (f.kg * part) };
   });
 }
@@ -39,7 +39,7 @@ export const odds = (r: Rival, says: Need | null, sky: { storm: boolean; lull: b
 export function fits(r: Rival, lw: number, need: Need, at: number, gone: boolean, bought = false): number { const z = (Math.log(at) - lw - Math.log(bought ? PUSH[0] * 0.8 : PUSH[need])) / SD[r]; return gone ? Math.exp(-0.5 * z * z) + 0.004 : tail(z) + 0.004; }
 export const logWorth = (r: Rival, t: Truth, solo = false) => Math.log(worth(through(r, t, solo)));
 /** その中身なら、その様子になる見込み */
-export function nodFits(r: Rival, t: Truth, nod: Nod, solo = false): number { const old = r === 'old', x = old ? t.burn : t.fat, s = faceOf(r, solo) * 0.41 + 0.02, [a, b] = EDGE[r], low = old ? tail((a - x) / s) : tail((x - a) / s), high = old ? tail((x - b) / s) : tail((b - x) / s); return nod === 0 ? low : nod === 2 ? high : Math.max(0.01, 1 - low - high); }
+export function nodFits(r: Rival, t: Truth, nod: Nod, air: Air = { solo: false, soft: false }): number { const old = r === 'old', x = old ? t.burn : t.fat, s = faceOf(r, air) * 0.41 + 0.02, [a, b] = EDGE[r], low = old ? tail((a - x) / s) : tail((x - a) / s), high = old ? tail((x - b) / s) : tail((b - x) / s); return nod === 0 ? low : nod === 2 ? high : Math.max(0.01, 1 - low - high); }
 /** 三人の手の下ろし方を、どれだけ重く見るか。新米は老舗を見て動くので、三人分そのままでは数えすぎになる。試算で、出した数と実際の損が合う値にした */
 export const HEED = 0.3;
 /** この値で自分に落ちたとき、損をする見込み 0〜1。自分に落ちるのは、ほかの三人がそこまでに手を下ろしたとき。つまり、皆が「そこまでの魚」と見た分だけ、悪い方へ寄る。誰がいくらで降りたかは入れない。それを読むのは、遊ぶ人 */

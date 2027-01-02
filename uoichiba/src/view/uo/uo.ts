@@ -7,11 +7,11 @@ import { dayOf } from '../../core/days';
 import { RIVALS, foes, type Nod, type Rival } from '../../core/rivals';
 import { SHOPS, offer, type Shop } from '../../core/shops';
 import { clamp } from '../../core/vec';
-import { CUTS, deal, loinOf, salt, serve, takeFeast, tender, type Pact, aged, bid, leave, sellAll, toRest, bone, buyHamo, canPay, close, cut, inspect, keep, loose, mindsOf, onward, quote, sell, setCap, take, toBid, toLook, toSell, visitRival, wonFish, type Item, type Phase, type Week } from '../../core/week';
+import { CUTS, ask, back, deal, loinOf, salt, serve, takeFeast, tender, type Pact, aged, bid, leave, sellAll, toRest, bone, buyHamo, canPay, close, cut, inspect, keep, loose, mindsOf, onward, quote, sell, setCap, take, toBid, toLook, toSell, visitRival, wonFish, type Item, type Phase, type Week } from '../../core/week';
 import { person, type Person } from '../kit/people';
 import { sfx } from '../kit/sound';
 import { Stage, Tween, at, mesh, std, type Act, type Shot } from '../kit/stage';
-import { crate, gujiBox, hall, hamoBody, hamoWide, knife, pallet } from './hall';
+import { crate, feastive, gujiBox, hall, hamoBody, hamoWide, knife, pallet } from './hall';
 import { HEAD, PI, addEye, chip, disc, freshSkin, hide, loin, openGash, roundTex, spot, wet, wholeTuna, type Tuna } from './tuna';
 
 const TABLE: [number, number, number] = [0, 6.7, 34], girthOf = (f: Fish) => 0.82 + f.plump * 0.24;
@@ -28,7 +28,7 @@ export class Uo implements Act {
     this.shown = w.phase; freshSkin(); const S = s.scene; S.fog = new THREE.Fog('#2b2f40', 45, 190); S.add(hall(), new THREE.HemisphereLight('#cfd6e4', '#4a4038', 0.62), this.torch, this.torch.target); s.light('#fff0d6', 2.3, [7, 24, 14], 19); s.reflect('#1c2434', [['#ffe2b0', 9, [0, 9, 0], 5, 2], ['#ffe2b0', 7, [-9, 8, 5], 4, 2], ['#ffe2b0', 7, [9, 8, 5], 4, 2], ['#8fa0c8', 0.9, [0, 3, -12], 20, 4]], 0.75); for (const [x, z] of [[-8, 2], [8, 2], [0, 33]] as const) S.add(at(new THREE.PointLight('#ffcf94', 90, 34, 1.7), x, 11.5, z));
     w.fish.forEach((f, i) => { const g = new THREE.Group(), t = wholeTuna(girthOf(f)), k = 0.9 + ((f.kg - 95) / 125) * 0.16; t.root.rotation.y = -PI / 2; t.root.position.y = 0.75 + 1.13 * girthOf(f) * k; t.root.scale.setScalar(k); g.add(pallet(i), t.root); at(g, this.x(i), 0, 0); S.add(g); this.tunas.push(t); this.racks.push(g); g.userData.i = i; });
     const mk = (seed2: number, base: string, cap: [string, string], x: number, hair: 'short' | 'grey' = 'short', girth = 1) => { const p = person({ seed: seed2, wear: 'work', base, ink: '#fff', belt: '#333', cap, hair, girth }); at(p.root, x, 1.1, -9.5); S.add(p.root, mesh(new THREE.BoxGeometry(4, 1.1, 3), std({ color: '#68727a', roughness: 0.8 }), x, 0.55, -9.5)); return p; };
-    this.folk = { old: mk(1, '#3b4a5c', ['#7a2a24', '老'], -5.4, 'grey', 1.08), sushi: mk(2, '#e7e3d8', ['#1f3a6a', '鮨'], 0, 'short', 0.96), rookie: mk(3, '#4d6b58', ['#4b8a5c', '新'], 5.4), big: mk(5, '#2c2a33', ['#16151a', '大'], 10.8, 'short', 1.12) }; if (!foes(w.day).includes('big')) { this.folk.big.root.visible = false; S.children.at(-1)!.visible = false; } this.box.visible = false; S.add(at(this.box, 0, 2.6, 12)); this.boss = mk(4, '#23304a', ['#c9a227', '競'], -10.6); this.boss.root.rotation.y = 0.75; this.boss.root.position.z = -5; S.children.at(-1)!.position.z = -5;
+    this.folk = { old: mk(1, '#3b4a5c', ['#7a2a24', '老'], -5.4, 'grey', 1.08), sushi: mk(2, '#e7e3d8', ['#1f3a6a', '鮨'], 0, 'short', 0.96), rookie: mk(3, '#4d6b58', ['#4b8a5c', '新'], 5.4), big: mk(5, '#2c2a33', ['#16151a', '大'], 10.8, 'short', 1.12) }; if (!foes(w.day).includes('big')) { this.folk.big.root.visible = false; S.children.at(-1)!.visible = false; } this.box.visible = false; S.add(at(this.box, 0, 2.6, 12)); if (dayOf(w.day).hatsu) S.add(feastive()); this.boss = mk(4, '#23304a', ['#c9a227', '競'], -10.6); this.boss.root.rotation.y = 0.75; this.boss.root.position.z = -5; S.children.at(-1)!.position.z = -5;
     const sh = (i: number, base: string, belt: string, apron: [string, string], hair: 'short' | 'bun' | 'grey' | 'bob', x: number) => { const p = person({ seed: i, wear: i >= 13 ? 'yukata' : 'work', base, ink: '#e9dcc2', belt, hair, apron, tall: 8.2 }); at(p.root, x, 0, 28.2); p.root.visible = false; S.add(p.root); return p; }; this.shops = { sushi: sh(11, '#f4f2ea', '#eee', ['#20345e', '鮨'], 'short', -6.3), kappo: sh(12, '#6a5a4a', '#333', ['#5a1f26', '割烹'], 'grey', -2.1), shokudo: sh(13, '#7d9a8a', '#c87a3a', ['#c8622e', '食堂'], 'bun', 2.1), shidashi: sh(14, '#4a5f8a', '#b23a3a', ['#6a4a7a', '仕出'], 'bob', 6.3) };
     this.knife.visible = false; S.add(this.knife); this.overview(true); this.resume();
   }
@@ -52,6 +52,8 @@ export class Uo implements Act {
   feast(on: boolean) { sfx.tap(); this.set(takeFeast(this.w, on)); this.changed(); }
   /* ---- 秋。人との話と、グジの紙 ---- */
   pact(k: Pact, who: Rival, fish: number) { const n = deal(this.w, k, who, fish); if (n === this.w) return; this.set(n); const p = this.folk[who], ok = n.deal!.ok; p.mood(ok ? 'glad' : 'sad'); (ok ? sfx.lamp : sfx.drop)(); this.gesture = null; this.tw.add(0.9, (u) => { p.head.rotation.x = Math.sin(u * PI) * (ok ? 0.5 : 0.15); }); this.changed(); }
+  /** 初競りの朝の頼みごと */
+  ask(k: 'call' | 'pair' | 'back', who: Rival) { const n = k === 'back' ? back(this.w, who) : ask(this.w, k, who); if (n === this.w) return; this.set(n); const p = this.folk[who]; p.mood('glad'); sfx.lamp(); this.gesture = null; this.tw.add(0.9, (u) => { p.head.rotation.x = Math.sin(u * PI) * 0.5; }); this.changed(); }
   /** グジの箱に目を寄せる */
   crate() { if (this.shown !== 'look') return; this.box.visible = true; this.s.shot = { eye: [0, 8.6, 18.4], at: [0, 2.2, 11.9], fov: 34, tall: [0, 14, 21], lookTall: [0, -0.6, 12.8] }; sfx.tap(); this.changed(); }
   tender(yen: number) { const n = tender(this.w, yen); if (n === this.w) return; this.set(n); const s = n.slips.at(-1)!; (s.who === 'me' ? sfx.win : sfx.lose)(); this.changed(); }
