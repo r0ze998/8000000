@@ -7,7 +7,7 @@ import { dice } from './rng';
 export type Habit = 'dark' | 'steps' | 'rest' | 'water' | 'trail' | 'short' | 'flower' | 'news' | 'warm';
 export interface Stop { habit: Habit | null; way: 'in' | 'out'; see: number; sit: number; /** 雨や雪の夜、木の下でなければ使えない */ dry?: boolean }
 /** cost 材　glow 灯りの届く升　open 踏める・くぐれる　wide 横に占める升　days 建てるのにかかる日（毎朝 cost ずつ要る） */
-export interface Spec { cost: number; glow?: number; open?: boolean; wide?: number; days?: number; stop?: Stop; bank?: boolean; /** 祠の前から、これだけ近くでなければ据わらない */ fore?: number; /** 一晩だけの借り物。手にも材にも数えず、一晩に一つ、朝には返す */ loan?: boolean; /** 朝の手間を増やす */ broom?: number; /** 隣で雨や雪をしのげる */ roof?: boolean; /** 隣に日陰や涼しさをつくる */ shade?: boolean; /** 二升まで暖かい */ warm?: boolean }
+export interface Spec { cost: number; glow?: number; open?: boolean; wide?: number; days?: number; stop?: Stop; bank?: boolean; /** 祠の前から、これだけ近くでなければ据わらない */ fore?: number; /** 一晩だけの借り物。手にも材にも数えず、一晩に一つ、朝には返す */ loan?: boolean; /** 朝の手間を増やす */ broom?: number; /** 隣で雨や雪をしのげる */ roof?: boolean; /** 隣に日陰や涼しさをつくる */ shade?: boolean; /** 二升まで暖かい */ warm?: boolean; /** 建ったあと、毎晩寄せられる材 */ yield?: number }
 /** その日、足を止めるのに要るもの。夏は日陰、秋の夕は灯り、冬は火 */
 export type Need = 'shade' | 'light' | 'warm';
 export type Sky = 'fine' | 'rain' | 'early' | 'hot' | 'shower' | 'snow';
@@ -15,14 +15,14 @@ export interface Ask { a: string; b: string; kind: 'meet' | 'apart' }
 export interface Call { who: string; come: 0 | 1 | 2; go: 0 | 1 | 2; at: number }
 export interface Day { sky: Sky; calls: readonly Call[]; asks: readonly Ask[]; fresh: readonly string[]; build?: 'shrine'; area?: number; /** 同じ夜に、もう一つの区画で呼べる人。どちらか一方しか開けない */ alt?: { area: number; calls: readonly Call[]; asks: readonly Ask[] }; /** 大きな日の名 */ feast?: string; need?: Need; /** 朝に積もる葉の升。無ければ九つ */ leaf?: number }
 /** 一つの遊びを決める表。人・物・暦・土地をここから受け取り、規則は中身を知らない */
-export interface Book { habits: Readonly<Record<string, readonly Habit[]>>; things: Readonly<Record<string, Spec>>; days: readonly Day[]; lands: readonly number[]; start: number; cap: number; effort: number; stages: number; /** 一夜の稼ぎ。来た人 guest 人につき一つ、話せた組ごとに talk */ pay: { guest: number; talk: number }; /** 三段まで結び終えた時に足す点 */ prize: number; /** 人手が来るのは、何段めまで話せた時か */ hand: number; /** 溜めておける人手 */ helpers: number }
+export interface Book { habits: Readonly<Record<string, readonly Habit[]>>; things: Readonly<Record<string, Spec>>; days: readonly Day[]; lands: readonly number[]; start: number; cap: number; effort: number; stages: number; /** 一夜の稼ぎ。来た人 guest 人につき一つ、話せた組ごとに talk */ pay: { guest: number; talk: number }; /** 三段まで結び終えた時に足す点 */ prize: number; /** 人手が来るのは、何段めまで話せた時か */ hand: number; /** 溜めておける人手 */ helpers: number; /** 人手なしで一日に据えられる数 */ hands: number }
 
 export interface Put { kind: string; at: number; /** 建て終わるまでの日。0 なら使える */ left: number }
 export type Op = { t: 'put'; kind: string; at: number } | { t: 'move'; i: number; at: number };
 export interface Area { puts: readonly Put[]; worn: readonly number[]; leaves: readonly number[] }
 export interface Past { day: number; got: number[]; points: number; hits: number; gain: number }
 export interface Toshi { v: 2; day: number; /** 今夜開ける側。1 は alt */ side: 0 | 1; area: number; areas: readonly Area[]; zai: number; te: number; ops: readonly Op[]; /** 今朝掃いた升 */ swept: readonly number[]; marks: readonly (number | null)[]; /** 二人の段 */ bond: Readonly<Record<string, number>>; past: readonly Past[]; lean: number | null; moss: number | null; /** 手仕事の出来。0 がまっすぐ、1 が大きくずれ。点には入れない */ craft: Readonly<Record<string, number>>; read: boolean }
-export const HANDS = 2, PRAY = 4, TALK = 5;
+export const PRAY = 4, TALK = 5;
 export const key = (a: string, b: string) => [a, b].sort().join('-');
 const LANDS = new Map<number, Land>();
 export const place = (b: Book, area: number): Land => { const s = b.lands[area]!; let l = LANDS.get(s); if (!l) LANDS.set(s, (l = land(s))); return l; };
@@ -48,11 +48,11 @@ export const choose = (b: Book, s: Toshi, side: 0 | 1): Toshi => { const d = b.d
 
 /* ---- 昼の手 ---- */
 export interface Now { puts: Put[]; zai: number; te: number; laid: number; moved: number; lent: number }
-export function now(b: Book, s: Toshi): Now { const n: Now = { puts: here(s).puts.map((p) => ({ ...p })), zai: s.zai, te: s.te, laid: 0, moved: 0, lent: 0 }; for (const o of s.ops) if (o.t === 'put') { const c = spec(b, o.kind); n.puts.push({ kind: o.kind, at: o.at, left: c.days ?? 0 }); n.zai -= c.cost; if (c.loan) n.lent++; else if (++n.laid > HANDS) n.te--; } else { n.puts[o.i]!.at = o.at; n.te--; n.moved++; } return n; }
+export function now(b: Book, s: Toshi): Now { const n: Now = { puts: here(s).puts.map((p) => ({ ...p })), zai: s.zai, te: s.te, laid: 0, moved: 0, lent: 0 }; for (const o of s.ops) if (o.t === 'put') { const c = spec(b, o.kind); n.puts.push({ kind: o.kind, at: o.at, left: c.days ?? 0 }); n.zai -= c.cost; if (c.loan) n.lent++; else if (++n.laid > b.hands) n.te--; } else { n.puts[o.i]!.at = o.at; n.te--; n.moved++; } return n; }
 export const shelf = (b: Book, s: Toshi) => Object.keys(b.things).filter((k) => b.days.some((d, i) => i <= s.day && d.fresh.includes(k)));
 export type No = 'tree' | 'ground' | 'keep' | 'taken' | 'shut' | 'zai' | 'te' | 'bank' | 'fore' | 'edge' | 'heavy' | 'once';
 export function bar(b: Book, s: Toshi, o: Op, n = now(b, s)): No | null {
-  const l = place(b, s.area), kind = o.t === 'put' ? o.kind : n.puts[o.i]!.kind, c = spec(b, kind); if (o.t === 'put') { if (n.zai < c.cost) return 'zai'; if (c.loan) { if (n.lent) return 'once'; } else if (n.laid >= HANDS && n.te < 1) return 'te'; } else if (c.days) return 'heavy'; else if (n.te < 1) return 'te'; const own = covers(b, { kind, at: o.at }); if (xOf(o.at) + own.length > W) return 'edge';
+  const l = place(b, s.area), kind = o.t === 'put' ? o.kind : n.puts[o.i]!.kind, c = spec(b, kind); if (o.t === 'put') { if (n.zai < c.cost) return 'zai'; if (c.loan) { if (n.lent) return 'once'; } else if (n.laid >= b.hands && n.te < 1) return 'te'; } else if (c.days) return 'heavy'; else if (n.te < 1) return 'te'; const own = covers(b, { kind, at: o.at }); if (xOf(o.at) + own.length > W) return 'edge';
   const taken = new Set(n.puts.flatMap((p, i) => (o.t === 'move' && i === o.i ? [] : covers(b, p)))); for (const i of own) { const g = l.ground[i]!; if (taken.has(i)) return 'taken'; if (c.bank) { if (g !== 'bank') return 'bank'; } else if (g === 'tree') return 'tree'; else if (g !== 'grass') return 'ground'; if (i === l.shrine || i === l.front || l.doors.includes(i)) return 'keep'; if (c.fore && !near(i, l.front, c.fore)) return 'fore'; }
   if (c.open) return null; const shut = new Set(n.puts.flatMap((p, i) => (spec(b, p.kind).open || (o.t === 'move' && i === o.i) ? [] : covers(b, p)))), ways = new Set(n.puts.flatMap((p) => (spec(b, p.kind).bank ? [p.at] : []))); for (const i of own) shut.add(i); const free = (i: number) => (i === l.shrine || shut.has(i) || (solid(l.ground[i]!) && !ways.has(i)) ? Infinity : 1); return l.doors.every((d) => walk(d, l.front, free)) ? null : 'shut';
 }
@@ -90,9 +90,11 @@ export const grade = (d: Day, ms: readonly Meeting[]): number[] => d.asks.map((a
 /** その夜の点。話せば 2、そっとできれば 2、三段を結び終えれば さらに prize。会釈は点にならない */
 export const points = (b: Book, s: Toshi, g: readonly number[]) => today(b, s).asks.reduce((v, a, i) => (live(b, s, a) ? v + (g[i] === 2 ? 2 : 0) + (a.kind === 'meet' && g[i] === 2 && (s.bond[key(a.a, a.b)] ?? 0) === b.stages - 1 ? b.prize : 0) : v), 0);
 export const income = (b: Book, d: Day, g: readonly number[], hits: number) => Math.ceil(d.calls.length / b.pay.guest) + d.asks.filter((a, i) => a.kind === 'meet' && g[i] === 2).length * b.pay.talk + hits;
+/** 建ち上がった普請が、毎晩もたらす材。どの区画に在っても数える */
+export const tithe = (b: Book, s: Toshi) => s.areas.reduce((v, a) => v + a.puts.reduce((w, p) => w + (p.left ? 0 : (spec(b, p.kind).yield ?? 0)), 0), 0);
 export function pass(b: Book, s: Toshi): Toshi {
   const d = today(b, s), n = now(b, s), e = evening(b, s, n.puts), g = grade(d, e.meets), hits = s.marks.filter((m, i) => m !== null && e.meets.some((q) => q.pair === i && near(q.at, m))).length, pts = points(b, s, g), bond = { ...s.bond }; let te = n.te; d.asks.forEach((a, i) => { if (a.kind !== 'meet' || g[i] !== 2) return; const k = key(a.a, a.b), v = bond[k] ?? 0; if (v < b.stages) { bond[k] = v + 1; if (v + 1 === b.hand) te++; } }); te = Math.min(b.helpers, te);
-  const worn = [...here(s).worn]; for (const t of e.traces) for (const c of new Set(t.path)) worn[c] = Math.min(3, worn[c]! + 1); const gain = income(b, d, g, hits), day = s.day + 1, next = b.days[day]; let zai = Math.min(b.cap, n.zai + gain + (next?.build ? 4 : 0));
+  const worn = [...here(s).worn]; for (const t of e.traces) for (const c of new Set(t.path)) worn[c] = Math.min(3, worn[c]! + 1); const gain = income(b, d, g, hits) + tithe(b, s), day = s.day + 1, next = b.days[day]; let zai = Math.min(b.cap, n.zai + gain + (next?.build ? 4 : 0));
   /* 朝：歳を一つ取り、普請は材があれば一日進む */
   const areas = s.areas.map((q, i): Area => { const puts = (i === s.area ? n.puts.filter((p) => !spec(b, p.kind).loan) : q.puts).map((p): Put => { const c = spec(b, p.kind); if (p.left > 0) { if (p.left === 1) return { ...p, left: 0 }; if (zai >= c.cost) { zai -= c.cost; return { ...p, left: p.left - 1 }; } } return { ...p }; }), full = new Set(puts.flatMap((p) => covers(b, p))); return { puts, worn: i === s.area ? worn : q.worn, leaves: next ? [...new Set([...q.leaves.filter((j) => !full.has(j)).slice(-8), ...fall(b, day, i, puts)])].slice(0, 16) : [] }; });
   return { ...s, day, side: 0, area: next?.area ?? 0, areas, zai, te, ops: [], swept: [], marks: next?.asks.map(() => null) ?? [], bond, read: false, past: [...s.past, { day: s.day, got: g, points: pts, hits, gain }] };

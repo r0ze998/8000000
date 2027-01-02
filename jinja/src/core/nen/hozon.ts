@@ -13,7 +13,11 @@ export function mend(b: Book, v: unknown): Toshi | null {
 /** 保存の置き場。Steam 版では、ここだけを差し替える */
 export interface Shelf { get(k: string): string | null; set(k: string, v: string): void; drop(k: string): void }
 export const web: Shelf = { get: (k) => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v), drop: (k) => localStorage.removeItem(k) };
-const KEY = 'jinja.toshi', shelf = (): Shelf => (globalThis as { jinjaShelf?: Shelf }).jinjaShelf ?? web;
-export function load(b: Book): Toshi | null { try { const t = shelf().get(KEY); return t ? mend(b, JSON.parse(t)) : null; } catch { return null; } }
-export function save(s: Toshi): boolean { try { shelf().set(KEY, JSON.stringify(s)); return true; } catch { return false; } }
-export const wipe = () => { try { shelf().drop(KEY); } catch { /* 無くてもよい */ } };
+const shelf = (): Shelf => (globalThis as { jinjaShelf?: Shelf }).jinjaShelf ?? web;
+/** 保存の鍵。一年は YEAR、課題は面ごと、箱庭は一つ */
+export const YEAR = 'jinja.toshi', HAKO = 'jinja.hako', KADAI = 'jinja.kadai';
+export const pull = (key: string): unknown => { try { const t = shelf().get(key); return t ? (JSON.parse(t) as unknown) : null; } catch { return null; } };
+export const push = (key: string, v: unknown): boolean => { try { shelf().set(key, JSON.stringify(v)); return true; } catch { return false; } };
+export const load = (b: Book, key = YEAR): Toshi | null => { try { return mend(b, pull(key)); } catch { return null; } };
+export const save = (s: Toshi, key = YEAR) => push(key, s);
+export const wipe = (key = YEAR) => { try { shelf().drop(key); } catch { /* 無くてもよい */ } };
