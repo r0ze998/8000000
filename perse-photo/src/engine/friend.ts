@@ -2,7 +2,8 @@
 // オンラインにするときは、これを消して、届いた Command を渡せばよい。
 
 import { HANDS, WHO, type Who } from './data';
-import { add, clamp, len, sub, vec, type Vec } from './math';
+import { SMALL } from './round';
+import { add, clamp, len, mix, sub, vec, type Vec } from './math';
 import { next, pick, range } from './rng';
 import type { Input } from './types';
 import type { World } from './world';
@@ -16,6 +17,8 @@ type Plan =
 const NEAR = 0.6;
 /** 友達が自分から撮るまでの間（秒）。はじめの1回だけは長く待ち、先に撮る楽しさを知ってもらう */
 const WHIM = { first: 32, low: 20, high: 46 };
+/** 撮り合いのとき。どんどん狙う。LAG は相手の動きに気づくまでの遅れ（秒）。走っていれば外せる */
+const DUEL = { first: 6, low: 4, high: 9, lag: 0.55 };
 /** 手に乗せたものを、どれだけ持っているか（秒） */
 const CARRY = 6;
 
@@ -26,12 +29,14 @@ export class Friend {
   private seen = 0;
   private whim: number;
   private carried = 0;
+  private mark: Vec | null = null;
+  private flee = 0;
 
   constructor(private readonly id: Who, private readonly world: World) {
     this.yaw = world.place.people[id].yaw;
     this.plan = { do: 'rest', left: 1 + WHO.indexOf(id) * 1.3 };
     this.way = this.nearest();
-    this.whim = WHIM.first + WHO.indexOf(id) * 9;
+    this.whim = world.duel ? DUEL.first + WHO.indexOf(id) * 2.5 : WHIM.first + WHO.indexOf(id) * 9;
   }
 
   private get me() { return this.world.people[this.id]; }
@@ -42,7 +47,7 @@ export class Friend {
   }
 
   canShoot() { return this.plan.do !== 'shoot' && !this.me.grip && !this.me.limbs; }
-  aimAt(target: Who) { this.plan = { do: 'shoot', target, left: 2.4, cut: false }; }
+  aimAt(target: Who) { this.mark = null; this.plan = { do: 'shoot', target, left: 2.4, cut: false }; }
 
   think(dt: number) {
     const { me, world } = this, { rng } = world;
@@ -59,13 +64,18 @@ export class Friend {
     this.carried = world.heldBy(this.id).length ? this.carried + dt : 0;
     if (this.carried > CARRY) { this.carried = 0; world.apply({ t: 'drop', who: this.id, throw: next(rng) < 0.35 }); }
     if (this.whim <= 0 && this.canShoot() && world.place.ways.length) {
-      this.whim = range(rng, WHIM.low, WHIM.high);
+      const pace = world.duel ? DUEL : WHIM;
+      this.whim = range(rng, pace.low, pace.high);
       const target = this.someone();
       if (target) this.aimAt(target);
     }
     const watcher = this.watcher();
     this.seen = watcher ? this.seen + dt : 0;
-    if (watcher && this.seen > 0.35 && this.plan.do !== 'pose' && this.plan.do !== 'shoot') this.plan = { do: 'pose', left: range(rng, 2, 4.5), hop: next(rng) < 0.25 };
+    this.flee = Math.max(0, this.flee - dt);
+    if (world.duel) {
+      // 狙われたと気づいたら、逃げる
+      if (watcher && this.seen > 0.5 && this.flee <= 0 && this.plan.do !== 'shoot') { this.flee = range(rng, 1.5, 3); this.leave(); }
+    } else if (watcher && this.seen > 0.35 && this.plan.do !== 'pose' && this.plan.do !== 'shoot') this.plan = { do: 'pose', left: range(rng, 2, 4.5), hop: next(rng) < 0.25 };
     const p = this.plan;
     if (p.do === 'rest') {
       p.left -= dt;
@@ -73,7 +83,7 @@ export class Friend {
     } else if (p.do === 'go') {
       const to = sub(world.place.ways[p.to]!.at, me.at), far = Math.hypot(to.x, to.z);
       this.face(Math.atan2(-to.x, -to.z), dt);
-      input.z = -1; input.run = me.scale < 0.4;
+      input.z = -1; input.run = me.scale < 0.4 || this.flee > 0;
       p.stuck = len(sub(me.at, p.last)) < 0.25 * dt * Math.max(0.3, me.scale) ? p.stuck + dt : 0;
       p.last = me.at;
       input.jump = p.stuck > 0.3 && p.stuck < 0.35;
@@ -86,12 +96,14 @@ export class Friend {
       if (p.left <= 0) this.leave();
     } else {
       const t = world.people[p.target], eye = world.eyeOf(me);
-      const d = sub(add(t.at, vec(0, 0.8 * t.scale, 0)), eye), flat = Math.hypot(d.x, d.z);
+      this.mark = world.duel && this.mark ? mix(this.mark, t.at, dt / DUEL.lag) : t.at;
+      const spot = this.mark;
+      const d = sub(add(spot, vec(0, 0.8 * t.scale, 0)), eye), flat = Math.hypot(d.x, d.z);
       this.face(Math.atan2(-d.x, -d.z), dt * 3);
       input.aim = true;
       input.pose = 'palm';
       // 相手の足もとが、自分の手のひらに乗って見えるように、少し上を向く
-      const foot = Math.atan2(t.at.y - eye.y, flat);
+      const foot = Math.atan2(spot.y - eye.y, flat);
       input.pitch = clamp(foot + Math.atan2(-HANDS.palm.y - 0.012, -HANDS.palm.z), -1.3, 1.3);
       if (p.left === 2.4) world.say({ t: 'ready', who: this.id, target: p.target });
       p.left -= dt;
@@ -116,9 +128,11 @@ export class Friend {
   private someone(): Who | null {
     const eye = this.world.eyeOf(this.me);
     const near = WHO.filter((w) => {
-      const o = this.world.people[w], d = len(sub(o.at, this.me.at)) / this.me.scale;
-      return w !== this.id && !o.grip && !o.limbs && d > 2.5 && d < 16 && this.world.clear(eye, this.world.eyeOf(o));
+      const o = this.world.people[w], d = len(sub(o.at, this.me.at)), { scale } = this.me;
+      return w !== this.id && !(this.world.duel && o.scale < SMALL) && !o.grip && !o.limbs && d > 2.5 * scale && d < 16 * (this.world.duel ? 1 : scale) && // 撮り合いでは、小人のままでも撮り返せる
+         this.world.clear(eye, this.world.eyeOf(o));
     });
+    if (this.world.duel && near.includes('ki') && next(this.world.rng) < 0.3) return 'ki';
     return near.length ? pick(this.world.rng, near) : null;
   }
 

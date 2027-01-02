@@ -120,4 +120,20 @@ export const demos: Record<string, (g: Game) => Play> = {
       } else { g.press('throw'); yield* wait(1.2); }
     }
   },
+  // 撮り合い。近くの友達を狙い、狙われたら横へ走る
+  *duel(g) {
+    const turnOf = (yaw: number): [number, number] => [yaw, 0];
+    for (let i = 0; i < 400 && !g.over; i++) {
+      const me = g.now.people.ki;
+      if (me.heldBy) { yield* wait(1.6); g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(0.6); continue; }
+      if (g.hunted) { const a = Math.atan2(me.at.x + 1, me.at.z - 9) + 1.3; yield* face(g, () => turnOf(a), 0.25); g.controls.force = { z: -1, run: true }; yield* wait(1.7); g.controls.force = {}; continue; }
+      const seen = (['aka', 'midori', 'ao'] as const).filter((w) => g.now.people[w].scale > 0.6 && !g.now.people[w].heldBy && !g.now.people[w].parts && far(g, w) > 2.4 && g.sees(w)).sort((a, b) => far(g, a) - far(g, b))[0];
+      if (!seen) { const a = g.controls.yaw + 1.1; yield* go(g, -1 + Math.sin(i) * 3, 10 + Math.cos(i) * 2, true, 1.5); yield* face(g, () => turnOf(a), 0.5); continue; }
+      yield* look(g, where(g, seen), 0.25);
+      yield* aim(g, 'palm'); yield* onPalm(g, seen, 0.35); yield* wait(0.45); yield* snap(g, 1.1); yield* lower(g); // 人なみに、切るのが少し遅れる
+      if (i % 2) g.press('throw');
+      yield* wait(0.5);
+    }
+    yield* wait(5);
+  },
 };

@@ -1,6 +1,6 @@
 // 1回の遊び。お題と点数だけを決める。画面にも世界にも触れない
 
-import { PEOPLE } from './data';
+import { BODY, PEOPLE, WHO, type Who } from './data';
 import { next } from './rng';
 import type { Photo, PhotoChange, View } from './types';
 
@@ -55,5 +55,28 @@ export class Round {
   }
 
   /** 終わった瞬間だけ true */
+  tick(dt: number): boolean { const was = this.left; this.left = Math.max(0, was - dt); return was > 0 && this.left === 0; }
+}
+
+/** これより小さければ、もう小人 */
+export const SMALL = 0.6;
+
+/** 撮り合い。ふつうの大きさの友達を小人にした数を競う */
+export class Duel {
+  readonly score = Object.fromEntries(WHO.map((w) => [w, 0])) as Record<Who, number>;
+  /** 撮られて小人になった回数 */
+  readonly lost = Object.fromEntries(WHO.map((w) => [w, 0])) as Record<Who, number>;
+  constructor(public left: number) {}
+
+  /** この写真で小人にした人たち */
+  judge(photo: Photo): Who[] {
+    if (this.left <= 0) return [];
+    const hit = photo.changes.filter((c) => c.id in PEOPLE && c.id !== photo.who && c.from >= BODY.height * SMALL && c.to < BODY.height * SMALL).map((c) => c.id as Who);
+    this.score[photo.who] += hit.length;
+    for (const w of hit) this.lost[w]++;
+    return hit;
+  }
+  /** 多い順。同じ数なら、やられた回数の少ない順 */
+  get ranks(): Who[] { return [...WHO].sort((a, b) => this.score[b] - this.score[a] || this.lost[a] - this.lost[b]); }
   tick(dt: number): boolean { const was = this.left; this.left = Math.max(0, was - dt); return was > 0 && this.left === 0; }
 }

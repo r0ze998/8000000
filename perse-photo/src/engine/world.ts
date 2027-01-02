@@ -13,6 +13,8 @@ const GROUP = { static: 1, prop: 2, person: 4, limb: 8, held: 16 } as const;
 const groups = (is: number, hits: number) => ((is << 16) | hits) >>> 0;
 const ALL = 0xffff;
 const DT = 1 / TUNE.hz;
+/** 撮り合いで、小人でいる時間（秒） */
+const BACK = 7;
 
 /** 手に持っているものの、手から見た位置と向き */
 interface Grip { who: Who; at: Vec; rot: Quat; /** 落ち着く先。ここへすべるように収まる */ to: Vec }
@@ -23,7 +25,7 @@ export interface Person {
   id: Who; at: Vec; fall: number; scale: number; input: Input; grounded: boolean; speed: number;
   body: RAPIER.RigidBody; shape: RAPIER.Collider; walker: RAPIER.KinematicCharacterController;
   grip: Grip | null; limbs: RAPIER.RigidBody[] | null; down: number; shock: number; hand: Vec;
-  crouch: number; mood: Mood; hang: number;
+  crouch: number; mood: Mood; hang: number; /** 元の大きさに戻るまで（秒）。撮り合いのときだけ */ back: number;
 }
 
 interface Memory { id: string; at: Vec; rot: Quat; scale: number; grip: Grip | null }
@@ -47,12 +49,12 @@ export class World {
   private events: GameEvent[] = [];
   private photos = 0;
 
-  static async create(place: Place, seed = 7, humans: Who[] = ['ki']): Promise<World> {
+  static async create(place: Place, seed = 7, humans: Who[] = ['ki'], /** 撮り合い */ duel = false): Promise<World> {
     await RAPIER.init();
-    return new World(place, seed, humans);
+    return new World(place, seed, humans, duel);
   }
 
-  private constructor(readonly place: Place, seed: number, humans: Who[]) {
+  private constructor(readonly place: Place, seed: number, humans: Who[], readonly duel: boolean) {
     this.rng.seed = seed;
     this.world = new RAPIER.World(vec(0, -BODY.gravity, 0));
     this.world.timestep = DT;
@@ -92,7 +94,7 @@ export class World {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z));
     const p: Person = {
       id, at, fall: 0, scale: 1, input: { ...REST, yaw }, grounded: true, speed: 0, body, shape: null as unknown as RAPIER.Collider,
-      walker: null as unknown as RAPIER.KinematicCharacterController, grip: null, limbs: null, down: 0, shock: 0, hand: { ...HANDS.rest }, crouch: 0, mood: 'calm', hang: 0,
+      walker: null as unknown as RAPIER.KinematicCharacterController, grip: null, limbs: null, down: 0, shock: 0, hand: { ...HANDS.rest }, crouch: 0, mood: 'calm', hang: 0, back: 0,
     };
     this.people[id] = p;
     this.fitPerson(p, 1);
@@ -229,7 +231,7 @@ export class World {
     if (Math.abs(Math.log(k)) < 0.08) return null;
     const to = add(lens.eye, mul(sub(at, lens.eye), k));
     x.grip = null;
-    if (person) { this.fitPerson(x, x.scale * k); x.at = to; x.fall = 0; x.shock = 1.6; x.body.setTranslation(to, true); } else {
+    if (person) { this.fitPerson(x, x.scale * k); x.at = to; x.fall = 0; x.shock = 1.6; x.back = this.duel ? BACK : 0; x.body.setTranslation(to, true); } else {
       this.fitProp(x, x.scale * k);
       x.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
       x.body.setTranslation(to, true); x.body.setLinvel(vec(), true); x.body.setAngvel(vec(), true);
@@ -290,6 +292,7 @@ export class World {
   }
 
   private rip(p: Person) {
+    if (this.duel) return; // 撮り合いでは、なかったことにできない
     const i = this.album.map((s) => s.photo.who).lastIndexOf(p.id);
     if (i < 0) return;
     const [shot] = this.album.splice(i, 1);
@@ -368,6 +371,20 @@ export class World {
     this.events.push({ t: 'fall', who: p.id });
   }
 
+  /** 撮り合いでは、しばらくすると元の大きさに戻る。手の上からは降ろす */
+  private recover() {
+    for (const w of WHO) {
+      const p = this.people[w];
+      if (p.back <= 0 || (p.back -= DT) > 0) continue;
+      this.stand(p);
+      const by = p.grip && this.people[p.grip.who];
+      p.grip = null; p.fall = 0;
+      if (by) p.at = add(by.at, turn(heading(by.input.yaw), vec(0, 0.1, -1.1 * by.scale)));
+      this.fitPerson(p, 1); this.land(p);
+      this.events.push({ t: 'back', who: w });
+    }
+  }
+
   private shake() { this.rng.seed = (Math.imul(this.rng.seed, 1664525) + 1013904223) | 0; return (this.rng.seed >>> 0) / 2147483648 - 1; }
 
   private stand(p: Person) {
@@ -387,6 +404,7 @@ export class World {
   step(): GameEvent[] {
     for (const f of this.friends) f.think(DT);
     for (const w of WHO) this.walk(this.people[w]);
+    if (this.duel) this.recover();
     this.carry();
     this.world.step();
     this.listen();

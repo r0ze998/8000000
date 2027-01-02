@@ -14,6 +14,7 @@ gate.innerHTML = `
     <h1>パース<br>フォト</h1>
     <p>シャッターを切ると、<br><b>見えたとおりの大きさ</b>が本物になる。</p>
     <strong>読み込み中</strong>
+    <button class="versus" hidden>4人で撮り合い（3分）</button>
     <a class="free" href="#" hidden>時間もお題もなしで遊ぶ</a>
   </div>
   <dl>
@@ -27,6 +28,7 @@ gate.innerHTML = `
   </dl>
   <small></small>`;
 if (!manual) root.append(gate);
+const versus = gate.querySelector<HTMLElement>('.versus')!;
 const start = gate.querySelector('strong')!, free = gate.querySelector<HTMLElement>('.free')!;
 const SECONDS = Number(q.get('round') ?? 180);
 
@@ -46,10 +48,11 @@ async function main() {
   Object.assign(window, { perse: game });
 
   const script = q.get('play');
-  game.ended = () => { game.hud.finish(game.round!, () => void again()); document.exitPointerLock(); };
-  const again = () => { game.controls.start(); return game.begin(SECONDS); };
+  game.ended = () => { game.hud.finish((game.round ?? game.duel)!, () => void again()); document.exitPointerLock(); };
+  let duel = q.has('duel');
+  const again = () => { game.controls.start(); return game.begin(SECONDS, duel); };
   // 台本で遊ばせるときは、?round=秒 を付けたときだけお題を出す
-  if (script && q.has('round')) await game.begin(SECONDS);
+  if (script && q.has('round')) await game.begin(SECONDS, duel);
   const play = script ? (await import('./demo')).demos[script]!(game) : null;
   const tick = () => !play || !play.next().done;
   if (manual) {
@@ -97,7 +100,7 @@ async function main() {
     document.title = 'done';
   };
   if (bench) { gate.remove(); last = performance.now(); requestAnimationFrame(loop); return; }
-  start.textContent = '撮りに行く（3分）'; free.hidden = false;
+  start.textContent = '撮りに行く（3分）'; free.hidden = versus.hidden = false;
   root.classList.add('title');
   requestAnimationFrame((t) => { last = t; loop(t); });
   gate.addEventListener('click', (e) => {
@@ -105,8 +108,8 @@ async function main() {
     if (!game.sound) { const ctx = new AudioContext(); game.sound = new Sound(ctx); game.sound.wind(); }
     gate.style.display = 'none'; root.classList.remove('title');
     game.controls.start();
-    if (title) { title = false; if (!play) void game.begin(e.target === free ? 0 : SECONDS); }
+    if (title) { title = false; if (!play) { duel = e.target === versus; void game.begin(e.target === free ? 0 : SECONDS, duel); } }
   });
-  document.addEventListener('pointerlockchange', () => { if (!game.controls.locked && !play && !game.over) { gate.style.display = ''; free.hidden = true; start.textContent = 'つづける'; } });
+  document.addEventListener('pointerlockchange', () => { if (!game.controls.locked && !play && !game.over) { gate.style.display = ''; free.hidden = versus.hidden = true; start.textContent = 'つづける'; } });
 }
 main().catch((e: unknown) => { start.textContent = `はじめられませんでした: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });

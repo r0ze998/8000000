@@ -9,35 +9,14 @@
    "query": "place=mellifont&play=tour",
    "w": 1280,
    "h": 720
-  },
-  {
-   "query": "place=whitebox&play=basic",
-   "w": 1920,
-   "h": 1080
   }
  ],
  "record": [
   {
-   "name": "round",
-   "query": "place=mellifont&play=wild&round=60",
+   "name": "duel",
+   "query": "place=mellifont&play=duel&round=60&duel",
    "every": 2,
-   "seconds": 68,
-   "w": 1280,
-   "h": 720
-  },
-  {
-   "name": "tiny",
-   "query": "place=mellifont&play=tiny",
-   "every": 2,
-   "seconds": 40,
-   "w": 1280,
-   "h": 720
-  },
-  {
-   "name": "giant",
-   "query": "place=mellifont&play=giant",
-   "every": 2,
-   "seconds": 40,
+   "seconds": 67,
    "w": 1280,
    "h": 720
   }

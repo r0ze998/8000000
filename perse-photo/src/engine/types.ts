@@ -38,6 +38,8 @@ export type GameEvent =
   | { t: 'thud'; at: Vec; size: number; speed: number; id: string }
   | { t: 'fall'; who: Who }
   | { t: 'up'; who: Who }
+  /** 撮り合いで、小人や巨人が元の大きさに戻った */
+  | { t: 'back'; who: Who }
   | { t: 'ready'; who: Who; target: Who };
 
 export type Mood = 'calm' | 'pose' | 'joy' | 'shock';

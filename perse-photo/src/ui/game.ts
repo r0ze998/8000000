@@ -1,7 +1,7 @@
 // 世界を1刻みずつ進め、見た目と音と写真につなぐ
 
 import * as THREE from 'three';
-import { BODY, PEOPLE, Round, TUNE, World, type Photo, type GameEvent, WHO, type Place, type View, type Who } from '../engine';
+import { BODY, Duel, PEOPLE, Round, TUNE, World, type Photo, type GameEvent, WHO, type Place, type View, type Who } from '../engine';
 import { Actors } from './actors';
 import { Controls, type Act } from './controls';
 import { Hud } from './hud';
@@ -31,6 +31,10 @@ export class Game {
 
   /** お題つきの1回。自由に遊ぶときは null */
   round: Round | null = null;
+  /** 撮り合いの1回 */
+  duel: Duel | null = null;
+  /** いま自分を狙っている友達と、切られるまでの秒 */
+  private readonly threats = new Map<Who, number>();
   over = false;
   private rounds = 0;
 
@@ -52,17 +56,24 @@ export class Game {
   }
 
   /** 世界をはじめに戻して、1回を始める */
-  async begin(seconds: number) {
-    this.world = await World.create(this.world.place, 7 + this.rounds);
+  async begin(seconds: number, versus = false) {
+    this.world = await World.create(this.world.place, 7 + this.rounds, [ME], versus);
+    this.threats.clear();
     this.before = this.now = this.world.view();
     this.acts.length = 0; this.words.clear(); this.actors.stars.clear(); this.hud.reset();
     this.controls.yaw = this.world.people[ME].input.yaw; this.controls.pitch = 0;
     this.over = false; this.sway = 9; this.shake = 0;
-    this.round = seconds > 0 ? new Round(seconds, 5 + this.rounds++ * 77) : null;
-    if (this.round) { this.hud.quests(this.round); this.hud.time(this.round); }
+    this.duel = versus ? new Duel(seconds) : null;
+    if (this.duel) { this.rounds++; this.hud.ranks(this.duel, this.now); this.hud.time(this.duel.left, ''); }
+    this.round = seconds > 0 && !versus ? new Round(seconds, 5 + this.rounds++ * 77) : null;
+    if (this.round) { this.hud.quests(this.round); this.hud.time(this.round.left, `${this.round.score}点`); }
   }
   /** 終わって結果が出たときに呼ぶ */
   ended: () => void = () => undefined;
+
+  get hunted() { return this.threats.size > 0; }
+  /** 自分の目から、その友達が見えるか */
+  sees(w: Who) { return this.world.clear(this.now.people[ME].eye, this.now.people[w].eye); }
 
   press(a: Act) { this.acts.push(a); }
 
@@ -84,7 +95,7 @@ export class Game {
         this.hud.blink(); this.play('shutter'); this.learned.add('shoot');
         this.sway = 0;
       } else if (a === 'rip') world.apply({ t: 'rip', who: ME });
-      else if (a === 'call') { world.apply({ t: 'call', who: ME }); this.learned.add('call'); } else if (a === 'put' || a === 'throw') {
+      else if (a === 'call' && !this.duel) { world.apply({ t: 'call', who: ME }); this.learned.add('call'); } else if (a === 'put' || a === 'throw') {
         if (!world.heldBy(ME).length) continue;
         world.apply({ t: 'drop', who: ME, throw: a === 'throw' }); this.play('whoosh'); this.learned.add('throw');
       } else if (a === 'pose') this.learned.add('pose');
@@ -96,11 +107,13 @@ export class Game {
     this.stride += me.grounded && !me.heldBy ? (me.speed * DT) / (0.75 * me.scale ** 0.6) : 0;
     if (this.stride > 1) { this.stride = 0; this.play('step', me.scale, this.steps++); }
     this.hint();
-    const r = this.round;
+    const r = this.round ?? this.duel;
+    for (const [w, t] of this.threats) if (t < DT || this.now.people[w].heldBy || this.now.people[w].parts) this.threats.delete(w); else this.threats.set(w, t - DT);
     if (r && !this.over) {
       const s = Math.ceil(r.left);
       if (r.tick(DT)) { this.over = true; this.controls.setAim(false); this.play('finish'); this.ended(); } else if (s <= 10 && Math.ceil(r.left) < s) this.play('tickTock', s <= 4);
-      this.hud.time(r);
+      this.hud.time(r.left, this.round ? `${this.round.score}点` : '');
+      if (this.duel) this.hud.ranks(this.duel, this.now);
     }
   }
 
@@ -114,7 +127,12 @@ export class Game {
       // 手の上の小さなものでも見えるよう、写真の中の大きさに合わせて散らす
       if (c.id !== ME) this.actors.stars.burst(new THREE.Vector3(p.at.x, p.at.y + c.to / 2, p.at.z), Math.max(c.to * 0.55, 0.02), [color, 0xffe27a, 0xffffff]);
     }
-    if (photo.changes.length) this.hud.shout(photo, points);
+    const hit = this.duel?.judge(photo) ?? [];
+    if (this.duel) {
+      this.threats.delete(photo.who);
+      if (photo.who === ME) { if (photo.changes.length) this.hud.shout(photo, hit.length, '人撮った！'); if (hit.length) this.play('fanfare'); } else if (hit.includes(ME)) this.hud.shout(photo, 0);
+      if (hit.length) this.hud.feed(photo.who, hit);
+    } else if (photo.changes.length) this.hud.shout(photo, points);
     if (done.length && this.round) { this.hud.quests(this.round, done); this.play('fanfare'); }
     return show;
   }
@@ -136,7 +154,7 @@ export class Game {
       if (e.size > 0.5) this.actors.dust.puff({ ...e.at, y: e.at.y }, Math.min(9, e.size), Math.min(1.6, e.speed / 5));
       if (e.size > 1.6) this.shake = Math.min(1, this.shake + (e.size * e.speed) / 50 / (1 + d * 0.12));
     } else if (e.t === 'fall') { this.play('oof', this.now.people[e.who].scale); if (e.who !== ME) this.speak(e.who, 'fall'); }
-    else if (e.t === 'ready' && e.target === ME) { this.hud.say(`${PEOPLE[e.who].name}「はい、撮るよー」`, 1.9); this.play('ready'); }
+    else if (e.t === 'ready' && e.target === ME) { if (this.duel) this.threats.set(e.who, 1.75); else this.hud.say(`${PEOPLE[e.who].name}「はい、撮るよー」`, 1.9); this.play('ready'); } else if (e.t === 'back' && e.who === ME) { this.hud.say('元の大きさに戻った', 1.4); this.sway = 0; }
   }
 
   private speak(who: Who, kind: keyof typeof WORDS | null) {
@@ -177,8 +195,8 @@ export class Game {
     if (!c.aim && !held) rows.push(['右クリック', 'カメラを構える']);
     if (c.aim) { rows.push(['左クリック', '撮る']); if (!this.learned.has('pose') || this.learned.size < 4) rows.push(['Q', '手の形を変える'], ['ホイール', 'ズーム']); }
     if (held && !c.aim) rows.push(['左クリック', '投げる'], ['E', 'そっと離す']);
-    if (this.learned.has('made') && !this.learned.has('rip')) rows.push(['X', '写真を破って元に戻す']);
-    if (this.learned.has('made') && !this.learned.has('call') && !c.aim) rows.push(['T', '友達に撮ってもらう']);
+    if (this.learned.has('made') && !this.learned.has('rip') && !this.duel) rows.push(['X', '写真を破って元に戻す']);
+    if (this.learned.has('made') && !this.learned.has('call') && !c.aim && !this.duel) rows.push(['T', '友達に撮ってもらう']);
     this.hud.hints(rows);
     if (c.aim) this.hud.lens(c.fov, c.pose);
   }
@@ -211,6 +229,8 @@ export class Game {
     this.actors.update(this.before, this.now, t, dt, eye, face, controls.yaw);
     stage.render();
     this.tags(dt);
+    // 狙っている友達のいる向きを、画面の輪の上に矢印で出す
+    this.hud.warn([...this.threats].map(([w, left]) => { const p = this.now.people[w].at; return { who: w, left, turn: controls.yaw - Math.atan2(eye.x - p.x, eye.z - p.z) }; }));
     this.hud.update(dt);
   }
 }

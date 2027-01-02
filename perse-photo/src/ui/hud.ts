@@ -1,6 +1,6 @@
 // 画面に重ねるもの。ファインダー、出てくる写真、操作の案内
 
-import type { Photo, Quest, Round } from '../engine';
+import { PEOPLE, WHO, type Duel, type Photo, type Quest, type Round, type View, type Who } from '../engine';
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, html = '') => { const e = document.createElement(tag); e.className = name; e.innerHTML = html; return e; };
 export const tall = (m: number) => (m < 1 ? `${m < 0.1 ? (m * 100).toFixed(1) : Math.round(m * 100)}cm` : `${m.toFixed(m < 10 ? 2 : 1)}m`);
@@ -8,6 +8,8 @@ export const tall = (m: number) => (m < 1 ? `${m < 0.1 ? (m * 100).toFixed(1) : 
 const top0 = window.top;
 /** 大きく変わった順 */
 const top = (p: Photo) => p.changes.filter((c) => Math.abs(Math.log(c.to / c.from)) > 0.05).sort((a, b) => Math.abs(Math.log(b.to / b.from)) - Math.abs(Math.log(a.to / a.from)));
+
+const verdict = (d: Duel) => { const [a, b] = d.ranks as [Who, Who]; return d.score[a] === d.score[b] && d.lost[a] === d.lost[b] ? '引き分け！' : a === 'ki' ? 'あなたの勝ち！' : `${PEOPLE[a].name}の勝ち！`; };
 
 /** 人に見せるための1枚。写真の紙に、何が起きたかを添える */
 function postcard(s: { picture: HTMLCanvasElement; text: string }) {
@@ -38,7 +40,7 @@ export class Hud {
 
   constructor(private readonly root: HTMLElement) {
     this.stat.hidden = true;
-    root.append(this.finder, make('div', 'dot'), this.curtain, this.prints, this.keys, this.talk, this.boom, this.board, this.clock, this.stat);
+    root.append(this.finder, make('div', 'dot'), this.curtain, this.prints, this.keys, this.talk, this.boom, this.news, this.alarm, this.board, this.clock, this.stat);
     this.board.hidden = this.clock.hidden = true;
   }
 
@@ -64,10 +66,10 @@ export class Hud {
   }
 
   /** 起きたことを、画面の真ん中の上に大きく出す */
-  shout(photo: Photo, points: number) {
+  shout(photo: Photo, points: number, unit = '') {
     const c = top(photo)[0];
     if (!c) return;
-    this.boom.innerHTML = `<small></small><p>${tall(c.from)}<i>→</i><b>${tall(c.to)}</b></p>${points ? `<u>+${points}</u>` : ''}`;
+    this.boom.innerHTML = `<small></small><p>${tall(c.from)}<i>→</i><b>${tall(c.to)}</b></p>${points ? `<u>${unit ? points + unit : `+${points}`}</u>` : ''}`;
     this.boom.querySelector('small')!.textContent = c.name + (photo.changes.length > 1 ? `、ほか${photo.changes.length - 1}つ` : '');
     this.boom.className = `boom ${c.to < c.from ? 'less' : 'more'}`; void this.boom.offsetWidth; this.boom.classList.add('go');
   }
@@ -81,20 +83,50 @@ export class Hud {
     this.swap = 1.7; this.old = [...round.open];
   }
   private old: Quest[] = []; private swap = 0;
-  time(round: Round) {
-    const s = Math.ceil(round.left), text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, [b, p] = [...this.clock.children] as [HTMLElement, HTMLElement];
+  time(left: number, note: string) {
+    const s = Math.ceil(left), text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, [b, p] = [...this.clock.children] as [HTMLElement, HTMLElement];
     if (b.textContent !== text) b.textContent = text;
-    if (p.textContent !== `${round.score}点`) p.textContent = `${round.score}点`;
+    if (p.textContent !== note) p.textContent = note;
     this.clock.classList.toggle('soon', s <= 10);
   }
 
+  /** 撮り合いの順位。だれがいま小人かも、ひと目で分かるように */
+  ranks(duel: Duel, view: View) {
+    this.board.hidden = this.clock.hidden = false;
+    const html = duel.ranks.map((w) => `<li class="rank ${w === 'ki' ? 'me' : ''} ${view.people[w].scale < 0.6 ? 'small' : ''}" style="--c:${PEOPLE[w].color}"><b>${PEOPLE[w].name}</b><i>${duel.score[w]}</i></li>`).join('');
+    if (this.ranked !== html) { this.ranked = html; this.board.querySelector('ol')!.innerHTML = html; }
+  }
+  private ranked = '';
+  /** だれがだれを撮ったか */
+  feed(who: Who, hit: Who[]) {
+    for (const w of hit) {
+      const e = make('div', '', `<b style="--c:${PEOPLE[who].color}">${PEOPLE[who].name}</b>が<b style="--c:${PEOPLE[w].color}">${PEOPLE[w].name}</b>を小人にした`);
+      this.news.append(e); setTimeout(() => e.remove(), 4200);
+      if (this.news.children.length > 3) this.news.firstElementChild!.remove();
+    }
+  }
+  private readonly news = make('div', 'news');
+  private readonly alarm = make('div', 'alarm', `${WHO.map((w) => `<i data-who="${w}" style="--c:${PEOPLE[w].color}"></i>`).join('')}<p></p>`);
+  warn(list: { who: Who; left: number; turn: number }[]) {
+    this.alarm.classList.toggle('on', list.length > 0);
+    for (const e of this.alarm.querySelectorAll<HTMLElement>('i')) {
+      const t = list.find((x) => x.who === e.dataset.who);
+      e.hidden = !t;
+      if (t) e.style.transform = `rotate(${t.turn}rad) translateY(calc(var(--u) * -${(24 + t.left * 5).toFixed(2)}))`;
+    }
+    const text = list.length ? `${list.map((x) => PEOPLE[x.who].name).join('と')}が狙ってる！ 走れ、足もとを隠せ` : '', p = this.alarm.querySelector('p')!;
+    if (p.textContent !== text) p.textContent = text;
+  }
+
   /** 結果。いちばん見ばえのする1枚を大きく、残りを並べる */
-  finish(round: Round, again: () => void) {
+  finish(round: Round | Duel, again: () => void) {
+    const versus = 'ranks' in round;
+    this.warn([]);
     const best = [...this.shots].sort((a, b) => b.show - a.show), node = make('div', 'result');
-    node.innerHTML = `<div class="best"></div><div class="sum"><h2>${best.length ? '今日の1枚' : 'まだ1枚も変わっていない'}</h2><p class="score">${round.score}<small>点</small></p><p>お題 ${round.cleared.length}つ達成　写真 ${this.shots.length}枚</p><div class="rest"></div><button class="again">もう1回撮りに行く</button><button class="save">今日の1枚を保存</button></div>`;
+    node.innerHTML = `<div class="best"></div><div class="sum"><h2>${versus ? verdict(round) : best.length ? '今日の1枚' : 'まだ1枚も変わっていない'}</h2>${versus ? this.podium(round) : `<p class="score">${round.score}<small>点</small></p><p>お題 ${round.cleared.length}つ達成　写真 ${this.shots.length}枚</p>`}${versus ? '' : '<div class="rest"></div>'}<button class="again">もう1回撮りに行く</button><button class="save">今日の1枚を保存</button></div>`;
     const card = (s: (typeof best)[number], name: string) => { const f = make('figure', name), t = make('figcaption', ''); t.textContent = s.text; f.append(s.picture, t); return f; };
     if (best[0]) node.querySelector('.best')!.append(card(best[0], 'big'));
-    best.slice(1, 7).forEach((s) => node.querySelector('.rest')!.append(card(s, 'mini')));
+    if (!versus) best.slice(1, 7).forEach((s) => node.querySelector('.rest')!.append(card(s, 'mini')));
     node.querySelector('.again')!.addEventListener('click', again);
     const save = node.querySelector<HTMLButtonElement>('.save')!;
     save.hidden = !best[0] || self !== top0;
@@ -102,11 +134,13 @@ export class Hud {
     this.root.classList.add('over'); this.root.append(node); this.result = node;
   }
 
+  private podium(d: Duel) { return `<ol class="podium">${d.ranks.map((w, i) => `<li style="--c:${PEOPLE[w].color}"><i>${i + 1}</i><b>${PEOPLE[w].name}</b><span>撮った ${d.score[w]}　撮られた ${d.lost[w]}</span></li>`).join('')}</ol>`; }
+
   /** はじめの状態に戻す */
   reset() {
     this.result?.remove(); this.result = null; this.root.classList.remove('over');
     for (const p of this.list.splice(0)) p.node.remove();
-    this.shots.length = 0; this.swap = 0; this.boom.className = 'boom';
+    this.shots.length = 0; this.swap = 0; this.ranked = ''; this.news.innerHTML = ''; this.warn([]); this.boom.className = 'boom';
   }
 
   print(photo: Photo, picture: HTMLCanvasElement, by: string, show = 0) {
