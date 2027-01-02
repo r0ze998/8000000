@@ -1,7 +1,7 @@
 // 世界を1刻みずつ進め、見た目と音と写真につなぐ
 
 import * as THREE from 'three';
-import { BODY, Duel, HANDS, HULLS, PEOPLE, PROPS, type PropKind, type Vec, Round, TUNE, World, type Photo, type GameEvent, WHO, type Place, type View, type Who } from '../engine';
+import { BODY, Duel, HANDS, HULLS, PEOPLE, PROPS, type PropKind, type Vec, Round, SMALL, TUNE, World, type Photo, type GameEvent, WHO, type Place, type View, type Who } from '../engine';
 import type { Live } from '../net/mirror';
 import { called, my, nameOf } from './me';
 import { keep, prefs } from './prefs';
@@ -258,7 +258,7 @@ export class Game {
       if (this.now.people[my.who].heldBy) rows.unshift(['Space', '手から跳び降りる']);
     }
     this.hud.hints(rows);
-    this.hud.small(this.duel ? this.now.people[my.who].back : 0, 7);
+    const me = this.now.people[my.who]; this.hud.small(this.duel && me.scale < SMALL ? me.back : 0, 7);
     if (c.aim) this.hud.lens(c.fov, c.pose, this.lock);
   }
 

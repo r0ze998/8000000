@@ -91,6 +91,7 @@ export class Hud {
   shout(photo: Photo, points: number, unit = '', by = '') {
     const c = by ? photo.changes.find((x) => x.id === my.who) : top(photo)[0];
     if (!c) return;
+    this.quiet = 0; this.talk.classList.remove('on'); // 同じ所に出る知らせは、結果に譲る
     this.boom.innerHTML = `<small></small><p>${tall(c.from)}<i>→</i><b>${tall(c.to)}</b></p>${points ? `<u>${unit ? points + unit : `+${points}`}</u>` : ''}`;
     this.boom.querySelector('small')!.textContent = by ? `${by}に撮られた！` : called(c) + (photo.changes.length > 1 ? `、ほか${photo.changes.length - 1}つ` : '');
     this.boom.className = `boom ${c.to < c.from ? 'less' : 'more'}`; void this.boom.offsetWidth; this.boom.classList.add('go');

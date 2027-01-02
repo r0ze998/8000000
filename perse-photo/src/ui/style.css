@@ -144,6 +144,9 @@ button:focus-visible { outline: 3px solid #23211d; outline-offset: 3px; }
 .mike kbd { margin: 0; }
 .board li.rank { box-shadow: 0 2px 10px rgba(0, 0, 0, .3), 0 0 0 calc(var(--l, 0) * var(--u) * 1.6) #58e08a; }
 
+/* 構えている間は、手を隠さないよう点の表の下へ */
+.aim .tiny { left: calc(var(--u) * 6.5); top: calc(var(--u) * 31); bottom: auto; translate: none; width: calc(var(--u) * 30); text-align: left; }
+
 /* 題名、部屋、設定 */
 .menu { inset: 0; pointer-events: auto; z-index: 5; }
 .menu button { font: inherit; font-weight: 800; border: 0; cursor: pointer; color: var(--ink); background: var(--paper); border-radius: calc(var(--u) * 1.6); transition: translate .14s, scale .14s var(--pop), background .14s, box-shadow .14s; }
