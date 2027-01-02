@@ -1,7 +1,7 @@
 // 世界を1刻みずつ進め、見た目と音と写真につなぐ
 
 import * as THREE from 'three';
-import { PEOPLE, TUNE, World, type GameEvent, type Place, type View } from '../engine';
+import { PEOPLE, TUNE, World, type GameEvent, WHO, type Place, type View, type Who } from '../engine';
 import { Actors } from './actors';
 import { Controls, type Act } from './controls';
 import { Hud } from './hud';
@@ -9,7 +9,10 @@ import { Sound } from './sound';
 import { Stage, type Look } from './stage';
 
 const DT = 1 / TUNE.hz;
-const ME = 'ki';
+const ME: Who = 'ki';
+const WORDS = {
+  held: ['えっ、手の上！？', 'ちょっと、揺らさないで！', 'きみ、でかっ！'], small: ['ちっちゃ！？', 'あれ、草が高い', 'まわりが大きい！'], big: ['うわ、高い！', 'みんな小さいなあ', '足もと、気をつけて！'], fall: ['ぐえっ', 'いたた…', 'うわあっ'],
+};
 
 export class Game {
   readonly controls: Controls;
@@ -22,6 +25,9 @@ export class Game {
   private sway = 9; private shake = 0;
   private stride = 0; private steps = 0;
   private learned = new Set<string>();
+  /** 友達のひとこと */
+  private readonly words = new Map<Who, { text: string; left: number }>();
+  private talk = 0;
 
   private constructor(readonly world: World, readonly stage: Stage, readonly actors: Actors, readonly hud: Hud, private readonly canvas: HTMLCanvasElement) {
     this.before = this.now = world.view();
@@ -78,14 +84,31 @@ export class Game {
       if (picture) this.hud.print(e.photo, picture, mine ? '' : PEOPLE[e.photo.who].name);
       e.photo.changes.slice(0, 5).forEach((c, i) => this.play('change', c.to / c.from, undefined, i));
       if (e.photo.changes.length) this.learned.add('made');
+      for (const c of e.photo.changes) if (c.id !== ME && c.id in PEOPLE) this.speak(c.id as Who, c.held ? 'held' : c.to / c.from > 1.25 ? 'big' : c.to / c.from < 0.8 ? 'small' : null);
       if (!mine) this.sway = 0;
     } else if (e.t === 'rip') { this.hud.rip(e.id); this.play('rip'); this.learned.add('rip'); } else if (e.t === 'thud') {
       const d = far(e.at);
       this.play('thud', e.size, e.speed, d);
       if (e.size > 0.5) this.actors.dust.puff({ ...e.at, y: e.at.y }, Math.min(9, e.size), Math.min(1.6, e.speed / 5));
       if (e.size > 1.6) this.shake = Math.min(1, this.shake + (e.size * e.speed) / 50 / (1 + d * 0.12));
-    } else if (e.t === 'fall') this.play('oof', this.now.people[e.who].scale);
+    } else if (e.t === 'fall') { this.play('oof', this.now.people[e.who].scale); if (e.who !== ME) this.speak(e.who, 'fall'); }
     else if (e.t === 'ready' && e.target === ME) { this.hud.say(`${PEOPLE[e.who].name}「はい、撮るよー」`, 1.9); this.play('ready'); }
+  }
+
+  private speak(who: Who, kind: keyof typeof WORDS | null) { if (kind) this.words.set(who, { text: WORDS[kind][this.talk++ % WORDS[kind].length]!, left: 1.7 }); }
+
+  /** 小さくなって見失いそうな友達には名札を、しゃべっている友達にはひとことを出す */
+  private tags(dt: number) {
+    const { camera } = this.stage, h = Math.tan((camera.fov * Math.PI) / 360);
+    for (const w of WHO) {
+      if (w === ME) continue;
+      const p = this.now.people[w], word = this.words.get(w), q = new THREE.Vector3(p.at.x, p.at.y + 1.95 * p.scale, p.at.z).project(camera);
+      if (word && (word.left -= dt) <= 0) this.words.delete(w);
+      const away = Math.hypot(p.at.x - camera.position.x, p.at.y - camera.position.y, p.at.z - camera.position.z);
+      const lost = p.scale < 0.5 && (1.75 * p.scale) / away / h < 0.16 && !p.heldBy;
+      const seen = q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && (lost || !!word) && !(this.controls.aim && !word);
+      this.hud.tag(w, seen ? { x: q.x / 2 + 0.5, y: Math.max(0.1, 0.5 - q.y / 2) } : null, word?.text ?? PEOPLE[w].name, PEOPLE[w].color, !!word);
+    }
   }
 
   /** 友達が撮った写真。その人の目から、もう一度描く */
@@ -138,6 +161,7 @@ export class Game {
     camera.updateMatrixWorld();
     this.actors.update(this.before, this.now, t, dt, eye, face, controls.yaw);
     stage.render();
+    this.tags(dt);
     this.hud.update(dt);
   }
 }

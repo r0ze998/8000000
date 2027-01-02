@@ -24,6 +24,9 @@ export interface Look {
   sky: number;
 }
 
+/** 計測で重さを切り分けるための上書き。例: ?tune=std:5,shadow:2048,shade:0 */
+const tune = Object.fromEntries((new URLSearchParams(location.search).get('tune') ?? '').split(',').map((x) => x.split(':') as [string, string]).map(([k, v]) => [k, Number(v)])) as Record<string, number | undefined>;
+
 const BALLS = 28;
 const shared = {
   baseMap: { value: null as THREE.Texture | null },
@@ -95,7 +98,7 @@ const receiver = () => new THREE.ShaderMaterial({
     varying vec3 vUp;
     void main() {
       float dark = (1. - getShadowMask()) * baseSun(vPlace);
-      gl_FragColor = vec4(mix(vec3(1.), shade, dark) * mix(1., nearShade(vPlace, normalize(vUp)), .8), 1.);
+      gl_FragColor = vec4(mix(vec3(1.), shade, dark) * nearShade(vPlace, normalize(vUp)), 1.);
     }`,
 });
 
@@ -139,7 +142,7 @@ export class Stage {
     shared.shade.value.set(...look.shade);
     const s = this.sun;
     s.color.set(look.sunColor); s.intensity = look.sunPower; s.castShadow = true;
-    s.shadow.mapSize.setScalar(fine ? 4096 : 2048);
+    s.shadow.mapSize.setScalar(tune.shadow ?? (fine ? 4096 : 2048));
     Object.assign(s.shadow.camera, { left: -this.reach, right: this.reach, top: this.reach, bottom: -this.reach, near: 1, far: 110 });
     s.shadow.bias = -0.0003; s.shadow.normalBias = 0.012; s.shadow.radius = 2.5;
     this.scene.add(s, s.target, this.actors);
@@ -151,7 +154,7 @@ export class Stage {
     if (this.look.splat) {
       const splat = new SplatMesh({ url: this.look.splat, onProgress: (e: ProgressEvent) => progress(e.total ? e.loaded / e.total : 0) });
       await splat.initialized;
-      this.spark = new SparkRenderer({ renderer: this.renderer, maxStdDev: Math.sqrt(this.fine ? 7 : 5) });
+      this.spark = new SparkRenderer({ renderer: this.renderer, maxStdDev: Math.sqrt(tune.std ?? (this.fine ? 7 : 5)), minPixelRadius: tune.minpx ?? 0, minAlpha: tune.alpha ?? 0.5 / 255 });
       this.spark.renderOrder = 1;
       this.scene.add(this.spark, splat);
       const depth = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
@@ -162,7 +165,8 @@ export class Stage {
       const { x, y, z } = this.look.probe;
       depth.visible = shade.visible = false;
       this.scene.environment = await this.spark.renderEnvMap({ scene: this.scene, worldCenter: new THREE.Vector3(x, y, z), size: 128, hideObjects: [this.actors], update: true });
-      depth.visible = shade.visible = true;
+      depth.visible = shade.visible = tune.shade !== 0;
+      splat.visible = tune.splat !== 0;
     } else {
       const flat = shape.toNonIndexed();
       flat.computeVertexNormals();

@@ -14,6 +14,7 @@ export class Hud {
   readonly stat = make('div', 'stat');
   private readonly list: { id: number; node: HTMLElement }[] = [];
   private quiet = 0;
+  private readonly tags = new Map<string, HTMLElement>();
 
   constructor(private readonly root: HTMLElement) {
     this.stat.hidden = true;
@@ -77,6 +78,18 @@ export class Hud {
     });
     node.remove();
     this.arrange();
+  }
+
+  /** 友達の名札とひとこと。x, y は画面に対する割合。null なら隠す */
+  tag(id: string, at: { x: number; y: number } | null, text: string, color: string, loud: boolean) {
+    let e = this.tags.get(id);
+    if (!e) { e = make('div', 'tag'); this.tags.set(id, e); this.root.prepend(e); }
+    e.hidden = !at;
+    if (!at) return;
+    if (e.textContent !== text) e.textContent = text;
+    e.classList.toggle('loud', loud);
+    e.style.setProperty('--c', color);
+    e.style.left = `${at.x * 100}%`; e.style.top = `${at.y * 100}%`;
   }
 
   update(dt: number) { if (this.quiet > 0 && (this.quiet -= dt) <= 0) this.talk.classList.remove('on'); }

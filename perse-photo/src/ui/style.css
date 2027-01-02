@@ -36,6 +36,10 @@ html, body { height: 100%; overflow: hidden; background: #14171a; color: #fff; f
 
 .keys { left: calc(var(--u) * 4); bottom: calc(var(--u) * 4); font-size: max(12px, calc(var(--u) * 1.9)); text-shadow: 0 1px 4px rgba(0, 0, 0, .85); line-height: 1.85; }
 .keys kbd, .gate kbd { display: inline-block; min-width: 1.9em; padding: 0 .45em; margin-right: .45em; text-align: center; font: inherit; font-weight: 700; line-height: 1.5; color: #1b1a17; background: #fff; border-radius: 4px; text-shadow: none; }
+/* 友達の名札とひとこと */
+.tag { translate: -50% -100%; padding: 0 .55em; font-size: max(11px, calc(var(--u) * 1.7)); font-weight: 700; line-height: 1.6; white-space: nowrap; color: #fff; background: rgba(20, 22, 24, .72); border-bottom: 3px solid var(--c); border-radius: 4px; }
+.tag.loud { font-size: max(14px, calc(var(--u) * 2.7)); color: #1b1a17; background: #fff; animation: pop .22s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes pop { from { scale: .4; } }
 .say { left: 50%; top: calc(var(--u) * 13); translate: -50% 0; padding: .3em 1em; font-size: max(14px, calc(var(--u) * 2.7)); font-weight: 700; background: rgba(20, 22, 24, .78); border-radius: 6px; opacity: 0; transition: opacity .2s; white-space: nowrap; }
 .say.on { opacity: 1; }
 .stat { left: calc(var(--u) * 2); top: calc(var(--u) * 2); font: 12px/1.5 ui-monospace, monospace; white-space: pre; background: rgba(0, 0, 0, .6); padding: 6px 9px; border-radius: 4px; }

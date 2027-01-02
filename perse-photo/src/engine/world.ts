@@ -17,13 +17,13 @@ const DT = 1 / TUNE.hz;
 /** 手に持っているものの、手から見た位置と向き */
 interface Grip { who: Who; at: Vec; rot: Quat; /** 落ち着く先。ここへすべるように収まる */ to: Vec }
 
-interface Prop { id: string; kind: PropKind; scale: number; body: RAPIER.RigidBody; shape: RAPIER.Collider; grip: Grip | null; last: Vec; quiet: number }
+interface Prop { id: string; kind: PropKind; scale: number; body: RAPIER.RigidBody; shape: RAPIER.Collider; grip: Grip | null; last: Vec; quiet: number; /** 宙に止まっている残り（秒） */ hang: number }
 
 export interface Person {
   id: Who; at: Vec; fall: number; scale: number; input: Input; grounded: boolean; speed: number;
   body: RAPIER.RigidBody; shape: RAPIER.Collider; walker: RAPIER.KinematicCharacterController;
   grip: Grip | null; limbs: RAPIER.RigidBody[] | null; down: number; shock: number; hand: Vec;
-  crouch: number; mood: Mood; squash: number;
+  crouch: number; mood: Mood; hang: number;
 }
 
 interface Memory { id: string; at: Vec; rot: Quat; scale: number; grip: Grip | null }
@@ -73,7 +73,7 @@ export class World {
 
   private addProp(id: string, kind: PropKind, at: Vec, rot: Quat, scale: number) {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(rot).setCcdEnabled(true).setAngularDamping(0.4).setLinearDamping(0.02));
-    const prop: Prop = { id, kind, scale, body, shape: null as unknown as RAPIER.Collider, grip: null, last: vec(), quiet: 0 };
+    const prop: Prop = { id, kind, scale, body, shape: null as unknown as RAPIER.Collider, grip: null, last: vec(), quiet: 0, hang: 0 };
     this.props.set(id, prop);
     this.fitProp(prop, scale);
   }
@@ -92,7 +92,7 @@ export class World {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z));
     const p: Person = {
       id, at, fall: 0, scale: 1, input: { ...REST, yaw }, grounded: true, speed: 0, body, shape: null as unknown as RAPIER.Collider,
-      walker: null as unknown as RAPIER.KinematicCharacterController, grip: null, limbs: null, down: 0, shock: 0, hand: { ...HANDS.rest }, crouch: 0, mood: 'calm', squash: 0,
+      walker: null as unknown as RAPIER.KinematicCharacterController, grip: null, limbs: null, down: 0, shock: 0, hand: { ...HANDS.rest }, crouch: 0, mood: 'calm', hang: 0,
     };
     this.people[id] = p;
     this.fitPerson(p, 1);
@@ -234,10 +234,17 @@ export class World {
       x.body.setTranslation(to, true); x.body.setLinvel(vec(), true); x.body.setAngvel(vec(), true);
       x.last = vec(); x.quiet = 0.2;
     }
+    // 落ちる前に、ひと呼吸だけ宙に止まる。写真と同じ絵を、もう一度見せるため
+    this.hang(x, held ? 0 : TUNE.hang);
     if (held) this.grab(by, x);
     else if (person && !held) this.land(x);
     this.world.propagateModifiedBodyPositionsToColliders();
     return { id, name: person ? PEOPLE[x.id].name : PROPS[x.kind].name, from: tall, to: tall * k, on, held: !!held };
+  }
+
+  private hang(x: Prop | Person, seconds: number) {
+    x.hang = seconds;
+    if (!isPerson(x)) x.body.setGravityScale(seconds > 0 ? 0 : 1, true);
   }
 
   /** 触れて見えた相手が、手か、手に乗っているものか */
@@ -288,6 +295,7 @@ export class World {
     for (const m of shot!.before) {
       const x = this.find(m.id);
       x.grip = m.grip;
+      this.hang(x, 0);
       if (isPerson(x)) { if (x.limbs) this.stand(x); this.fitPerson(x, m.scale); x.at = m.at; x.fall = 0; x.body.setTranslation(m.at, true); } else {
         this.fitProp(x, m.scale);
         x.body.setBodyType(m.grip ? RAPIER.RigidBodyType.KinematicPositionBased : RAPIER.RigidBodyType.Dynamic, true);
@@ -407,6 +415,7 @@ export class World {
       if (i.jump) { p.grip = null; this.mark(p); p.fall = BODY.jump * 1.4 * s ** 0.5; p.grounded = false; p.at = add(p.at, mul(turn(heading(i.yaw), vec(0, 0, -1)), 0.06 * s + 0.05)); p.body.setTranslation(p.at, true); }
       return;
     }
+    if ((p.hang -= DT) > 0) { p.speed = 0; return; }
     // 大きいほど歩幅は広いが、動きはゆっくりに見える
     const pace = (i.run && !i.aim ? BODY.run : BODY.walk) * (i.crouch ? 0.5 : 1) * s ** 0.62;
     const size = Math.hypot(i.x, i.z);
@@ -452,6 +461,7 @@ export class World {
   /** 急に速さが変わったものは、何かにぶつかっている */
   private listen() {
     for (const p of this.props.values()) {
+      if (p.hang > 0 && (p.hang -= DT) <= 0) this.hang(p, 0);
       if (p.grip) continue;
       const v = vecOf(p.body.linvel()), hit = len(sub(v, p.last));
       p.quiet -= DT;

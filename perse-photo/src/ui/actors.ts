@@ -213,7 +213,7 @@ class Hand {
     const open = basis(new THREE.Vector3(0.5, 0.2, -0.84), new THREE.Vector3(-0.1, 1, 0.2)), nip = basis(new THREE.Vector3(0.86, 0.28, -0.42), new THREE.Vector3(0.15, -0.9, 0.35));
     const spot = (open0: number[], nip0: number[]) => new THREE.Vector3(...open0.map((v, i) => mix(v, nip0[i]!, p)) as [number, number, number]);
     // 手首から、手のひらの真ん中（つまむときは指のあいだ）までのずれ
-    const centre = spot([0.082, 0.018, 0.006], [0.128, 0.066, -0.03]);
+    const centre = spot([0.082, 0.018, 0.006], [0.118, 0.05, -0.02]);
     const turnTo = open.slerp(nip, p);
     const want = new THREE.Matrix4().compose(at.clone(), face.clone().multiply(turnTo), new THREE.Vector3(scale, scale, scale)).multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
     this.root.matrix.identity(); this.root.updateMatrixWorld(true);
@@ -313,7 +313,9 @@ export class Actors {
       if (p.heldBy === ME) { o.position.copy(held(p.at)); o.quaternion.copy(Q(heading(yaw - me.yaw)).multiply(Q(p.rot))); } else if (same) { o.position.copy(V(q.at).lerp(V(p.at), t)); o.quaternion.copy(Q(q.rot).slerp(Q(p.rot), t)); } else { o.position.copy(V(p.at)); o.quaternion.copy(Q(p.rot)); }
       o.scale.setScalar(p.scale);
       const { mid, r, low } = SIZE[p.kind], m = mid.clone().multiplyScalar(p.scale).applyQuaternion(o.quaternion).add(o.position);
-      stage.ball(m.x, m.y, m.z, Math.min(r, mid.y - low) * p.scale);
+      // 玉は下へ寄せて、地面に触れるあたりを暗くする
+      const ball = Math.min(r, mid.y - low) * p.scale;
+      stage.ball(m.x, m.y - ball * 0.3, m.z, ball * 1.05);
     }
     for (const w of WHO) {
       const p = b.people[w], q = a.people[w], same = Math.abs(q.scale / p.scale - 1) < 0.01;
@@ -321,7 +323,7 @@ export class Actors {
       const spin = Math.atan2(Math.sin(p.yaw - q.yaw), Math.cos(p.yaw - q.yaw));
       this.bodies.get(w)!.update(q, p, t, dt, at, w === ME ? yaw : p.heldBy === ME ? p.yaw + yaw - me.yaw : q.yaw + spin * t);
       if (p.parts) for (const i of [0, 1, 8, 10]) { const c = p.parts[i]!.at; stage.ball(c.x, c.y, c.z, (PARTS[i]!.r + 0.03) * p.scale); } else {
-        stage.ball(at.x, at.y + 0.1 * p.scale, at.z, 0.13 * p.scale);
+        stage.ball(at.x, at.y + 0.1 * p.scale, at.z, 0.16 * p.scale);
         stage.ball(at.x, at.y + BODY.height * 0.45 * p.scale, at.z, 0.26 * p.scale);
       }
     }

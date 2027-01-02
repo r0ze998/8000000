@@ -1,4 +1,68 @@
 {
-  "bench": [{ "query": "place=mellifont&play=tour", "w": 1920, "h": 1080 }, { "query": "place=mellifont&play=tour", "w": 1280, "h": 720 }, { "query": "place=whitebox&play=tour", "w": 1920, "h": 1080 }],
-  "record": [{ "name": "tour", "query": "place=mellifont&play=tour", "every": 2, "seconds": 45, "w": 1280, "h": 720 }]
+ "bench": [
+  {
+   "query": "place=mellifont&play=tour",
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "query": "place=mellifont&play=tour&tune=std:5",
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "query": "place=mellifont&play=tour&tune=shadow:2048",
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "query": "place=mellifont&play=tour&tune=shade:0",
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "query": "place=mellifont&play=tour&tune=splat:0,shade:0",
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "query": "place=mellifont&play=tour&tune=minpx:0.7,std:5",
+   "w": 1920,
+   "h": 1080
+  }
+ ],
+ "record": [
+  {
+   "name": "duck",
+   "query": "place=mellifont&play=duck",
+   "every": 2,
+   "seconds": 40,
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "name": "giant",
+   "query": "place=mellifont&play=giant",
+   "every": 2,
+   "seconds": 40,
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "name": "tiny",
+   "query": "place=mellifont&play=tiny",
+   "every": 2,
+   "seconds": 40,
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "name": "tour",
+   "query": "place=mellifont&play=tour",
+   "every": 2,
+   "seconds": 40,
+   "w": 1280,
+   "h": 720
+  }
+ ]
 }
