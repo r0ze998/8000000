@@ -76,7 +76,7 @@ async function main() {
     requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000);
     times.push(now - last); last = now;
-    if (title) { game.controls.yaw = face + Math.sin(now / 5200) * 0.16; game.controls.pitch = -0.02; }
+    if (title) { game.controls.yaw = face + 0.72 + Math.sin(now / 5200) * 0.12; game.controls.pitch = -0.02; }
     if (play) for (let i = 0; i < Math.max(1, Math.round(dt * 60)); i++) if (!tick()) { if (bench && !shown) { shown = now; report(times); } break; }
     game.frame(dt);
     if ((!bench || q.has('auto')) && times.length % 45 === 0 && times.length > 120) adapt();

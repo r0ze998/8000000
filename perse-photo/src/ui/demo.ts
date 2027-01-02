@@ -99,7 +99,8 @@ export const demos: Record<string, (g: Game) => Play> = {
     g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(2.5);
     yield* look(g, { ...where(g, 'aka'), y: where(g, 'aka').y + 1.2 }, 0.9); yield* wait(1.2);
     yield* look(g, where(g, 'rubberduck'), 0.9); yield* go(g, where(g, 'rubberduck').x, where(g, 'rubberduck').z, true, 0.5); yield* wait(1);
-    yield* aim(g, 'palm'); yield* onPalm(g, 'aka'); yield* snap(g, 2.5); yield* lower(g); yield* wait(2);
+    const pal = (['aka', 'midori', 'ao'] as const).filter((w) => far(g, w) > 1.2).sort((a, b) => far(g, a) - far(g, b))[0] ?? 'aka';
+    yield* aim(g, 'palm'); yield* onPalm(g, pal, 0.6); yield* follow(g, pal, 0.8); yield* snap(g, 2.5); yield* lower(g); yield* wait(3);
   },
   // 決まった筋なしに、75秒遊ぶ。近くの友達や物を、順に撮っていく
   *wild(g) {
@@ -108,6 +109,7 @@ export const demos: Record<string, (g: Game) => Play> = {
       if (!g.now.props.some((p) => p.id.startsWith(list[i]!)) && !(list[i]! in g.now.people)) continue; // 場所によって、無い物もある
       const id = list[i]!, pinch = i % 3 === 1, p = where(g, id), d = far(g, id);
       if (g.now.people.ki.heldBy) { g.controls.force = { jump: true }; yield; g.controls.force = {}; yield* wait(1); }
+      if (d < 2.2 && !pinch) continue; // 近すぎて足もとが写らない
       if (d > 11) yield* go(g, p.x + ((g.now.people.ki.at.x - p.x) * 7) / d, p.z + ((g.now.people.ki.at.z - p.z) * 7) / d, true, 0.6);
       yield* look(g, where(g, id), 0.5);
       yield* aim(g, pinch ? 'pinch' : 'palm');

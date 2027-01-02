@@ -2,7 +2,7 @@
 
 **遠くの友達を手のひらに重ねてシャッターを切ると、本当に手のひらサイズになって乗る。**
 
-遠近法トリック写真が現実になる協力ゲームの、核となる体験の試作。今は1人と、友達役3体で遊ぶ。
+遠近法トリック写真が現実になる協力ゲームの、核となる体験の試作。今は1人と、友達役3体で遊ぶ。1回は3分。お題をこなして点を稼ぎ、最後に「今日の1枚」が残る。時間もお題もなしでも遊べる。
 
 ## 遊ぶ
 
@@ -53,11 +53,13 @@ GPU のある機械の Chrome か Edge で開く。`?place=whitebox` を付け�
 
 発売するなら、撮影地の管理者（アイルランド公共事業局）に、ゲームで使うことを念のため確かめたい。ライセンスは著作権の許しで、史跡の商用利用の決まりは別にありうる。
 
-**人、動き、動物（MIT）**: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)、Copyright (c) 2020 Microsoft
+**動き、骨組み、動物（MIT）**: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)、Copyright (c) 2020 Microsoft
 
 **小道具（CC0）**: [Poly Haven](https://polyhaven.com/) の namaqualand_boulder_04、rubber_duck_toy、garden_gnome、wine_barrel_01、plastic_monobloc_chair_01、croissant、dirty_football、strawberry_chocolate_cake、concrete_cat_statue、wooden_crate_01、Camera_01
 
-**音**: すべてその場で合成。録音素材は使っていない。
+**4体のぬいぐるみと、一人称の手**: この試作のために数式で彫った（`art/plush.py`）。AI の生成物や、だれかの作品は使っていない。骨の名前と動きだけ Rocketbox のもの。
+
+**音と声**: すべてその場で合成。録音素材は使っていない。
 
 **部品**: [three.js](https://github.com/mrdoob/three.js)（MIT）、[Spark](https://github.com/sparkjsdev/spark)（MIT）、[Rapier](https://github.com/dimforge/rapier)（Apache-2.0）
 

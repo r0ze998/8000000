@@ -98,6 +98,7 @@ class Body {
     this.wobble = Math.max(0, this.wobble - dt * 1.7);
     const sway = this.wobble ** 2 * Math.sin(this.wobble * 26) * 0.12;
     this.root.position.copy(at);
+    if (!b.parts && !b.heldBy) this.root.position.y -= 0.022 * b.scale; // 草の中に立っているように、わずかに沈める
     this.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     this.root.scale.set(b.scale * (1 - sway * 0.5), b.scale * (1 + sway), b.scale * (1 - sway * 0.5));
     if (!b.parts) {

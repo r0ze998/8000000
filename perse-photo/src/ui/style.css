@@ -72,7 +72,8 @@ html, body { height: 100%; overflow: hidden; background: #14171a; color: #fff; f
 .clock { right: calc(var(--u) * 6.5); top: calc(var(--u) * 5.5); text-align: right; line-height: 1.1; font-variant-numeric: tabular-nums; -webkit-text-stroke: calc(var(--u) * .7) #1b1a17; paint-order: stroke fill; }
 .clock b { display: block; font-size: calc(var(--u) * 6); font-weight: 900; }
 .clock span { font-size: calc(var(--u) * 3); font-weight: 800; color: #ffd43a; }
-.clock.soon b { color: #ff6a4d; animation: pop 1s infinite; }
+.clock.soon b { color: #ff6a4d; animation: beat 1s infinite; transform-origin: 100% 50%; }
+@keyframes beat { from { scale: 1.22; } 40% { scale: 1; } }
 [hidden] { display: none !important; }
 .title > :not(.gate), .over > :not(.result) { visibility: hidden; }
 

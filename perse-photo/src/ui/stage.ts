@@ -88,8 +88,9 @@ export function blend(m: THREE.MeshStandardMaterial, near = false, fur = false) 
           vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
           normal = normalize(abs(det) * normal + sign(det) * (hx * r1 + hy * r2) * .004 / max(size, 1e-5) * furFade);
         }
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, .95) * .8; // 実写の中で蛍光色に見えないように
         diffuseColor.rgb *= mix(1., .72 + .56 * furH, furFade);`)
-      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.5) * .55;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.5) * .4;\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => `perse${near}${fur}`;
 }

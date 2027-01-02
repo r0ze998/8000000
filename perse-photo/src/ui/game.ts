@@ -106,15 +106,17 @@ export class Game {
 
   /** 変わったものを、星と大きな文字で知らせる */
   private cheer(photo: Photo) {
-    const view = this.world.view(), { points, done } = this.round?.judge(photo, view) ?? { points: 0, done: [] };
+    let show = 0; // 絵としての見ばえ。大きく変わったものが、大きく写っているほどよい
+    const view = this.world.view(), eye = view.people[photo.who].eye, { points, done } = this.round?.judge(photo, view) ?? { points: 0, done: [] };
     for (const c of photo.changes.slice(0, 5)) {
       const p = view.props.find((x) => x.id === c.id) ?? view.people[c.id as Who], color = c.id in PEOPLE ? Number(`0x${PEOPLE[c.id as Who].color.slice(1)}`) : 0xffffff;
+      show += Math.min(5, Math.abs(Math.log2(c.to / c.from))) * Math.min(1, c.to / Math.max(0.01, Math.hypot(p.at.x - eye.x, p.at.y - eye.y, p.at.z - eye.z)) / 0.35) * (c.id in PEOPLE ? 2 : 1);
       // 手の上の小さなものでも見えるよう、写真の中の大きさに合わせて散らす
       if (c.id !== ME) this.actors.stars.burst(new THREE.Vector3(p.at.x, p.at.y + c.to / 2, p.at.z), Math.max(c.to * 0.55, 0.02), [color, 0xffe27a, 0xffffff]);
     }
     if (photo.changes.length) this.hud.shout(photo, points);
     if (done.length && this.round) { this.hud.quests(this.round, done); this.play('fanfare'); }
-    return points;
+    return show;
   }
 
   private hear(e: GameEvent, picture: HTMLCanvasElement | null) {
@@ -122,8 +124,8 @@ export class Game {
     if (e.t === 'photo') {
       const mine = e.photo.who === ME;
       if (!mine) { this.hud.blink(); this.play('shutter'); picture = this.shotBy(e.photo.who); }
-      const points = this.cheer(e.photo);
-      if (picture) this.hud.print(e.photo, picture, mine ? '' : PEOPLE[e.photo.who].name, points);
+      const show = this.cheer(e.photo);
+      if (picture) this.hud.print(e.photo, picture, mine ? '' : PEOPLE[e.photo.who].name, show);
       e.photo.changes.slice(0, 5).forEach((c, i) => this.play('change', c.to / c.from, undefined, i));
       if (e.photo.changes.length) this.learned.add('made');
       for (const c of e.photo.changes) if (c.id !== ME && c.id in PEOPLE) this.speak(c.id as Who, c.held ? 'held' : c.to / c.from > 1.25 ? 'big' : c.to / c.from < 0.8 ? 'small' : null);
@@ -154,7 +156,7 @@ export class Game {
       const away = Math.hypot(p.at.x - camera.position.x, p.at.y - camera.position.y, p.at.z - camera.position.z);
       const lost = p.scale < 0.5 && (BODY.height * p.scale) / away / h < 0.16 && !p.heldBy;
       const seen = q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && (lost || !!word) && !(this.controls.aim && !word);
-      this.hud.tag(w, seen ? { x: q.x / 2 + 0.5, y: Math.max(0.1, 0.5 - q.y / 2) } : null, word?.text ?? PEOPLE[w].name, PEOPLE[w].color, !!word);
+      this.hud.tag(w, seen ? { x: q.x / 2 + 0.5, y: Math.max(word ? 0.31 : 0.1, 0.5 - q.y / 2) } : null, word?.text ?? PEOPLE[w].name, PEOPLE[w].color, !!word);
     }
   }
 

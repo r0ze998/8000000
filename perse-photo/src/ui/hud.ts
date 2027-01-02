@@ -33,7 +33,7 @@ export class Hud {
   private readonly boom = make('div', 'boom');
   private readonly board = make('div', 'board', '<ol></ol>');
   private readonly clock = make('div', 'clock', '<b></b><span></span>');
-  private readonly shots: { picture: HTMLCanvasElement; text: string; points: number }[] = [];
+  private readonly shots: { picture: HTMLCanvasElement; text: string; show: number }[] = [];
   private result: HTMLElement | null = null;
 
   constructor(private readonly root: HTMLElement) {
@@ -88,9 +88,9 @@ export class Hud {
     this.clock.classList.toggle('soon', s <= 10);
   }
 
-  /** 結果。いちばんびっくりした1枚を大きく、残りを並べる */
+  /** 結果。いちばん見ばえのする1枚を大きく、残りを並べる */
   finish(round: Round, again: () => void) {
-    const best = [...this.shots].sort((a, b) => b.points - a.points), node = make('div', 'result');
+    const best = [...this.shots].sort((a, b) => b.show - a.show), node = make('div', 'result');
     node.innerHTML = `<div class="best"></div><div class="sum"><h2>${best.length ? '今日の1枚' : 'まだ1枚も変わっていない'}</h2><p class="score">${round.score}<small>点</small></p><p>お題 ${round.cleared.length}つ達成　写真 ${this.shots.length}枚</p><div class="rest"></div><button class="again">もう1回撮りに行く</button><button class="save">今日の1枚を保存</button></div>`;
     const card = (s: (typeof best)[number], name: string) => { const f = make('figure', name), t = make('figcaption', ''); t.textContent = s.text; f.append(s.picture, t); return f; };
     if (best[0]) node.querySelector('.best')!.append(card(best[0], 'big'));
@@ -109,12 +109,12 @@ export class Hud {
     this.shots.length = 0; this.swap = 0; this.boom.className = 'boom';
   }
 
-  print(photo: Photo, picture: HTMLCanvasElement, by: string, points = 0) {
+  print(photo: Photo, picture: HTMLCanvasElement, by: string, show = 0) {
     const node = make('div', 'print');
     const rows = top(photo);
     if (rows[0]) {
       const copy = document.createElement('canvas'); copy.width = picture.width; copy.height = picture.height; copy.getContext('2d')!.drawImage(picture, 0, 0);
-      this.shots.push({ picture: copy, text: `${rows[0].name} ${tall(rows[0].from)} → ${tall(rows[0].to)}${by ? `（${by}が撮った）` : ''}`, points });
+      this.shots.push({ picture: copy, text: `${rows[0].name} ${tall(rows[0].from)} → ${tall(rows[0].to)}${by ? `（${by}が撮った）` : ''}`, show });
     }
     const text = make('p', '');
     text.innerHTML = rows.length ? rows.slice(0, by ? 2 : 3).map((c) => `${c.name}　${tall(c.from)} → <em>${tall(c.to)}</em>`).join('\n') : photo.cut ? '足もとが切れていて、変わらなかった' : 'ふつうの写真';
