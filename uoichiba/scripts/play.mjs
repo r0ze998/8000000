@@ -1,9 +1,9 @@
-/** 実ブラウザで、画面の操作だけで二十一日を通す。node scripts/play.mjs 1280 720 ／ 途中で閉じて続きから、買わない日、何でも買う日も通る。TO=2 で短く、TAG=札のファイル で途中の朝から、NAME で画の名 */
+/** 実ブラウザで、画面の操作だけで十四日を通す。node scripts/play.mjs 1280 720 ／ 途中で閉じて続きから、買わない日、何でも買う日も通る。TO=2 で短く、TAG=札のファイル で途中の朝から、NAME で画の名 */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const W = Number(process.argv[2] ?? 1280), H = Number(process.argv[3] ?? 720), seed = process.env.SEED ?? '3', TO = Number(process.env.TO ?? 21), NAME = process.env.NAME ?? '';
+const W = Number(process.argv[2] ?? 1280), H = Number(process.argv[3] ?? 720), seed = process.env.SEED ?? '3', TO = Number(process.env.TO ?? 14), NAME = process.env.NAME ?? '';
 const dir = 'shots', base = process.env.BASE ?? 'http://127.0.0.1:4361/', Q = `?low&every=${process.env.EVERY ?? 10}&seed=${seed}`;
 mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -49,8 +49,9 @@ async function bidding(target, cap, d) {
 }
 async function knife(d) {
   for (let m = 0; m < 2; m++) {
-    await wait(500); if (first(`cut${m}`)) await shot(`${d}g_cut${m}`);
-    for (let i = 0; i < 3; i++) { await until(`window.__k.act.shown === 'cut' && !window.__k.act.busy && window.__k.act.w.haul[window.__k.act.w.cur].off.length === ${i} && window.__k.act.marks().length > 5`); await wait(450); await trace(await get(() => window.__k.act.marks())); if (i === 1 && d === 3) { await until(() => window.__k.act.w.haul[0].off.length === 2); await again('包丁'); } }
+    await wait(500); if (await p.isVisible('[data-go=leave]')) { if (first('leave')) await shot(`${d}g_leave`); await click('[data-go=leave]'); ok('包丁を任せられる', true); }
+    else if (first(`cut${m}`)) await shot(`${d}g_cut${m}`);
+    for (let i = 0; i < 3 && (await on()) === 'cut' && !(await get(() => window.__k.act.w.phase === 'open')); i++) { await until(`window.__k.act.shown === 'cut' && !window.__k.act.busy && window.__k.act.w.haul[window.__k.act.w.cur].off.length === ${i} && window.__k.act.marks().length > 5`); await wait(450); await trace(await get(() => window.__k.act.marks())); if (i === 1 && d === 3) { await until(() => window.__k.act.w.haul[0].off.length === 2); await again('包丁'); } }
     await until(() => window.__k.act.shown === 'open' && window.__k.act.note === 'seen'); await wait(900); if (first(`open${m}`)) await shot(`${d}h_open${m}`); await click('[data-go=sell]'); await until(() => window.__k.act.shown !== 'open'); if ((await on()) !== 'cut') return;
   }
 }
@@ -60,6 +61,7 @@ async function selling(d) {
   await wait(1300); if (first(`sell${Math.min(d, 9)}`)) await shot(`${d}i_sell`); if (await p.isVisible('[data-go=bone]')) { if (await p.isVisible('[data-go=bone-more]')) await click('[data-go=bone-more]'); await bones(d, d % 2); await shot(`${d}i_sell_hamo`); } if (d === 9) await again('売り場');
   let kept = 0; for (let k = 0; k < 24 && (await on()) === 'sell' && !(await get(() => window.__k.act.w.phase === 'why')); k++) {
     await until(() => !window.__k.act.busy); if (await p.isVisible('[data-go=shut]')) { await click('[data-go=shut]'); break; } if (!kept && (await p.isVisible('[data-go=keep]')) && (await p.isEnabled('[data-go=keep]'))) { kept++; await click('[data-go=keep]'); await wait(300); if (first('kept')) await shot(`${d}i_kept`); continue; }
+    if (d > 4 && d % 2 && (await p.isVisible('[data-go=rest-sell]')) && (await p.isEnabled('[data-go=rest-sell]'))) { if (first('restsell')) await shot(`${d}i_rest`); await click('[data-go=rest-sell]'); await wait(900); if (await p.isVisible('[data-go=shut]')) await click('[data-go=shut]'); break; }
     if (d % 3 === 2 && (await p.isVisible('[data-go=hide]'))) { await click('[data-go=hide]'); if (first('hide')) await shot(`${d}i_hide`); } await click('[data-sell].best'); await wait(250);
   }
 }
@@ -70,16 +72,20 @@ async function scout(d) {
   for (const k of d === 1 ? ['tail', 'dig'] : ['dig', 'belly', 'tail']) if (await p.isEnabled(`[data-look=${k}]`)) { await click(`[data-look=${k}]`); await wait(d < 3 ? 1300 : 300); if (first(k)) await shot(`${d}d_${k}`); }
   if (await p.isVisible('[data-cap=up]')) await click('[data-cap=up]'); await shot(`${d}d_card`); if (first('book')) { await click('[data-go=book]'); await shot(`${d}d_book`); await click('[data-go=close]'); } return id;
 }
+async function evening(d, n) {
+  await until(() => window.__k?.act.shown === 'shop'); await wait(900); await shot(`${d}m_eve`); if (d < 14) { if (await p.isVisible('[data-go=repay]') && (await p.isEnabled('[data-go=repay]'))) await click('[data-go=repay]'); const S = ['sushi', 'kappo', 'shokudo', 'shidashi']; for (let i = 0; i < n; i++) await click(`[data-visit=${S[(d + i) % 4]}]`); ok(`${n}軒まで回れる`, !(await p.isEnabled(`[data-visit=${S[(d + n) % 4]}]`)));
+    for (const u of ['cold', 'tank', 'helper', 'second']) if (await p.isEnabled(`[data-up=${u}]`)) { await click(`[data-up=${u}]`); await wait(700); await shot(`${d}m_${u}`); break; } } await click('[data-go=dawn]');
+}
 async function day(d) {
-  await until(() => window.__k?.act.shown === 'order'); await wait(600); ok(`${d}日目が始まる`, (await get(() => window.__k.act.w.day)) === d); await shot(`${d}a_dawn`); for (const o of await p.$$('[data-order]')) if (d % 6) await o.click(); await click('[data-go=market]'); await wait(500); if (d === 1 || d === 7) await shot(`${d}b_hall`);
+  await until(() => window.__k?.act.shown === 'order'); await wait(600); ok(`${d}日目が始まる`, (await get(() => window.__k.act.w.day)) === d); await shot(`${d}a_dawn`); for (const o of await p.$$('[data-order]')) if (d % 6) await o.click(); if (await p.isVisible('[data-go=rest]')) { await click('[data-go=rest]'); await evening(d, 3); return; } await click('[data-go=market]'); await wait(500); if (d === 1 || d === 7) await shot(`${d}b_hall`);
   const before = await get(() => window.__k.act.w.past.length && window.__k.act.w.cash), id = await scout(d); void before; await click('[data-go=bid]'); await bidding(d % 6 === 0 ? null : d === 2 ? 0 : id, d % 5 === 2 ? 1e9 : 3600, d); if ((await on()) === 'cut') await knife(d); if ((await on()) === 'sell') await selling(d);
-  await until(() => window.__k.act.shown === 'why'); await wait(400); await shot(`${d}j_why`); const r = await get(() => { const w = window.__k.act.w, l = w.past.at(-1), a = w.haul.map((h) => h.account), sum = a.every((x) => x.hoped + x.lines.reduce((p, k) => p + k.yen, 0) === x.real); return { yen: l.yen, real: l.result, main: l.main, cash: w.cash, owed: w.owed, haul: a.length, sum }; }); console.log(`${d}日目`, JSON.stringify(r)); ok('内訳を足すと、儲けに合う', r.sum); if (first('tab') && r.haul > 1) { await click('[data-tab="1"]'); await shot(`${d}j_tab`); } if (first(`low${r.real < 0}`)) { await get(() => { document.querySelectorAll('details').forEach((x) => { x.open = true; }); document.querySelector('.end').scrollTo(0, 9999); }); await wait(100); await shot(`${d}j_why2`); } await click('[data-go=next]');
-  if (d >= 7) { await until(() => window.__k?.act.shown === 'shop'); await wait(900); await shot(`${d}m_eve`); if (d < 21) { if (await p.isVisible('[data-go=repay]') && (await p.isEnabled('[data-go=repay]'))) await click('[data-go=repay]'); const v = ['sushi', 'kappo', 'shokudo', 'shidashi'][d % 4]; await click(`[data-visit=${v}]`); for (const u of ['cold', 'tank', 'helper', 'second']) if (await p.isEnabled(`[data-up=${u}]`)) { await click(`[data-up=${u}]`); await wait(700); await shot(`${d}m_${u}`); break; } } await click('[data-go=dawn]'); }
+  await until(() => window.__k.act.shown === 'why'); await wait(400); await shot(`${d}j_why`); const r = await get(() => { const w = window.__k.act.w, l = w.past.at(-1), a = w.haul.map((h) => h.account), sum = a.every((x) => x.hoped + x.lines.reduce((p, k) => p + k.yen, 0) === x.real); return { yen: l.yen, real: l.result, main: a[0]?.verdict ?? '-', cash: w.cash, owed: w.owed, haul: a.length, sum }; }); console.log(`${d}日目`, JSON.stringify(r)); ok('内訳を足すと、儲けに合う', r.sum); if (first('tab') && r.haul > 1) { await click('[data-tab="1"]'); await shot(`${d}j_tab`); } if (first(`low${r.real < 0}`)) { await get(() => { document.querySelectorAll('details').forEach((x) => { x.open = true; }); document.querySelector('.end').scrollTo(0, 9999); }); await wait(100); await shot(`${d}j_why2`); } await click('[data-go=next]');
+  if (d >= 7) await evening(d, 1);
 }
 const t0 = Date.now();
 try {
   await fresh(); await wait(600); await shot('0_title'); let start = 1; if (process.env.TAG) { await click('[data-go=tag]'); await p.fill('#tag', readFileSync(process.env.TAG, 'utf8')); await click('[data-go=tag-open]'); await until(() => window.__k); start = await get(() => window.__k.act.w.day); } else await click('[data-go=new]'); for (let d = start; d <= TO; d++) await day(d);
-  if (TO === 21) { await until(() => window.__k?.act.shown === 'end'); await wait(500); await shot('z_end'); ok('夏を終えた画面', (await p.textContent('.end')).includes('二十一日を終えて')); await p.reload(); await p.waitForSelector('[data-go=new]'); ok('終わった夏は、続きに出ない', !(await p.isVisible('[data-go=resume]'))); }
+  if (TO === 14) { await until(() => window.__k?.act.shown === 'end'); await wait(500); await shot('z_end'); ok('夏を終えた画面', (await p.textContent('.end')).includes('十四日を終えて')); await p.reload(); await p.waitForSelector('[data-go=new]'); ok('終わった夏は、続きに出ない', !(await p.isVisible('[data-go=resume]'))); await click('[data-go=ending]'); await until(() => window.__k?.act.shown === 'end'); ok('夏の結びは、あとから見返せる', true); await click('[data-go=menu]'); await click('[data-go=demo]'); for (let i = 1; i <= 3; i++) { await p.waitForSelector('[data-why]'); await wait(700); await shot(`y_demo${i}`); await click('[data-go=next]'); } await p.waitForSelector('[data-go=new]'); ok('見本を見ても、保存は変わらない', await p.isVisible('[data-go=ending]')); }
 } catch (e) { bad.push(String(e).slice(0, 400)); await shot('error').catch(() => {}); }
 console.log(`${Math.round((Date.now() - t0) / 1000)}秒`, bad.length ? `問題 ${bad.length}: ${[...new Set(bad)].slice(0, 30).join(' | ')}` : '問題なし');
 await b.close(); process.exit(bad.length ? 1 : 0);

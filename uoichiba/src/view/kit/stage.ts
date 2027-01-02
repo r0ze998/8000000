@@ -23,7 +23,8 @@ export class Stage {
     this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0005; this.key.shadow.normalBias = 0.04; this.scene.add(this.key, this.key.target); this.comp = new EffectComposer(this.gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.5, 0.95); this.comp.addPass(new RenderPass(this.scene, this.camera)); this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass());
   }
   get tall() { return this.camera.aspect < 1; }
-  size(w: number, h: number, ratio: number) { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.comp.setPixelRatio(ratio); this.comp.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.jump = true; }
+  private full: [number, number, number] | null = null;
+  size(w: number, h: number, ratio: number) { if (w !== 480 || h !== 320) this.full = [w, h, ratio]; this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.comp.setPixelRatio(ratio); this.comp.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.jump = true; }
   /** 影を落とす広さと、主な光の向き */
   light(color: string, k: number, from: V3, span: number, near = 1, far = 120) { this.key.color.set(color); this.key.intensity = k; this.key.position.set(...from); const c = this.key.shadow.camera; c.left = c.bottom = -span; c.right = c.top = span; c.near = near; c.far = far; c.updateProjectionMatrix(); }
   /** 映り込みだけのための、小さな部屋 */
@@ -36,6 +37,11 @@ export class Stage {
   screen(p: THREE.Vector3): [number, number] { const q = p.clone().project(this.camera); return [q.x, q.y]; }
   step(dt: number) {
     this.t += dt; const s = this.shot, a = v3(s.at), e = v3(s.eye); let f = s.fov ?? 32; if (this.tall) { if (s.tall) e.set(...s.tall); else e.sub(a).multiplyScalar(1.5).add(a); if (s.lookTall) a.set(...s.lookTall); f = s.fovTall ?? f + 8; } const top = this.tall && s.upTall ? v3(s.upTall) : new THREE.Vector3(0, 1, 0); const k = this.jump ? 1 : 1 - Math.exp(-this.soft * dt); this.jump = false; this.eye.lerp(e, k); this.look.lerp(a, k); this.up.lerp(top, k).normalize(); this.fov += (f - this.fov) * k; this.shake = Math.max(0, this.shake - dt * 2.5); const C = this.camera; C.position.copy(this.eye); C.position.x += Math.sin(this.t * 71) * this.shake * 0.12; C.position.y += Math.sin(this.t * 53) * this.shake * 0.12; C.up.copy(this.up); C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); C.updateMatrixWorld();
+  }
+  /** 別の目で一枚だけ撮る。写しの大きさで描き、すぐ元へ戻す */
+  photo(s: Shot, w = 480, h = 320): string {
+    const was = { shot: this.shot, eye: this.eye.clone(), look: this.look.clone(), fov: this.fov, up: this.up.clone(), shake: this.shake, jump: this.jump }, full = this.full; this.size(w, h, 1); this.shake = 0; this.cut(s); this.step(0); this.render(); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(this.gl.domElement, 0, 0, w, h);
+    this.shot = was.shot; this.eye.copy(was.eye); this.look.copy(was.look); this.fov = was.fov; this.up.copy(was.up); this.shake = was.shake; if (full) this.size(...full); this.jump = was.jump; if (full) { this.step(0); this.render(); } return c.toDataURL('image/jpeg', 0.84);
   }
   ease(level: number) { this.bloom.enabled = level < 2; this.gl.shadowMap.enabled = level < 3; }
   render() { this.comp.render(); }

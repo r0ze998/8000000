@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { wavers } from '../../core/auction';
 import { LOOKS, type Fish, type Look } from '../../core/fish';
 import { grade } from '../../core/hamo';
+import { dayOf } from '../../core/days';
 import { RIVALS, type Nod, type Rival } from '../../core/rivals';
 import { SHOPS, offer, type Shop } from '../../core/shops';
 import { clamp } from '../../core/vec';
-import { CUTS, aged, bid, bone, buyHamo, canPay, close, cut, inspect, keep, loose, mindsOf, onward, quote, sell, setCap, take, toBid, toLook, toSell, visitRival, wonFish, type Item, type Phase, type Week } from '../../core/week';
+import { CUTS, aged, bid, leave, sellAll, toRest, bone, buyHamo, canPay, close, cut, inspect, keep, loose, mindsOf, onward, quote, sell, setCap, take, toBid, toLook, toSell, visitRival, wonFish, type Item, type Phase, type Week } from '../../core/week';
 import { person, type Person } from '../kit/people';
 import { sfx } from '../kit/sound';
 import { Stage, Tween, at, mesh, std, type Act, type Shot } from '../kit/stage';
@@ -22,7 +23,7 @@ export const BONING = 8;
 export const fineOf = (at: readonly number[]) => grade(at);
 export class Uo implements Act {
   changed = () => {}; /** 場面が追いついた所。画面の言葉はこれに合わせる */ shown: Phase; sel = -1; near: Look | null = null; /** そばへ行って見ている相手 */ close: Rival | null = null; pace: Pace = 'usual'; /** 骨切りの最中。at は包丁の入った所 */ bones: { n: number; at: number[]; u: number; going: boolean } | null = null; hand = false; /** 一声の間の秒 */ beat = 1; /** 誰も降りず、値もここまでなら、声は早い。自分の見立ての下の端で決まる */ brisk = 0; along = 0; note = ''; busy = false;
-  private clock = 0; private tunas: Tuna[] = []; private racks: THREE.Group[] = []; private folk: Record<Rival, Person>; private boss: Person; private shops: Record<Shop, Person>; private tw = new Tween(); private extra = new Map<string, THREE.Object3D>(); private body: { root: THREE.Group; head: THREE.Group; loins: THREE.Group[] } | null = null; private knife = knife(); private path: THREE.Vector3[] = []; private guide: THREE.Mesh | null = null; private slit: THREE.Mesh | null = null; private holding = false; private dev = 0; private torch = new THREE.SpotLight('#fff3d8', 0, 20, 0.35, 0.6, 1.2); private t = 0; private lastTick = 0; private gesture: { p: Person; list: Nod[]; t: number } | null = null; private things = new Map<number, THREE.Object3D>(); private fillet: THREE.Group | null = null; private quiet = false;
+  private clock = 0; private tunas: Tuna[] = []; private racks: THREE.Group[] = []; private folk: Record<Rival, Person>; private boss: Person; private shops: Record<Shop, Person>; private tw = new Tween(); private extra = new Map<string, THREE.Object3D>(); private body: { root: THREE.Group; head: THREE.Group; loins: THREE.Group[] } | null = null; private knife = knife(); private path: THREE.Vector3[] = []; private guide: THREE.Mesh | null = null; private slit: THREE.Mesh | null = null; private holding = false; private dev = 0; private torch = new THREE.SpotLight('#fff3d8', 0, 20, 0.35, 0.6, 1.2); private t = 0; private lastTick = 0; private gesture: { p: Person; list: Nod[]; t: number } | null = null; private things = new Map<number, THREE.Object3D>(); private fillet: THREE.Group | null = null; private shownClues = new Set<string>(); /** 振り返りに添える写し */ readonly pics: { clue?: string; flesh?: string } = {}; private quiet = false;
   constructor(readonly s: Stage, public w: Week, private keep: (w: Week) => void) {
     this.shown = w.phase; freshSkin(); const S = s.scene; S.fog = new THREE.Fog('#2b2f40', 45, 190); S.add(hall(), new THREE.HemisphereLight('#cfd6e4', '#4a4038', 0.62), this.torch, this.torch.target); s.light('#fff0d6', 2.3, [7, 24, 14], 19); s.reflect('#1c2434', [['#ffe2b0', 9, [0, 9, 0], 5, 2], ['#ffe2b0', 7, [-9, 8, 5], 4, 2], ['#ffe2b0', 7, [9, 8, 5], 4, 2], ['#8fa0c8', 0.9, [0, 3, -12], 20, 4]], 0.75); for (const [x, z] of [[-8, 2], [8, 2], [0, 33]] as const) S.add(at(new THREE.PointLight('#ffcf94', 90, 34, 1.7), x, 11.5, z));
     w.fish.forEach((f, i) => { const g = new THREE.Group(), t = wholeTuna(girthOf(f)), k = 0.9 + ((f.kg - 95) / 125) * 0.16; t.root.rotation.y = -PI / 2; t.root.position.y = 0.75 + 1.13 * girthOf(f) * k; t.root.scale.setScalar(k); g.add(pallet(i), t.root); at(g, this.x(i), 0, 0); S.add(g); this.tunas.push(t); this.racks.push(g); g.userData.i = i; });
@@ -40,12 +41,14 @@ export class Uo implements Act {
     const w = this.w, rush = () => { for (let i = 0; i < 40 && this.tw.busy; i++) this.tw.step(9); }; this.quiet = true; sfx.mute(true); if (w.phase === 'order' || w.phase === 'look') for (const f of w.fish) for (const l of LOOKS) if (f.seen[l]) { this.reveal(f.id, l); rush(); } for (const [, o] of this.extra) o.visible = false;
     if (w.phase === 'bid') { if (w.lot?.over) { const n = onward(w); this.quiet = false; this.set(n); this.quiet = true; } if (this.w.phase === 'bid') this.stand(); }
     const p = this.w.phase, at = p === 'cut' || p === 'open' ? this.w.cur : this.w.haul.length - 1, h = this.w.haul[at]; if (p === 'cut' || p === 'open' || p === 'sell' || p === 'why') {
-      if (h) { this.table(at); for (let k = 0; k < h.off.length; k++) { this.part(k); rush(); } } else this.bare(); if (p === 'cut') this.stroke(h!.off.length); else { rush(); this.note = 'seen'; if (p !== 'open') { this.callShops(); rush(); this.lay(); } } }
+      if (h) { this.table(at); for (let k = 0; k < h.off.length; k++) { this.part(k); rush(); } if (at === 0 && h.off.length === CUTS) this.portrait(); } else this.bare(); if (p === 'cut') this.stroke(h!.off.length); else { rush(); this.note = 'seen'; if (p !== 'open') { this.callShops(); rush(); this.lay(); } } }
+    if (this.w.phase === 'why') this.develop(); if (dayOf(this.w.day).shut) for (const p of [...RIVALS.map((r) => this.folk[r]), this.boss]) p.root.visible = false;
     this.shown = this.w.phase; this.quiet = false; sfx.mute(false);
   }
   /* ---- 朝の支度 ---- */
   take(i: number, on: boolean) { sfx.tap(); this.set(take(this.w, i, on)); this.changed(); }
   open() { this.set(toLook(this.w)); this.show('look'); }
+  rest() { const n = toRest(this.w); this.set(n); return n; }
   hamo(n: 1 | -1) { const w = buyHamo(this.w, n); if (w !== this.w) sfx.water(); this.set(w); this.changed(); }
   /* ---- 下見 ---- */
   private tip(i: number, t: number, a: number, r = 1) { return this.tunas[i]!.root.localToWorld(new THREE.Vector3(...spot(t, a, girthOf(this.w.fish[i]!), r))); }
@@ -53,12 +56,23 @@ export class Uo implements Act {
   back() { if (this.shown !== 'look') return; this.sel = -1; this.near = null; this.close = null; this.gesture = null; this.torch.intensity = 0; for (const [, o] of this.extra) o.visible = false; this.overview(); this.changed(); }
   inspect(how: Look) {
     const i = this.sel, f = this.w.fish[i]; if (!f || this.shown !== 'look') return; if (!f.seen[how]) { const n = inspect(this.w, i, how); if (n === this.w) return; this.set(n); this.reveal(i, how); } this.near = how; this.close = null; const g = this.s; this.torch.intensity = 0;
-    if (how === 'tail') { const p = this.tip(i, 1, 0, 0); g.shot = { eye: [p.x - 0.5, p.y + 0.5, p.z + 2.6], at: [p.x, p.y, p.z], fov: 30, tall: [p.x - 0.5, p.y + 1, p.z + 3.6], lookTall: [p.x, p.y + 0.15, p.z] }; }
-    else if (how === 'belly') { const p = this.tip(i, 0.5, PI); g.shot = { eye: [p.x - 2.6, p.y + 2.6, p.z + 2.6], at: [p.x + 0.2, p.y, p.z], fov: 38, tall: [p.x - 3, p.y + 3.2, p.z + 3.8], lookTall: [p.x + 0.2, p.y + 0.2, p.z] }; this.torch.position.set(p.x - 3, p.y + 2.6, p.z + 1.5); this.torch.target.position.copy(p); this.torch.intensity = 60; }
-    else { const p = this.tip(i, 0.94, PI / 2); g.shot = { eye: [p.x - 0.7, p.y + 2, p.z + 3], at: [p.x, p.y + 0.75, p.z], fov: 30, tall: [p.x - 0.7, p.y + 2.6, p.z + 4.2], lookTall: [p.x, p.y + 1, p.z] }; }
+    g.shot = this.seeing(i, how); if (how === 'belly') { const p = this.tip(i, 0.5, PI); this.torch.position.set(p.x - 3, p.y + 2.6, p.z + 1.5); this.torch.target.position.copy(p); this.torch.intensity = 60; }
     for (const [k, o] of this.extra) o.visible = k === `${i}dig` && how === 'dig'; this.changed();
   }
+  /** 手がかりの一か所を見る目 */
+  private seeing(i: number, how: Look): Shot {
+    if (how === 'tail') { const p = this.tip(i, 1, 0, 0); return { eye: [p.x - 0.5, p.y + 0.5, p.z + 2.6], at: [p.x, p.y, p.z], fov: 30, tall: [p.x - 0.5, p.y + 1, p.z + 3.6], lookTall: [p.x, p.y + 0.15, p.z] }; }
+    if (how === 'belly') { const p = this.tip(i, 0.5, PI); return { eye: [p.x - 2.6, p.y + 2.6, p.z + 2.6], at: [p.x + 0.2, p.y, p.z], fov: 38, tall: [p.x - 3, p.y + 3.2, p.z + 3.8], lookTall: [p.x + 0.2, p.y + 0.2, p.z] }; }
+    const p = this.tip(i, 0.94, PI / 2); return { eye: [p.x - 0.7, p.y + 2, p.z + 3], at: [p.x, p.y + 0.75, p.z], fov: 30, tall: [p.x - 0.7, p.y + 2.6, p.z + 4.2], lookTall: [p.x, p.y + 1, p.z] };
+  }
+  /** 振り返りに添える写し。見誤った手がかりを、買った魚を並べ直して撮る */
+  private develop() {
+    const h = this.w.haul[0], a = h?.account; if (!h || !a || this.pics.clue) return; const i = h.id, S = this.s; if (a.verdict !== 'tricked' || !a.at) return;
+    const R = this.racks[i]!, was = { v: R.visible, x: R.position.clone() }; R.visible = true; R.position.set(this.x(i), 0, 0); R.updateMatrixWorld(true); if (!this.shownClues.has(`${i}${a.at}`)) { this.reveal(i, a.at); } this.tw.step(9); for (const [k, o] of this.extra) o.visible = k === `${i}dig` && a.at === 'dig';
+    S.light('#fff0d6', 2.3, [7, 24, 14], 19); S.key.target.position.set(0, 0, 0); S.key.target.updateMatrixWorld(); const eye = this.seeing(i, a.at); delete eye.tall; delete eye.lookTall; this.pics.clue = S.photo(eye); for (const [, o] of this.extra) o.visible = false; R.visible = was.v; R.position.copy(was.x); S.light('#fff0d6', 2.5, [6, 22, 44], 11); S.key.target.position.set(0, 5, 34); S.key.target.updateMatrixWorld();
+  }
   private reveal(i: number, how: Look) {
+    this.shownClues.add(`${i}${how}`);
     const f = this.w.fish[i]!, g = girthOf(f), T = this.tunas[i]!; if (how === 'tail') { const s = f.seen.tail!, m = wet(roundTex(1, { fat: s.fat!, hue: s.hue!, burn: 0 })), d = disc(1, g, m); d.position.x = 0.012; d.scale.set(1, 0.01, 0.01); T.root.add(d); sfx.wet(); this.tw.add(0.7, (u) => d.scale.set(1, Math.max(0.01, u), Math.max(0.01, u))); }
     else if (how === 'belly') { const m = openGash(g, { fat: f.seen.belly!.fat!, hue: 0.7, burn: 0 }), c = new THREE.Vector3(...spot(0.495, PI, g)); m.geometry.translate(-c.x, -c.y, -c.z); m.position.copy(c); m.scale.set(1, 0.02, 1); T.root.add(m); sfx.wet(); this.tw.add(0.8, (u) => m.scale.set(1, Math.max(0.02, u), 1)); }
     else { T.root.updateWorldMatrix(true, false); const o = new THREE.Group(), m = chip({ fat: 0.25, hue: 0.72, burn: f.seen.dig!.burn! }), pin = mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 8), std({ color: '#dfe5e8', metalness: 1, roughness: 0.2 }), 0.62, 0.25, -0.1); pin.rotation.z = -1.25; m.rotation.x = 0.55; o.add(m, pin); const p = this.tip(i, 0.94, PI / 2); o.position.copy(p); this.s.scene.add(o); this.extra.set(`${i}dig`, o); sfx.slice(); this.tw.add(0.7, (u) => { o.position.y = p.y + 0.8 * u; o.rotation.y = (1 - u) * 2; }); }
@@ -103,6 +117,8 @@ export class Uo implements Act {
     if (!this.holding || this.shown !== 'cut') return; const a = this.s.camera.aspect; let b = this.along, d = 9; for (let k = this.along; k <= Math.min(this.path.length - 1, this.along + 12); k++) { const [px, py] = this.s.screen(this.path[k]!), e = Math.hypot((x - px) * a, y - py); if (e < d) { d = e; b = k; } } if (d > 0.34) return; if (b > this.along) { this.dev += (b - this.along) * clamp((d - 0.02) / 0.16); this.along = b; if (this.t - this.lastTick > 0.13) { this.lastTick = this.t; sfx.slice(); } const q = this.slit!.geometry.index!.count / 64; this.slit!.geometry.setDrawRange(0, Math.round(q * b)); this.guide!.geometry.setDrawRange(Math.round(q * b), Infinity); this.hold(b); this.changed(); } if (b >= this.path.length - 2) this.finish();
   }
   up() { if (this.holding && this.along > 2 && this.shown === 'cut') this.dev += 1.5; this.holding = false; }
+  /** 包丁を任せる。切り分けるところは早送りで見る */
+  leave() { if (this.shown !== 'cut' || this.busy || this.along > 0) return; const n = leave(this.w); if (n === this.w) return; this.busy = true; this.set(n); this.holding = false; sfx.chop(); this.part(0); this.tw.add(0.5, () => {}, () => { sfx.chop(); this.part(1); this.tw.add(0.5, () => {}, () => { sfx.chop(); this.part(2); this.show('open'); }); }); }
   private finish() { this.holding = false; this.busy = true; const k = this.w.haul[this.w.cur]!.off.length; this.set(cut(this.w, this.dev / 64)); this.s.bump(0.5); sfx.chop(); this.part(k); this.tw.add(0.62, () => {}, () => { if (k + 1 < CUTS) { this.stroke(k + 1); this.show('cut'); } else this.show('open'); }); }
   /** k 度目の包丁で、身が分かれる動き */
   private part(k: number) {
@@ -112,17 +128,21 @@ export class Uo implements Act {
   }
   /* ---- 売る ---- */
   private callShops(stay = false) { for (const s of SHOPS) { const p = this.shops[s]; p.root.visible = true; if (stay) continue; const x = p.root.position.x; this.tw.add(1, (u) => { p.root.position.x = x + (1 - u) * 7; p.walk(u * 2, 1 - u); }); } this.s.soft = 2.2; const v: Shot = { eye: [0, 11.5, 50], at: [0, 6, 32], fov: 35, tall: [0, 16, 70], lookTall: [0, 0.6, 32], fovTall: 40 }; if (stay || this.s.tall) this.s.cut(v); else this.s.shot = v; }
-  toSell() { if (this.shown !== 'open' || this.note !== 'seen') return; this.set(toSell(this.w)); this.note = ''; if (this.w.phase === 'cut') { this.table(this.w.cur); this.stroke(0); this.show('cut'); return; } this.callShops(); this.lay(); this.show('sell'); }
+  /** 切って開いた身の写し */
+  private portrait() { this.pics.flesh = this.s.photo({ eye: [0.6, 14.5, 40.5], at: [0.6, 5.6, 34.2], fov: 34 }); }
+  toSell() { if (this.shown !== 'open' || this.note !== 'seen') return; if (this.w.cur === 0) this.portrait(); this.set(toSell(this.w)); this.note = ''; if (this.w.phase === 'cut') { this.table(this.w.cur); this.stroke(0); this.show('cut'); return; } this.callShops(); this.lay(); this.show('sell'); }
   /** 売り物と、絵の物を結ぶ。いま台にある魚の四丁は身そのもの、ほかは箱 */
   private lay() {
     const last = this.w.haul.at(-1)?.id, L = this.body?.loins, spots = { back: [L?.[0], L?.[3]], belly: [L?.[1], L?.[2]] }; if (L) for (const o of L) o.visible = false; const first = last === undefined ? [] : this.w.items.filter((x) => x.fish === last); for (const q of ['back', 'belly'] as const) { const mine = first.filter((x) => x.part === q); mine.forEach((x, k) => { const o = spots[q][2 - mine.length + k]; if (o) { o.visible = !this.w.kept.some((z) => z.no === x.no); this.things.set(x.no, o); } }); }
     let n = 0; for (const x of this.w.items) { if (this.things.has(x.no)) continue; const o = crate(x.part === 'hamo' ? '鱧' : x.age ? '冷' : '身'); at(o, -6.2 + (n % 7) * 2.05, 5.9 + Math.floor(n / 7) * 0.9, 30.9); n++; o.visible = !this.w.kept.some((z) => z.no === x.no); this.s.scene.add(o); this.things.set(x.no, o); }
   }
   private fly(no: number, x: number, y: number, z: number) { const o = this.things.get(no); if (!o) return; const a = o.position.clone(), b = this.body && o.parent === this.body.root ? new THREE.Vector3(x, y - this.body.root.position.y, z - TABLE[2]) : new THREE.Vector3(x, y, z); this.tw.add(0.6, (u) => { o.position.lerpVectors(a, b, u); o.position.y += Math.sin(u * PI) * 1.2; o.scale.setScalar(1 - 0.5 * u); }, () => { o.visible = false; }); }
-  private ended() { if (this.w.phase !== 'why') { this.changed(); return; } this.busy = true; this.changed(); this.tw.add(0.95, () => {}, () => { (this.w.past.at(-1)!.yen > 0 ? sfx.win : sfx.lose)(); this.show('why'); }); }
+  private ended() { if (this.w.phase !== 'why') { this.changed(); return; } this.busy = true; this.changed(); this.tw.add(0.95, () => {}, () => { (this.w.past.at(-1)!.yen > 0 ? sfx.win : sfx.lose)(); this.develop(); this.show('why'); }); }
   sell(x: Item, s: Shop, hide: boolean) {
     if (this.shown !== 'sell' || this.busy || this.bones || !loose(this.w).some((k) => k.no === x.no)) return; const each = SHOPS.map((k) => quote(this.w, x, k)), good = quote(this.w, x, s) / Math.max(...each); this.set(sell(this.w, x.no, s, hide)); const k = this.w.sales.at(-1)!, c = this.shops[s]; c.mood(k.kept || good >= 0.9 ? 'glad' : good > 0.65 ? 'calm' : 'think'); sfx.coin(); this.fly(x.no, c.root.position.x, 6.6, 29); this.tw.add(0.5, (u) => c.arm('r', Math.sin(u * PI) * 0.8)); this.ended(); void aged; void offer;
   }
+  /** 残りを一つずつ、いちばん高い店へ */
+  sellRest() { if (this.shown !== 'sell' || this.busy || this.bones) return; const was = this.w.sales.length, left = loose(this.w), n = sellAll(this.w); if (n === this.w) return; this.set(n); sfx.coin(); const now = n.sales.slice(was); left.forEach((x, i) => this.fly(x.no, this.shops[now[i]?.shop ?? 'shokudo'].root.position.x, 6.6, 29)); for (const s of SHOPS) if (now.some((k) => k.shop === s)) this.shops[s].mood('glad'); this.ended(); }
   store(x: Item) { if (this.shown !== 'sell' || this.busy || this.bones) return; const n = keep(this.w, x.no); if (n === this.w) return; this.set(n); sfx.tap(); this.fly(x.no, -12, 4, 33); this.ended(); }
   shut() { if (this.shown !== 'sell' || this.busy || this.bones) return; const n = close(this.w); if (n === this.w) return; this.set(n); this.ended(); }
   /* ---- 骨切り ---- */

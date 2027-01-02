@@ -2,7 +2,7 @@
 import { dayOf } from './days';
 import { BLUR, COST, KEYS, LOOKS, TRICK_OF, draw, shows, suspect, type Fish, type Trick, type Truth } from './fish';
 import { dice } from './rng';
-import { COMMON, PUSH, TALK, EYE, EDGE, type Need, type Nod, type Rival } from './rivals';
+import { COMMON, PUSH, TALK, EYE, EDGE, FACE, type Need, type Nod, type Rival } from './rivals';
 import { bestYen, worth, type Order, type Trust } from './shops';
 
 /** 眺めて知った、その魚への様子 */
@@ -37,4 +37,11 @@ export const odds = (r: Rival, says: Need | null, sky: { storm: boolean; lull: b
 export function fits(r: Rival, lw: number, need: Need, at: number, gone: boolean, bought = false): number { const z = (Math.log(at) - lw - Math.log(bought ? PUSH[0] * 0.8 : PUSH[need])) / SD[r]; return gone ? Math.exp(-0.5 * z * z) + 0.004 : tail(z) + 0.004; }
 export const logWorth = (r: Rival, t: Truth) => Math.log(worth(through(r, t)));
 /** その中身なら、その様子になる見込み */
-export function nodFits(r: Rival, t: Truth, nod: Nod): number { const old = r === 'old', x = old ? t.burn : t.fat, s = (EYE[r][old ? 'burn' : 'fat'] ?? 0.3) * 0.41 + 0.02, [a, b] = EDGE[r], low = old ? tail((a - x) / s) : tail((x - a) / s), high = old ? tail((x - b) / s) : tail((b - x) / s); return nod === 0 ? low : nod === 2 ? high : Math.max(0.01, 1 - low - high); }
+export function nodFits(r: Rival, t: Truth, nod: Nod): number { const old = r === 'old', x = old ? t.burn : t.fat, s = FACE[r] * 0.41 + 0.02, [a, b] = EDGE[r], low = old ? tail((a - x) / s) : tail((x - a) / s), high = old ? tail((x - b) / s) : tail((b - x) / s); return nod === 0 ? low : nod === 2 ? high : Math.max(0.01, 1 - low - high); }
+/** 三人の手の下ろし方を、どれだけ重く見るか。新米は老舗を見て動くので、三人分そのままでは数えすぎになる。試算で、出した数と実際の損が合う値にした */
+export const HEED = 0.3;
+/** この値で自分に落ちたとき、損をする見込み 0〜1。自分に落ちるのは、ほかの三人がそこまでに手を下ろしたとき。つまり、皆が「そこまでの魚」と見た分だけ、悪い方へ寄る。誰がいくらで降りたかは入れない。それを読むのは、遊ぶ人 */
+export function peril(d: readonly Dream[], day: number, price: number, says: Partial<Record<Rival, Need>> = {}, heed = HEED): number {
+  const sky = dayOf(day), who = ['old', 'sushi', 'rookie'] as const, o = who.map((r) => odds(r, says[r] ?? null, sky)); let a = 0, b = 0;
+  for (const x of d) { let k = x.w; if (k < 1e-9) continue; who.forEach((r, i) => { const lw = logWorth(r, x.t); k *= 1 - Math.min(0.99, ([0, 1, 2] as const).reduce<number>((q, n) => q + o[i]![n] * fits(r, lw, n, price, false), 0)); }); k = x.w * (k / x.w) ** heed; b += k; if (x.v < price) a += k; } return b ? a / b : 0;
+}

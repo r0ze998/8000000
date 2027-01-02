@@ -3,7 +3,7 @@ import type { Gear, Key, Look, Part, Trick, Truth } from '../core/fish';
 import type { Need, Nod, Rival } from '../core/rivals';
 import type { Order, Shop } from '../core/shops';
 import type { News, Up } from '../core/week';
-import type { Account, Line, Proof } from '../core/why';
+import type { Account, Line } from '../core/why';
 
 export const NO = ['一番', '二番', '三番', '四番'] as const, SEA = ['日本海', '紀州沖', '三陸沖', '九州西'] as const;
 export const GEAR: Record<Gear, string> = { pole: '一本釣り', line: '延縄', purse: '旋網', trap: '定置網' }, DAYS_OLD = { 1: '一日目', 2: '二日目', 3: '三日目' } as const;
@@ -36,7 +36,7 @@ export function news(n: News): [who: string, text: string, bad: boolean] {
 }
 /** 朝の一言。その日に新しく分かること */
 export const DAWN: readonly [title: string, text: string][] = [
-  ['代替わりの朝', '先代から店を継いだ最初の朝。魚は二本。二か所だけ見て、手を上げてみる。中身は、切るまで誰にも分からない。'],
+  ['代替わりの朝', '先代から店を継いだ最初の朝。魚は二本。二か所だけ見て、手を上げてみる。赤い丸は、見た通りなら損をする割合。だが、人を騙す手がかりもある。中身は、切るまで誰にも分からない。'],
   ['人を見る朝', '競り相手も魚を見ている。そばへ行けば、どの魚にどんな顔をしたか、今日どれだけ欲しいかが分かる。'],
   ['注文の入る朝', '得意先から注文が来た。果たせば高く売れ、果たせなければ付き合いが傷む。'],
   ['暑い朝', '一度に大勢揚がる旋網の魚が多い。暑い日の魚は、芯に熱がこもる。'],
@@ -44,32 +44,41 @@ export const DAWN: readonly [title: string, text: string][] = [
   ['時化の朝', '沖が荒れて、魚は二本きり。誰もが欲しがる。買わずに帰るのも、仕事のうち。'],
   ['宵山の朝', '魚は四本。仕出し屋は、どうしても腹がいると言う。夕方には、最初の払いがある。'],
   ['巡行の朝', '今日からハモを扱う。活けのまま籠で買い、生簀に置いて、骨を切って売る。'],
-  ['祭りの間の朝', '人は覚えている。どうしても要る人から魚を取ると、しばらく口をきいてくれない。'],
-  ['蒸す朝', '風がない。旋網の魚が多い。'],
+  ['休みの日', '市場は休み。競りも、売りもない。得意先を三軒まで回って、店を整える。'],
+  ['うだる朝', 'この夏一番の暑さ。ほとんどが旋網の魚。それに、人は覚えている。どうしても要る人から魚を取ると、しばらく口をきいてくれない。'],
   ['大漁の朝', 'どこの店も魚が余り、皆の手が鈍い。安く買える朝。'],
-  ['涼しい朝', '昨夜の雨で、ひと息ついた。ハモはまだ安い。後の祭りが近い。'],
+  ['大物の朝', '今朝は、一本だけ。二百キロを超える大物に、皆の目が集まる。四つの刻を、全部この魚に使える。'],
   ['仕込みの朝', 'ハモの値が上がりはじめた。生簀の分を売るか、明日まで待つか。'],
-  ['後の宵山の朝', '魚は四本、注文は三つ、ハモは一年で一番の値。夕方に、二度目の払いがある。'],
-  ['後の巡行の朝', '鉾が町を行く。ハモは、今日いっぱいがよく売れる。'],
-  ['祭りのあとの朝', '町が静かになった。買う人も売る人も、一息ついている。'],
-  ['うだる朝', 'この夏一番の暑さ。ほとんどが旋網の魚。切るまで、本当に分からない。'],
-  ['二度目の時化', '魚は二本きり。皆が殺気立っている。'],
-  ['割烹の大事な朝', '割烹に、大切な客が来る。赤い背を、どうしてもと言う。'],
-  ['名残の暑さ', '月の終わりの払いまで、あと一日。'],
-  ['夏の締めの朝', '魚は四本、注文は三つ。この夏に覚えた事を、全部使う。'],
+  ['後の宵山の朝', '魚は四本、注文は三つ、ハモは一年で一番の値。この夏に覚えた事を、全部使う。夕方に、最後の払いがある。'],
 ];
 export const TRICK: Record<Trick, [name: string, sign: string, text: string]> = { ice: ['氷の効いた尾', '尾まで氷がよく効いた魚', '冷えた尾は色がよく見える。芯が焼けていても、尾は赤いまま'], soft: ['日のたった腹', '揚がって三日目の魚', '身がゆるみ、腹が厚く見える。脂の厚みではない'], patch: ['旋網のまだら焼け', '旋網の魚', '焼けがまだら。一か所削いで赤くても、ほかが白いことがある'] };
 export const UP: Record<Up, [name: string, text: string]> = { helper: ['手伝い', '下見の刻が一つ増える'], cold: ['冷蔵庫', '売れ残りを二日まで置ける'], tank: ['大きな生簀', 'ハモを六籠まで置ける'], second: ['二本目の台', '一朝に二本まで買える'] };
 export const heart = (t: number) => ['切れかけ', '冷えている', '並', '温かい', '深い', '身内同然'][Math.min(5, Math.floor(t))]!;
 
-/* ---- 外れの訳を、話の順に ---- */
-const proof = (p: Proof, k: Key): string => (p.kind === 'clue' ? `${LOOK[p.at][0]}を見て、「${state(k, p.seen)}」と読んだ。` : p.kind === 'none' ? `${KEY[k]}は確かめず、並の魚のつもりで値を付けた。` : p.kind === 'nod' ? `${WHO[p.who]}は、この魚に${NOD[p.nod]}。` : `${WHO[p.who]}は今朝「${NEED[p.need]}」欲しかったのに、1キロ${p.price.toLocaleString('ja-JP')}円で降りていた。`);
-export const headline = (l: Line): string => { const k = l.key ? KEY[l.key] : ''; return l.yen >= 0 ? (l.cause === 'hand' ? (l.hid ? '焼けを黙って売った分' : '注文と売り先で増えた分') : `${k}が、読みより良かった`) : l.cause === 'hand' ? '包丁の狂いと、売り先で減った分' : l.cause === 'tricked' ? `${k}を、見誤らされた` : l.cause === 'people' ? `${k}の悪さを、人の様子が教えていた` : l.cause === 'blind' ? `${k}を、見ていなかった` : `${k}が、読みより少し悪かった`; };
-/** 一番大きい訳を、読み・本当・気づけた所・分かっていたら、の順に話す */
-export function story(l: Line, a: Account, t: Truth, two: boolean): [label: string, text: string][] {
-  if (!l.key) return [['なぜ', '線を外れた包丁と、値の下がる店へ重ねて売った分。同じ店には、二丁目から値が下がる。'], ...(two ? [['気づけた所', '二本買った朝は、どちらの身も同じ四軒へ売る。得意先の取り合いになる分、付け値を引いておく。'] as [string, string]] : [])]; const k = l.key, out: [string, string][] = [['読み', proof(l.from!, k)], ['本当', `${state(k, t[k])}。`]];
-  const trick = l.from?.kind === 'clue' ? l.from.trick : null, look: Look = k === 'burn' ? 'dig' : k === 'fat' ? 'belly' : 'tail'; out.push(['気づけた所', trick ? `${TRICK[trick][1]}だった。${TRICK[trick][2]}。` : l.sign ? proof(l.sign, k) : l.cause === 'blind' ? `${LOOK[look][0]}を見れば、分かった。` : '手がかりには、いつも少しの狂いがある。この外れは、避けにくい。']);
-  if (l.could !== undefined && l.could < a.each) out.push(['分かっていたら', `出せたのは1キロ${r50(l.could)}円まで。${r50(a.each)}円は出さなかった。`]); return out;
+/* ---- 賭けと、その結び。一つの朝に、言うことは一つだけ ---- */
+export const tenth = (p: number) => Math.min(10, Math.max(0, Math.round(p * 10)));
+export const odds = (p: number) => { const n = tenth(p); return n === 0 ? 'まず損はない' : n === 10 ? 'まず損をする' : `10回に${n}回は損`; };
+const won = (a: Account) => a.real >= 0, per = (x: number) => `1キロ${r50(x)}円`;
+const inBand = (a: Account, t: Truth) => !!a.key && t[a.key] >= a.band[a.key][0] - 0.02 && t[a.key] <= a.band[a.key][1] + 0.02;
+export function verdict(a: Account, truth: Truth): [head: string, text: string] {
+  const n = tenth(a.peril), k = a.key ? KEY[a.key] : '', bet = n === 0 ? '落ちた値では、ほとんど損をしない魚だった。' : `${per(a.each)}で落ちたとき、${n === 10 ? 'まず' : `10回に${n}回は`}損をする魚だった。`, up = a.could !== null ? `分かっていれば、出せたのは${per(a.could)}まで。` : '';
+  if (won(a)) return n >= 5 ? ['分の悪い賭けに、勝った', `${bet}次も勝てるとは限らない。`] : ['賭けに、勝った', `${bet}今朝は、勝つ方だった。`];
+  switch (a.verdict) {
+    case 'tricked': return [`${k}を、見誤らされた`, `${SEEN[a.at!]}は「${state(a.key!, a.guess[a.key!])}」と見えた。だが${TRICK[TRICK_AT[a.at!]][1]}は、${TRICK[TRICK_AT[a.at!]][2]}。${a.face === 0 ? `${SHORT[a.key === 'burn' ? 'old' : 'sushi']}は、この魚に顔をしかめていた。` : '知らなければ、誰でも騙される。'}${up}`];
+    case 'people': return [`${SHORT[a.drop!.who]}が、先に気づいていた`, `「${TALK[a.drop!.who][a.drop!.says]}」と言っていたのに、${per(a.drop!.price)}で手を下ろした。${k}の悪さに気づいていたから。${up}`];
+    case 'chase': return ['分の悪い賭けだった', `${bet}手を下ろしてよい値だった。`];
+    case 'unseen': return [`${k}を、見ないまま買った`, `刻は余っていた。${up}`];
+    case 'hand': return ['魚ではなく、売り方で負けた', '魚の中身は、値に見合っていた。包丁の狂いか、同じ店へ重ねて売った分、値が下がった。'];
+    default: return ['賭けに、負けた', `${bet}${n ? `今朝は、その${n}回の方。` : '今朝は、めったにない方。'}${a.key ? `${k}が、読みの帯の${inBand(a, truth) ? '中の' : '外へ少し出て、'}悪い方だった。` : ''}読み違えではない。`];
+  }
 }
-/** 勝ち負けの一言 */
-export const verdict = (a: Account) => (a.main === 'over' ? `自分の読みより高く追った。読みどおりでも、${man(a.hoped)}の損になる値だった。` : a.real < 0 ? (a.sound ? '分かっていた事からは、買ってよい値だった。' : '分かっていた事から見ても、高い買い物だった。') : a.real < a.hoped - 50000 ? '読みは外れたが、安く買えていたから助かった。' : a.sound ? '読みの内の、よい買い物だった。' : '高く買ったが、中身に助けられた。');
+const TRICK_AT: Record<Look, Trick> = { tail: 'ice', belly: 'soft', dig: 'patch' }, SEEN: Record<Look, string> = { tail: '尾の切り口', belly: '腹の切れ目', dig: '削いだ身' }, INSTEAD: Record<Look, string> = { tail: '氷のよく効いた魚は、尾の色を割り引いて見る。', belly: '揚がって三日目の魚は、腹の厚みを割り引き、尾の脂も見る。', dig: '旋網の魚は、削いだ身が赤くても、老舗の顔も見てから決める。' };
+/** 次の朝に、試すこと。一行だけ */
+export function advice(a: Account): string {
+  if (won(a)) return tenth(a.peril) >= 5 ? '「10回に5回」を越えたら、手を下ろしてみる。' : 'このまま続けてよい。';
+  switch (a.verdict) {
+    case 'tricked': return a.face === 0 ? '自分の見た所と、人の顔が食い違った魚は、値を引いて考える。' : INSTEAD[a.at!]; case 'people': return `要ると言った${SHORT[a.drop!.who]}が早く降りたら、手を下ろす。`; case 'chase': return '「10回に5回」になる前に、手を下ろす。'; case 'unseen': return `買う気の魚は、${LOOK[{ fat: 'belly', hue: 'tail', burn: 'dig' }[a.key!] as Look][0]}を見てから競る。`; case 'hand': return '店を一軒ずつ変えて売る。線は、ゆっくりなぞる。';
+    default: return a.swap ? `${NO[a.swap.fish]}の${LOOK[a.swap.at][0]}に使った一刻を、買う魚の${LOOK[a.swap.to][0]}に回してみる。` : a.peril >= 0.3 ? '「10回に2回」までの値で、手を下ろしてみる。' : '変えなくてよい。同じ朝なら、また買ってよい。';
+  }
+}
+export const headline = (l: Line, a: Account): string => (l.key === 'hand' ? (l.yen >= 0 ? (a.hid ? '焼けを黙って売った分' : '注文と売り先で増えた分') : '包丁と売り先で減った分') : `${KEY[l.key]}が、読みより${l.yen >= 0 ? '良かった' : '悪かった'}分`);

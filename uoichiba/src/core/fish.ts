@@ -37,7 +37,7 @@ export function landing(seed: number, day: number): Fish[] {
   const d = dayOf(day), r = dice(seed * 7919 + day * 613 + 13);
   return Array.from({ length: d.fish }, (_, id) => {
     const gear = r() < d.purse ? 'purse' : (['pole', 'line', 'line', 'trap'] as const)[Math.floor(r() * 4)]!, old = r();
-    const tag: Tag = { gear, days: old < 0.4 ? 1 : old < 0.68 ? 2 : 3, iced: r() < 0.38, spiked: gear !== 'purse' && r() < 0.5, kg: Math.round(95 + r() * 115), plump: clamp(0.15 + (r() + r()) * 0.4), sea: Math.floor(r() * 4) };
+    const tag: Tag = { gear, days: old < 0.4 ? 1 : old < 0.68 ? 2 : 3, iced: r() < 0.38, spiked: gear !== 'purse' && r() < 0.5, kg: Math.round(d.giant ? 225 + r() * 40 : 95 + r() * 115), plump: clamp(0.15 + (r() + r()) * 0.4 + (d.giant ? 0.25 : 0)), sea: Math.floor(r() * 4) };
     return { id, ...tag, ...draw(tag, d.heat, r), seen: {} };
   });
 }

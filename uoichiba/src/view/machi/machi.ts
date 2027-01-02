@@ -12,7 +12,7 @@ const UPS_AT: Record<Up, [number, number, number]> = { helper: [4.6, 0, 3.4], co
 export class Machi implements Act {
   changed = () => {}; readonly shown: Phase = 'shop'; private tw = new Tween(); private t = 0; private me: Person; private lamps: THREE.Group[] = []; private put = new Map<Up, THREE.Object3D>(); private foes: Person | null = null;
   constructor(readonly s: Stage, public w: Week, private keep: (w: Week) => void) {
-    const S = s.scene, fair = dayOf(w.day).hamo[1] > 1.2 || w.day === 7, road = std({ map: wood('#5b5a60', '#3a393f', 8, [6, 6]), roughness: 0.75 }); S.fog = new THREE.Fog('#4a3350', 60, 240);
+    const S = s.scene, fair = dayOf(w.day).hamo[1] > 1.2 || w.day === 7 || w.day === 14, road = std({ map: wood('#5b5a60', '#3a393f', 8, [6, 6]), roughness: 0.75 }); S.fog = new THREE.Fog('#4a3350', 60, 240);
     S.add(sky([[0, '#1a1c44'], [0.3, '#4b3a72'], [0.43, '#b8607a'], [0.5, '#ffb070'], [0.56, '#5a3a50'], [1, '#1a1420']]), hills(['#54406a', '#3e3058', '#2a2342']), at(pagoda(), -46, 0, -120), new THREE.HemisphereLight('#c8a8d0', '#4a3038', 0.75)); s.light('#ffb98a', 1.5, [-22, 20, 26], 30); s.reflect('#3a2a48', [['#ffb070', 5, [0, 3, 12], 14, 4], ['#ffd9a0', 4, [-8, 6, -4], 4, 2]], 0.6);
     const floor = mesh(new THREE.PlaneGeometry(200, 70), road); floor.rotation.x = -Math.PI / 2; at(floor, 0, 0, 22); S.add(floor); S.add(at(machiya(5, '仲卸', 1.1), 0, 0, 0)); for (const [i, x] of [[2, -17], [3, -33], [1, 17], [4, 33], [6, 49]] as const) S.add(at(machiya(i), x, 0, 0));
     for (let i = 0; i < 9; i++) { const l = lantern(fair ? '祭' : i % 2 ? '魚' : '仲', fair, 1.15); at(l, -24 + i * 6, 11.2, 3.2); S.add(l); this.lamps.push(l); } for (const x of [-9, 9]) S.add(at(new THREE.PointLight('#ffb35e', 120, 30, 1.7), x, 9, 7));

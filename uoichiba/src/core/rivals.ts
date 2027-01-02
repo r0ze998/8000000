@@ -10,7 +10,9 @@ export const RIVALS: readonly Rival[] = ['old', 'sushi', 'rookie'];
 /** 今日どれだけ要るか。0 要らない、1 並、2 どうしても */
 export type Need = 0 | 1 | 2;
 export const NEEDS: readonly Need[] = [0, 1, 2];
-export const PUSH = [0.72, 0.95, 1.16] as const;
+/** そばで見る顔の狂い。競りの手と違って、都合も好みも混じらない */
+export const FACE: Record<Rival, number> = { old: 0.22, sushi: 0.2, rookie: 0.4 };
+export const PUSH = [0.79, 1.04, 1.27] as const;
 /** 見立ての狂い。数が無い所は見ておらず、世間並みと決めてかかる */
 export const EYE: Record<Rival, Partial<Record<Key, number>>> = { old: { fat: 0.5, hue: 0.45, burn: 0.44 }, sushi: { fat: 0.42, hue: 0.5 }, rookie: { fat: 0.55, hue: 0.5 } };
 /** その人が一番よく見ている所 */
@@ -30,7 +32,7 @@ export function minds(fish: readonly Fish[], seed: number, day: number): Record<
   for (const r of RIVALS) {
     const d = dice(seed * 977 + day * 331 + RIVALS.indexOf(r) * 71 + 5), x = d(), need: Need = storm ? (x < 0.3 ? 1 : 2) : lull ? (x < 0.6 ? 0 : x < 0.92 ? 1 : 2) : x < 0.34 ? 0 : x < 0.72 ? 1 : 2, e = EYE[r];
     const est = fish.map((f, i) => { const see = (k: Key) => (e[k] === undefined ? COMMON[k] : clamp(f.truth[k] + (d() + d() - 1) * e[k])), own: Truth = { fat: see('fat'), hue: see('hue'), burn: see('burn') }, boss = out.old?.est[i]; return r === 'rookie' && boss ? { fat: (own.fat + boss.fat) / 2, hue: (own.hue + boss.hue) / 2, burn: boss.burn * 0.5 + COMMON.burn * 0.5 } : own; });
-    const y = d(), row = TALK[r][need]!, says = (y < row[0]! ? 0 : y < row[0]! + row[1]! ? 1 : 2) as Need; out[r] = { need, est, says, nods: est.map((e2) => nods(r, e2)) };
+    const y = d(), row = TALK[r][need]!, says = (y < row[0]! ? 0 : y < row[0]! + row[1]! ? 1 : 2) as Need; out[r] = { need, est, says, nods: fish.map((f) => nods(r, { ...f.truth, [KEEN_ON[r]]: clamp(f.truth[KEEN_ON[r]] + (d() + d() - 1) * FACE[r]) })) };
   }
   return out;
 }
